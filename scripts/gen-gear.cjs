@@ -1,0 +1,279 @@
+// 生成赛博废土风格的装备 SVG（尺寸与挂点保持不变）
+// 用法: node scripts/gen-gear.cjs public/equipment   （会覆盖内置装备图片）
+const fs = require('fs');
+const path = require('path');
+const OUT_DIR = process.argv[2];
+
+const O = '#0b0a10';
+const svg = (w, h, defs, body) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">\n<defs>${defs}</defs>\n${body}\n</svg>\n`;
+// 线性渐变：stops = [[offset,color],...]，dir: 'v' 竖直 / 'h' 水平 / 'd' 斜
+const lg = (id, stops, dir = 'v') => {
+  const xy = dir === 'v' ? 'x1="0" y1="0" x2="0" y2="1"' : dir === 'h' ? 'x1="0" y1="0" x2="1" y2="0"' : 'x1="0" y1="0" x2="1" y2="1"';
+  return `<linearGradient id="${id}" ${xy}>${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+};
+const rg = (id, stops) =>
+  `<radialGradient id="${id}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+const P = (d, fill, sw = 1.6, extra = '') => `<path d="${d}" fill="${fill}" stroke="${O}" stroke-width="${sw}" stroke-linejoin="round" ${extra}/>`;
+const line = (d, color, w = 1, extra = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+// 霓虹：宽的半透明光晕 + 细的亮芯
+const neon = (d, color, core = '#ffffff', w = 1.3) =>
+  line(d, color, w * 3.2, 'opacity="0.3"') + line(d, color, w * 1.6) + line(d, core, w * 0.6, 'opacity="0.85"');
+const dot = (x, y, r, color) =>
+  `<circle cx="${x}" cy="${y}" r="${r * 2.2}" fill="${color}" opacity="0.3"/><circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/><circle cx="${x}" cy="${y}" r="${r * 0.45}" fill="#fff"/>`;
+const rivet = (x, y, r = 0.9) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#20232b"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.4}" fill="#9aa3b0"/>`;
+const rust = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#8a4a2b" opacity="0.55"/>`;
+
+// 常用色
+const GUN = [[0, '#a7b0bc'], [0.45, '#6a727e'], [1, '#30353e']];
+const GUN_D = [[0, '#6a727e'], [1, '#262a32']];
+const CHROME = [[0, '#f2f6fb'], [0.5, '#9aa6b5'], [0.55, '#5d6876'], [1, '#c8d1dc']];
+const AMBER = '#ffb21f';
+const CYAN = '#1fe4ff';
+const TEAL = '#28f0b4';
+const FIRE = '#ff5a1f';
+const BLOOD = '#ff2a4a';
+const FLAME = [[0, '#fff3a8'], [0.35, '#ffb347'], [0.7, '#ff5a1f'], [1, '#b3180f']];
+
+const items = {};
+
+// ---------- 脚 ----------
+items.boots_iron = svg(28, 18,
+  lg('m', GUN) + lg('s', [[0, '#2a2c33'], [1, '#121216']]),
+  P('M1 1 L12 1 L13 7 L24 8 Q27 9 27 13 L27 14 L1 14 Z', 'url(#m)') +
+  P('M14 7.5 L24 8 Q27 9 27 13 L15 13 Z', '#545b66', 1.2) +
+  P('M0.5 13 L27.5 13 L27.5 17 L0.5 17 Z', 'url(#s)', 1.4) +
+  line('M3 17 L3 15 M7 17 L7 15 M11 17 L11 15 M15 17 L15 15 M19 17 L19 15 M23 17 L23 15', '#3c3f48', 1) +
+  line('M3 3 L3 11', '#2b3038', 2.2) + line('M3 3 L3 7', '#c8d1dc', 1) +
+  rust(20, 11, 2, 1) + rivet(7, 4) + rivet(7, 10) +
+  neon('M15 11 L24 11', AMBER, '#fff3c4', 0.9));
+
+items.boots_wind = svg(30, 22,
+  lg('b', [[0, '#2f3f4a'], [1, '#141b22']]) + rg('j', [[0, '#e9fffb'], [0.4, TEAL, 0.9], [1, TEAL, 0]]),
+  // 脚跟喷口与尾焰
+  `<ellipse cx="2.8" cy="15" rx="3" ry="4" fill="url(#j)"/>` +
+  P('M5 2 L9 1 L10 6 L6 6 Z', '#3a4a56', 1.2) + neon('M7 2.5 L8.5 5', TEAL, '#e9fffb', 0.6) +
+  P('M4 5 L14 5 L15 11 L25 12 Q29 13 28 18 L4 18 Z', 'url(#b)') +
+  P('M3 12 L6 12 L6 18 L3 18 Z', '#5d6876', 1.2) +
+  P('M3.5 18 L28.5 18 L28.5 21 L3.5 21 Z', '#101116', 1.3) +
+  neon('M7 9 L13 9 L15 14 L26 15', TEAL, '#e9fffb', 0.9) + rivet(10, 15));
+
+// ---------- 小臂 ----------
+items.bracer_iron = svg(28, 18,
+  lg('m', GUN),
+  P('M3 2.5 L26 2 L26 16 L3 15.5 Z', 'url(#m)') +
+  line('M10 2.4 V15.6 M19 2.2 V15.8', O, 1.2) +
+  line('M4 4.5 L25 4', '#dfe6ee', 0.9, 'opacity="0.7"') +
+  rust(14, 13, 3, 1.2) +
+  rivet(6.5, 9) + rivet(22.5, 6) + rivet(22.5, 12) +
+  `<rect x="11.5" y="7" width="6" height="4" rx="0.5" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
+  neon('M12.5 9 L16.5 9', AMBER, '#fff3c4', 0.8));
+
+items.bracer_flame = svg(28, 26,
+  lg('f', FLAME) + lg('m', [[0, '#5a2a26'], [0.5, '#3a1d1c'], [1, '#1e1012']]),
+  P('M4 10 Q6 3 9 1 Q10 6 13 6 Q14 1 18 0 Q18 6 21 7 Q23 3 26 4 Q25 8 26 10 Z', 'url(#f)', 1.2) +
+  P('M3 9 L26 9 L26 23 L3 23 Z', 'url(#m)') +
+  // 散热格栅
+  [7, 11, 15, 19, 23].map((x) => `<rect x="${x - 1.2}" y="12" width="2.4" height="8" rx="0.8" fill="#16090a" stroke="${O}" stroke-width="0.6"/>` + line(`M${x} 13.3 L${x} 18.7`, FIRE, 1.4) + line(`M${x} 14 L${x} 18`, '#ffd27a', 0.5)).join('') +
+  line('M3 10.5 L26 10.5', '#8a4a40', 0.9) + rivet(4.8, 21.5, 0.7) + rivet(24.2, 21.5, 0.7));
+
+items.shield_arm = svg(32, 36,
+  lg('m', GUN) + lg('i', [[0, '#3a414c'], [1, '#1d2128']]),
+  P('M3 4 Q16 0 29 4 L29 20 Q28 30 16 35 Q4 30 3 20 Z', 'url(#m)') +
+  P('M7 8 Q16 6 25 8 L25 19 Q24 26 16 30 Q8 26 7 19 Z', 'url(#i)', 1.2) +
+  // 六边形纹
+  `<g fill="none" stroke="${CYAN}" stroke-width="0.6" opacity="0.45">` +
+  [[12, 12], [20, 12], [16, 18.5], [12, 25], [20, 25]].map(([x, y]) => `<path d="M${x - 3} ${y} L${x - 1.5} ${y - 2.6} L${x + 1.5} ${y - 2.6} L${x + 3} ${y} L${x + 1.5} ${y + 2.6} L${x - 1.5} ${y + 2.6} Z"/>`).join('') + '</g>' +
+  line('M6 5.5 Q16 2.5 26 5.5', '#e3e9f0', 0.9, 'opacity="0.7"') +
+  rust(26, 22, 1.6, 2.6) + rivet(5.5, 7) + rivet(26.5, 7) + rivet(16, 32) +
+  dot(16, 18.5, 1.6, CYAN));
+
+// ---------- 手 ----------
+items.gauntlet_iron = svg(22, 20,
+  lg('m', GUN) + lg('k', GUN_D),
+  P('M1 3 L14 2 L14 18 L1 17 Z', 'url(#m)') +
+  P('M13 2 L19 2.5 Q21 3 21 6 L21 14 Q21 17 19 17.5 L13 18 Z', 'url(#k)') +
+  line('M14 6.5 L20.5 6.5 M14 10 L20.5 10 M14 13.5 L20.5 13.5', O, 0.9) +
+  // 液压杆
+  line('M3 6 L11 6', '#1a1c22', 2.4) + line('M3 6 L8 6', '#d6dde6', 1) +
+  line('M3.5 4.6 L13 4', '#e3e9f0', 0.8, 'opacity="0.6"') +
+  rivet(4, 12) + rivet(10, 12) +
+  neon('M4 15 L10 15', AMBER, '#fff3c4', 0.8));
+
+items.claws = svg(44, 22,
+  lg('c', CHROME) + lg('h', GUN_D),
+  ['M12 4 L42 6 L12 8 Z', 'M12 9 L43 11 L12 13 Z', 'M12 14 L42 16 L12 18 Z'].map((d) => P(d, 'url(#c)', 1.1)).join('') +
+  line('M14 6 L38 6 M14 11 L39 11 M14 16 L38 16', BLOOD, 1.8, 'opacity="0.35"') +
+  line('M14 6 L38 6 M14 11 L39 11 M14 16 L38 16', '#ff8a9a', 0.5) +
+  P('M1 4 L15 3 L15 19 L1 18 Z', 'url(#h)') +
+  line('M2 7 L14 7 M2 15 L14 15', O, 0.8) +
+  line('M3 11 L11 11', '#1a1c22', 2.2) + line('M3 11 L7 11', '#d6dde6', 0.9) +
+  dot(12.5, 5.3, 0.8, BLOOD));
+
+items.gloves_wind = svg(24, 20,
+  lg('g', [[0, '#2f3f4a'], [1, '#141b22']]),
+  line('M20 5 Q24 4 23 8 M20 11 Q24 11 23 15', TEAL, 2.4, 'opacity="0.3"') + line('M20 5 Q24 4 23 8 M20 11 Q24 11 23 15', TEAL, 0.9) +
+  P('M1 3 L14 2.5 Q20 2.5 20 7 L20 13 Q20 17.5 14 17.5 L1 17 Z', 'url(#g)') +
+  // 露指的指节护片
+  P('M14 4 L19 5 L19 15 L14 16 Z', '#4a5866', 1) +
+  line('M14.5 8 L19 8.3 M14.5 12 L19 11.7', O, 0.7) +
+  neon('M4 6 Q9 10 4 14', TEAL, '#e9fffb', 0.9) + rivet(10, 5) + rivet(10, 15));
+
+items.gauntlet_flame = svg(26, 26,
+  lg('f', FLAME) + lg('m', [[0, '#5a2a26'], [0.5, '#3a1d1c'], [1, '#1e1012']]),
+  `<g transform="translate(0 0)">` + P('M4 9 Q5 3 9 1 Q10 6 13 5 Q15 0 19 1 Q18 6 22 7 Q25 6 25 10 Z', 'url(#f)', 1.1) + '</g>' +
+  P('M3 8 L19 7 Q23 7 23 11 L23 20 Q23 24 19 24 L3 24 Z', 'url(#m)') +
+  P('M17 8.5 L22 9 L22 22 L17 22.5 Z', '#2a1415', 1) +
+  line('M18 12.5 L21 12.5 M18 16 L21 16 M18 19.5 L21 19.5', FIRE, 1.4) +
+  line('M18 12.5 L21 12.5 M18 16 L21 16 M18 19.5 L21 19.5', '#ffd27a', 0.5) +
+  neon('M6 13 Q10 16 14 13', FIRE, '#ffe9b0', 0.9) + rivet(6, 20, 0.7) + rivet(13, 20, 0.7));
+
+// ---------- 小腿 ----------
+items.greaves_iron = svg(44, 20,
+  lg('m', GUN) + rg('k', [[0, '#a7b0bc'], [0.7, '#5a626d'], [1, '#30353e']]),
+  P('M6 2.5 L41 2 Q42.5 2 42.5 4 L42.5 16 Q42.5 18 41 18 L6 17.5 Z', 'url(#m)') +
+  line('M18 2.3 V17.7 M30 2.2 V17.8', O, 1) +
+  line('M12 5 L40 4.6', '#e3e9f0', 0.9, 'opacity="0.7"') +
+  rust(35, 14, 3, 1.3) + rivet(22, 14) + rivet(26, 14) +
+  `<circle cx="7" cy="10" r="7" fill="url(#k)" stroke="${O}" stroke-width="1.6"/>` +
+  `<circle cx="7" cy="10" r="3" fill="#1a1c22" stroke="${O}" stroke-width="0.8"/>` +
+  dot(7, 10, 1.3, AMBER) +
+  neon('M33 9.5 L39 9.5', AMBER, '#fff3c4', 0.8));
+
+items.wraps_wind = svg(42, 18,
+  lg('w', [[0, '#d9cfb4'], [1, '#9c927a']]),
+  P('M3 3 L40 2.5 L40 15.5 L3 15 Z', 'url(#w)') +
+  line('M8 3 L13 15 M16 3 L21 15 M24 3 L29 15 M32 3 L37 15', '#7a705a', 1.1) +
+  `<ellipse cx="20" cy="11" rx="3" ry="1.5" fill="#6d3a22" opacity="0.45"/>` +
+  P('M3 7 L40 6.6 L40 11 L3 11.4 Z', '#1d252c', 1) +
+  neon('M5 9.1 L38 8.8', TEAL, '#e9fffb', 0.8) +
+  P('M33 5.5 L37 5.5 L37 12.5 L33 12.5 Z', '#5d6876', 0.9));
+
+// ---------- 头 ----------
+items.helm_iron = svg(44, 44,
+  lg('m', GUN) + lg('d', GUN_D),
+  P('M2 36 L3 18 L12 18 L12 31 Z', 'url(#d)') +
+  line('M4 22 L10 22 M4 26 L10 26', O, 0.8) +
+  P('M3 19 A17 17 0 0 1 37 19 Z', 'url(#m)') +
+  line('M20 2.2 L20 18', O, 0.9) + line('M11 9 Q19 4 27 6', '#e9eef4', 1.4, 'opacity="0.8"') +
+  rust(30, 13, 2.5, 1.4) +
+  P('M1 14 L41 14 L41 19 L1 19 Z', '#262a32', 1.4) +
+  neon('M24 16.5 L39 16.5', AMBER, '#fff3c4', 1) +
+  P('M32 18 L35 30 L30 30 Z', 'url(#d)', 1.3) +
+  line('M31.5 22 L34 22 M32 25.5 L34.5 25.5', O, 0.7) +
+  rivet(6, 16.5) + rivet(15, 16.5));
+
+items.hood_ninja = svg(50, 44,
+  lg('h', [[0, '#353a4d'], [1, '#14161f']]),
+  P('M11 19 Q4 14 1 21 Q6 24 11 23 Z', '#22263a') +
+  P('M11 25 Q4 28 2 35 Q9 33 12 28 Z', '#22263a') +
+  P('M9 24 A17 17 0 1 1 43 24 A17 17 0 1 1 9 24 Z M30 18 H45 V25 H30 Z', 'url(#h)', 1.6, 'fill-rule="evenodd"') +
+  line('M15 12 Q23 6 33 9', '#5a6386', 1.6, 'opacity="0.8"') +
+  // 脸部开口边缘的霓虹
+  neon('M30 17 L45 17', CYAN, '#e6fbff', 0.8) +
+  line('M12 30 Q20 39 33 38', '#0b0c12', 1) +
+  rivet(14, 24) + dot(23, 13, 1, CYAN));
+
+items.mask_oni = svg(46, 46,
+  lg('r', [[0, '#c02436'], [0.6, '#7a1220'], [1, '#3a0810']]) + lg('c', CHROME),
+  P('M8 14 L4 2 L15 10 Z M30 10 L41 2 L37 14 Z', 'url(#c)', 1.3) +
+  P('M6 16 Q22 6 40 16 Q44 28 40 38 Q22 46 6 38 Q3 27 6 16 Z', 'url(#r)') +
+  line('M22 8.5 L21 41', O, 0.8, 'opacity="0.6"') +
+  line('M12 18 Q20 13 27 16', '#ff7a88', 1.4, 'opacity="0.8"') +
+  P('M28 20 L38 18 L36 24 Z', '#1a0508', 1.2) + neon('M29.5 21 L36.5 19.5', BLOOD, '#ffd0d6', 0.9) +
+  P('M27 32 Q34 36 41 31 L39 35 L36 33 L33 36 L30 33 Z', 'url(#c)', 1.1) +
+  // 腮部散热口
+  line('M9 26 L15 27 M9 29 L15 30 M9 32 L15 33', '#1a0508', 1.1) +
+  rivet(12, 21) + rivet(36, 28));
+
+items.crown_flame = svg(44, 48,
+  lg('f', FLAME) + lg('b', GUN),
+  P('M8 17 Q5 8 11 2 Q12 10 17 11 Q16 4 22 0 Q24 8 27 10 Q30 4 35 3 Q32 10 36 17 Z', 'url(#f)', 1.1) +
+  `<path d="M13 17 Q13 11 16 8 Q18 13 22 12 Q23 7 26 5 Q27 12 31 17 Z" fill="#fff3a8" opacity="0.75"/>` +
+  P('M6 15 L38 15 L38 21 L6 21 Z', 'url(#b)', 1.4) +
+  line('M14 15 V21 M24 15 V21', O, 0.8) +
+  dot(31, 18, 1.4, FIRE) + rivet(9, 18) + rivet(19, 18));
+
+// ---------- 躯干 ----------
+items.chest_iron = svg(48, 60,
+  lg('m', GUN, 'h') + lg('d', GUN_D),
+  P('M3 11 Q24 4 45 11 L41 47 Q24 53 7 47 Z', 'url(#m)') +
+  P('M7 29 Q24 34 43 29 L41.5 33 Q24 38 7.5 33 Z', '#30353e', 1.2) +
+  line('M24 9 L24 29', O, 1) + line('M24 34 L24 50', O, 1) +
+  P('M10 7 Q24 2 38 7 L36 13 Q24 10 12 13 Z', 'url(#d)', 1.4) +
+  line('M31 15 Q38 20 37 27', '#eef2f7', 1.5, 'opacity="0.75"') +
+  rust(14, 42, 3.5, 2) + rust(36, 24, 1.5, 2.5) +
+  rivet(12, 40) + rivet(36, 40) + rivet(12, 20) + rivet(38, 20) +
+  `<rect x="17" y="38" width="14" height="7" rx="1" fill="#15161c" stroke="${O}" stroke-width="1"/>` +
+  neon('M19 41.5 L29 41.5', AMBER, '#fff3c4', 1));
+
+items.vest_leather = svg(48, 60,
+  lg('l', [[0, '#7a4a2c'], [0.6, '#5a3520'], [1, '#3a2214']], 'h'),
+  P('M5 11 Q24 6 43 11 L40 47 Q24 51 8 47 Z', 'url(#l)') +
+  line('M9 16 Q10 30 11 44', '#a87348', 1.2, 'opacity="0.7"') +
+  line('M8 13 L9 46 M40 13 L38 46', '#d9b98a', 0.6, 'stroke-dasharray="1.5 1.5" opacity="0.7"') +
+  // 斜挎带 + 弹匣袋
+  P('M9 12 L14 11 L41 38 L38 42 Z', '#2a2620', 1.2) +
+  [16, 22, 28].map((t) => `<rect x="${t + 2}" y="${t - 2}" width="4" height="5" rx="0.6" fill="#4a4a3a" stroke="${O}" stroke-width="0.8" transform="rotate(45 ${t + 4} ${t + 0.5})"/>`).join('') +
+  P('M18.5 21.5 L28.5 21.5 L28.5 30.5 L18.5 30.5 Z', '#3c3f48', 1.2) +
+  P('M20.5 23.5 L26.5 23.5 L26.5 28.5 L20.5 28.5 Z', 'none', 0.9) +
+  // 补丁
+  `<rect x="29" y="40" width="7" height="5" fill="#4a5a3a" stroke="${O}" stroke-width="0.8" transform="rotate(-8 32 42)"/>` +
+  dot(14, 37, 0.9, AMBER));
+
+items.robe_blood = svg(52, 68,
+  lg('r', [[0, '#2e2028'], [1, '#140c11']], 'h') + lg('h', [[0, '#a3182a'], [1, '#4a0a14']]),
+  P('M6 11 Q26 5 46 11 L46 64 Q26 68 6 64 Z', 'url(#r)') +
+  P('M6 64 L10 54 L14 63 L19 52 L24 64 L29 53 L34 64 L39 54 L46 64 Q26 68 6 64 Z', 'url(#h)', 1.3) +
+  `<rect x="6" y="45.5" width="40" height="5" fill="#0b070a" stroke="${O}" stroke-width="1"/>` +
+  `<rect x="23" y="45" width="6" height="6" rx="1" fill="#5d6876" stroke="${O}" stroke-width="0.9"/>` +
+  neon('M7 12 L26 39 L45 12', BLOOD, '#ffd0d6', 1.1) +
+  line('M18 22 Q26 30 34 22', '#d24a55', 1.2, 'opacity="0.8"') +
+  line('M10 58 L10 50 M42 58 L42 50', '#3a2a30', 0.8));
+
+items.robe_flame = svg(52, 68,
+  lg('r', [[0, '#5a1a16'], [1, '#2a0c0b']], 'h') + lg('f', [[0, '#fff3a8'], [0.3, '#ffb347'], [0.7, '#ff5a1f'], [1, '#8a1410']]),
+  P('M6 11 Q26 5 46 11 L46 64 Q26 68 6 64 Z', 'url(#r)') +
+  `<path d="M6 64 Q9 52 13 56 Q15 46 20 52 Q24 42 28 52 Q32 45 35 55 Q40 48 42 57 Q45 54 46 64 Q26 68 6 64 Z" fill="${FIRE}" opacity="0.3" transform="translate(0 -2)"/>` +
+  P('M6 64 Q9 52 13 56 Q15 46 20 52 Q24 42 28 52 Q32 45 35 55 Q40 48 42 57 Q45 54 46 64 Q26 68 6 64 Z', 'url(#f)', 1.2) +
+  line('M26 10 L26 47', '#1a0606', 1.4) + neon('M24 12 L24 46', FIRE, '#ffe9b0', 0.7) + neon('M28 12 L28 46', FIRE, '#ffe9b0', 0.7) +
+  `<rect x="6" y="47" width="40" height="5" fill="#140808" stroke="${O}" stroke-width="1"/>` +
+  `<rect x="22.5" y="46.5" width="7" height="6" rx="1" fill="#6a727e" stroke="${O}" stroke-width="0.9"/>`);
+
+// ---------- 背 ----------
+items.cape_wind = svg(54, 84,
+  lg('c', [[0, '#25363e'], [0.6, '#1a262d'], [1, '#0f171c']], 'h'),
+  P('M26 3 Q38 1 41 8 Q37 40 34 70 L31 74 L32 78 L27 76 L23 81 L20 77 L15 80 L12 76 L7 78 L3 76 Q9 48 26 3 Z', 'url(#c)') +
+  line('M23 20 Q15 50 11 74', '#0a1014', 1.2) + line('M30 14 Q24 46 21 76', '#0a1014', 0.9) +
+  `<ellipse cx="20" cy="50" rx="2" ry="3" fill="#000" opacity="0.5"/>` +
+  neon('M32 8 Q35 32 31 70', TEAL, '#e9fffb', 1) +
+  P('M27 3.5 L38 2.5 L38.5 7 L27.5 7.5 Z', '#4a5866', 1) + rivet(30, 5.2) + rivet(35.5, 5));
+
+items.wings = svg(80, 80,
+  lg('a', CHROME, 'd') + lg('b', GUN, 'd'),
+  // 骨架
+  line('M60 44 Q40 12 8 5', O, 4) + line('M60 44 Q40 12 8 5', '#5d6876', 2.4) +
+  // 金属羽片（每片带一个霓虹尖）
+  P('M60 42 Q40 8 6 4 Q16 13 12 18 Q24 22 18 28 Q30 32 24 38 Q38 40 34 48 Q48 50 60 46 Z', 'url(#b)', 1.4) +
+  P('M63 47 Q49 21 23 18 Q31 26 27 30 Q37 34 33 40 Q43 44 41 50 Q53 54 63 51 Z', 'url(#a)', 1.3) +
+  line('M27 30 L48 38 M33 40 L52 44 M18 28 L40 30', O, 0.8) +
+  [[12, 18], [18, 28], [24, 38], [34, 48]].map(([x, y]) => dot(x + 1.5, y - 0.5, 0.8, CYAN)).join('') +
+  `<circle cx="61" cy="46" r="3.6" fill="#262a32" stroke="${O}" stroke-width="1.2"/>` + dot(61, 46, 1.4, CYAN));
+
+items.sword_back = svg(22, 100,
+  lg('b', [[0, '#eef3f8'], [0.48, '#a7b3c2'], [0.52, '#5d6876'], [1, '#2e343d']], 'h') + lg('g', GUN),
+  P('M6 23 L16 23 L16 86 L11 97 L6 86 Z', 'url(#b)', 1.4) +
+  neon('M15 26 L15 85 L11 94', BLOOD, '#ffd0d6', 0.7) +
+  line('M8.5 30 L8.5 50', '#ffffff', 0.8, 'opacity="0.6"') +
+  line('M7 40 L10 40 M7 60 L10 60', O, 0.6) +
+  P('M1 18 L21 18 L21 24 L1 24 Z', 'url(#g)', 1.3) + dot(11, 21, 1.1, BLOOD) +
+  P('M8 4 L14 4 L14 19 L8 19 Z', '#1d1f26', 1.2) +
+  line('M8 7 L14 9 M8 11 L14 13 M8 15 L14 17', '#4a4f5c', 0.9) +
+  `<circle cx="11" cy="4" r="3.5" fill="url(#g)" stroke="${O}" stroke-width="1.3"/>` + rivet(11, 4, 1.1));
+
+let n = 0;
+for (const [name, text] of Object.entries(items)) {
+  fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);
+  n++;
+}
+console.log('wrote', n);

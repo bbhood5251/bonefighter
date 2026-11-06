@@ -1,5 +1,5 @@
 import type { EquipPart, EquipView } from '../equipment/types';
-import { getImage } from './images';
+import { getImage, getShadedImage } from './images';
 import { SLOTS, type Attachment, type BoneWorld, type Paint, type SolvedSkeleton } from './skeleton';
 
 // 角色绘制（游戏与装备编辑器共用）：
@@ -84,14 +84,15 @@ export function drawRig(
 export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPart, far: boolean): void {
   const img = getImage(p.image);
   if (!img) return;
+  const src = far ? getShadedImage(p.image, FAR_SHADE) : img;
+  if (!src) return;
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
   ctx.translate(p.offset[0], p.offset[1]);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
-  if (far) ctx.filter = `brightness(${FAR_SHADE * 100}%)`;
-  ctx.drawImage(img, -p.pivot[0], -p.pivot[1]);
+  ctx.drawImage(src, -p.pivot[0], -p.pivot[1], img.naturalWidth, img.naturalHeight);
   ctx.restore();
 }
 
