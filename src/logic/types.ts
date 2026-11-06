@@ -1,0 +1,120 @@
+import type { FighterBuild } from './build';
+
+export type StateKind =
+  | 'idle'
+  | 'walkF'
+  | 'walkB'
+  | 'run'
+  | 'runStop'
+  | 'backdash'
+  | 'crouch'
+  | 'jumpSquat'
+  | 'air'
+  | 'land'
+  | 'attack'
+  | 'hitstun'
+  | 'blockstun'
+  | 'airHit'
+  | 'knockdown'
+  | 'getup'
+  | 'ko'
+  /** 被抓住，等待拆投窗口结束 */
+  | 'thrown';
+
+export interface MoveInstance {
+  id: string;
+  /** 从 0 开始计数的招式帧 */
+  frame: number;
+  /** 本招是否已经命中或被防（每招只判定一次，也是取消的前提） */
+  contact: boolean;
+  /** 霸体是否已经吃过一击 */
+  armored: boolean;
+}
+
+export interface Fighter {
+  /** 子像素；x 为脚底中心，y 为离地高度（向上为正） */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  hp: number;
+  state: StateKind;
+  /** 进入当前状态后经过的帧数 */
+  stateFrame: number;
+  /** 硬直/倒地剩余帧 */
+  stun: number;
+  /** 受击/防御硬直是否为蹲姿 */
+  crouching: boolean;
+  move: MoveInstance | null;
+  airActionUsed: boolean;
+  /** 本次跳跃是否已用过二段跳 */
+  airJumped: boolean;
+  /** 被击退的水平速度（世界方向），每帧衰减 */
+  slide: number;
+  hitstop: number;
+  /** 作为受击方的当前连击数 */
+  combo: number;
+  /** 最近的输入，下标 0 为本帧 */
+  inputs: number[];
+  /** 最后一次被消耗的按键所在的全局帧号，防止缓冲重复触发 */
+  consumed: number;
+  roundWins: number;
+  /** 距上次受伤的帧数（被动「再生」用） */
+  calm: number;
+}
+
+export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
+
+/** 飞行道具；x 为中心，y 为底边（子像素），尺寸取自招式数据 */
+export interface Projectile {
+  owner: 0 | 1;
+  moveId: string;
+  x: number;
+  y: number;
+  vx: number;
+  life: number;
+}
+
+/** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
+export interface HitEvent {
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech';
+  /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */
+  move?: string;
+  attacker: 0 | 1;
+  x: number;
+  y: number;
+  heavy: boolean;
+  combo: number;
+  damage: number;
+}
+
+/** 训练用：测量一次命中/被防后的帧优势 */
+export interface AdvantageTracker {
+  on: boolean;
+  attacker: 0 | 1;
+  kind: 'hit' | 'block';
+  t: number;
+  aFree: number;
+  dFree: number;
+  result: number | null;
+  resultKind: 'hit' | 'block';
+}
+
+export interface GameState {
+  /** 全局帧号，跨回合单调递增 */
+  frame: number;
+  phase: Phase;
+  phaseFrame: number;
+  round: number;
+  timer: number;
+  /** 本回合胜者，-1 为平局/未定 */
+  winner: -1 | 0 | 1;
+  fighters: [Fighter, Fighter];
+  /** 由装备算出的战斗参数，对局中不变 */
+  builds: [FighterBuild, FighterBuild];
+  projectiles: Projectile[];
+  adv: AdvantageTracker;
+  training: { p2AutoBlock: boolean };
+  events: HitEvent[];
+}

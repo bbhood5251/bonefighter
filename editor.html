@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>装备编辑器 · Bone Fighter</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font: 13px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid #2a2d3a;
+        background: #12131b;
+      }
+      header h1 { font-size: 16px; margin: 0 12px 0 0; color: #ffd166; }
+      header .spacer { flex: 1; }
+      main {
+        display: grid;
+        grid-template-columns: minmax(320px, 560px) minmax(420px, 1fr);
+        gap: 16px;
+        padding: 16px;
+        max-width: 1280px;
+        margin: 0 auto;
+      }
+      @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+      .panel { background: #14151e; border: 1px solid #2a2d3a; border-radius: 8px; padding: 12px; }
+      .panel h2 { font-size: 14px; margin: 0 0 8px; color: #ffd166; }
+      #preview {
+        max-width: 560px;
+        width: 100%;
+        aspect-ratio: 1;
+        display: block;
+        border-radius: 6px;
+        background: #1b1d2a;
+        cursor: grab;
+        touch-action: none;
+      }
+      #preview:active { cursor: grabbing; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+      .row > label { display: flex; gap: 4px; align-items: center; }
+      .hint { color: #8b8fa3; font-size: 12px; }
+      input, select {
+        font: inherit;
+        color: #e8e8f0;
+        background: #1c1e28;
+        border: 1px solid #3a3d4a;
+        border-radius: 4px;
+        padding: 2px 6px;
+      }
+      input[type="number"] { width: 64px; }
+      input[type="range"] { flex: 1; }
+      input.wide { flex: 1; min-width: 120px; }
+      button {
+        font: inherit;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 5px;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      button:hover { background: #343848; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.danger { color: #ff9a9a; }
+      button.on { background: #3b4a6b; border-color: #6b86c4; }
+      .grid4 { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 10px; justify-content: start; }
+      .parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+      .part-edit { display: grid; grid-template-columns: 220px 1fr; gap: 12px; }
+      @media (max-width: 1000px) { .part-edit { grid-template-columns: 1fr; } }
+      #pivot { width: 220px; height: 220px; border-radius: 6px; cursor: crosshair; display: block;
+        background: repeating-conic-gradient(#262838 0% 25%, #1c1e28 0% 50%) 50% / 16px 16px; }
+      .fields { display: grid; grid-template-columns: 64px 1fr; gap: 6px 8px; align-items: center; }
+      .fields > span { color: #9aa0b4; }
+      .muted { color: #6b6f80; }
+      a { color: #7cc8ff; }
+      #toast {
+        position: fixed; right: 16px; bottom: 16px; background: #2f8f6f; color: #fff;
+        padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none;
+      }
+      #toast.show { opacity: 1; }
+      #toast.err { background: #b8322a; }
+      .snd-row { display: grid; grid-template-columns: 84px 170px 32px 1fr; gap: 6px; align-items: center; margin: 3px 0; }
+      .snd-row > span:first-child { color: #9aa0b4; }
+      .snd-row button { padding: 1px 6px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>装备编辑器</h1>
+      <label>载入 <select id="load"></select></label>
+      <button id="new">新建</button>
+      <button id="save" class="primary">保存到装备库</button>
+      <button id="delete" class="danger">删除</button>
+      <button id="export">导出 JSON</button>
+      <button id="import">导入 JSON</button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden />
+      <span class="spacer"></span>
+      <a href="./moves.html">招式编辑器</a>
+      <a href="./index.html">主菜单</a> <a href="./play.html?mode=training">训练场</a>
+    </header>
+    <main>
+      <section class="panel">
+        <h2>预览</h2>
+        <canvas id="preview"></canvas>
+        <div class="row">
+          <label>站姿 <select id="stance"></select></label>
+          <label>动画 <select id="anim"></select></label>
+          <button id="play" class="on">播放</button>
+          <input id="frame" type="range" min="0" max="48" value="0" />
+          <span id="frame-label" class="muted">0</span>
+        </div>
+        <div class="row">
+          <button id="flip">朝向：右</button>
+          <label><input id="show-bone" type="checkbox" checked /> 高亮当前骨骼</label>
+          <label><input id="hide-body" type="checkbox" /> 只看装备</label>
+        </div>
+        <p class="hint">在预览上拖动 = 移动当前部件；滚轮 = 旋转；Shift + 滚轮 = 缩放。保存后游戏里的「配装」立即可选（★ 标记）。</p>
+      </section>
+
+      <section class="panel">
+        <h2>装备</h2>
+        <div class="row">
+          <label>名称 <input id="name" class="wide" /></label>
+          <label>部位 <select id="slot"></select></label>
+        </div>
+        <div class="row grid4">
+          <label>力 <input id="st-str" type="number" step="1" /></label>
+          <label>敏 <input id="st-agi" type="number" step="1" /></label>
+          <label>耐 <input id="st-end" type="number" step="1" /></label>
+          <label>重 <input id="st-wgt" type="number" step="1" /></label>
+        </div>
+        <div class="row"><label style="flex:1">标签 <input id="tags" class="wide" placeholder="用逗号分隔，例如 fire, fist" /></label></div>
+        <p class="hint">标签会在 M3 用于技能组合（例如两件 fire 解锁波动）。常用：fire wind metal heavy fist claw kick blade wings cloth leather</p>
+
+        <h2 style="margin-top:14px">音效</h2>
+        <div id="sounds"></div>
+        <p class="hint">「自动」按标签选材质声音（metal 铿锵、blade 刀刃、fire 火焰…）。声音优先级：出招/防守部位的装备 &gt; 装备标签 &gt; 招式自带 &gt; 默认。</p>
+
+        <h2 style="margin-top:14px">图片部件</h2>
+        <div class="parts" id="parts"></div>
+        <div id="part-edit"></div>
+      </section>
+    </main>
+    <div id="toast"></div>
+    <script type="module" src="/src/editor/editor.ts"></script>
+  </body>
+</html>

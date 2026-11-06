@@ -1,0 +1,59 @@
+/** 判定框，单位像素：x 以面朝方向为正，y 从脚底向上 */
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 基础角色参数（速度单位：子像素/帧）。M2 起由装备属性在此基础上修正。 */
+export const CHAR = {
+  maxHp: 1000,
+  walkFwd: 350,
+  walkBack: 280,
+  jumpVy: 1650,
+  jumpVx: 400,
+  gravity: 75,
+  jumpSquat: 4,
+  /** 奔跑速度（前前 + 按住） */
+  runSpeed: 800,
+  /** 松开前进后的刹车帧数 */
+  runStop: 5,
+  /** 后跳（后后）：总帧数、距离（像素）、最后几帧落地不再移动、起手无敌帧 */
+  backdashFrames: 20,
+  backdashDist: 110,
+  backdashLand: 4,
+  backdashInvuln: 6,
+  /** 两次点按方向的最大间隔（帧） */
+  dashWindow: 14,
+  landing: 3,
+  pushHalfWidth: 24,
+  pushHeight: 140,
+  knockdownLie: 40,
+  getup: 24,
+  airHitVy: 900,
+  airHitVx: 350,
+  sweepVy: 500,
+  /** 浮空受击时连击数达到此值后不再可被追打 */
+  maxJuggle: 4,
+  /** 投技：抓住后被投方可以拆投的帧数（期间双方定住） */
+  throwTech: 8,
+  /** 被当身弹开后的硬直 */
+  parryStun: 26,
+  /** 投技输入：轻拳 + 轻脚，两键先后相差不超过这么多帧都算同时按 */
+  throwLeniency: 3,
+  /** 抓住时把被投方拉到离投方多远（像素） */
+  throwHold: 52,
+  /** 拆投后双方弹开的硬直帧数（相同，互不占优）与弹开速度 */
+  techStun: 14,
+  techPush: 900,
+};
+
+export const HURT: Record<'stand' | 'crouch' | 'air', Box[]> = {
+  stand: [
+    { x: -24, y: 0, w: 48, h: 118 },
+    { x: -14, y: 118, w: 32, h: 38 },
+  ],
+  crouch: [{ x: -28, y: 0, w: 58, h: 104 }],
+  air: [{ x: -22, y: 28, w: 44, h: 134 }],
+};

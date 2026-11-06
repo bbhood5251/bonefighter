@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bone Fighter · 对战</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .stage { position: relative; margin-top: 8px; }
+      canvas {
+        width: min(100vw, calc((100vh - 130px) * 16 / 9), 1280px);
+        aspect-ratio: 16 / 9;
+        display: block;
+        border-radius: 6px;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+      }
+      .help {
+        display: flex;
+        gap: 6px 28px;
+        flex-wrap: wrap;
+        justify-content: center;
+        font-size: 13px;
+        line-height: 1.7;
+        padding: 10px 16px;
+      }
+      .help b { color: #ffd166; font-weight: 600; }
+      kbd {
+        background: #23252f;
+        border: 1px solid #3a3d4a;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+        font-family: Consolas, monospace;
+        font-size: 12px;
+      }
+      button {
+        font: inherit;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 5px;
+        padding: 4px 12px;
+        cursor: pointer;
+      }
+      button:hover { background: #343848; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.primary:hover { background: #d8633c; }
+
+      /* 配装面板：覆盖在画面上半部分（血条以下），下方仍能看到角色外观预览 */
+      #loadout, #netpanel, #cpupanel {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 11%;
+        background: rgba(14, 15, 22, 0.94);
+        border: 1px solid #3a3d4a;
+        border-radius: 8px;
+        padding: 10px 14px 12px;
+        font-size: 13px;
+        max-height: 52%;
+        overflow: hidden auto;
+      }
+      .lp-head { display: flex; align-items: baseline; gap: 14px; }
+      .lp-head h2 { margin: 0; font-size: 17px; color: #ffd166; }
+      .lp-hint { color: #8b8fa3; font-size: 12px; }
+      .lp-link { margin-left: auto; color: #7cc8ff; }
+      .lp-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+      .lp-col { min-width: 0; }
+      .lp-col h3 { margin: 0 0 6px; font-size: 14px; }
+      .lp-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+      .lp-slots label { display: flex; gap: 6px; align-items: center; min-width: 0; }
+      .lp-slots span { width: 32px; color: #9aa0b4; }
+      .lp-slots select {
+        flex: 1;
+        min-width: 0;
+        background: #1c1e28;
+        color: #e8e8f0;
+        border: 1px solid #3a3d4a;
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+      .lp-stats, .lp-derived { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+      .lp-derived { color: #9aa0b4; font-size: 12px; }
+      .lp-stats b, .lp-derived b { color: #fff; }
+      b.up { color: #7ee2a0 !important; }
+      b.down { color: #ff8a8a !important; }
+      .lp-tags { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+      .lp-tags i { font-style: normal; font-size: 11px; background: #2a2d3a; border-radius: 10px; padding: 0 8px; }
+      .lp-tags em { color: #6b6f80; font-size: 12px; }
+      .lp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+      .lp-skills { margin-top: 8px; display: grid; gap: 3px; }
+      .lp-skill { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
+      .lp-skill.on { background: rgba(126, 226, 160, 0.1); }
+      .lp-skill.on b { color: #7ee2a0; }
+      .lp-skill.off b { color: #7a7e90; font-weight: 400; }
+      .lp-skill b { min-width: 64px; }
+      .lp-need { display: flex; flex-wrap: wrap; gap: 0 8px; color: #8b8fa3; }
+      .lp-need .ok { color: #6fbf8a; }
+      .lp-need .miss { color: #e08a8a; }
+      #movelist .none { color: #6b6f80; }
+      .np-grid { display: grid; grid-template-columns: 72px 1fr; gap: 8px 10px; align-items: center; margin-top: 10px; }
+      .np-grid > span { color: #9aa0b4; }
+      .np-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+      .np-row input:not([type="radio"]), .np-row select {
+        background: #1c1e28; color: #e8e8f0; border: 1px solid #3a3d4a; border-radius: 4px; padding: 2px 6px; font: inherit;
+      }
+      .np-url { width: 220px; }
+      .np-status { margin-right: auto; color: #9ecbff; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      #movelist .sk { margin-right: 10px; white-space: nowrap; }
+      .cp-profile { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #2a2d3a; }
+      .cp-title { font-size: 15px; color: #ffd166; font-weight: bold; }
+      .cp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+      .cp-tags i { font-style: normal; font-size: 12px; background: #262938; border: 1px solid #3a3d4a; border-radius: 10px; padding: 0 8px; }
+      .cp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin-bottom: 6px; }
+      .cp-cols b { display: block; color: #9aa0b4; font-weight: normal; margin-bottom: 2px; }
+      .cp-bar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 12px; height: 16px; }
+      .cp-bar i { display: block; height: 8px; border-radius: 4px; min-width: 2px; }
+      .cp-bar i.st { background: #6b86c4; }
+      .cp-bar i.sk { background: #7ee2a0; }
+
+      /* 模式：训练场显示全部调试功能，其他模式只留对战需要的 */
+      body:not([data-mode="training"]) .only-training { display: none; }
+      body[data-mode="training"] .not-training { display: none; }
+      .topbar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
+      .topbar a { color: #7cc8ff; text-decoration: none; }
+      .topbar .mode { color: #ffd166; font-weight: bold; }
+      #pausemenu, #result {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(8, 9, 14, 0.62); border-radius: 6px;
+      }
+      #pausemenu[hidden], #result[hidden] { display: none; }
+      .menu-box {
+        min-width: 260px; background: rgba(18, 19, 28, 0.96); border: 1px solid #3a3d4a; border-radius: 10px;
+        padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; text-align: center;
+      }
+      .menu-box h2 { margin: 0 0 6px; color: #ffd166; font-size: 22px; }
+      .menu-box p { margin: 0 0 6px; color: #9aa0b4; font-size: 13px; }
+      .menu-box button { padding: 7px 14px; font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <a href="./index.html">← 主菜单</a>
+      <span class="mode" id="mode-name"></span>
+      <span class="not-training" style="color:#8b8fa3"><kbd>Esc</kbd> 暂停菜单</span>
+    </div>
+    <div class="stage">
+      <canvas id="game"></canvas>
+      <div id="loadout" hidden></div>
+      <div id="netpanel" class="overlay" hidden></div>
+      <div id="cpupanel" class="overlay" hidden></div>
+      <div id="pausemenu" hidden></div>
+      <div id="result" hidden></div>
+    </div>
+    <div class="help">
+      <div><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
+      <div><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
+      <div><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
+      <div><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
+      <div id="movelist"></div>
+      <div class="not-training"><b>其他</b>　<kbd>Esc</kbd> 暂停（继续 / 重开 / 配装 / 返回主菜单）　<kbd>9</kbd> 音效 <button id="toggle-sound-2" class="sound-btn">🔊 音效开</button></div>
+      <div class="only-training"><b>训练</b>　<kbd>1</kbd> 判定框 <kbd>2</kbd> P2 模式 <kbd>3</kbd> 暂停 <kbd>4</kbd> 单步 <kbd>5</kbd> 重开 <kbd>6</kbd> 配装 <kbd>7</kbd> 联机 <kbd>8</kbd> 电脑 <kbd>9</kbd> 音效　<button id="open-loadout">配装</button> <button id="open-net">联机</button> <button id="open-cpu">电脑对手</button> <button id="toggle-sound">🔊 音效开</button>　<a href="./editor.html" target="_blank" style="color:#7cc8ff">装备编辑器 ↗</a> <a href="./moves.html" target="_blank" style="color:#7cc8ff">招式编辑器 ↗</a></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

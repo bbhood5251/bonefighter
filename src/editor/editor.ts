@@ -1,0 +1,626 @@
+import { resolveSound } from '../audio/resolve';
+import { Synth } from '../audio/synth';
+import { BUILTIN_ITEMS } from '../data/equipment';
+import { renderSoundPicker } from '../ui/soundPicker';
+import {
+  buildEquipView,
+  deleteCustomItem,
+  getAllItems,
+  sanitizeItem,
+  saveCustomItem,
+} from '../equipment/registry';
+import {
+  EQUIP_LAYERS,
+  EQUIP_SLOTS,
+  SKELETON_SLOT_NAMES,
+  type EquipItem,
+  type EquipPart,
+  type EquipSlot,
+} from '../equipment/types';
+import { CLIPS } from '../render/animations';
+import { STANCES, stanceById, stancePose } from '../render/stances';
+import { getImage } from '../render/images';
+import { PALETTES, drawRig } from '../render/rig';
+import { BONES, lowestPoint, solvePose } from '../render/skeleton';
+
+// 装备编辑器：把任意图片贴到骨骼插槽上，调锚点/偏移/旋转/缩放，在动画中预览，保存为自定义装备。
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const RAD = Math.PI / 180;
+const MAX_IMAGE = 256;
+
+/** 每个装备部位默认贴到哪个骨骼插槽 */
+const DEFAULT_SLOT: Record<EquipSlot, string> = {
+  head: 'head', torso: 'torso', back: 'back', arms: 'forearm_R', hands: 'hand_R', legs: 'shin_R', feet: 'foot_R',
+};
+
+/** 自动适配：目标尺寸（世界像素）、旋转、锚点在图片中的相对位置、按宽还是按高 */
+function fitFor(slot: string): { size: number; rotation: number; pivot: [number, number]; byHeight: boolean } {
+  const base = slot.replace(/_[LR]$/, '');
+  const bone = BONES.find((b) => b.name === slot);
+  switch (base) {
+    case 'head': return { size: 40, rotation: 90, pivot: [0.5, 0.85], byHeight: true };
+    case 'torso': return { size: 58, rotation: 90, pivot: [0.5, 0.93], byHeight: true };
+    case 'neck': return { size: 16, rotation: 90, pivot: [0.5, 1], byHeight: true };
+    case 'back': return { size: 80, rotation: -90, pivot: [0.7, 0.3], byHeight: true };
+    case 'pelvis': return { size: 40, rotation: 0, pivot: [0.5, 0.5], byHeight: false };
+    case 'hand': return { size: 20, rotation: 0, pivot: [0.2, 0.5], byHeight: false };
+    case 'foot': return { size: 26, rotation: 0, pivot: [0.2, 0.6], byHeight: false };
+    default: return { size: (bone?.length ?? 30) + 4, rotation: 0, pivot: [0.05, 0.5], byHeight: false };
+  }
+}
+
+function blankItem(): EquipItem {
+  return { id: '', name: '新装备', slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1 }, tags: [], parts: [], custom: true };
+}
+
+function newPart(slot: string): EquipPart {
+  // 后背插槽没有身体部件，默认放到整个角色后面
+  const layer = slot === 'back' ? 'behind' : 'over';
+  return { slot, image: '', pivot: [0, 0], offset: [0, 0], rotation: 0, scale: 1, layer, symmetric: /_[LR]$/.test(slot) };
+}
+
+let item: EquipItem = blankItem();
+let sel = -1;
+let facing: 1 | -1 = 1;
+let playing = true;
+let frame = 0;
+
+// ---------------------------------------------------------------- 预览
+
+const preview = $<HTMLCanvasElement>('preview');
+const pctx = preview.getContext('2d')!;
+const PREVIEW = 600;
+const ZOOM = 2.6;
+const GROUND = 540;
+
+function resizePreview(): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  preview.width = PREVIEW * dpr;
+  preview.height = PREVIEW * dpr;
+  pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+const stanceSel = $<HTMLSelectElement>('stance');
+stanceSel.innerHTML = STANCES.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+
+function currentPose() {
+  const name = CLIPS[$<HTMLSelectElement>('anim').value] ? $<HTMLSelectElement>('anim').value : 'idle';
+  const pose = stancePose(stanceById(stanceSel.value), name, frame);
+  const sk = solvePose(pose);
+  return { pose, sk };
+}
+
+function drawPreview(): void {
+  const scale = preview.width / PREVIEW;
+  pctx.setTransform(scale, 0, 0, scale, 0, 0);
+  pctx.clearRect(0, 0, PREVIEW, PREVIEW);
+  pctx.fillStyle = '#2a2433';
+  pctx.fillRect(0, GROUND, PREVIEW, PREVIEW - GROUND);
+  pctx.strokeStyle = 'rgba(255,220,180,0.3)';
+  pctx.beginPath();
+  pctx.moveTo(0, GROUND + 0.5);
+  pctx.lineTo(PREVIEW, GROUND + 0.5);
+  pctx.stroke();
+
+  const { pose, sk } = currentPose();
+  pctx.save();
+  pctx.translate(PREVIEW / 2, GROUND);
+  pctx.scale(ZOOM * facing, ZOOM);
+  pctx.translate(pose.rootX ?? 0, -lowestPoint(sk) + (pose.rootY ?? 0));
+  const part = item.parts[sel];
+  drawRig(pctx, sk, PALETTES[0], buildEquipView([item]), {
+    highlight: $<HTMLInputElement>('show-bone').checked && part ? part.slot : undefined,
+    hideBody: $<HTMLInputElement>('hide-body').checked,
+  });
+  pctx.restore();
+}
+
+/** 屏幕位移（CSS 像素）→ 当前部件所在骨骼的局部位移 */
+function screenToBone(dx: number, dy: number): [number, number] {
+  const part = item.parts[sel];
+  const k = PREVIEW / preview.getBoundingClientRect().width;
+  const wx = (dx * k * facing) / ZOOM;
+  const wy = (dy * k) / ZOOM;
+  const angle = currentPose().sk[part.slot]?.angle ?? 0;
+  const c = Math.cos(angle * RAD);
+  const s = Math.sin(angle * RAD);
+  return [wx * c + wy * s, -wx * s + wy * c];
+}
+
+let drag: { x: number; y: number } | null = null;
+preview.addEventListener('pointerdown', (e) => {
+  if (!item.parts[sel]) return;
+  drag = { x: e.clientX, y: e.clientY };
+  preview.setPointerCapture(e.pointerId);
+});
+preview.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const [lx, ly] = screenToBone(e.clientX - drag.x, e.clientY - drag.y);
+  drag = { x: e.clientX, y: e.clientY };
+  const p = item.parts[sel];
+  p.offset = [round1(p.offset[0] + lx), round1(p.offset[1] + ly)];
+  syncPartFields();
+});
+preview.addEventListener('pointerup', () => (drag = null));
+preview.addEventListener(
+  'wheel',
+  (e) => {
+    const p = item.parts[sel];
+    if (!p) return;
+    e.preventDefault();
+    const dir = e.deltaY > 0 ? 1 : -1;
+    if (e.shiftKey) p.scale = round2(Math.max(0.05, p.scale * (dir > 0 ? 0.95 : 1.05)));
+    else p.rotation = round1(p.rotation + dir * 3);
+    syncPartFields();
+  },
+  { passive: false },
+);
+
+// ---------------------------------------------------------------- 动画控制
+
+const animSel = $<HTMLSelectElement>('anim');
+animSel.innerHTML = Object.keys(CLIPS)
+  .map((k) => `<option value="${k}">${k}</option>`)
+  .join('');
+animSel.addEventListener('change', () => {
+  frame = 0;
+  $<HTMLInputElement>('frame').max = String(CLIPS[animSel.value].length);
+});
+$<HTMLInputElement>('frame').addEventListener('input', (e) => {
+  frame = Number((e.target as HTMLInputElement).value);
+  playing = false;
+  $('play').classList.remove('on');
+});
+$('play').addEventListener('click', () => {
+  playing = !playing;
+  $('play').classList.toggle('on', playing);
+});
+$('flip').addEventListener('click', () => {
+  facing = facing === 1 ? -1 : 1;
+  $('flip').textContent = `朝向：${facing === 1 ? '右' : '左'}`;
+});
+
+function tick(): void {
+  if (playing) {
+    const clip = CLIPS[animSel.value];
+    frame = clip.loop ? frame + 1 : (frame + 1) % (clip.length + 20);
+    $<HTMLInputElement>('frame').value = String(Math.min(frame, clip.length));
+  }
+  $('frame-label').textContent = String(frame);
+  drawPreview();
+  drawPivot();
+  requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------- 装备表单
+
+const slotSel = $<HTMLSelectElement>('slot');
+slotSel.innerHTML = EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+
+function bindItemFields(): void {
+  $<HTMLInputElement>('name').value = item.name;
+  slotSel.value = item.slot;
+  for (const k of ['str', 'agi', 'end', 'wgt'] as const) $<HTMLInputElement>(`st-${k}`).value = String(item.stats[k]);
+  $<HTMLInputElement>('tags').value = item.tags.join(', ');
+  $<HTMLButtonElement>('delete').disabled = !item.custom || !item.id;
+  renderSounds();
+}
+
+// ---------------------------------------------------------------- 音效
+
+const synth = new Synth();
+
+/** 只列和这个部位有关的时机：手/手臂管出招与打中，脚/腿管踢、落地，身体类管防住与挨打 */
+function soundCues(): ('swing' | 'hit' | 'projectile' | 'block' | 'hurt' | 'jump' | 'land')[] {
+  switch (item.slot) {
+    case 'hands':
+    case 'arms':
+      return ['swing', 'hit', 'projectile', 'block', 'hurt'];
+    case 'feet':
+      return ['swing', 'hit', 'land'];
+    case 'legs':
+      return ['swing', 'hit', 'block', 'hurt', 'jump', 'land'];
+    case 'back':
+      // 背上的东西只有能拔到手里的武器（有手持部件）才管出招的声音
+      return item.wield?.length ? ['swing', 'hit', 'jump'] : ['jump'];
+    default:
+      return ['block', 'hurt'];
+  }
+}
+
+function renderSounds(): void {
+  const leg = item.slot === 'feet' || item.slot === 'legs';
+  renderSoundPicker({
+    root: $('sounds'),
+    cues: soundCues(),
+    get: () => item.sounds,
+    set: (v) => {
+      if (v) item.sounds = v;
+      else delete item.sounds;
+    },
+    // 自动：只按这件装备的标签算（背上的武器按「手持武器出招」算）
+    auto: (cue) =>
+      resolveSound(cue, [{ name: item.name, slot: item.slot, tags: item.tags }], {
+        limb: leg ? 'leg' : 'arm',
+        move: item.slot === 'back' ? ({ wield: true } as never) : undefined,
+        heavy: true,
+      }),
+    synth,
+  });
+}
+
+$('name').addEventListener('input', (e) => (item.name = (e.target as HTMLInputElement).value));
+slotSel.addEventListener('change', () => {
+  item.slot = slotSel.value as EquipSlot;
+  renderSounds();
+});
+for (const k of ['str', 'agi', 'end', 'wgt'] as const) {
+  $(`st-${k}`).addEventListener('input', (e) => {
+    item.stats[k] = Math.trunc(Number((e.target as HTMLInputElement).value) || 0);
+  });
+}
+$('tags').addEventListener('input', (e) => {
+  item.tags = (e.target as HTMLInputElement).value
+    .split(/[,，\s]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  renderSounds();
+});
+
+function renderPartList(): void {
+  const box = $('parts');
+  box.innerHTML = '';
+  item.parts.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.textContent = `${i + 1}. ${SKELETON_SLOT_NAMES[p.slot] ?? p.slot}${p.symmetric ? '（对称）' : ''}`;
+    if (i === sel) b.classList.add('on');
+    b.addEventListener('click', () => selectPart(i));
+    box.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.textContent = '＋ 添加部件';
+  add.addEventListener('click', () => {
+    item.parts.push(newPart(DEFAULT_SLOT[item.slot]));
+    selectPart(item.parts.length - 1);
+  });
+  box.appendChild(add);
+}
+
+const builtinImages = [...new Set(BUILTIN_ITEMS.flatMap((it) => it.parts.map((p) => p.image)))];
+const slotOptions = Object.entries(SKELETON_SLOT_NAMES)
+  .map(([k, v]) => `<option value="${k}">${v} · ${k}</option>`)
+  .join('');
+
+function selectPart(i: number): void {
+  sel = i;
+  renderPartList();
+  const host = $('part-edit');
+  const p = item.parts[sel];
+  if (!p) {
+    host.innerHTML = '<p class="muted">还没有部件。点「添加部件」，再上传一张图片（PNG / SVG / JPG，透明背景最佳）。</p>';
+    return;
+  }
+  host.innerHTML = `
+    <div class="part-edit">
+      <div>
+        <canvas id="pivot" width="440" height="440"></canvas>
+        <p class="hint">点击图片设置锚点（青色十字 = 贴到骨骼关节的位置）</p>
+      </div>
+      <div class="fields">
+        <span>骨骼插槽</span><select id="p-slot">${slotOptions}</select>
+        <span>图片</span>
+        <div class="row" style="margin:0">
+          <button id="p-upload" class="primary">上传图片…</button>
+          <input id="p-file" type="file" accept="image/*" hidden />
+          <select id="p-builtin"><option value="">内置图片…</option>${builtinImages
+            .map((src) => `<option value="${src}">${src.split('/').pop()}</option>`)
+            .join('')}</select>
+        </div>
+        <span>锚点</span><div class="row" style="margin:0"><input id="p-px" type="number" step="0.5" /><input id="p-py" type="number" step="0.5" /></div>
+        <span>偏移</span><div class="row" style="margin:0"><input id="p-ox" type="number" step="0.5" /><input id="p-oy" type="number" step="0.5" /></div>
+        <span>旋转</span><div class="row" style="margin:0"><input id="p-rot" type="number" step="1" /><span class="muted">度（头/身体通常 90，后背 -90）</span></div>
+        <span>缩放</span><input id="p-scale" type="number" step="0.05" min="0.05" />
+        <span>层级</span><select id="p-layer">${EQUIP_LAYERS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('')}</select>
+        <span>对称</span><label><input id="p-sym" type="checkbox" /> 同时贴到另一侧（_R ↔ _L）</label>
+        <span></span>
+        <div class="row" style="margin:0">
+          <button id="p-fit">自动适配</button>
+          <button id="p-del" class="danger">删除部件</button>
+        </div>
+      </div>
+    </div>`;
+
+  const num = (id: string, set: (v: number) => void) =>
+    $(id).addEventListener('input', (e) => {
+      const v = Number((e.target as HTMLInputElement).value);
+      if (Number.isFinite(v)) set(v);
+    });
+  $<HTMLSelectElement>('p-slot').addEventListener('change', (e) => {
+    p.slot = (e.target as HTMLSelectElement).value;
+    renderPartList();
+  });
+  num('p-px', (v) => (p.pivot[0] = v));
+  num('p-py', (v) => (p.pivot[1] = v));
+  num('p-ox', (v) => (p.offset[0] = v));
+  num('p-oy', (v) => (p.offset[1] = v));
+  num('p-rot', (v) => (p.rotation = v));
+  num('p-scale', (v) => (p.scale = Math.max(0.05, v)));
+  $<HTMLSelectElement>('p-layer').addEventListener('change', (e) => {
+    const v = (e.target as HTMLSelectElement).value;
+    p.layer = EQUIP_LAYERS.find((l) => l.id === v)?.id ?? 'over';
+  });
+  $<HTMLInputElement>('p-sym').addEventListener('change', (e) => {
+    p.symmetric = (e.target as HTMLInputElement).checked;
+    renderPartList();
+  });
+  $('p-upload').addEventListener('click', () => $('p-file').click());
+  $<HTMLInputElement>('p-file').addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      p.image = await readImageFile(file);
+      await autoFit(p);
+      syncPartFields();
+    } catch {
+      toast('无法读取这张图片', true);
+    }
+  });
+  $<HTMLSelectElement>('p-builtin').addEventListener('change', async (e) => {
+    const src = (e.target as HTMLSelectElement).value;
+    if (!src) return;
+    p.image = src;
+    await autoFit(p);
+    syncPartFields();
+  });
+  $('p-fit').addEventListener('click', async () => {
+    await autoFit(p);
+    syncPartFields();
+  });
+  $('p-del').addEventListener('click', () => {
+    item.parts.splice(sel, 1);
+    selectPart(Math.min(sel, item.parts.length - 1));
+  });
+  $<HTMLCanvasElement>('pivot').addEventListener('click', (e) => {
+    const img = p.image ? getImage(p.image) : null;
+    if (!img) return;
+    const c = e.currentTarget as HTMLCanvasElement;
+    const r = c.getBoundingClientRect();
+    const { fit, ox, oy } = pivotLayout(img, c);
+    const x = ((e.clientX - r.left) * (c.width / r.width) - ox) / fit;
+    const y = ((e.clientY - r.top) * (c.height / r.height) - oy) / fit;
+    p.pivot = [round1(x), round1(y)];
+    syncPartFields();
+  });
+  syncPartFields();
+}
+
+function syncPartFields(): void {
+  const p = item.parts[sel];
+  if (!p || !document.getElementById('p-slot')) return;
+  const set = (id: string, v: string | number) => {
+    const el = $<HTMLInputElement>(id);
+    if (document.activeElement !== el) el.value = String(v);
+  };
+  set('p-slot', p.slot);
+  set('p-px', p.pivot[0]);
+  set('p-py', p.pivot[1]);
+  set('p-ox', p.offset[0]);
+  set('p-oy', p.offset[1]);
+  set('p-rot', p.rotation);
+  set('p-scale', p.scale);
+  set('p-layer', p.layer);
+  $<HTMLInputElement>('p-sym').checked = !!p.symmetric;
+}
+
+function pivotLayout(img: HTMLImageElement, c: HTMLCanvasElement) {
+  const pad = 30;
+  const fit = Math.min((c.width - pad * 2) / img.naturalWidth, (c.height - pad * 2) / img.naturalHeight);
+  return { fit, ox: (c.width - img.naturalWidth * fit) / 2, oy: (c.height - img.naturalHeight * fit) / 2 };
+}
+
+function drawPivot(): void {
+  const c = document.getElementById('pivot') as HTMLCanvasElement | null;
+  const p = item.parts[sel];
+  if (!c || !p) return;
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, c.width, c.height);
+  const img = p.image ? getImage(p.image) : null;
+  if (!img) {
+    g.fillStyle = '#6b6f80';
+    g.font = '24px sans-serif';
+    g.textAlign = 'center';
+    g.fillText(p.image ? '加载中…' : '尚未选择图片', c.width / 2, c.height / 2);
+    return;
+  }
+  const { fit, ox, oy } = pivotLayout(img, c);
+  g.drawImage(img, ox, oy, img.naturalWidth * fit, img.naturalHeight * fit);
+  g.strokeStyle = 'rgba(255,255,255,0.25)';
+  g.strokeRect(ox, oy, img.naturalWidth * fit, img.naturalHeight * fit);
+  const px = ox + p.pivot[0] * fit;
+  const py = oy + p.pivot[1] * fit;
+  g.strokeStyle = '#00e5ff';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(px - 14, py);
+  g.lineTo(px + 14, py);
+  g.moveTo(px, py - 14);
+  g.lineTo(px, py + 14);
+  g.stroke();
+  // 骨骼方向示意（旋转后的 +x）
+  const a = -p.rotation * RAD;
+  g.strokeStyle = 'rgba(0,229,255,0.5)';
+  g.setLineDash([6, 4]);
+  g.beginPath();
+  g.moveTo(px, py);
+  g.lineTo(px + Math.cos(a) * 60, py + Math.sin(a) * 60);
+  g.stroke();
+  g.setLineDash([]);
+}
+
+// ---------------------------------------------------------------- 图片
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+/** 读取用户图片为 data URL；过大的图片缩到 MAX_IMAGE 以内，避免撑爆 localStorage */
+async function readImageFile(file: File): Promise<string> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+  const img = await loadImage(dataUrl);
+  const big = Math.max(img.naturalWidth, img.naturalHeight);
+  if (big <= MAX_IMAGE && file.size < 200_000) return dataUrl;
+  const k = Math.min(1, MAX_IMAGE / big);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k));
+  c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+async function autoFit(p: EquipPart): Promise<void> {
+  if (!p.image) return;
+  const img = await loadImage(p.image);
+  const f = fitFor(p.slot);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  p.scale = round2(f.size / (f.byHeight ? h : w));
+  p.rotation = f.rotation;
+  p.pivot = [round1(w * f.pivot[0]), round1(h * f.pivot[1])];
+  p.offset = [0, 0];
+}
+
+// ---------------------------------------------------------------- 装备库
+
+function refreshLoadList(selectId?: string): void {
+  const all = getAllItems();
+  const opt = (it: EquipItem) => `<option value="${it.id}">${it.custom ? '★ ' : ''}${escapeHtml(it.name)}</option>`;
+  $<HTMLSelectElement>('load').innerHTML =
+    `<option value="">— 选择装备 —</option>` +
+    `<optgroup label="内置（另存为副本）">${all.filter((it) => !it.custom).map(opt).join('')}</optgroup>` +
+    `<optgroup label="我的装备">${all.filter((it) => it.custom).map(opt).join('')}</optgroup>`;
+  $<HTMLSelectElement>('load').value = selectId ?? '';
+}
+
+function loadItem(it: EquipItem): void {
+  item = structuredClone(it);
+  bindItemFields();
+  selectPart(item.parts.length ? 0 : -1);
+}
+
+$<HTMLSelectElement>('load').addEventListener('change', (e) => {
+  const it = getAllItems().find((x) => x.id === (e.target as HTMLSelectElement).value);
+  if (it) loadItem(it);
+});
+
+$('new').addEventListener('click', () => {
+  loadItem(blankItem());
+  item.parts.push(newPart(DEFAULT_SLOT[item.slot]));
+  selectPart(0);
+  refreshLoadList();
+});
+
+$('save').addEventListener('click', () => {
+  if (!item.name.trim()) return toast('请填写名称', true);
+  if (!item.parts.some((p) => p.image)) return toast('至少需要一个带图片的部件', true);
+  // 内置装备另存为副本
+  if (!item.custom || !item.id) {
+    item.id = `custom_${Date.now().toString(36)}`;
+    item.custom = true;
+  }
+  try {
+    saveCustomItem(item);
+  } catch {
+    return toast('保存失败：浏览器存储空间不足，试试更小的图片', true);
+  }
+  bindItemFields();
+  refreshLoadList(item.id);
+  toast(`已保存「${item.name}」`);
+});
+
+$('delete').addEventListener('click', () => {
+  if (!item.custom || !item.id) return;
+  if (!confirm(`删除「${item.name}」？`)) return;
+  deleteCustomItem(item.id);
+  refreshLoadList();
+  loadItem(blankItem());
+  toast('已删除');
+});
+
+$('export').addEventListener('click', () => {
+  const { custom: _custom, ...data } = item;
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${item.name || 'equipment'}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('import').addEventListener('click', () => $('import-file').click());
+$<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    const list: EquipItem[] = (Array.isArray(data) ? data : [data]).map((d) => ({
+      ...sanitizeItem(d),
+      id: d.id && String(d.id).startsWith('custom_') ? String(d.id) : `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      custom: true,
+    }));
+    for (const it of list) {
+      if (!EQUIP_SLOTS.some((s) => s.id === it.slot)) throw new Error('bad slot');
+      saveCustomItem(it);
+    }
+    refreshLoadList(list[0].id);
+    loadItem(list[0]);
+    toast(`已导入 ${list.length} 件装备`);
+  } catch {
+    toast('导入失败：不是有效的装备 JSON', true);
+  }
+});
+
+// ---------------------------------------------------------------- 杂项
+
+let toastTimer = 0;
+function toast(msg: string, err = false): void {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = err ? 'show err' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (t.className = ''), 2200);
+}
+
+function round1(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+resizePreview();
+refreshLoadList();
+const start = getAllItems().find((it) => it.id === 'crown_flame');
+if (start) {
+  loadItem(start);
+  $<HTMLSelectElement>('load').value = start.id;
+}
+$<HTMLInputElement>('frame').max = String(CLIPS.idle.length);
+requestAnimationFrame(tick);

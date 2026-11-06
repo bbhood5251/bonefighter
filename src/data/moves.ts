@@ -1,0 +1,382 @@
+import type { Box } from './character';
+import type { ButtonName } from '../logic/input';
+
+/** high = 中段跳攻（必须站防），low = 下段（必须蹲防），mid = 都可防 */
+export type HitLevel = 'high' | 'mid' | 'low';
+export type Stance = 'stand' | 'crouch' | 'air';
+/** 普通技的按键位置，例如 'stand.HP' = 站立重拳、'crouch.LP' = 蹲下轻拳 */
+export type NormalSlot = `${Stance}.${ButtonName}`;
+/** 每个角色自己的普通技表：按键位置 → 招式 id */
+export type NormalTable = Record<Stance, Record<ButtonName, string>>;
+
+/**
+ * 帧数据约定：招式帧从 0 开始；startup = N 表示第 N 帧（frame = N-1）开始出判定。
+ * 总帧数 = startup - 1 + active + recovery，结束那一帧即可行动。
+ * 动画片段与招式同名（见 render/animations.ts）。
+ */
+export interface MoveData {
+  id: string;
+  name: string;
+  stance: Stance;
+  startup: number;
+  active: number;
+  recovery: number;
+  hitboxes: Box[];
+  /** 出招后伸出的肢体受击框（从判定开始到收招结束） */
+  hurtExtend?: Box;
+  damage: number;
+  hitstun: number;
+  blockstun: number;
+  hitstop: number;
+  /** 击退初速度（子像素/帧） */
+  push: number;
+  level: HitLevel;
+  /** 低空击倒（扫腿） */
+  knockdown?: boolean;
+  /** 击飞（升龙） */
+  launch?: boolean;
+  /**
+   * 命中/被防后可取消接续的普通技。写按键位置（'stand.HP'）而不是招式 id，
+   * 这样某个位置被装备替换成别的招式后，连段关系照样成立。
+   */
+  cancelInto?: NormalSlot[];
+  /** 命中/被防后可取消接必杀技 */
+  specialCancel?: boolean;
+  /** 必杀技：不受敏捷收招修正 */
+  special?: boolean;
+  /** 搓招指令，P = 任意拳，K = 任意脚 */
+  motion?: { input: string; button: 'P' | 'K'; window: number };
+  /** 特殊技：方向 + 按键（小键盘记法） */
+  command?: { dir: number; button: ButtonName };
+  /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
+  projectile?: { frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' };
+  /** 无敌帧区间 [from, to]（含） */
+  invuln?: [number, number];
+  /** 在 [from, to) 帧内每帧前进 vx 子像素 */
+  advance?: { from: number; to: number; vx: number };
+  /** 拥有「霸体」被动时，出判定前可硬吃一击 */
+  armor?: boolean;
+  /** 手持武器长度（像素）：IK 让武器尖端而不是手对准判定框。由装备修正写入 */
+  weapon?: number;
+  /** 出招期间把装备的「手持」部件画在出招的手上（例如背上的剑拔到手里） */
+  wield?: boolean;
+  /**
+   * 投技：判定生效期间，对手脚底中心在 range 像素以内、站在地上、处于可被投的状态（没在硬直/倒地/无敌）就抓住。
+   * back = 后投，投完双方交换位置。投技不能被防御，只能拆（被抓后 CHAR.throwTech 帧内按投技）
+   */
+  grab?: { range: number; back?: boolean; noTech?: boolean };
+  /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
+  dive?: { vx: number; vy: number };
+  /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
+  parry?: [number, number];
+  /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
+  sound?: Partial<Record<'swing' | 'hit' | 'projectile', string>>;
+  /** 播放的动画片段，默认与招式同名。自定义招式借用内置招式的动画（按帧数据自动拉伸对齐） */
+  anim?: string;
+}
+
+/** 装备对某些按键位置上招式的数值修正（data/skills.ts 里 kind: 'modifier' 的规则） */
+export interface MoveMod {
+  targets: NormalSlot[];
+  /** 按招式 id 修正（必杀技/特殊技不在按键表里） */
+  moves?: string[];
+  /** 判定框向前加长（像素），受击延伸框加长一半 */
+  reach?: number;
+  /** 武器长度，默认等于 reach */
+  weapon?: number;
+  /** 发生帧变化 */
+  startup?: number;
+  /** 给招式换声音（仍然低于装备的声音） */
+  sound?: MoveData['sound'];
+  /** 收招帧变化 */
+  recovery?: number;
+  /** 伤害变化 */
+  damage?: number;
+  wield?: boolean;
+}
+
+const LIGHT = { hitstop: 7, push: 500 };
+const HEAVY = { hitstop: 11, push: 800 };
+
+const list: MoveData[] = [
+  {
+    id: 's_lp', name: '站轻拳', stance: 'stand', ...LIGHT,
+    startup: 4, active: 3, recovery: 7,
+    hitboxes: [{ x: 44, y: 104, w: 38, h: 26 }],
+    hurtExtend: { x: 28, y: 106, w: 46, h: 22 },
+    damage: 30, hitstun: 13, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 's_hp', name: '站重拳', stance: 'stand', ...HEAVY,
+    startup: 8, active: 4, recovery: 16,
+    hitboxes: [{ x: 54, y: 96, w: 46, h: 28 }],
+    hurtExtend: { x: 30, y: 96, w: 60, h: 28 },
+    damage: 90, hitstun: 22, blockstun: 18, level: 'mid', specialCancel: true, armor: true,
+  },
+  {
+    id: 's_lk', name: '站轻脚', stance: 'stand', ...LIGHT,
+    startup: 5, active: 3, recovery: 10,
+    hitboxes: [{ x: 46, y: 38, w: 52, h: 28 }],
+    hurtExtend: { x: 20, y: 40, w: 60, h: 30 },
+    damage: 35, hitstun: 15, blockstun: 12, level: 'mid',
+    cancelInto: ['stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 's_hk', name: '站重脚', stance: 'stand', ...HEAVY,
+    startup: 10, active: 4, recovery: 18,
+    hitboxes: [{ x: 44, y: 112, w: 44, h: 44 }],
+    hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
+    damage: 100, hitstun: 22, blockstun: 18, level: 'mid', armor: true,
+  },
+  {
+    id: 'c_lp', name: '蹲轻拳', stance: 'crouch', ...LIGHT,
+    startup: 4, active: 2, recovery: 7,
+    hitboxes: [{ x: 52, y: 66, w: 38, h: 22 }],
+    hurtExtend: { x: 30, y: 66, w: 48, h: 22 },
+    damage: 25, hitstun: 12, blockstun: 10, level: 'mid',
+    cancelInto: ['crouch.LP', 'stand.LP', 'crouch.LK', 'stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 'c_hp', name: '蹲重拳（对空）', stance: 'crouch', ...HEAVY,
+    startup: 6, active: 5, recovery: 18,
+    hitboxes: [{ x: -2, y: 110, w: 44, h: 76 }],
+    hurtExtend: { x: 0, y: 96, w: 40, h: 70 },
+    damage: 85, hitstun: 20, blockstun: 16, level: 'mid', specialCancel: true,
+  },
+  {
+    id: 'c_lk', name: '蹲轻脚', stance: 'crouch', ...LIGHT,
+    startup: 5, active: 3, recovery: 8,
+    hitboxes: [{ x: 50, y: 0, w: 42, h: 20 }],
+    hurtExtend: { x: 24, y: 0, w: 60, h: 24 },
+    damage: 25, hitstun: 12, blockstun: 10, level: 'low',
+    cancelInto: ['crouch.LP', 'stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 'c_hk', name: '扫堂腿', stance: 'crouch', ...HEAVY,
+    startup: 9, active: 4, recovery: 22,
+    hitboxes: [{ x: 46, y: 0, w: 56, h: 22 }],
+    hurtExtend: { x: 20, y: 0, w: 70, h: 26 },
+    damage: 90, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
+  },
+  {
+    id: 'j_lk', name: '跳轻脚', stance: 'air', ...LIGHT,
+    startup: 5, active: 10, recovery: 4,
+    hitboxes: [{ x: 44, y: 4, w: 44, h: 34 }],
+    damage: 50, hitstun: 15, blockstun: 11, level: 'high',
+  },
+  {
+    id: 'j_hp', name: '跳重拳', stance: 'air', ...HEAVY,
+    startup: 8, active: 5, recovery: 6,
+    hitboxes: [{ x: 34, y: 36, w: 40, h: 36 }],
+    damage: 85, hitstun: 18, blockstun: 14, level: 'high',
+  },
+
+  // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
+  {
+    id: 'c_lp_claw', name: '低爪撩', stance: 'crouch', ...LIGHT,
+    startup: 5, active: 3, recovery: 9,
+    hitboxes: [{ x: 48, y: 0, w: 50, h: 32 }],
+    hurtExtend: { x: 24, y: 0, w: 56, h: 30 },
+    damage: 30, hitstun: 12, blockstun: 10, level: 'low',
+    cancelInto: ['crouch.LP', 'crouch.LK', 'stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 's_lk_low', name: '低扫踢', stance: 'stand', ...LIGHT,
+    startup: 6, active: 3, recovery: 12,
+    hitboxes: [{ x: 40, y: 0, w: 50, h: 30 }],
+    hurtExtend: { x: 16, y: 0, w: 60, h: 34 },
+    damage: 40, hitstun: 14, blockstun: 11, level: 'low',
+    cancelInto: ['stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+
+  // ---------------- 投技（人人都有，轻拳 + 轻脚；按住后为后投）。打空收招很长
+  {
+    id: 'throw_f', name: '投技', stance: 'stand', hitstop: 8, push: 0,
+    startup: 5, active: 3, recovery: 22,
+    hitboxes: [], grab: { range: 72 },
+    damage: 120, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true,
+  },
+  {
+    id: 'throw_b', name: '后投', stance: 'stand', hitstop: 8, push: 0,
+    startup: 5, active: 3, recovery: 22,
+    hitboxes: [], grab: { range: 72, back: true },
+    damage: 120, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+  },
+
+  // ---------------- 特殊技 / 必杀技（M2 全员可用，M3 起由装备组合解锁）
+  {
+    id: 'cmd_overhead', name: '重锤（中段）', stance: 'stand', ...HEAVY,
+    command: { dir: 6, button: 'HP' },
+    startup: 20, active: 3, recovery: 14,
+    hitboxes: [{ x: 44, y: 40, w: 46, h: 60 }],
+    hurtExtend: { x: 24, y: 40, w: 50, h: 60 },
+    damage: 70, hitstun: 18, blockstun: 14, level: 'high', armor: true,
+  },
+  {
+    id: 'sp_fireball', name: '波动', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 12, active: 1, recovery: 30,
+    hitboxes: [],
+    projectile: { frame: 11, x: 80, y: 94, w: 38, h: 34, vx: 650, life: 150 },
+    damage: 60, hitstun: 18, blockstun: 14, level: 'mid', hitstop: 8,
+  },
+  {
+    id: 'sp_uppercut', name: '升龙', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '623', button: 'P', window: 14 },
+    startup: 4, active: 10, recovery: 26,
+    invuln: [0, 6],
+    hitboxes: [{ x: 4, y: 90, w: 48, h: 136 }],
+    hurtExtend: { x: 0, y: 100, w: 44, h: 120 },
+    damage: 120, hitstun: 0, blockstun: 14, level: 'mid', launch: true, hitstop: 13,
+  },
+  {
+    id: 'sp_spinkick', name: '旋风腿', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '214', button: 'K', window: 12 },
+    startup: 8, active: 14, recovery: 14,
+    advance: { from: 4, to: 24, vx: 420 },
+    // 踢腿高度高于蹲姿受击框（104），可以蹲下躲过
+    hitboxes: [{ x: -98, y: 106, w: 190, h: 50 }],
+    damage: 90, hitstun: 0, blockstun: 12, level: 'mid', knockdown: true,
+  },
+  {
+    id: 'sp_clawrush', name: '裂爪突', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '236', button: 'K', window: 12 },
+    startup: 9, active: 6, recovery: 20,
+    advance: { from: 3, to: 14, vx: 950 },
+    hitboxes: [{ x: 40, y: 56, w: 72, h: 44 }],
+    hurtExtend: { x: 20, y: 56, w: 60, h: 44 },
+    damage: 75, hitstun: 18, blockstun: 12, level: 'mid',
+  },
+
+  // ---------------- 第二批：装备组合解锁。动画借用已有片段（按帧数据自动拉伸）
+  {
+    id: 'sp_windblade', name: '风刃', stance: 'stand', ...LIGHT, special: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 9, active: 1, recovery: 24,
+    hitboxes: [],
+    projectile: { frame: 8, x: 70, y: 96, w: 26, h: 50, vx: 1000, life: 90, look: 'blade' },
+    damage: 45, hitstun: 15, blockstun: 11, level: 'mid', hitstop: 6,
+    anim: 'sp_fireball', sound: { projectile: 'projectile_wind' },
+  },
+  {
+    id: 'sp_divekick', name: '鹰落踢', stance: 'air', ...HEAVY, special: true,
+    motion: { input: '236', button: 'K', window: 12 },
+    startup: 6, active: 40, recovery: 4,
+    dive: { vx: 850, vy: 1100 },
+    hitboxes: [{ x: 26, y: -8, w: 46, h: 36 }],
+    damage: 70, hitstun: 16, blockstun: 10, level: 'high', hitstop: 9, anim: 'j_lk',
+  },
+  {
+    id: 'sp_parry', name: '铁壁', stance: 'stand', hitstop: 0, push: 0, special: true,
+    motion: { input: '421', button: 'P', window: 12 },
+    startup: 2, active: 16, recovery: 18,
+    hitboxes: [], parry: [1, 16],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  {
+    id: 'sp_suplex', name: '抱摔', stance: 'stand', hitstop: 10, push: 0, special: true,
+    motion: { input: '63214', button: 'P', window: 18 },
+    startup: 6, active: 3, recovery: 36,
+    hitboxes: [], grab: { range: 86, noTech: true },
+    damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+  },
+  {
+    id: 'cmd_slide', name: '滑铲', stance: 'crouch', ...HEAVY,
+    command: { dir: 3, button: 'HK' },
+    startup: 8, active: 10, recovery: 18,
+    advance: { from: 2, to: 17, vx: 700 },
+    hitboxes: [{ x: 40, y: 0, w: 56, h: 24 }],
+    hurtExtend: { x: 20, y: 0, w: 70, h: 26 },
+    damage: 70, hitstun: 0, blockstun: 12, level: 'low', knockdown: true, anim: 'c_hk',
+  },
+  {
+    id: 'cmd_shoulder', name: '铁山靠', stance: 'stand', ...HEAVY, push: 1200,
+    command: { dir: 6, button: 'HK' },
+    startup: 14, active: 5, recovery: 16,
+    advance: { from: 4, to: 18, vx: 600 },
+    hitboxes: [{ x: 26, y: 70, w: 48, h: 70 }],
+    hurtExtend: { x: 10, y: 70, w: 50, h: 70 },
+    damage: 95, hitstun: 22, blockstun: 20, level: 'mid', armor: true, anim: 'sp_clawrush',
+  },
+];
+
+export const MOVES: Record<string, MoveData> = Object.fromEntries(list.map((m) => [m.id, m]));
+
+/**
+ * 可用的搓招指令，按检测优先级排列：长指令先于短指令，623/421 先于 236/214
+ * （6236 两者都匹配时优先升龙）。角色构成里的必杀技列表按这个顺序排好（见 build.ts）。
+ */
+export const MOTIONS: readonly string[] = ['41236', '63214', '623', '421', '236', '214'];
+
+/** 搓招指令的输入窗口（帧）：指令越长给的时间越多 */
+export function motionWindow(input: string): number {
+  return input.length > 3 ? 18 : 12;
+}
+
+/** 默认普通技表。装备可以通过技能规则替换其中的位置（build.normals）。 */
+export const MOVE_TABLE: NormalTable = {
+  stand: { LP: 's_lp', HP: 's_hp', LK: 's_lk', HK: 's_hk' },
+  crouch: { LP: 'c_lp', HP: 'c_hp', LK: 'c_lk', HK: 'c_hk' },
+  air: { LP: 'j_lk', HP: 'j_hp', LK: 'j_lk', HK: 'j_hp' },
+};
+
+export function moveTotal(m: MoveData): number {
+  return m.startup - 1 + m.active + m.recovery;
+}
+
+export function isActiveFrame(m: MoveData, frame: number): boolean {
+  return frame >= m.startup - 1 && frame < m.startup - 1 + m.active;
+}
+
+export function movePhase(m: MoveData, frame: number): 'startup' | 'active' | 'recovery' {
+  if (frame < m.startup - 1) return 'startup';
+  return isActiveFrame(m, frame) ? 'active' : 'recovery';
+}
+
+export function normalAt(table: NormalTable, slot: NormalSlot): string {
+  const [stance, button] = slot.split('.') as [Stance, ButtonName];
+  return table[stance]?.[button];
+}
+
+/** 在默认表上应用替换 */
+export function normalTable(overrides: Partial<Record<NormalSlot, string>> = {}, base: Record<string, MoveData> = MOVES): NormalTable {
+  const t: NormalTable = structuredClone(MOVE_TABLE);
+  for (const [slot, id] of Object.entries(overrides)) {
+    const [stance, button] = slot.split('.') as [Stance, ButtonName];
+    if (base[id] && t[stance]?.[button]) t[stance][button] = id;
+  }
+  return t;
+}
+
+/**
+ * 依次应用修正，返回被改过的招式（招式 id → 新数据）。修正作用在替换之后的按键表上，
+ * 多条修正命中同一招式时叠加。注意空中轻拳/轻脚共用 j_lk，修正其一会同时影响另一个。
+ */
+export function modifyMoves(
+  table: NormalTable,
+  mods: readonly MoveMod[],
+  base: Record<string, MoveData> = MOVES,
+): Record<string, MoveData> {
+  const out: Record<string, MoveData> = {};
+  const int = (v: number | undefined) => Math.trunc(v ?? 0);
+  for (const mod of mods) {
+    const ids = new Set([...mod.targets.map((t) => normalAt(table, t)), ...(mod.moves ?? [])].filter((id) => base[id]));
+    for (const id of ids) {
+      const m = (out[id] ??= structuredClone(base[id]));
+      const reach = int(mod.reach);
+      if (reach) {
+        m.hitboxes = m.hitboxes.map((b) => ({ ...b, w: Math.max(4, b.w + reach) }));
+        if (m.hurtExtend) m.hurtExtend = { ...m.hurtExtend, w: Math.max(4, m.hurtExtend.w + Math.trunc(reach / 2)) };
+      }
+      const weapon = mod.weapon === undefined ? reach : int(mod.weapon);
+      if (weapon) m.weapon = Math.max(0, (m.weapon ?? 0) + weapon);
+      m.startup = Math.min(60, Math.max(1, m.startup + int(mod.startup)));
+      m.recovery = Math.min(90, Math.max(2, m.recovery + int(mod.recovery)));
+      m.damage = Math.max(1, m.damage + int(mod.damage));
+      if (mod.wield) m.wield = true;
+      if (mod.sound) m.sound = { ...m.sound, ...mod.sound };
+    }
+  }
+  return out;
+}

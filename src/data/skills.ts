@@ -1,0 +1,161 @@
+import type { MoveData, MoveMod, NormalSlot } from './moves';
+import type { Stats } from '../logic/build';
+
+// 技能规则：装备的标签组合 + 属性门槛 → 解锁必杀技 / 被动，替换某个按键位置上的普通技，或修正它的数值。
+// 自定义装备只要带上对应标签，也能参与解锁。
+
+export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen';
+
+export interface Requirement {
+  /** 全身装备中带该标签的件数下限（每件装备计一次） */
+  tags?: Record<string, number>;
+  /** 指定部位的装备须带有其中任一标签 */
+  slotTags?: Record<string, string[]>;
+  /** 总属性下限 */
+  stats?: Partial<Stats>;
+}
+
+export interface SkillRule {
+  id: string;
+  name: string;
+  /** move = 解锁新招式；normal = 替换普通技；modifier = 修正普通技数值；passive = 被动 */
+  kind: 'move' | 'normal' | 'modifier' | 'passive';
+  /** 招式 id（data/moves.ts）或被动 id；modifier 不需要 */
+  grants?: string;
+  /** kind 为 normal 时：被替换的按键位置。多条规则替换同一位置时，排在前面的生效 */
+  replaces?: NormalSlot;
+  /** kind 为 modifier 时：修正内容。在替换之后生效，多条修正叠加 */
+  modify?: MoveMod;
+  /** 出招指令（小键盘记法 + 按键），用于出招表显示 */
+  notation?: string;
+  desc: string;
+  requires: Requirement;
+  /** 自定义招式：规则自带招式数据（grants 等于 move.id）。内置规则的招式在 data/moves.ts */
+  move?: MoveData;
+  /** 由招式编辑器创建 */
+  custom?: boolean;
+}
+
+export const SKILL_RULES: readonly SkillRule[] = [
+  {
+    id: 'fireball', name: '波动', kind: 'move', grants: 'sp_fireball', notation: '236P',
+    desc: '飞行道具，同时只能存在一发',
+    requires: { tags: { fire: 2 } },
+  },
+  {
+    id: 'uppercut', name: '升龙', kind: 'move', grants: 'sp_uppercut', notation: '623P',
+    desc: '起手无敌的对空技，命中击飞',
+    requires: { slotTags: { hands: ['fist'] }, stats: { str: 16 } },
+  },
+  {
+    id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
+    desc: '边转边前进，命中击倒；蹲下可躲',
+    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
+  },
+  {
+    id: 'clawrush', name: '裂爪突', kind: 'move', grants: 'sp_clawrush', notation: '236K',
+    desc: '高速前冲斩击，被防有破绽',
+    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 14 } },
+  },
+  {
+    id: 'overhead', name: '重锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',
+    desc: '慢速中段，蹲防挡不住',
+    requires: { stats: { wgt: 30 } },
+  },
+  {
+    id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
+    desc: '蹲轻拳变为下段爪击，距离更远，必须蹲防',
+    requires: { slotTags: { hands: ['claw'] } },
+  },
+  {
+    id: 'low_kick', name: '低扫踢', kind: 'normal', grants: 's_lk_low', replaces: 'stand.LK',
+    desc: '站轻脚变为踢小腿的下段，略慢但伤害更高',
+    requires: { slotTags: { legs: ['heavy'] } },
+  },
+  {
+    id: 'greatsword', name: '大剑', kind: 'modifier',
+    modify: { targets: ['stand.HP'], reach: 40, weapon: 66, startup: 3, damage: 25, wield: true, sound: { swing: 'whoosh_blade', hit: 'hit_slash' } },
+    desc: '站重拳变为拔剑横斩：距离更远、伤害更高，但出手更慢',
+    requires: { slotTags: { back: ['blade'] } },
+  },
+  {
+    id: 'claw_reach', name: '爪锋', kind: 'modifier',
+    modify: { targets: ['stand.LP', 'crouch.LP'], reach: 12 },
+    desc: '轻拳的判定沿爪尖延长',
+    requires: { slotTags: { hands: ['claw'] } },
+  },
+  {
+    id: 'iron_kick', name: '铁靴', kind: 'modifier',
+    modify: { targets: ['stand.HK', 'crouch.HK'], damage: 15, recovery: 2 },
+    desc: '重脚伤害更高，收招略慢',
+    requires: { slotTags: { feet: ['metal'] } },
+  },
+  {
+    id: 'windblade', name: '风刃', kind: 'move', grants: 'sp_windblade', notation: '214P',
+    desc: '又快又远的风刃，伤害低、收招短',
+    requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
+  },
+  {
+    id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',
+    desc: '空中斜向下急坠踢，打乱对手的对空时机',
+    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 18 } },
+  },
+  {
+    id: 'parry', name: '铁壁', kind: 'move', grants: 'sp_parry', notation: '421P',
+    desc: '当身：架盾的瞬间被打中就弹开对手（飞行道具也行），对手陷入长硬直；猜错了破绽很大，也挡不住投',
+    requires: { slotTags: { arms: ['shield'] } },
+  },
+  {
+    id: 'suplex', name: '抱摔', kind: 'move', grants: 'sp_suplex', notation: '63214P',
+    desc: '指令投：比普通投更远、伤害极高、不能拆；打空收招很长',
+    requires: { tags: { heavy: 2 }, stats: { str: 18 } },
+  },
+  {
+    id: 'slide', name: '滑铲', kind: 'move', grants: 'cmd_slide', notation: '3HK',
+    desc: '贴地滑行的下段，命中击倒',
+    requires: { slotTags: { legs: ['wind'] }, stats: { agi: 16 } },
+  },
+  {
+    id: 'shoulder', name: '铁山靠', kind: 'move', grants: 'cmd_shoulder', notation: '6HK',
+    desc: '前冲肩撞，击退很远，被防也不亏；有霸体被动时可硬吃一击',
+    requires: { slotTags: { torso: ['heavy'] }, stats: { str: 14 } },
+  },
+  {
+    id: 'flame_dragon', name: '炎龙拳', kind: 'modifier',
+    modify: { targets: [], moves: ['sp_uppercut'], damage: 40, sound: { swing: 'whoosh_fire', hit: 'hit_fire' } },
+    desc: '升龙裹上火焰，伤害更高（需先能用升龙）',
+    requires: { slotTags: { hands: ['fist'] }, tags: { fire: 3 }, stats: { str: 16 } },
+  },
+  {
+    id: 'blaze_wave', name: '爆炎波', kind: 'modifier',
+    modify: { targets: [], moves: ['sp_fireball'], damage: 30, startup: -2, recovery: -4 },
+    desc: '波动更快、更痛（需先能用波动）',
+    requires: { tags: { fire: 4 } },
+  },
+  {
+    id: 'swift_kick', name: '疾风脚', kind: 'modifier',
+    modify: { targets: ['stand.LK', 'crouch.LK', 'stand.HK'], startup: -1 },
+    desc: '踢腿都快 1 帧',
+    requires: { tags: { wind: 3 } },
+  },
+  {
+    id: 'double_jump', name: '二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
+    desc: '空中再按一次上可再跳一次（带前翻）',
+    requires: { slotTags: { back: ['wings'] } },
+  },
+  {
+    id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',
+    desc: '站重拳/站重脚/重锤在出招前段可硬吃一击（照常扣血）',
+    requires: { tags: { heavy: 3 } },
+  },
+  {
+    id: 'vampire', name: '吸血', kind: 'passive', grants: 'vampire',
+    desc: '打中对手时回复造成伤害的 20%',
+    requires: { tags: { blood: 2 } },
+  },
+  {
+    id: 'regen', name: '再生', kind: 'passive', grants: 'regen',
+    desc: '3 秒没受伤后开始缓慢回血（每秒 12 点）',
+    requires: { stats: { end: 34 } },
+  },
+];

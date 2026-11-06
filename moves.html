@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>招式编辑器 · Bone Fighter</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font: 13px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid #2a2d3a;
+        background: #12131b;
+      }
+      header h1 { font-size: 16px; margin: 0 12px 0 0; color: #ffd166; }
+      header .spacer { flex: 1; }
+      main {
+        display: grid;
+        grid-template-columns: minmax(420px, 1.15fr) minmax(400px, 1fr);
+        gap: 16px;
+        padding: 16px;
+        max-width: 1400px;
+        margin: 0 auto;
+        align-items: start;
+      }
+      .panel { background: #14151e; border: 1px solid #2a2d3a; border-radius: 8px; padding: 12px; }
+      .sticky { position: sticky; top: 8px; }
+      @media (max-width: 1050px) { main { grid-template-columns: 1fr; } .sticky { position: static; } }
+      .panel h2 { font-size: 14px; margin: 14px 0 6px; color: #ffd166; }
+      .panel h2:first-child { margin-top: 0; }
+      #preview {
+        width: 100%;
+        display: block;
+        border-radius: 6px;
+        background: #1b1d2a;
+        touch-action: none;
+      }
+      .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 6px 0; }
+      .row > label { display: flex; gap: 4px; align-items: center; }
+      .hint { color: #8b8fa3; font-size: 12px; margin: 4px 0; }
+      input, select, textarea {
+        font: inherit;
+        color: #e8e8f0;
+        background: #1c1e28;
+        border: 1px solid #3a3d4a;
+        border-radius: 4px;
+        padding: 2px 6px;
+      }
+      input[type="number"] { width: 62px; }
+      input[type="range"] { flex: 1; min-width: 120px; }
+      input.wide { flex: 1; min-width: 120px; }
+      button {
+        font: inherit;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 5px;
+        padding: 3px 10px;
+        cursor: pointer;
+      }
+      button:hover { background: #343848; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.danger { color: #ff9a9a; }
+      button.on { background: #3b4a6b; border-color: #6b86c4; }
+      .muted { color: #6b6f80; }
+      a { color: #7cc8ff; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px 10px; }
+      .grid > label { display: flex; justify-content: space-between; gap: 4px; align-items: center; }
+      .grid > label > span { color: #9aa0b4; white-space: nowrap; }
+      .opt { border-top: 1px dashed #2a2d3a; padding-top: 6px; margin-top: 6px; }
+      .opt > label:first-child { font-weight: bold; }
+      .opt .grid { margin-top: 4px; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+      #strip { display: flex; gap: 1px; margin: 6px 0 2px; cursor: pointer; user-select: none; }
+      #strip > i { flex: 1; height: 16px; min-width: 2px; border-radius: 2px; position: relative; }
+      #strip > i.s { background: #3d6f9e; }
+      #strip > i.a { background: #d64545; }
+      #strip > i.r { background: #4a4f63; }
+      #strip > i.inv { box-shadow: inset 0 -4px 0 #ffd166; }
+      #strip > i.cur { outline: 2px solid #fff; z-index: 1; }
+      .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #9aa0b4; }
+      .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+      #result { font-size: 14px; margin: 6px 0; }
+      #result .good { color: #9ef0b5; }
+      #result .bad { color: #ff8a8a; }
+      .reqrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+      .slots { display: grid; grid-template-columns: repeat(4, auto); gap: 2px 12px; justify-content: start; }
+      #toast {
+        position: fixed; right: 16px; bottom: 16px; background: #2f8f6f; color: #fff;
+        padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none;
+      }
+      #toast.show { opacity: 1; }
+      #toast.err { background: #b8322a; }
+      .snd-row { display: grid; grid-template-columns: 84px 170px 32px 1fr; gap: 6px; align-items: center; margin: 3px 0; }
+      .snd-row > span:first-child { color: #9aa0b4; }
+      .snd-row button { padding: 1px 6px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>招式编辑器</h1>
+      <label>载入 <select id="load"></select></label>
+      <button id="save" class="primary">保存到招式库</button>
+      <button id="delete" class="danger">删除</button>
+      <button id="export">导出 JSON</button>
+      <button id="import">导入 JSON</button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden />
+      <span class="spacer"></span>
+      <a href="./editor.html">装备编辑器</a>
+      <a href="./index.html">主菜单</a> <a href="./play.html?mode=training">训练场</a>
+    </header>
+    <main>
+      <section class="panel sticky">
+        <h2>试招</h2>
+        <canvas id="preview"></canvas>
+        <div id="strip" title="点击跳到某一帧"></div>
+        <div class="legend">
+          <span><b style="background:#3d6f9e"></b>发生</span>
+          <span><b style="background:#d64545"></b>判定</span>
+          <span><b style="background:#4a4f63"></b>收招</span>
+          <span><b style="background:#ffd166"></b>无敌</span>
+          <span id="frame-label" class="muted"></span>
+        </div>
+        <div class="row">
+          <button id="play" class="on">播放</button>
+          <input id="frame" type="range" min="0" max="60" value="0" />
+          <label>速度 <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></label>
+        </div>
+        <div class="row">
+          <label>对手距离 <input id="gap" type="range" min="60" max="520" value="150" style="width:140px" /> <span id="gap-label"></span></label>
+          <label>对手 <select id="dummy">
+            <option value="none">站着不动</option>
+            <option value="stand">站防</option>
+            <option value="crouch">蹲防</option>
+            <option value="auto">自动防御</option>
+          </select></label>
+          <label>站姿 <select id="stance"></select></label>
+          <label id="air-row" hidden>空中技：起跳后第 <input id="air-delay" type="number" min="1" max="40" value="30" /> 帧按键</label>
+        </div>
+        <div id="result"></div>
+        <p class="hint">红框 = 攻击判定（虚线为未生效帧），绿框 = 受击框，橙框 = 飞行道具生成位置。在画面上拖动框可移动，拖右上角的小方块可改大小。试招用无装备的基础属性（伤害倍率 100%）。</p>
+      </section>
+
+      <section class="panel" id="form"></section>
+    </main>
+    <div id="toast"></div>
+    <script type="module" src="/src/editor/moveEditor.ts"></script>
+  </body>
+</html>

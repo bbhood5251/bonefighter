@@ -1,0 +1,578 @@
+import {
+  buildEquipViews,
+  itemsSkills,
+  loadLoadouts,
+  loadoutBuild,
+  loadoutItems,
+  saveLoadouts,
+} from './equipment/registry';
+import type { EquipItem, EquipViews, Loadout } from './equipment/types';
+import { DUMMY_LABELS, InputDevices } from './input/devices';
+import type { FighterBuild } from './logic/build';
+import { createGame, hashState, resetMatch, step } from './logic/sim';
+import type { GameState } from './logic/types';
+import { Netplay, type NetplayEvents } from './net/netplay';
+import type { RollbackSession } from './net/session';
+import { BroadcastTransport, LaggyTransport, WebSocketTransport, type Transport } from './net/transport';
+import { Fx } from './render/fx';
+import { Renderer, type UiState } from './render/renderer';
+import { DEFAULT_STANCE, stanceById } from './render/stances';
+import { LoadoutPanel } from './ui/loadoutPanel';
+import { NetPanel, type NetConnectOptions } from './ui/netPanel';
+import { ruleHow } from './ui/skillText';
+import type { CustomMove } from './data/customMoves';
+import { createController, type Controller } from './ai/controller';
+import { SoundDirector } from './audio/director';
+import { Synth } from './audio/synth';
+import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
+import { DIFFICULTIES, randomSeed, type Difficulty } from './ai/personality';
+import { Rng } from './ai/rng';
+import { KITS, type Kit } from './data/kits';
+
+// ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
+
+type Mode = 'training' | 'cpu' | 'versus' | 'online' | 'watch';
+const MODE_NAMES: Record<Mode, string> = {
+  training: '训练场',
+  cpu: '对战电脑',
+  versus: '双人对战',
+  online: '联机对战',
+  watch: '观战：电脑 vs 电脑',
+};
+const params = new URLSearchParams(location.search);
+const MODE: Mode = (params.get('mode') ?? '') in MODE_NAMES ? (params.get('mode') as Mode) : 'training';
+document.body.dataset.mode = MODE;
+document.getElementById('mode-name')!.textContent = MODE_NAMES[MODE];
+document.title = `Bone Fighter · ${MODE_NAMES[MODE]}`;
+
+/** 电脑对手：种子决定性格，也决定穿哪套装备 */
+interface Opponent {
+  cfg: CpuConfig;
+  kit: Kit;
+}
+const urlDifficulty = params.get('difficulty') as Difficulty;
+const cpuBase: CpuConfig = {
+  ...loadCpuConfig(),
+  kind: 'cpu',
+  preset: '',
+  ...(DIFFICULTIES.includes(urlDifficulty) ? { difficulty: urlDifficulty } : MODE === 'watch' ? { difficulty: 'hard' as const } : {}),
+};
+function newOpponent(seed = randomSeed()): Opponent {
+  return { cfg: { ...cpuBase, seed }, kit: KITS[new Rng(`${seed}#kit`).int(0, KITS.length - 1)] };
+}
+let opponents: [Opponent, Opponent] = [newOpponent(), newOpponent(params.get('seed') ?? undefined)];
+const oppLabel = (o: Opponent) => `${o.kit.name} · ${cpuLabel(o.cfg)}`;
+
+/** 这一局实际用的配装：对战电脑时 P2 穿对手的套装，观战时两边都是 */
+function active(): [Loadout, Loadout] {
+  if (MODE === 'cpu') return [loadouts[0], opponents[1].kit.loadout];
+  if (MODE === 'watch') return [opponents[0].kit.loadout, opponents[1].kit.loadout];
+  return loadouts;
+}
+
+const canvas = document.getElementById('game') as HTMLCanvasElement;
+const renderer = new Renderer(canvas);
+const devices = new InputDevices();
+let fx = new Fx();
+
+let loadouts = loadLoadouts();
+const buildsOf = (l: [Loadout, Loadout]): [FighterBuild, FighterBuild] => [loadoutBuild(l[0]), loadoutBuild(l[1])];
+const itemsOf = (l: [Loadout, Loadout]): [EquipItem[], EquipItem[]] => [loadoutItems(l[0]), loadoutItems(l[1])];
+const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] => [
+  buildEquipViews(items[0]),
+  buildEquipViews(items[1]),
+];
+let equipViews = viewsOf(itemsOf(active()));
+
+// 站姿（纯外观）：本地配置存浏览器，联机时用双方交换来的
+const STANCE_KEY = 'bf.stances';
+function loadStances(): [string, string] {
+  try {
+    const v = JSON.parse(localStorage.getItem(STANCE_KEY) ?? 'null');
+    if (Array.isArray(v) && v.length === 2) return [String(v[0]), String(v[1])];
+  } catch {
+    /* 用默认值 */
+  }
+  return [DEFAULT_STANCE, DEFAULT_STANCE];
+}
+let stances = loadStances();
+/** 当前画面使用的站姿（配装面板预览 / 联机时可能与本地保存的不同） */
+let shownStances: [string, string] = [...stances];
+
+// ---------------------------------------------------------------- 音效
+
+const SOUND_KEY = 'bf.sound';
+const synth = new Synth();
+try {
+  synth.muted = JSON.parse(localStorage.getItem(SOUND_KEY) ?? '{}').muted === true;
+} catch {
+  /* 默认开 */
+}
+const sound = new SoundDirector(synth);
+sound.setItems(itemsOf(active()));
+// 浏览器要求用户先交互才能出声
+for (const ev of ['keydown', 'pointerdown'] as const) window.addEventListener(ev, () => synth.unlock());
+
+function toggleSound(): void {
+  synth.muted = !synth.muted;
+  try {
+    localStorage.setItem(SOUND_KEY, JSON.stringify({ muted: synth.muted }));
+  } catch {
+    /* 存不了就算了 */
+  }
+  renderSoundButton();
+  showNotice(synth.muted ? '音效：关' : '音效：开');
+}
+
+function renderSoundButton(): void {
+  for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.textContent = synth.muted ? '🔇 音效关' : '🔊 音效开';
+}
+for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.addEventListener('click', toggleSound);
+renderSoundButton();
+
+/** 本地对战的状态；联机时换成会话里的状态 */
+let state: GameState = createGame(buildsOf(active()));
+const ui = { debug: false, paused: false, stepOnce: false };
+
+/** 联机中 */
+interface NetEntry {
+  play: Netplay;
+  session: RollbackSession | null;
+  local: 0 | 1 | null;
+}
+let net: NetEntry | null = null;
+let notice = { text: '', until: 0 };
+
+function showNotice(text: string, ms = 3000): void {
+  notice = { text, until: performance.now() + ms };
+}
+
+/** 页面下方的出招表：只列出各自配装解锁的技能 */
+function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[], CustomMove[]]): void {
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const html = [0, 1]
+    .map((i) => {
+      const got = itemsSkills(items[i], moves?.[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      const list = got.length
+        ? got
+            .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
+            .join('')
+        : '<span class="none">无（在配装里凑齐标签解锁）</span>';
+      return `<b>P${i + 1} 技能</b>　${list}`;
+    })
+    .join('　｜　');
+  document.getElementById('movelist')!.innerHTML = `${html}　<span class="none">（方向以面朝右为准）</span>`;
+}
+renderMoveList(itemsOf(active()));
+
+// ---------------------------------------------------------------- 配装面板
+
+const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, {
+  onPreview(l, st) {
+    equipViews = viewsOf(itemsOf(l));
+    shownStances = st;
+  },
+  onApply(l, st) {
+    loadouts = l;
+    saveLoadouts(l);
+    stances = st;
+    shownStances = [...st];
+    try {
+      localStorage.setItem(STANCE_KEY, JSON.stringify(st));
+    } catch {
+      /* 存不了就算了 */
+    }
+    equipViews = viewsOf(itemsOf(active()));
+    sound.setItems(itemsOf(active()));
+    resetMatch(state, buildsOf(active()));
+    fx = new Fx();
+    renderMoveList(itemsOf(active()));
+    closePanel();
+  },
+  onClose() {
+    equipViews = viewsOf(itemsOf(active()));
+    shownStances = [...stances];
+    closePanel();
+  },
+});
+
+function openPanel(): void {
+  if (net) return showNotice('联机中不能更换配装');
+  netPanel.close();
+  cpuPanel.close();
+  panel.open();
+  ui.paused = true;
+}
+
+function closePanel(): void {
+  panel.close();
+  ui.paused = false;
+}
+
+document.getElementById('open-loadout')!.addEventListener('click', () => (panel.isOpen ? closePanel() : openPanel()));
+
+// 编辑器（另一个标签页）保存装备后同步
+window.addEventListener('storage', (e) => {
+  if (net) return;
+  if (e.key === 'bf.customItems') {
+    equipViews = viewsOf(itemsOf(active()));
+    sound.setItems(itemsOf(active()));
+    panel.refresh();
+  } else if (e.key === 'bf.customMoves') {
+    // 招式编辑器保存了招式：用新的招式库重开，回到这个页面就能直接试
+    resetMatch(state, buildsOf(active()));
+    fx = new Fx();
+    renderMoveList(itemsOf(active()));
+    panel.refresh();
+    showNotice('招式库已更新，已重开');
+  }
+});
+
+// ---------------------------------------------------------------- 电脑对手
+
+const controllerOf = (c: CpuConfig): Controller =>
+  createController(c.kind, { seed: c.seed, difficulty: c.difficulty, preset: c.preset || undefined });
+
+const cpuPanel = new CpuPanel(document.getElementById('cpupanel')!, {
+  onApply(cfg) {
+    cpu = controllerOf(cfg);
+    devices.dummy = 'cpu';
+    resetMatch(state);
+    fx = new Fx();
+    cpuPanel.close();
+    ui.paused = false;
+    showNotice(`P2：${cpuLabel(cfg)}`);
+  },
+  onClose: () => cpuPanel.close(),
+});
+let cpu: Controller = controllerOf(MODE === 'training' ? cpuPanel.config : opponents[1].cfg);
+/** 观战模式的 P1 */
+let cpu0: Controller = controllerOf(opponents[0].cfg);
+if (MODE === 'cpu' || MODE === 'watch') devices.dummy = 'cpu';
+
+document.getElementById('open-cpu')!.addEventListener('click', toggleCpuPanel);
+
+function toggleCpuPanel(): void {
+  if (cpuPanel.isOpen) return cpuPanel.close();
+  if (net) return showNotice('联机中不能使用电脑对手');
+  if (panel.isOpen) closePanel();
+  netPanel.close();
+  cpuPanel.open();
+}
+
+// ---------------------------------------------------------------- 联机
+
+const netPanel = new NetPanel(document.getElementById('netpanel')!, {
+  onConnect: connect,
+  onDisconnect: () => net?.play.close(),
+  onClose: () => netPanel.close(),
+});
+
+document.getElementById('open-net')!.addEventListener('click', toggleNetPanel);
+
+function toggleNetPanel(): void {
+  if (netPanel.isOpen) return netPanel.close();
+  if (panel.isOpen) closePanel();
+  cpuPanel.close();
+  netPanel.open();
+}
+
+function connect(opts: NetConnectOptions): void {
+  if (net) return;
+  let transport: Transport;
+  try {
+    transport = opts.kind === 'relay' ? new WebSocketTransport(opts.url, opts.room) : new BroadcastTransport(opts.room);
+  } catch {
+    netPanel.setStatus('地址无效', false);
+    return;
+  }
+  if (opts.lag.latencyMs || opts.lag.jitterMs || opts.lag.loss) transport = new LaggyTransport(transport, opts.lag);
+
+  const entry: NetEntry = { play: null!, session: null, local: null };
+  net = entry;
+  netPanel.setStatus('连接中…', true);
+  const events: NetplayEvents = {
+    onStatus: (text) => netPanel.setStatus(text, true),
+    onStart({ session, localPlayer, items, moves, stances: netStances }) {
+      entry.session = session;
+      entry.local = localPlayer;
+      state = session.state;
+      equipViews = viewsOf(items);
+      sound.setItems(items);
+      sound.reset();
+      shownStances = netStances;
+      renderMoveList(items, moves);
+      fx = new Fx();
+      ui.paused = false;
+      netPanel.close();
+      showNotice(`联机开始，你是 P${localPlayer + 1}`);
+    },
+    onEnd(reason) {
+      const wasPlaying = !!entry.session;
+      net = null;
+      netPanel.setStatus(`未连接（${reason}）`, false);
+      if (wasPlaying) backToLocal(`联机结束：${reason}`);
+    },
+  };
+  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0]);
+}
+
+function backToLocal(msg: string): void {
+  state = createGame(buildsOf(active()));
+  equipViews = viewsOf(itemsOf(active()));
+  sound.setItems(itemsOf(active()));
+  sound.reset();
+  shownStances = [...stances];
+  renderMoveList(itemsOf(active()));
+  fx = new Fx();
+  showNotice(msg, 4000);
+}
+
+window.addEventListener('beforeunload', () => net?.play.close());
+
+// ---------------------------------------------------------------- 热键与主循环
+
+devices.onHotkey = (code) => {
+  if (MODE !== 'training') {
+    if (code === 'Escape') togglePause();
+    else if (code === 'Digit9') toggleSound();
+    return;
+  }
+  if (code === 'Escape') return;
+  if (code === 'Digit1') {
+    ui.debug = !ui.debug;
+    return;
+  }
+  if (code === 'Digit7') return toggleNetPanel();
+  if (code === 'Digit8') return toggleCpuPanel();
+  if (code === 'Digit9') return toggleSound();
+  if (net) return showNotice('联机中只能使用 1（判定框）和 7（联机面板）');
+  switch (code) {
+    case 'Digit2':
+      devices.cycleDummy();
+      break;
+    case 'Digit3':
+      ui.paused = !ui.paused;
+      break;
+    case 'Digit4':
+      ui.stepOnce = true;
+      break;
+    case 'Digit5':
+      resetMatch(state);
+      fx = new Fx();
+      break;
+    case 'Digit6':
+      if (panel.isOpen) {
+        equipViews = viewsOf(itemsOf(active()));
+        shownStances = [...stances];
+        closePanel();
+      } else {
+        openPanel();
+      }
+      break;
+  }
+};
+
+function tick(): void {
+  if (net) {
+    if (!net.session) return;
+    // 联机：本机玩家用 P1 键位/第 1 个手柄
+    for (const fe of net.session.tick(devices.read()[0])) {
+      fx.ingest(fe.frame, fe.events);
+      sound.ingest(fe.frame, fe.events, state);
+    }
+    fx.update(state);
+    sound.observe(state);
+    return;
+  }
+  if (MODE !== 'training' && matchOver()) return;
+  state.training.p2AutoBlock = devices.dummy === 'block';
+  const inputs = devices.read();
+  // 电脑只读局面、只给按键，和人按键盘走同一条路
+  if (devices.dummy === 'cpu') inputs[1] = cpu.decide(state, 1);
+  if (MODE === 'watch') inputs[0] = cpu0.decide(state, 0);
+  step(state, inputs);
+  fx.step(state);
+  sound.ingest(state.frame, state.events, state);
+  sound.observe(state);
+}
+
+function uiState(): UiState {
+  const s = net?.session;
+  const base: UiState = {
+    debug: ui.debug,
+    paused: MODE === 'training' && ui.paused && !panel.isOpen && !net,
+    p1Label: MODE === 'watch' ? `P1 · ${oppLabel(opponents[0])}` : 'P1',
+    p2Label:
+      MODE === 'training'
+        ? `P2 · ${devices.dummy === 'cpu' ? cpuLabel(cpuPanel.config) : DUMMY_LABELS[devices.dummy]}`
+        : MODE === 'versus'
+          ? 'P2'
+          : `P2 · ${oppLabel(opponents[1])}`,
+    notice: performance.now() < notice.until ? notice.text : undefined,
+  };
+  if (!s || net?.local == null) return base;
+  const you = net.local;
+  const st = s.stats;
+  return {
+    ...base,
+    p1Label: you === 0 ? 'P1 · 你' : 'P1 · 对手',
+    p2Label: you === 1 ? 'P2 · 你' : 'P2 · 对手',
+    net: {
+      lines: [
+        `联机 · ping ${Math.round(s.rtt)}ms · 输入延迟 ${s.inputDelay} 帧 · 帧 ${s.frame}（对方确认到 ${s.lastRemoteFrame}）`,
+        `回滚 ${st.rollbacks} 次 · 共重算 ${st.rolledFrames} 帧 · 单次最多 ${st.maxRollback} 帧 · 等待 ${st.stalls + st.syncWaits} 拍`,
+      ],
+      warn: s.desync ? `状态不同步！（帧 ${s.desync.frame}）请双方刷新页面并确认版本一致` : undefined,
+    },
+  };
+}
+
+function draw(): void {
+  renderer.draw(state, fx, uiState(), [
+    { ...equipViews[0], stance: stanceById(shownStances[0]) },
+    { ...equipViews[1], stance: stanceById(shownStances[1]) },
+  ]);
+}
+
+// ---------------------------------------------------------------- 暂停菜单与结算（训练场以外的模式）
+
+const pauseEl = document.getElementById('pausemenu')!;
+const resultEl = document.getElementById('result')!;
+const STREAK_KEY = 'bf.streak';
+
+function menuBox(title: string, note: string, buttons: [string, () => void, boolean?][]): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'menu-box';
+  box.innerHTML = `<h2>${title}</h2>${note ? `<p>${note}</p>` : ''}`;
+  for (const [label, fn, primary] of buttons) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    if (primary) b.className = 'primary';
+    b.addEventListener('click', fn);
+    box.append(b);
+  }
+  return box;
+}
+
+const toMenu = () => (location.href = './index.html');
+
+function togglePause(): void {
+  if (!resultEl.hidden) return;
+  if (panel.isOpen) {
+    equipViews = viewsOf(itemsOf(active()));
+    shownStances = [...stances];
+    closePanel();
+    return;
+  }
+  if (netPanel.isOpen) return netPanel.close();
+  if (!pauseEl.hidden) return closePause();
+  ui.paused = !net;
+  const vsCpu = MODE === 'cpu' || MODE === 'watch';
+  const buttons: [string, () => void, boolean?][] = [['继续', closePause, true]];
+  if (MODE === 'online') buttons.push(['联机面板', () => (closePause(), toggleNetPanel())]);
+  else {
+    buttons.push(['重开本局', () => newMatch(false)]);
+    if (MODE !== 'watch') buttons.push(['配装', () => (closePause(), openPanel())]);
+    if (vsCpu) buttons.push(['换个对手', () => newMatch(true)]);
+  }
+  buttons.push(['返回主菜单', toMenu]);
+  pauseEl.replaceChildren(menuBox('暂停', MODE === 'cpu' ? `对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}` : '', buttons));
+  pauseEl.hidden = false;
+}
+
+function closePause(): void {
+  pauseEl.hidden = true;
+  ui.paused = false;
+}
+
+/** 重开；换对手时重新抽种子和套装 */
+function newMatch(newOpponents: boolean): void {
+  if (newOpponents) opponents = [newOpponent(), newOpponent()];
+  cpu = controllerOf(opponents[1].cfg);
+  cpu0 = controllerOf(opponents[0].cfg);
+  const items = itemsOf(active());
+  equipViews = viewsOf(items);
+  sound.setItems(items);
+  sound.reset();
+  resetMatch(state, buildsOf(active()));
+  fx = new Fx();
+  renderMoveList(items);
+  pauseEl.hidden = true;
+  resultEl.hidden = true;
+  ui.paused = false;
+  if (MODE === 'cpu' && newOpponents) showNotice(`新对手：${oppLabel(opponents[1])}`);
+}
+
+/** 比赛结束：停在结算画面（观战模式自动换下一场） */
+function matchOver(): boolean {
+  if (state.phase !== 'matchEnd' || state.phaseFrame < 150) return false;
+  if (!resultEl.hidden) return true;
+  if (MODE === 'watch') {
+    newMatch(true);
+    return true;
+  }
+  const w = state.fighters[0].roundWins > state.fighters[1].roundWins ? 0 : 1;
+  let title = `P${w + 1} 获胜`;
+  let note = `${state.fighters[0].roundWins} : ${state.fighters[1].roundWins}`;
+  if (MODE === 'cpu') {
+    let streak = 0;
+    try {
+      streak = w === 0 ? Number(localStorage.getItem(STREAK_KEY) ?? 0) + 1 : 0;
+      localStorage.setItem(STREAK_KEY, String(streak));
+    } catch {
+      /* 存不了就算了 */
+    }
+    title = w === 0 ? '胜利！' : '败北';
+    note += `　对手：${oppLabel(opponents[1])}${streak > 1 ? `<br>连胜 ${streak} 场` : ''}`;
+  }
+  const buttons: [string, () => void, boolean?][] = [];
+  if (MODE === 'cpu') buttons.push(['下一个对手', () => newMatch(true), w === 0], ['再战一次', () => newMatch(false), w !== 0]);
+  else buttons.push(['再来一局', () => newMatch(false), true]);
+  buttons.push(['配装', () => (newMatch(false), openPanel())], ['返回主菜单', toMenu]);
+  resultEl.replaceChildren(menuBox(title, note, buttons));
+  resultEl.hidden = false;
+  return true;
+}
+
+if (MODE === 'online') toggleNetPanel();
+if (MODE === 'cpu') showNotice(`对手：${oppLabel(opponents[1])}`, 4000);
+
+// 固定 60Hz 逻辑步进，渲染跟随显示器刷新
+const DT = 1000 / 60;
+let acc = 0;
+let last = performance.now();
+
+function loop(now: number): void {
+  acc += Math.min(now - last, 250);
+  last = now;
+  while (acc >= DT) {
+    acc -= DT;
+    if (!ui.paused || net) tick();
+    else if (ui.stepOnce) {
+      tick();
+      ui.stepOnce = false;
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// 便于在控制台调试：game.state / game.hash() / game.advance(n) 手动推进 n 帧 / game.net
+Object.assign(window, {
+  game: {
+    get state() {
+      return state;
+    },
+    get net() {
+      return net;
+    },
+    ui,
+    hash: () => hashState(state),
+    advance(n: number) {
+      for (let i = 0; i < n; i++) tick();
+      draw();
+    },
+  },
+});

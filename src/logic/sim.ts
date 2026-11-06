@@ -1,0 +1,1012 @@
+import { CHAR, HURT, type Box } from '../data/character';
+import {
+  isActiveFrame,
+  moveTotal,
+  type MoveData,
+  type NormalSlot,
+} from '../data/moves';
+import { BASE_BUILD, moveOf, type FighterBuild } from './build';
+import { FPS, SUB } from './fixed';
+import {
+  BUFFER_FRAMES,
+  BUTTON_PRIORITY,
+  IN,
+  INPUT_HISTORY,
+  backBit,
+  cleanInput,
+  forwardBit,
+  type ButtonName,
+} from './input';
+import { matchMotion, numpad } from './motion';
+import type { AdvantageTracker, Fighter, GameState, Projectile, StateKind } from './types';
+
+// 确定性模拟：step(state, inputs) 只依赖 state 与输入，不读时间/随机数/引擎对象。
+// 同样的初始状态 + 同样的输入序列 => 逐位相同的结果（见 tests/sim.test.ts）。
+
+export const STAGE_WIDTH = 1280;
+export const STAGE_LEFT = 0;
+export const STAGE_RIGHT = STAGE_WIDTH * SUB;
+export const ROUND_TIME = 99 * FPS;
+export const INTRO_FRAMES = 80;
+export const ROUND_END_FRAMES = 180;
+export const MATCH_END_FRAMES = 240;
+export const ROUNDS_TO_WIN = 2;
+const START_X: readonly [number, number] = [500, 780];
+
+const ACTIONABLE: ReadonlySet<StateKind> = new Set<StateKind>(['idle', 'walkF', 'walkB', 'run', 'crouch']);
+const AUTO_FACE: ReadonlySet<StateKind> = new Set<StateKind>([
+  'idle', 'walkF', 'walkB', 'run', 'crouch', 'jumpSquat', 'land',
+]);
+
+export function isActionable(f: Fighter): boolean {
+  return ACTIONABLE.has(f.state);
+}
+
+function newFighter(x: number, facing: 1 | -1, roundWins: number, maxHp: number): Fighter {
+  return {
+    x: x * SUB, y: 0, vx: 0, vy: 0, facing, hp: maxHp,
+    state: 'idle', stateFrame: 0, stun: 0, crouching: false,
+    move: null, airActionUsed: false, airJumped: false, slide: 0, hitstop: 0, combo: 0,
+    inputs: new Array<number>(INPUT_HISTORY).fill(0), consumed: -1, roundWins, calm: 0,
+  };
+}
+
+function newAdv(): AdvantageTracker {
+  return { on: false, attacker: 0, kind: 'hit', t: 0, aFree: -1, dFree: -1, result: null, resultKind: 'hit' };
+}
+
+export function createGame(builds: [FighterBuild, FighterBuild] = [BASE_BUILD, BASE_BUILD]): GameState {
+  return {
+    frame: 0, phase: 'intro', phaseFrame: 0, round: 1, timer: ROUND_TIME, winner: -1,
+    fighters: [
+      newFighter(START_X[0], 1, 0, builds[0].maxHp),
+      newFighter(START_X[1], -1, 0, builds[1].maxHp),
+    ],
+    builds: [structuredClone(builds[0]), structuredClone(builds[1])],
+    projectiles: [],
+    adv: newAdv(), training: { p2AutoBlock: false }, events: [],
+  };
+}
+
+function resetRound(s: GameState): void {
+  const [a, b] = s.fighters;
+  s.fighters = [
+    newFighter(START_X[0], 1, a.roundWins, s.builds[0].maxHp),
+    newFighter(START_X[1], -1, b.roundWins, s.builds[1].maxHp),
+  ];
+  s.projectiles = [];
+  s.phase = 'intro';
+  s.phaseFrame = 0;
+  s.timer = ROUND_TIME;
+  s.winner = -1;
+  s.adv = newAdv();
+}
+
+/** 重开整场比赛（保留训练设置与全局帧号）；传入 builds 则同时更换配装 */
+export function resetMatch(s: GameState, builds: [FighterBuild, FighterBuild] = s.builds): void {
+  const { training, frame } = s;
+  Object.assign(s, createGame(builds));
+  s.training = training;
+  s.frame = frame;
+}
+
+export function step(s: GameState, rawInputs: readonly [number, number]): void {
+  s.frame++;
+  s.events = [];
+  const canAct = s.phase === 'fight';
+  for (let i = 0; i < 2; i++) {
+    const f = s.fighters[i];
+    f.inputs.unshift(canAct ? cleanInput(rawInputs[i]) : 0);
+    f.inputs.length = INPUT_HISTORY;
+  }
+
+  updateFighter(s, 0, canAct);
+  updateFighter(s, 1, canAct);
+
+  const [a, b] = s.fighters;
+  clampX(a);
+  clampX(b);
+  separate(a, b);
+  faceOpponent(a, b);
+  faceOpponent(b, a);
+
+  trackAdvantage(s);
+  if (s.phase === 'fight') detectHits(s);
+  updateProjectiles(s);
+  regenerate(s);
+  updatePhase(s);
+}
+
+/** 被动「再生」：REGEN_DELAY 帧没受伤后，每 10 帧回 2 点 */
+const REGEN_DELAY = 180;
+
+function regenerate(s: GameState): void {
+  s.fighters.forEach((f, i) => {
+    f.calm++;
+    if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
+    if (f.calm >= REGEN_DELAY && f.calm % 10 === 0 && s.builds[i].passives.includes('regen')) {
+      f.hp = Math.min(s.builds[i].maxHp, f.hp + 2);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- 角色状态机
+
+function enter(f: Fighter, st: StateKind): void {
+  f.state = st;
+  f.stateFrame = 0;
+  if (st === 'crouch') f.crouching = true;
+  else if (st === 'idle' || st === 'walkF' || st === 'walkB' || st === 'jumpSquat' || st === 'air') {
+    f.crouching = false;
+  }
+}
+
+/** 招式实际总帧数：普通技受敏捷收招修正，至少保留 2 帧收招 */
+export function moveDuration(m: MoveData, b: FighterBuild): number {
+  const cut = m.special ? 0 : Math.max(0, Math.min(b.recoveryCut, m.recovery - 2));
+  return moveTotal(m) - cut;
+}
+
+function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (f.hitstop > 0) {
+    f.hitstop--;
+    // 顿帧期间允许输入取消（等价于把取消输入缓冲到顿帧结束）
+    if (canAct && f.state === 'attack') tryCancel(s, i);
+    return;
+  }
+  if (f.slide !== 0) {
+    f.x += f.slide;
+    f.slide = Math.trunc((f.slide * 80) / 100);
+  }
+  f.stateFrame++;
+  if (f.move) f.move.frame++;
+
+  switch (f.state) {
+    case 'jumpSquat':
+      if (f.stateFrame >= CHAR.jumpSquat) {
+        enter(f, 'air');
+        f.vy = b.jumpVy;
+      }
+      break;
+    case 'air': {
+      const dm = f.move ? moveOf(b, f.move.id) : null;
+      if (dm?.dive && f.move!.frame >= dm.startup - 1) {
+        f.vx = dm.dive.vx * f.facing;
+        f.vy = -dm.dive.vy;
+      }
+      airPhysics(f, b);
+      if (f.y <= 0) land(f);
+      else if (f.move && f.move.frame >= moveDuration(moveOf(b, f.move.id), b)) f.move = null;
+      break;
+    }
+    case 'land':
+      if (f.stateFrame >= CHAR.landing) enter(f, 'idle');
+      break;
+    case 'runStop':
+      if (f.stateFrame >= b.runStop) enter(f, 'idle');
+      break;
+    case 'backdash':
+      // 前段后移，最后 backdashLand 帧落地缓冲；起手 backdashInvuln 帧无敌（见 hurtboxes）
+      if (f.stateFrame <= b.backdashFrames - CHAR.backdashLand) f.x -= b.backdashVx * f.facing;
+      if (f.stateFrame >= b.backdashFrames) enter(f, 'idle');
+      break;
+    case 'attack': {
+      const mv = f.move!;
+      const m = moveOf(b, mv.id);
+      if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
+      if (m.projectile && mv.frame === m.projectile.frame) spawnProjectile(s, i, m);
+      if (mv.frame >= moveDuration(m, b)) {
+        f.move = null;
+        enter(f, m.stance === 'crouch' ? 'crouch' : 'idle');
+      }
+      break;
+    }
+    case 'hitstun':
+    case 'blockstun':
+      if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
+      break;
+    case 'thrown':
+      // 拆投窗口内按投技 = 拆投；窗口结束就被投出去
+      if (canAct && !grabNoTech(s, i === 0 ? 1 : 0) && throwPressed(s, f)) techThrow(s, i);
+      else if (--f.stun <= 0) landThrow(s, i === 0 ? 1 : 0);
+      break;
+    case 'airHit':
+      airPhysics(f, b);
+      if (f.y <= 0) {
+        stopOnGround(f);
+        enter(f, 'knockdown');
+        f.stun = CHAR.knockdownLie;
+      }
+      break;
+    case 'knockdown':
+      if (--f.stun <= 0) {
+        enter(f, 'getup');
+        f.stun = CHAR.getup;
+      }
+      break;
+    case 'getup':
+      if (--f.stun <= 0) enter(f, 'idle');
+      break;
+    case 'ko':
+      if (f.y > 0 || f.vy > 0) {
+        airPhysics(f, b);
+        if (f.y <= 0) stopOnGround(f);
+      }
+      break;
+    default:
+      break;
+  }
+
+  if (isActionable(f)) {
+    f.combo = 0;
+    if (canAct) groundControl(s, i);
+    else if (f.state === 'walkF' || f.state === 'walkB' || f.state === 'run') enter(f, 'idle');
+  } else if (canAct && f.state === 'attack') {
+    if (!lightToThrow(s, i)) tryCancel(s, i);
+  } else if (canAct && f.state === 'air' && !f.move) {
+    if (!tryDoubleJump(f, b) && !f.airActionUsed) tryAirAttack(s, f, b);
+  }
+}
+
+/** 被动「二段跳」：空中重新按下上（需先松开） */
+function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
+  if (f.airJumped || !b.passives.includes('double_jump')) return false;
+  if (!(f.inputs[0] & IN.UP) || f.inputs[1] & IN.UP) return false;
+  const held = f.inputs[0];
+  const dir = held & forwardBit(f.facing) ? 1 : held & backBit(f.facing) ? -1 : 0;
+  f.vy = Math.trunc((b.jumpVy * 85) / 100);
+  f.vx = dir * b.jumpVx * f.facing;
+  f.airJumped = true;
+  f.stateFrame = 0;
+  return true;
+}
+
+function groundControl(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (throwPressed(s, f)) {
+    startMove(f, b, f.inputs[0] & backBit(f.facing) ? 'throw_b' : 'throw_f');
+    return;
+  }
+  const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, () => true));
+  if (id) {
+    startMove(f, b, id);
+    return;
+  }
+  const held = f.inputs[0];
+  const fwd = (held & forwardBit(f.facing)) !== 0;
+  const back = (held & backBit(f.facing)) !== 0;
+  const running = f.state === 'run';
+  if (held & IN.UP) {
+    enter(f, 'jumpSquat');
+    // 在起跳时重置（被打落地不会经过 land()）
+    f.airActionUsed = false;
+    f.airJumped = false;
+    // 跑动中起跳跳得更远
+    f.vx = (fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
+    return;
+  }
+  if (held & IN.DOWN) {
+    if (f.state !== 'crouch') enter(f, 'crouch');
+    return;
+  }
+  if (fwd) {
+    if (running || doubleTap(f, 6)) {
+      if (!running) enter(f, 'run');
+      f.x += b.runSpeed * f.facing;
+    } else {
+      if (f.state !== 'walkF') enter(f, 'walkF');
+      f.x += b.walkFwd * f.facing;
+    }
+    return;
+  }
+  if (running) {
+    // 松开前进：带着惯性滑行刹车，期间不能行动（越重刹得越久）
+    enter(f, 'runStop');
+    f.slide = Math.trunc(b.runSpeed / 2) * f.facing;
+    return;
+  }
+  if (back) {
+    if (doubleTap(f, 4)) {
+      enter(f, 'backdash');
+      return;
+    }
+    if (f.state !== 'walkB') enter(f, 'walkB');
+    f.x -= b.walkBack * f.facing;
+    return;
+  }
+  if (f.state !== 'idle') enter(f, 'idle');
+}
+
+/** 「前前」/「后后」：方向刚按下的这一帧，且 dashWindow 帧内有过 方向-松开-方向 */
+function doubleTap(f: Fighter, dir: 4 | 6): boolean {
+  const bit = dir === 6 ? forwardBit(f.facing) : backBit(f.facing);
+  if (!(f.inputs[0] & bit) || f.inputs[1] & bit) return false;
+  return matchMotion(f.inputs, f.facing, `${dir}5${dir}`, 0, CHAR.dashWindow);
+}
+
+function buttonMatches(group: 'P' | 'K', b: ButtonName): boolean {
+  return group === 'P' ? b === 'LP' || b === 'HP' : b === 'LK' || b === 'HK';
+}
+
+function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
+  // 自己的飞行道具还在场上时不能再发
+  if (moveOf(s.builds[i], id).projectile) return !s.projectiles.some((p) => p.owner === i);
+  return true;
+}
+
+/** 按键 → 招式：必杀技 > 特殊技 > 普通技。k 为按键所在的输入历史下标 */
+function chooseGroundMove(
+  s: GameState,
+  i: 0 | 1,
+  b: ButtonName,
+  k: number,
+  allow: (id: string, slot?: NormalSlot) => boolean,
+): string | null {
+  const f = s.fighters[i];
+  const build = s.builds[i];
+  // 构成里的必杀技/特殊技列表只含已解锁的招式，并已按指令优先级排好
+  for (const id of build.specials) {
+    const sm = moveOf(build, id);
+    const mo = sm.motion!;
+    if (
+      sm.stance !== 'air' &&
+      buttonMatches(mo.button, b) &&
+      matchMotion(f.inputs, f.facing, mo.input, k, mo.window) &&
+      canUseMove(s, i, id) &&
+      allow(id)
+    ) {
+      return id;
+    }
+  }
+  const dir = numpad(f.inputs[k], f.facing);
+  for (const id of build.commands) {
+    const c = moveOf(build, id).command!;
+    if (c.button === b && c.dir === dir && allow(id)) return id;
+  }
+  const stance = dir <= 3 ? 'crouch' : 'stand';
+  const id = build.normals[stance][b];
+  return allow(id, `${stance}.${b}`) ? id : null;
+}
+
+/** 从输入缓冲中找出最近一次按下且 pick 认可的按键，并标记为已消耗 */
+function takePress(
+  s: GameState,
+  f: Fighter,
+  pick: (b: ButtonName, k: number) => string | null,
+): string | null {
+  for (let k = 0; k < BUFFER_FRAMES; k++) {
+    const at = s.frame - k;
+    if (at <= f.consumed) break;
+    const now = f.inputs[k];
+    const before = f.inputs[k + 1];
+    for (const b of BUTTON_PRIORITY) {
+      const bit = IN[b];
+      if (now & bit && !(before & bit)) {
+        const id = pick(b, k);
+        if (id) {
+          f.consumed = at;
+          return id;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function startMove(f: Fighter, b: FighterBuild, id: string): void {
+  f.move = { id, frame: 0, contact: false, armored: false };
+  enter(f, 'attack');
+  f.crouching = moveOf(b, id).stance === 'crouch';
+  f.vx = 0;
+}
+
+function tryCancel(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const mv = f.move;
+  if (!mv || !mv.contact) return;
+  const b = s.builds[i];
+  const cur = moveOf(b, mv.id);
+  if (!cur.cancelInto && !cur.specialCancel) return;
+  // 普通技按按键位置判断能否接续，所以被装备替换过的位置照样能连
+  const allow = (id: string, slot?: NormalSlot) =>
+    moveOf(b, id).special ? !!cur.specialCancel : !!slot && !!cur.cancelInto?.includes(slot);
+  const id = takePress(s, f, (b, k) => chooseGroundMove(s, i, b, k, allow));
+  if (id) startMove(f, b, id);
+}
+
+function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
+  const id = takePress(s, f, (b, k) => {
+    for (const sid of build.specials) {
+      const m = moveOf(build, sid);
+      if (m.stance === 'air' && buttonMatches(m.motion!.button, b) && matchMotion(f.inputs, f.facing, m.motion!.input, k, m.motion!.window)) {
+        return sid;
+      }
+    }
+    return build.normals.air[b];
+  });
+  if (id) {
+    f.move = { id, frame: 0, contact: false, armored: false };
+    f.airActionUsed = true;
+  }
+}
+
+function airPhysics(f: Fighter, b: FighterBuild): void {
+  f.x += f.vx;
+  f.y += f.vy;
+  f.vy -= b.gravity;
+}
+
+function stopOnGround(f: Fighter): void {
+  f.y = 0;
+  f.vx = 0;
+  f.vy = 0;
+}
+
+function land(f: Fighter): void {
+  stopOnGround(f);
+  f.move = null;
+  f.airActionUsed = false;
+  f.airJumped = false;
+  enter(f, 'land');
+}
+
+// ---------------------------------------------------------------- 飞行道具
+
+function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
+  if (s.projectiles.some((p) => p.owner === i)) return;
+  const f = s.fighters[i];
+  const pr = m.projectile!;
+  s.projectiles.push({
+    owner: i,
+    moveId: m.id,
+    x: f.x + pr.x * SUB * f.facing,
+    y: f.y + pr.y * SUB,
+    vx: pr.vx * f.facing,
+    life: pr.life,
+  });
+}
+
+export function projectileBox(s: GameState, p: Projectile): WorldBox {
+  const pr = moveOf(s.builds[p.owner], p.moveId).projectile!;
+  const hw = (pr.w * SUB) / 2;
+  return { x0: p.x - hw, x1: p.x + hw, y0: p.y, y1: p.y + pr.h * SUB };
+}
+
+function overlap(A: WorldBox, B: WorldBox): WorldBox | null {
+  const x0 = Math.max(A.x0, B.x0);
+  const x1 = Math.min(A.x1, B.x1);
+  const y0 = Math.max(A.y0, B.y0);
+  const y1 = Math.min(A.y1, B.y1);
+  return x0 < x1 && y0 < y1 ? { x0, x1, y0, y1 } : null;
+}
+
+function center(o: WorldBox): { x: number; y: number } {
+  return { x: Math.trunc((o.x0 + o.x1) / 2 / SUB), y: Math.trunc((o.y0 + o.y1) / 2 / SUB) };
+}
+
+function updateProjectiles(s: GameState): void {
+  for (const p of s.projectiles) {
+    p.x += p.vx;
+    p.life--;
+  }
+  const ps = s.projectiles;
+  // 双方飞行道具相撞互相抵消
+  for (let a = 0; a < ps.length; a++) {
+    for (let c = a + 1; c < ps.length; c++) {
+      if (ps[a].owner === ps[c].owner || ps[a].life <= 0 || ps[c].life <= 0) continue;
+      const o = overlap(projectileBox(s, ps[a]), projectileBox(s, ps[c]));
+      if (o) {
+        ps[a].life = 0;
+        ps[c].life = 0;
+        const { x, y } = center(o);
+        s.events.push({ kind: 'clash', attacker: ps[a].owner, x, y, heavy: false, combo: 0, damage: 0 });
+      }
+    }
+  }
+  if (s.phase === 'fight') {
+    for (const p of ps) {
+      if (p.life <= 0) continue;
+      const di = p.owner === 0 ? 1 : 0;
+      const d = s.fighters[di];
+      const box = projectileBox(s, p);
+      for (const hu of hurtboxes(d, s.builds[di])) {
+        const o = overlap(box, worldBox(d, hu));
+        if (o) {
+          applyHit(s, p.owner, { m: moveOf(s.builds[p.owner], p.moveId), ...center(o), dir: p.vx > 0 ? 1 : -1 }, true);
+          p.life = 0;
+          break;
+        }
+      }
+    }
+  }
+  s.projectiles = ps.filter((p) => p.life > 0 && p.x > STAGE_LEFT - 100 * SUB && p.x < STAGE_RIGHT + 100 * SUB);
+}
+
+// ---------------------------------------------------------------- 位置/朝向
+
+function clampX(f: Fighter): void {
+  const hw = CHAR.pushHalfWidth * SUB;
+  if (f.x < STAGE_LEFT + hw) f.x = STAGE_LEFT + hw;
+  if (f.x > STAGE_RIGHT - hw) f.x = STAGE_RIGHT - hw;
+}
+
+function atWall(f: Fighter): boolean {
+  const hw = CHAR.pushHalfWidth * SUB;
+  return f.x <= STAGE_LEFT + hw || f.x >= STAGE_RIGHT - hw;
+}
+
+/** 推挤盒：两人不能重叠，贴墙时由另一方让开 */
+function separate(a: Fighter, b: Fighter): void {
+  const hw = CHAR.pushHalfWidth * SUB;
+  const h = CHAR.pushHeight * SUB;
+  if (!(a.y < b.y + h && b.y < a.y + h)) return;
+  const dx = b.x - a.x;
+  const ov = 2 * hw - Math.abs(dx);
+  if (ov <= 0) return;
+  const dir = dx > 0 ? 1 : dx < 0 ? -1 : a.facing;
+  const half = Math.trunc(ov / 2);
+  a.x -= dir * half;
+  b.x += dir * (ov - half);
+  clampX(a);
+  clampX(b);
+  const rest = 2 * hw - Math.abs(b.x - a.x);
+  if (rest > 0) {
+    if (atWall(a)) b.x += dir * rest;
+    else a.x -= dir * rest;
+  }
+}
+
+function faceOpponent(f: Fighter, o: Fighter): void {
+  if (!AUTO_FACE.has(f.state) || f.x === o.x) return;
+  f.facing = o.x > f.x ? 1 : -1;
+}
+
+// ---------------------------------------------------------------- 判定
+
+export type HurtStance = 'stand' | 'crouch' | 'air' | 'none';
+
+export function hurtStance(f: Fighter, b: FighterBuild): HurtStance {
+  switch (f.state) {
+    case 'knockdown':
+    case 'getup':
+    case 'ko':
+    case 'thrown':
+      return 'none';
+    case 'airHit':
+      return f.combo >= CHAR.maxJuggle ? 'none' : 'air';
+    case 'air':
+      return 'air';
+    case 'crouch':
+    case 'land':
+      return 'crouch';
+    case 'attack':
+      return moveOf(b, f.move!.id).stance === 'crouch' ? 'crouch' : 'stand';
+    case 'hitstun':
+    case 'blockstun':
+      return f.crouching ? 'crouch' : 'stand';
+    default:
+      return 'stand';
+  }
+}
+
+/** b：该角色的配装（修正过的招式会改变受击延伸框） */
+export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
+  const stance = hurtStance(f, b);
+  if (stance === 'none') return [];
+  const boxes = HURT[stance];
+  if (f.state === 'backdash' && f.stateFrame <= b.backdashInvuln) return [];
+  if (f.move) {
+    const m = moveOf(b, f.move.id);
+    if (m.invuln && f.move.frame >= m.invuln[0] && f.move.frame <= m.invuln[1]) return [];
+    if (m.hurtExtend && f.move.frame >= m.startup - 1) return [...boxes, m.hurtExtend];
+  }
+  return boxes;
+}
+
+/** 当前生效的攻击判定（未出判定或已命中时为空） */
+export function activeHitboxes(f: Fighter, b: FighterBuild): Box[] {
+  if (!f.move || f.move.contact) return [];
+  const m = moveOf(b, f.move.id);
+  return isActiveFrame(m, f.move.frame) ? m.hitboxes : [];
+}
+
+export interface WorldBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** 局部判定框 → 世界坐标（子像素） */
+export function worldBox(f: Fighter, b: Box): WorldBox {
+  const near = b.x * SUB;
+  const far = (b.x + b.w) * SUB;
+  const x0 = f.facing === 1 ? f.x + near : f.x - far;
+  const x1 = f.facing === 1 ? f.x + far : f.x - near;
+  return { x0, x1, y0: f.y + b.y * SUB, y1: f.y + (b.y + b.h) * SUB };
+}
+
+interface HitInfo {
+  m: MoveData;
+  x: number;
+  y: number;
+  /** 击退方向（世界方向） */
+  dir: 1 | -1;
+}
+
+function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
+  const a = s.fighters[ai];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  const hits = activeHitboxes(a, s.builds[ai]);
+  if (hits.length === 0) return null;
+  const hurts = hurtboxes(d, s.builds[di]);
+  for (const hb of hits) {
+    const A = worldBox(a, hb);
+    for (const hu of hurts) {
+      const o = overlap(A, worldBox(d, hu));
+      if (o) return { m: moveOf(s.builds[ai], a.move!.id), ...center(o), dir: a.facing };
+    }
+  }
+  return null;
+}
+
+function detectHits(s: GameState): void {
+  // 投技先结算：双方同帧互抓 = 拆投；被抓住的一方本帧的打击不再生效
+  const g0 = canGrab(s, 0);
+  const g1 = canGrab(s, 1);
+  if (g0 && g1) {
+    const n0 = grabNoTech(s, 0, true);
+    const n1 = grabNoTech(s, 1, true);
+    if (n0 !== n1) {
+      startGrab(s, n0 ? 0 : 1);
+      return;
+    }
+    startGrab(s, 0);
+    techThrow(s, 1);
+    return;
+  }
+  if (g0 || g1) {
+    startGrab(s, g0 ? 0 : 1);
+    return;
+  }
+  // 同时检测再结算，双方同帧命中即为相杀
+  const h0 = findHit(s, 0);
+  const h1 = findHit(s, 1);
+  if (h0) applyHit(s, 0, h0, false);
+  if (h1) applyHit(s, 1, h1, false);
+}
+
+// ---------------------------------------------------------------- 投技
+
+/** 能被投的状态：站在地上、没在硬直/倒地里（防御中、蹲着、出招中都能被投） */
+const THROWABLE: ReadonlySet<StateKind> = new Set<StateKind>([
+  'idle', 'walkF', 'walkB', 'run', 'runStop', 'crouch', 'land', 'attack', 'jumpSquat', 'backdash',
+]);
+
+/** 投技输入：轻拳 + 轻脚都按着，且其中至少一个是最近 throwLeniency 帧内刚按下的（没被用过） */
+function throwPressed(s: GameState, f: Fighter): boolean {
+  const both = IN.LP | IN.LK;
+  if ((f.inputs[0] & both) !== both) return false;
+  for (let k = 0; k < CHAR.throwLeniency; k++) {
+    if (s.frame - k <= f.consumed) break;
+    if (f.inputs[k] & both & ~f.inputs[k + 1]) {
+      f.consumed = s.frame;
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 轻拳/轻脚出手的头两帧又按下了另一个键：改成投技（两键不必同一帧按下） */
+function lightToThrow(s: GameState, i: 0 | 1): boolean {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  const mv = f.move;
+  if (!mv || mv.frame > 2 || mv.contact) return false;
+  const lights = [b.normals.stand.LP, b.normals.stand.LK, b.normals.crouch.LP, b.normals.crouch.LK];
+  if (!lights.includes(mv.id)) return false;
+  // 轻攻击已经消耗了先按的那个键，这里只要求两键都按着、且另一个是这一帧刚按下的
+  const both = IN.LP | IN.LK;
+  if ((f.inputs[0] & both) !== both || !(f.inputs[0] & both & ~f.inputs[1])) return false;
+  f.consumed = s.frame;
+  startMove(f, b, f.inputs[0] & backBit(f.facing) ? 'throw_b' : 'throw_f');
+  return true;
+}
+
+function canGrab(s: GameState, ai: 0 | 1): boolean {
+  const a = s.fighters[ai];
+  if (a.state !== 'attack' || !a.move || a.move.contact || a.hitstop > 0) return false;
+  const m = moveOf(s.builds[ai], a.move.id);
+  if (!m.grab || !isActiveFrame(m, a.move.frame)) return false;
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  if (d.y !== 0 || !THROWABLE.has(d.state)) return false;
+  // 无敌中（后跳起手、升龙等）抓不到
+  if (hurtboxes(d, s.builds[di]).length === 0 || inInvuln(d, s.builds[di])) return false;
+  return Math.abs(d.x - a.x) <= m.grab.range * SUB;
+}
+
+/** ai 正在用的是不能拆的投（指令投）。pending = 还没抓住（判定中） */
+function grabNoTech(s: GameState, ai: 0 | 1, pending = false): boolean {
+  const a = s.fighters[ai];
+  if (!a.move || (!pending && a.state !== 'attack')) return false;
+  return !!moveOf(s.builds[ai], a.move.id).grab?.noTech;
+}
+
+function inInvuln(f: Fighter, b: FighterBuild): boolean {
+  if (f.state !== 'attack' || !f.move) return false;
+  const inv = moveOf(b, f.move.id).invuln;
+  return !!inv && f.move.frame >= inv[0] && f.move.frame <= inv[1];
+}
+
+/** 抓住：被投方定住进入拆投窗口，投方也定住（用顿帧实现） */
+function startGrab(s: GameState, ai: 0 | 1): void {
+  const a = s.fighters[ai];
+  const d = s.fighters[ai === 0 ? 1 : 0];
+  a.move!.contact = true;
+  a.hitstop = CHAR.throwTech;
+  a.slide = 0;
+  d.move = null;
+  enter(d, 'thrown');
+  d.stun = CHAR.throwTech;
+  d.crouching = false;
+  d.slide = 0;
+  d.hitstop = 0;
+  d.x = a.x + a.facing * CHAR.throwHold * SUB;
+  s.events.push({ kind: 'grab', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 100, heavy: false, combo: 0, damage: 0 });
+}
+
+/** 拆投：双方弹开，硬直相同 */
+function techThrow(s: GameState, di: 0 | 1): void {
+  const d = s.fighters[di];
+  const a = s.fighters[di === 0 ? 1 : 0];
+  for (const f of [a, d]) {
+    f.move = null;
+    f.hitstop = 0;
+    f.crouching = false;
+    enter(f, 'blockstun');
+    f.stun = CHAR.techStun;
+  }
+  const dir = d.x >= a.x ? 1 : -1;
+  d.slide = dir * CHAR.techPush;
+  a.slide = -dir * CHAR.techPush;
+  s.events.push({ kind: 'tech', attacker: di === 0 ? 1 : 0, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 100, heavy: false, combo: 0, damage: 0 });
+}
+
+/** 拆投窗口结束：投出去（后投先交换位置），按普通命中结算伤害与击倒 */
+function landThrow(s: GameState, ai: 0 | 1): void {
+  const a = s.fighters[ai];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  if (!a.move) {
+    enter(d, 'idle');
+    return;
+  }
+  const m = moveOf(s.builds[ai], a.move.id);
+  let dir = a.facing;
+  if (m.grab?.back) {
+    d.x = a.x - a.facing * CHAR.throwHold * SUB;
+    dir = (-a.facing) as 1 | -1;
+  }
+  a.hitstop = 0;
+  applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir }, false);
+}
+
+function canBlock(s: GameState, di: 0 | 1, m: MoveData): boolean {
+  const d = s.fighters[di];
+  if (!isActionable(d) && d.state !== 'blockstun') return false;
+  if (di === 1 && s.training.p2AutoBlock) return true;
+  const held = d.inputs[0];
+  if (!(held & backBit(d.facing))) return false;
+  const crouch = (held & IN.DOWN) !== 0;
+  if (m.level === 'low' && !crouch) return false;
+  if (m.level === 'high' && crouch) return false;
+  return true;
+}
+
+function applyPush(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
+  const a = s.fighters[ai];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  const v = Math.trunc((h.m.push * h.dir * s.builds[di].pushTakenPct) / 100);
+  const hw = CHAR.pushHalfWidth * SUB;
+  const nearWall = v > 0 ? d.x >= STAGE_RIGHT - hw - 8 * SUB : d.x <= STAGE_LEFT + hw + 8 * SUB;
+  // 防守方贴墙时由攻击方后退（飞行道具不推攻击方）
+  if (nearWall && !projectile) a.slide = -v;
+  else d.slide = v;
+}
+
+function launch(s: GameState, di: 0 | 1, dir: 1 | -1, vy: number): void {
+  const d = s.fighters[di];
+  d.vy = Math.trunc((vy * s.builds[di].launchTakenPct) / 100);
+  d.vx = CHAR.airHitVx * dir;
+  d.slide = 0;
+}
+
+function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
+  const di = ai === 0 ? 1 : 0;
+  const a = s.fighters[ai];
+  const d = s.fighters[di];
+  const m = h.m;
+  if (!projectile) {
+    if (a.move) a.move.contact = true;
+    a.hitstop = m.hitstop;
+  }
+  d.hitstop = m.hitstop;
+  const heavy = m.hitstop >= 10;
+
+  // 当身：架势中被打中 → 化解，打过来的一方陷入硬直（飞行道具只是被弹掉）
+  const pm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
+  if (pm?.parry && d.move!.frame >= pm.parry[0] && d.move!.frame <= pm.parry[1]) {
+    d.move = null;
+    enter(d, 'idle');
+    d.hitstop = 14;
+    if (!projectile) {
+      a.move = null;
+      enter(a, 'hitstun');
+      a.crouching = false;
+      a.stun = CHAR.parryStun;
+      a.hitstop = 14;
+    }
+    s.events.push({ kind: 'parry', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, move: m.id });
+    return;
+  }
+
+  // 被动「霸体」：带 armor 标记的招式在出判定前硬吃一击，照常扣血但不进入硬直
+  const dm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
+  if (
+    dm?.armor &&
+    !d.move!.armored &&
+    d.move!.frame < dm.startup - 1 &&
+    s.builds[di].passives.includes('armor')
+  ) {
+    d.move!.armored = true;
+    const dmg = Math.max(1, Math.trunc((m.damage * s.builds[ai].dmgPct) / 100));
+    d.hp = Math.max(0, d.hp - dmg);
+    d.calm = 0;
+    drain(s, ai, dmg);
+    s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
+    if (d.hp > 0) return;
+    d.move = null;
+    launch(s, di, h.dir, CHAR.airHitVy);
+    enter(d, 'ko');
+    endRound(s, ai);
+    return;
+  }
+
+  if (canBlock(s, di, m)) {
+    const auto = di === 1 && s.training.p2AutoBlock;
+    d.move = null;
+    enter(d, 'blockstun');
+    d.crouching = auto ? m.level === 'low' : (d.inputs[0] & IN.DOWN) !== 0;
+    d.stun = m.blockstun;
+    d.combo = 0;
+    applyPush(s, ai, h, projectile);
+    s.events.push({ kind: 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
+    startAdv(s, ai, 'block');
+    return;
+  }
+
+  const wasCrouching = hurtStance(d, s.builds[di]) === 'crouch';
+  const airborne = d.y > 0;
+  d.combo++;
+  // 连击伤害修正：第 3 下起每下 -10%，最低 30%
+  const scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
+  const raw = Math.trunc((m.damage * s.builds[ai].dmgPct) / 100);
+  const dmg = Math.max(1, Math.trunc((raw * scale) / 100));
+  d.hp = Math.max(0, d.hp - dmg);
+  d.calm = 0;
+  d.move = null;
+  drain(s, ai, dmg);
+
+  if (d.hp === 0) {
+    launch(s, di, h.dir, CHAR.airHitVy);
+    enter(d, 'ko');
+    endRound(s, ai);
+  } else if (airborne || m.knockdown || m.launch) {
+    launch(s, di, h.dir, airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy);
+    enter(d, 'airHit');
+  } else {
+    enter(d, 'hitstun');
+    d.crouching = wasCrouching;
+    d.stun = m.hitstun;
+    applyPush(s, ai, h, projectile);
+  }
+  s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
+  startAdv(s, ai, 'hit');
+}
+
+/** 被动「吸血」：回复造成伤害的 20% */
+function drain(s: GameState, ai: 0 | 1, dmg: number): void {
+  const a = s.fighters[ai];
+  if (a.hp > 0 && s.builds[ai].passives.includes('vampire')) {
+    a.hp = Math.min(s.builds[ai].maxHp, a.hp + Math.trunc(dmg / 5));
+  }
+}
+
+// ---------------------------------------------------------------- 训练：帧优势
+
+function startAdv(s: GameState, attacker: 0 | 1, kind: 'hit' | 'block'): void {
+  Object.assign(s.adv, { on: true, attacker, kind, t: 0, aFree: -1, dFree: -1 });
+}
+
+function trackAdvantage(s: GameState): void {
+  const adv = s.adv;
+  if (!adv.on) return;
+  adv.t++;
+  if (adv.aFree < 0 && isActionable(s.fighters[adv.attacker])) adv.aFree = adv.t;
+  if (adv.dFree < 0 && isActionable(s.fighters[adv.attacker === 0 ? 1 : 0])) adv.dFree = adv.t;
+  if (adv.aFree >= 0 && adv.dFree >= 0) {
+    adv.result = adv.dFree - adv.aFree;
+    adv.resultKind = adv.kind;
+    adv.on = false;
+  }
+}
+
+// ---------------------------------------------------------------- 回合流程
+
+function endRound(s: GameState, winner: -1 | 0 | 1): void {
+  if (s.phase !== 'fight') return;
+  s.phase = 'roundEnd';
+  s.phaseFrame = 0;
+  s.winner = winner;
+  if (winner !== -1) s.fighters[winner].roundWins++;
+}
+
+function updatePhase(s: GameState): void {
+  switch (s.phase) {
+    case 'intro':
+      if (++s.phaseFrame >= INTRO_FRAMES) {
+        s.phase = 'fight';
+        s.phaseFrame = 0;
+      }
+      break;
+    case 'fight': {
+      s.phaseFrame++;
+      if (--s.timer <= 0) {
+        s.timer = 0;
+        const [a, b] = s.fighters;
+        const ra = a.hp * s.builds[1].maxHp;
+        const rb = b.hp * s.builds[0].maxHp;
+        // 按剩余体力百分比判定（交叉相乘避免除法）
+        endRound(s, ra === rb ? -1 : ra > rb ? 0 : 1);
+      }
+      break;
+    }
+    case 'roundEnd':
+      if (++s.phaseFrame >= ROUND_END_FRAMES) {
+        if (s.fighters.some((f) => f.roundWins >= ROUNDS_TO_WIN)) {
+          s.phase = 'matchEnd';
+          s.phaseFrame = 0;
+        } else {
+          s.round++;
+          resetRound(s);
+        }
+      }
+      break;
+    case 'matchEnd':
+      if (++s.phaseFrame >= MATCH_END_FRAMES) resetMatch(s);
+      break;
+  }
+}
+
+// ---------------------------------------------------------------- 回滚支持
+
+export function cloneState(s: GameState): GameState {
+  return structuredClone(s);
+}
+
+/** FNV-1a 哈希，用于校验确定性 / 联机不同步检测 */
+export function hashState(s: GameState): string {
+  const str = JSON.stringify(s);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}

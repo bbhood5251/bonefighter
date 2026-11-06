@@ -1,0 +1,143 @@
+import { CHAR } from '../data/character';
+import { MOTIONS, MOVES, modifyMoves, normalTable, type MoveData, type NormalTable } from '../data/moves';
+import { SUB } from './fixed';
+import { NO_SKILLS, type Skills } from './skills';
+
+// 构建层：装备属性 → 角色战斗参数。对局开始前算一次，对局中不变。
+// 全部整数运算，结果放进 GameState，随快照一起保存（联机时也可用于校验双方配置一致）。
+
+export interface Stats {
+  /** 力：伤害 */
+  str: number;
+  /** 敏：移动/跳跃速度、普通技收招 */
+  agi: number;
+  /** 耐：体力 */
+  end: number;
+  /** 重量：变慢、跳得低落得快，但更难被击退/击飞 */
+  wgt: number;
+}
+
+/** 角色本身（无装备）的属性 */
+export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10 };
+/** 总重量超过此值后额外减速 */
+export const WEIGHT_LIMIT = 50;
+
+export interface FighterBuild {
+  stats: Stats;
+  maxHp: number;
+  /** 造成伤害倍率 % */
+  dmgPct: number;
+  /** 移动速度倍率 % */
+  speedPct: number;
+  /** 跳跃初速倍率 % */
+  jumpPct: number;
+  walkFwd: number;
+  walkBack: number;
+  /** 奔跑速度倍率 %（敏捷加、重量减） */
+  runPct: number;
+  runSpeed: number;
+  /** 跑动中起跳的水平速度（比原地跳更远） */
+  runJumpVx: number;
+  /** 松开前进后刹车帧数（越重越长） */
+  runStop: number;
+  /** 后跳总帧数 / 距离（像素）/ 每帧位移 / 起手无敌帧 */
+  backdashFrames: number;
+  backdashDist: number;
+  backdashVx: number;
+  backdashInvuln: number;
+  jumpVx: number;
+  jumpVy: number;
+  gravity: number;
+  /** 普通技收招减少帧数 */
+  recoveryCut: number;
+  /** 受到的击退倍率 % */
+  pushTakenPct: number;
+  /** 受到的击飞高度倍率 % */
+  launchTakenPct: number;
+  /** 由技能规则解锁的招式 id */
+  moves: string[];
+  /** 已解锁的必杀技（搓招），按指令优先级排序 */
+  specials: string[];
+  /** 已解锁的特殊技（方向 + 按键） */
+  commands: string[];
+  /** 由技能规则解锁的被动 id */
+  passives: string[];
+  /** 普通技表（默认表 + 装备替换） */
+  normals: NormalTable;
+  /** 自定义招式与被装备修正过的招式（招式 id → 实际数据），其余招式用 MOVES */
+  moveData: Record<string, MoveData>;
+}
+
+/** 这个角色实际使用的招式数据 */
+export function moveOf(b: FighterBuild, id: string): MoveData {
+  return b.moveData[id] ?? MOVES[id];
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function addStats(...list: Stats[]): Stats {
+  const out: Stats = { str: 0, agi: 0, end: 0, wgt: 0 };
+  for (const s of list) {
+    out.str += Math.trunc(s.str);
+    out.agi += Math.trunc(s.agi);
+    out.end += Math.trunc(s.end);
+    out.wgt += Math.trunc(s.wgt);
+  }
+  return out;
+}
+
+export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterBuild {
+  // 自定义招式（招式编辑器做的）和内置招式放在一起，替换与修正对它们一视同仁
+  const defs = skills.moveDefs ?? {};
+  const base: Record<string, MoveData> = { ...MOVES, ...defs };
+  const normals = normalTable(skills.normals, base);
+  const moves = skills.moves.filter((id) => base[id]);
+  const rank = (id: string) => MOTIONS.indexOf(base[id].motion!.input);
+  const s = addStats(stats);
+  const dS = s.str - BASE_STATS.str;
+  const dA = s.agi - BASE_STATS.agi;
+  const dE = s.end - BASE_STATS.end;
+  const dW = s.wgt - BASE_STATS.wgt;
+  const over = Math.max(0, s.wgt - WEIGHT_LIMIT);
+
+  const speedPct = clamp(100 + Math.trunc((dA * 3) / 2) - Math.trunc((dW * 2) / 3) - 2 * over, 60, 150);
+  const jumpPct = clamp(100 + Math.trunc(dA / 2) - Math.trunc(dW / 2), 80, 115);
+  const jumpVx = Math.trunc((CHAR.jumpVx * speedPct) / 100);
+  const runPct = clamp(100 + 2 * dA - dW - 2 * over, 60, 160);
+  const runSpeed = Math.trunc((CHAR.runSpeed * runPct) / 100);
+  const backdashFrames = clamp(CHAR.backdashFrames + Math.trunc(dW / 5) - Math.trunc(dA / 5), 14, 28);
+  const backdashDist = clamp(CHAR.backdashDist + 3 * dA - 2 * dW - 2 * over, 40, 180);
+  return {
+    stats: s,
+    maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
+    dmgPct: clamp(100 + Math.trunc((dS * 3) / 2), 70, 170),
+    speedPct,
+    jumpPct,
+    walkFwd: Math.trunc((CHAR.walkFwd * speedPct) / 100),
+    walkBack: Math.trunc((CHAR.walkBack * speedPct) / 100),
+    runPct,
+    runSpeed,
+    runJumpVx: Math.trunc((jumpVx + runSpeed) / 2),
+    runStop: clamp(CHAR.runStop + Math.trunc(Math.max(0, dW) / 6), 3, 12),
+    backdashFrames,
+    backdashDist,
+    backdashVx: Math.trunc((backdashDist * SUB) / (backdashFrames - CHAR.backdashLand)),
+    backdashInvuln: clamp(CHAR.backdashInvuln + Math.trunc(dA / 4) - Math.trunc(Math.max(0, dW) / 8), 1, 10),
+    jumpVx,
+    jumpVy: Math.trunc((CHAR.jumpVy * jumpPct) / 100),
+    gravity: CHAR.gravity + Math.trunc(Math.max(0, dW) / 5),
+    recoveryCut: clamp(Math.trunc(dA / 8), 0, 3),
+    pushTakenPct: clamp(100 - dW, 50, 130),
+    launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
+    moves,
+    specials: moves.filter((id) => base[id].motion && rank(id) >= 0).sort((a, b) => rank(a) - rank(b)),
+    commands: moves.filter((id) => base[id].command),
+    passives: [...skills.passives],
+    normals,
+    moveData: { ...defs, ...modifyMoves(normals, skills.mods ?? [], base) },
+  };
+}
+
+export const BASE_BUILD: FighterBuild = computeBuild(BASE_STATS);

@@ -1,0 +1,227 @@
+import { sanitizeSounds } from '../audio/presets';
+import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
+import { BUILTIN_ITEMS } from '../data/equipment';
+import { SKILL_RULES } from '../data/skills';
+import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
+import { evaluateSkills } from '../logic/skills';
+import type { EquipItem, EquipPart, EquipSlot, EquipView, EquipViews, Loadout, WieldHand } from './types';
+
+// 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
+
+const CUSTOM_KEY = 'bf.customItems';
+const MOVES_KEY = 'bf.customMoves';
+const LOADOUT_KEY = 'bf.loadouts';
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** 规范化来自存储/导入的装备，保证属性为整数、字段齐全 */
+export function sanitizeItem(raw: EquipItem): EquipItem {
+  const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
+  const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const part = (p: EquipPart): EquipPart => ({
+    slot: String(p.slot),
+    image: String(p.image),
+    pivot: [num(p.pivot?.[0], 0), num(p.pivot?.[1], 0)],
+    offset: [num(p.offset?.[0], 0), num(p.offset?.[1], 0)],
+    rotation: num(p.rotation, 0),
+    scale: num(p.scale, 1),
+    layer: (['behind', 'under', 'front'] as const).find((l) => l === p.layer) ?? 'over',
+    symmetric: !!p.symmetric,
+  });
+  return {
+    id: String(raw.id),
+    name: String(raw.name || '未命名装备'),
+    slot: raw.slot,
+    stats: { str: int(raw.stats?.str), agi: int(raw.stats?.agi), end: int(raw.stats?.end), wgt: int(raw.stats?.wgt) },
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    parts: (raw.parts ?? []).map(part),
+    ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
+    ...(sanitizeSounds(raw.sounds) ? { sounds: sanitizeSounds(raw.sounds) } : {}),
+    custom: raw.custom,
+  };
+}
+
+export function getCustomItems(): EquipItem[] {
+  return readJson<EquipItem[]>(CUSTOM_KEY, []).map((it) => ({ ...sanitizeItem(it), custom: true }));
+}
+
+export function saveCustomItem(item: EquipItem): void {
+  const list = getCustomItems().filter((it) => it.id !== item.id);
+  list.push({ ...sanitizeItem(item), custom: true });
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
+}
+
+export function deleteCustomItem(id: string): void {
+  localStorage.setItem(CUSTOM_KEY, JSON.stringify(getCustomItems().filter((it) => it.id !== id)));
+}
+
+export function getAllItems(): EquipItem[] {
+  return [...BUILTIN_ITEMS, ...getCustomItems()];
+}
+
+export function findItem(id: string | undefined): EquipItem | undefined {
+  return id ? getAllItems().find((it) => it.id === id) : undefined;
+}
+
+export function loadoutItems(l: Loadout): EquipItem[] {
+  const all = getAllItems();
+  return Object.values(l)
+    .map((id) => all.find((it) => it.id === id))
+    .filter((it): it is EquipItem => !!it);
+}
+
+export function loadoutStats(l: Loadout): Stats {
+  return addStats(BASE_STATS, ...loadoutItems(l).map((it) => it.stats));
+}
+
+export function itemsStats(items: readonly EquipItem[]): Stats {
+  return addStats(BASE_STATS, ...items.map((it) => it.stats));
+}
+
+/**
+ * 装备 → 技能。customs 为参与判定的自定义招式：本地对战用本机招式库，联机时用该玩家自己带来的。
+ * 自定义规则排在内置规则前面，替换同一按键位置时优先生效。
+ */
+export function itemsSkills(
+  items: readonly EquipItem[],
+  customs: readonly CustomMove[] = activeCustomMoves(),
+): ReturnType<typeof evaluateSkills> {
+  return evaluateSkills(
+    { stats: itemsStats(items), items: items.map((it) => ({ slot: it.slot, tags: it.tags })) },
+    [...customs.map(customRule), ...SKILL_RULES],
+  );
+}
+
+/** 由装备列表算出战斗参数（联机时双方都用这个函数，从同一份装备与招式数据得到相同结果） */
+export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[]): FighterBuild {
+  return computeBuild(itemsStats(items), itemsSkills(items, customs).skills);
+}
+
+/** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */
+export function usedCustomMoves(items: readonly EquipItem[], customs: readonly CustomMove[] = activeCustomMoves()): CustomMove[] {
+  const { report } = itemsSkills(items, customs);
+  return customs.filter((c) => report.some((r) => r.rule.id === c.id && r.ok && !r.shadowedBy));
+}
+
+// ---------------------------------------------------------------- 自定义招式库
+
+export function getCustomMoves(): CustomMove[] {
+  const raw = readJson<unknown[]>(MOVES_KEY, []);
+  return (Array.isArray(raw) ? raw : []).map(sanitizeCustomMove).filter((c): c is CustomMove => !!c);
+}
+
+/** 参与解锁判定的（未停用的）自定义招式 */
+export function activeCustomMoves(): CustomMove[] {
+  return getCustomMoves().filter((c) => !c.disabled);
+}
+
+export function saveCustomMove(c: CustomMove): void {
+  const clean = sanitizeCustomMove(c);
+  if (!clean) return;
+  const list = getCustomMoves();
+  const i = list.findIndex((x) => x.id === clean.id);
+  if (i >= 0) list[i] = clean;
+  else list.push(clean);
+  localStorage.setItem(MOVES_KEY, JSON.stringify(list));
+}
+
+export function deleteCustomMove(id: string): void {
+  localStorage.setItem(MOVES_KEY, JSON.stringify(getCustomMoves().filter((c) => c.id !== id)));
+}
+
+export function loadoutSkills(l: Loadout): ReturnType<typeof evaluateSkills> {
+  return itemsSkills(loadoutItems(l));
+}
+
+export function loadoutBuild(l: Loadout): FighterBuild {
+  return itemsBuild(loadoutItems(l));
+}
+
+const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg)$/;
+const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet']);
+
+/**
+ * 处理来自对方的装备数据：规范化字段、每个部位最多一件、
+ * 图片只允许内置路径或内嵌 data URL（不允许让本机去加载任意外部地址）。
+ * 幂等：对结果再处理一次得到相同数据。
+ */
+export function sanitizeRemoteItems(raw: unknown): EquipItem[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: EquipItem[] = [];
+  for (const r of raw.slice(0, 16)) {
+    if (!r || typeof r !== 'object') continue;
+    const it = sanitizeItem(r as EquipItem);
+    if (!VALID_SLOTS.has(it.slot) || seen.has(it.slot)) continue;
+    seen.add(it.slot);
+    out.push({
+      id: it.id.slice(0, 64),
+      name: it.name.slice(0, 32),
+      slot: it.slot,
+      stats: it.stats,
+      tags: it.tags.slice(0, 12).map((t) => t.slice(0, 24)),
+      parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).slice(0, 8),
+      ...(it.wield ? { wield: it.wield.filter((p) => SAFE_IMAGE.test(p.image)).slice(0, 4) } : {}),
+      ...(it.sounds ? { sounds: it.sounds } : {}),
+    });
+  }
+  return out;
+}
+
+export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [
+  { hands: 'gauntlet_flame', head: 'crown_flame', feet: 'boots_wind' },
+  { torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back' },
+];
+
+export function loadLoadouts(): [Loadout, Loadout] {
+  const v = readJson<[Loadout, Loadout] | null>(LOADOUT_KEY, null);
+  return Array.isArray(v) && v.length === 2 ? v : structuredClone(DEFAULT_LOADOUTS);
+}
+
+export function saveLoadouts(l: [Loadout, Loadout]): void {
+  localStorage.setItem(LOADOUT_KEY, JSON.stringify(l));
+}
+
+export function mirrorSlot(slot: string): string | null {
+  if (slot.endsWith('_R')) return slot.slice(0, -2) + '_L';
+  if (slot.endsWith('_L')) return slot.slice(0, -2) + '_R';
+  return null;
+}
+
+/**
+ * 把装备展开为「骨骼插槽 → 图片列表」，对称部件复制到另一侧。
+ * 给出 wieldHand 时，有手持形态的装备改用 wield 部件，slot 'hand' 换成这只手。
+ */
+export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHand): EquipView {
+  const view: EquipView = {};
+  const add = (slot: string, p: EquipPart) => {
+    (view[slot] ??= { behind: [], under: [], over: [], front: [] })[p.layer].push({ ...p, slot });
+  };
+  for (const it of items) {
+    const parts = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    for (const p of parts) {
+      add(p.slot, p);
+      const m = p.symmetric ? mirrorSlot(p.slot) : null;
+      if (m) add(m, p);
+    }
+  }
+  return view;
+}
+
+export function slotItems(slot: EquipSlot): EquipItem[] {
+  return getAllItems().filter((it) => it.slot === slot);
+}
+
+export function buildEquipViews(items: readonly EquipItem[]): EquipViews {
+  return {
+    equip: buildEquipView(items),
+    wield: { hand_R: buildEquipView(items, 'hand_R'), hand_L: buildEquipView(items, 'hand_L') },
+  };
+}

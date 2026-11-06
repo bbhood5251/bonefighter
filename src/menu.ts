@@ -1,0 +1,118 @@
+import { createController, type Controller } from './ai/controller';
+import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
+import { Rng } from './ai/rng';
+import { KITS, type Kit } from './data/kits';
+import { buildEquipViews, loadoutBuild, loadoutItems } from './equipment/registry';
+import { createGame, resetMatch, step } from './logic/sim';
+import { Fx } from './render/fx';
+import { Renderer } from './render/renderer';
+import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
+import { loadCpuConfig } from './ui/cpuPanel';
+
+// 主菜单：左边选模式，背景是两个随机电脑对手的实况对打（不出声）。
+
+// ---------------------------------------------------------------- 选难度
+
+const DIFF_KEY = 'bf.menuDifficulty';
+let difficulty: Difficulty = loadCpuConfig().difficulty;
+try {
+  const v = localStorage.getItem(DIFF_KEY) as Difficulty;
+  if (DIFFICULTIES.includes(v)) difficulty = v;
+} catch {
+  /* 用默认值 */
+}
+
+const diffs = document.getElementById('diffs')!;
+for (const d of DIFFICULTIES) {
+  const b = document.createElement('button');
+  b.textContent = DIFFICULTY_NAMES[d];
+  b.title = `以「${DIFFICULTY_NAMES[d]}」难度开始`;
+  if (d === difficulty) b.className = 'on';
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    try {
+      localStorage.setItem(DIFF_KEY, d);
+    } catch {
+      /* 存不了就算了 */
+    }
+    location.href = `./play.html?mode=cpu&difficulty=${d}`;
+  });
+  diffs.append(b);
+}
+
+const hero = document.querySelector<HTMLElement>('.mode.hero')!;
+const go = () => (location.href = `./play.html?mode=cpu&difficulty=${difficulty}`);
+hero.addEventListener('click', go);
+hero.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') go();
+});
+
+try {
+  const streak = Number(localStorage.getItem('bf.streak') ?? 0);
+  if (streak > 1) document.getElementById('streak')!.textContent = `连胜 ${streak}`;
+} catch {
+  /* 没有记录 */
+}
+
+// ---------------------------------------------------------------- 背景实况
+
+const canvas = document.getElementById('bg') as HTMLCanvasElement;
+const renderer = new Renderer(canvas);
+let fx = new Fx();
+
+interface Side {
+  kit: Kit;
+  cpu: Controller;
+  stance: string;
+}
+
+function side(): Side {
+  const seed = randomSeed();
+  const rng = new Rng(seed);
+  return {
+    kit: KITS[rng.int(0, KITS.length - 1)],
+    cpu: createController('cpu', { seed, difficulty: 'hard' }),
+    stance: STANCES[rng.int(0, STANCES.length - 1)]?.id ?? DEFAULT_STANCE,
+  };
+}
+
+let sides: [Side, Side] = [side(), side()];
+const state = createGame([loadoutBuild(sides[0].kit.loadout), loadoutBuild(sides[1].kit.loadout)]);
+let looks = makeLooks();
+
+function makeLooks() {
+  return sides.map((sd) => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance) })) as [
+    ReturnType<typeof buildEquipViews> & { stance: ReturnType<typeof stanceById> },
+    ReturnType<typeof buildEquipViews> & { stance: ReturnType<typeof stanceById> },
+  ];
+}
+
+function caption(): void {
+  document.getElementById('now')!.textContent = `正在对打：${sides[0].kit.name} vs ${sides[1].kit.name}`;
+}
+caption();
+
+function nextMatch(): void {
+  sides = [side(), side()];
+  resetMatch(state, [loadoutBuild(sides[0].kit.loadout), loadoutBuild(sides[1].kit.loadout)]);
+  looks = makeLooks();
+  fx = new Fx();
+  caption();
+}
+
+const DT = 1000 / 60;
+let acc = 0;
+let last = performance.now();
+function loop(now: number): void {
+  acc += Math.min(now - last, 250);
+  last = now;
+  while (acc >= DT) {
+    acc -= DT;
+    step(state, [sides[0].cpu.decide(state, 0), sides[1].cpu.decide(state, 1)]);
+    fx.step(state);
+    if (state.phase === 'matchEnd' && state.phaseFrame >= 150) nextMatch();
+  }
+  renderer.draw(state, fx, { debug: false, paused: false, p1Label: sides[0].kit.name, p2Label: sides[1].kit.name }, looks);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

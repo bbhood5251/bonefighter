@@ -1,0 +1,417 @@
+import { CHAR } from '../data/character';
+import { movePhase } from '../data/moves';
+import type { EquipViews } from '../equipment/types';
+import { SUB } from '../logic/fixed';
+import { moveOf, type FighterBuild } from '../logic/build';
+import {
+  INTRO_FRAMES,
+  STAGE_WIDTH,
+  activeHitboxes,
+  hurtboxes,
+  projectileBox,
+  worldBox,
+  type WorldBox,
+} from '../logic/sim';
+import type { Fighter, GameState, Projectile } from '../logic/types';
+import { clipMeta } from './animations';
+import { moveAnim } from './animator';
+import { poseFighter } from './fighterPose';
+import type { Fx } from './fx';
+import { PALETTES, drawRig } from './rig';
+import type { Stance } from './stances';
+
+export const VIEW_W = STAGE_WIDTH;
+export const VIEW_H = 720;
+export const GROUND_Y = 640;
+const FONT = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+
+/** 纯外观：装备贴图 + 站姿（不进入逻辑状态） */
+export interface FighterLook extends EquipViews {
+  stance: Stance;
+}
+
+export interface UiState {
+  debug: boolean;
+  paused: boolean;
+  p1Label: string;
+  p2Label: string;
+  /** 联机状态（左下角），warn 为红色警告横幅 */
+  net?: { lines: string[]; warn?: string };
+  /** 临时提示（画面中下方） */
+  notice?: string;
+}
+
+/** 发光（霸体/当身）用的离屏图层：以脚底为原点、够装下整个角色（含武器、翅膀、倒地） */
+const GLOW_W = 520;
+const GLOW_H = 440;
+const GLOW_FOOT = 60;
+
+export class Renderer {
+  private ctx: CanvasRenderingContext2D;
+  private dpr: number;
+  private glow: CanvasRenderingContext2D | null = null;
+
+  constructor(canvas: HTMLCanvasElement) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = dpr;
+    canvas.width = VIEW_W * dpr;
+    canvas.height = VIEW_H * dpr;
+    this.ctx = canvas.getContext('2d')!;
+    this.ctx.scale(dpr, dpr);
+  }
+
+  draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
+    const ctx = this.ctx;
+    ctx.save();
+    const sx = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
+    const sy = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
+    ctx.translate(sx, sy);
+
+    this.drawStage();
+    for (const f of s.fighters) this.drawShadow(f);
+    // 正在出招的一方画在上层
+    const order = s.fighters[0].move && !s.fighters[1].move ? [1, 0] : [0, 1];
+    for (const i of order) this.drawFighter(s, s.fighters[i], i, looks[i], fx.armorFlash[i] > 0);
+    for (const p of s.projectiles) this.drawProjectile(s, p);
+    if (ui.debug) {
+      s.fighters.forEach((f, i) => this.drawBoxes(f, s.builds[i]));
+      for (const p of s.projectiles) this.drawBox(projectileBox(s, p), 'rgba(255,60,60,0.3)', 'rgba(255,60,60,1)');
+    }
+    this.drawParticles(fx);
+    ctx.restore();
+
+    this.drawHud(s, fx, ui);
+    this.drawAnnouncer(s);
+    if (ui.debug) this.drawDebugPanel(s);
+    if (ui.paused) this.banner('暂停 — 按 4 单步，按 3 继续', 690, 18, '#ffd166');
+    if (ui.net) this.drawNet(ui.net);
+    if (ui.notice) this.banner(ui.notice, 600, 20, '#ffd166');
+  }
+
+  private drawNet(net: NonNullable<UiState['net']>): void {
+    const ctx = this.ctx;
+    ctx.font = `12px Consolas, ${FONT}`;
+    const w = Math.max(...net.lines.map((l) => ctx.measureText(l).width)) + 16;
+    const h = net.lines.length * 16 + 8;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(10, VIEW_H - h - 10, w, h);
+    ctx.fillStyle = '#9ecbff';
+    ctx.textAlign = 'left';
+    net.lines.forEach((l, i) => ctx.fillText(l, 18, VIEW_H - h - 10 + 18 + i * 16));
+    if (net.warn) {
+      ctx.fillStyle = 'rgba(160,20,20,0.85)';
+      ctx.fillRect(0, 96, VIEW_W, 30);
+      this.banner(net.warn, 117, 17, '#fff');
+    }
+  }
+
+  // ---------------------------------------------------------------- 场景
+
+  private drawStage(): void {
+    const ctx = this.ctx;
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#1d2340');
+    sky.addColorStop(0.6, '#3b3f6b');
+    sky.addColorStop(1, '#7a5c7a');
+    ctx.fillStyle = sky;
+    ctx.fillRect(-20, -20, VIEW_W + 40, GROUND_Y + 20);
+
+    // 远景剪影
+    ctx.fillStyle = '#2a2b4d';
+    ctx.beginPath();
+    ctx.moveTo(-20, GROUND_Y);
+    const peaks = [0, 420, 140, 470, 300, 400, 460, 500, 640, 380, 820, 470, 980, 410, 1140, 480, 1300, 430];
+    for (let i = 0; i < peaks.length; i += 2) ctx.lineTo(peaks[i], peaks[i + 1]);
+    ctx.lineTo(VIEW_W + 20, GROUND_Y);
+    ctx.fill();
+
+    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, VIEW_H);
+    floor.addColorStop(0, '#5a4636');
+    floor.addColorStop(1, '#2e241c');
+    ctx.fillStyle = floor;
+    ctx.fillRect(-20, GROUND_Y, VIEW_W + 40, VIEW_H - GROUND_Y + 20);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    for (let x = -640; x <= VIEW_W + 640; x += 80) {
+      ctx.beginPath();
+      ctx.moveTo(VIEW_W / 2 + (x - VIEW_W / 2) * 0.55, GROUND_Y);
+      ctx.lineTo(x, VIEW_H);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,220,180,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y + 0.5);
+    ctx.lineTo(VIEW_W, GROUND_Y + 0.5);
+    ctx.stroke();
+  }
+
+  private drawShadow(f: Fighter): void {
+    const ctx = this.ctx;
+    const h = f.y / SUB;
+    const k = Math.max(0.35, 1 - h / 260);
+    ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
+    ctx.beginPath();
+    ctx.ellipse(f.x / SUB, GROUND_Y + 3, 42 * k, 8 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---------------------------------------------------------------- 角色
+
+  private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean): void {
+    const ctx = this.ctx;
+    const { sk, px, py } = poseFighter(f, s.builds[idx], look.stance);
+    // 受击方顿帧时抖动
+    const stunned = f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'airHit' || f.state === 'ko';
+    const jitter = f.hitstop > 0 && stunned ? (s.frame % 2 ? 3 : -3) : 0;
+
+    const x = f.x / SUB + jitter;
+    const y = GROUND_Y - f.y / SUB;
+    const equip = equipFor(f, s.builds[idx], look);
+    if (armorGlow) {
+      // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
+      // 一帧几十次，霸体期间会卡一秒左右
+      const g = this.glowLayer();
+      g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      g.clearRect(0, 0, GLOW_W, GLOW_H);
+      g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
+      g.scale(f.facing, 1);
+      g.translate(px, -py);
+      drawRig(g, sk, PALETTES[idx], equip);
+      ctx.save();
+      ctx.shadowColor = '#ffc21a';
+      ctx.shadowBlur = 14;
+      ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
+      ctx.restore();
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(f.facing, 1);
+    ctx.translate(px, -py);
+    drawRig(ctx, sk, PALETTES[idx], equip);
+    ctx.restore();
+  }
+
+  private glowLayer(): CanvasRenderingContext2D {
+    if (!this.glow) {
+      const c = document.createElement('canvas');
+      c.width = GLOW_W * this.dpr;
+      c.height = GLOW_H * this.dpr;
+      this.glow = c.getContext('2d')!;
+    }
+    return this.glow;
+  }
+
+  private drawProjectile(s: GameState, p: Projectile): void {
+    const ctx = this.ctx;
+    const b = projectileBox(s, p);
+    const cx = (b.x0 + b.x1) / 2 / SUB;
+    const cy = GROUND_Y - (b.y0 + b.y1) / 2 / SUB;
+    const r = (b.y1 - b.y0) / SUB / 2;
+    const dir = p.vx > 0 ? 1 : -1;
+    const hue = p.owner === 0 ? [255, 120, 40] : [80, 170, 255];
+    const flick = 1 + Math.sin(s.frame * 0.9) * 0.08;
+    if (moveOf(s.builds[p.owner], p.moveId).projectile?.look === 'blade') {
+      // 风刃：竖着的月牙，带两道残影
+      for (let k = 2; k >= 0; k--) {
+        const x = cx - dir * k * 16;
+        ctx.fillStyle = k === 0 ? '#f2fbff' : `rgba(${hue[0]},${hue[1]},${hue[2]},${0.35 - k * 0.1})`;
+        ctx.beginPath();
+        ctx.moveTo(x, cy - r * 1.2);
+        ctx.quadraticCurveTo(x + dir * r * 1.1, cy, x, cy + r * 1.2);
+        ctx.quadraticCurveTo(x + dir * r * 0.35, cy, x, cy - r * 1.2);
+        ctx.fill();
+      }
+      return;
+    }
+    // 拖尾
+    for (let k = 4; k >= 1; k--) {
+      ctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${0.12 * (5 - k)})`;
+      ctx.beginPath();
+      ctx.arc(cx - dir * k * 9, cy, r * (1 - k * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * flick);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, `rgb(${hue[0]},${Math.min(255, hue[1] + 80)},${Math.min(255, hue[2] + 60)})`);
+    g.addColorStop(1, `rgba(${hue[0]},${hue[1]},${hue[2]},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.25 * flick, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // ---------------------------------------------------------------- 调试判定框
+
+  private drawBox(b: WorldBox, fill: string, stroke: string): void {
+    const r: [number, number, number, number] = [b.x0 / SUB, GROUND_Y - b.y1 / SUB, (b.x1 - b.x0) / SUB, (b.y1 - b.y0) / SUB];
+    this.ctx.fillStyle = fill;
+    this.ctx.strokeStyle = stroke;
+    this.ctx.lineWidth = 1.5;
+    this.ctx.fillRect(...r);
+    this.ctx.strokeRect(...r);
+  }
+
+  private drawBoxes(f: Fighter, build: FighterBuild): void {
+    const ctx = this.ctx;
+    for (const b of hurtboxes(f, build)) this.drawBox(worldBox(f, b), 'rgba(60,220,120,0.18)', 'rgba(60,220,120,0.9)');
+    for (const b of activeHitboxes(f, build)) this.drawBox(worldBox(f, b), 'rgba(255,60,60,0.3)', 'rgba(255,60,60,1)');
+    const hw = CHAR.pushHalfWidth;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(255,220,60,0.8)';
+    ctx.strokeRect(f.x / SUB - hw, GROUND_Y - f.y / SUB - CHAR.pushHeight, hw * 2, CHAR.pushHeight);
+    ctx.strokeStyle = '#fff';
+    ctx.beginPath();
+    ctx.moveTo(f.x / SUB - 6, GROUND_Y - f.y / SUB);
+    ctx.lineTo(f.x / SUB + 6, GROUND_Y - f.y / SUB);
+    ctx.moveTo(f.x / SUB, GROUND_Y - f.y / SUB - 6);
+    ctx.lineTo(f.x / SUB, GROUND_Y - f.y / SUB + 6);
+    ctx.stroke();
+  }
+
+  private drawParticles(fx: Fx): void {
+    const ctx = this.ctx;
+    for (const p of fx.particles) {
+      ctx.globalAlpha = Math.min(1, p.life / 10);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, GROUND_Y - p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ---------------------------------------------------------------- HUD
+
+  private drawHud(s: GameState, fx: Fx, ui: UiState): void {
+    const ctx = this.ctx;
+    const barW = 500;
+    const barH = 26;
+    const top = 28;
+    for (let i = 0; i < 2; i++) {
+      const f = s.fighters[i];
+      const maxHp = s.builds[i].maxHp;
+      const left = i === 0;
+      const x = left ? 60 : VIEW_W - 60 - barW;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x - 3, top - 3, barW + 6, barH + 6);
+      ctx.fillStyle = '#3a1010';
+      ctx.fillRect(x, top, barW, barH);
+      const trailW = (Math.min(fx.hpTrail[i], maxHp) / maxHp) * barW;
+      const hpW = (f.hp / maxHp) * barW;
+      // 血条从靠近中间的一侧保留
+      ctx.fillStyle = '#e8573f';
+      ctx.fillRect(left ? x + barW - trailW : x, top, trailW, barH);
+      const g = ctx.createLinearGradient(0, top, 0, top + barH);
+      g.addColorStop(0, '#ffe680');
+      g.addColorStop(1, '#f2a530');
+      ctx.fillStyle = g;
+      ctx.fillRect(left ? x + barW - hpW : x, top, hpW, barH);
+
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = left ? 'left' : 'right';
+      const name = left ? ui.p1Label : ui.p2Label;
+      ctx.fillText(name, left ? x : x + barW, top + barH + 24);
+      for (let w = 0; w < 2; w++) {
+        const cx = left ? x + barW - 12 - w * 22 : x + 12 + w * 22;
+        ctx.beginPath();
+        ctx.arc(cx, top + barH + 18, 7, 0, Math.PI * 2);
+        ctx.fillStyle = w < f.roundWins ? '#ffd166' : 'rgba(255,255,255,0.15)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // 计时器
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(VIEW_W / 2 - 38, 18, 76, 52);
+    ctx.font = `bold 40px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = s.timer < 10 * 60 ? '#ff6b6b' : '#fff';
+    ctx.fillText(String(Math.ceil(s.timer / 60)).padStart(2, '0'), VIEW_W / 2, 60);
+
+    // 连击提示
+    const c = fx.combo;
+    if (c && c.count >= 2) {
+      const left = c.attacker === 0;
+      const x = left ? 60 : VIEW_W - 60;
+      ctx.textAlign = left ? 'left' : 'right';
+      ctx.font = `italic bold 44px ${FONT}`;
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 5;
+      const t = `${c.count} HITS`;
+      ctx.strokeText(t, x, 230);
+      ctx.fillText(t, x, 230);
+      ctx.font = `bold 18px ${FONT}`;
+      ctx.fillStyle = '#fff';
+      ctx.fillText(`伤害 ${c.damage}`, x, 256);
+    }
+  }
+
+  private banner(text: string, y: number, size: number, color: string): void {
+    const ctx = this.ctx;
+    ctx.font = `bold ${size}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(3, size / 8);
+    ctx.strokeStyle = '#000';
+    ctx.fillStyle = color;
+    ctx.strokeText(text, VIEW_W / 2, y);
+    ctx.fillText(text, VIEW_W / 2, y);
+  }
+
+  private drawAnnouncer(s: GameState): void {
+    if (s.phase === 'intro') {
+      if (s.phaseFrame < INTRO_FRAMES - 25) this.banner(`ROUND ${s.round}`, 300, 72, '#fff');
+      else this.banner('FIGHT!', 300, 90, '#ffd166');
+    } else if (s.phase === 'fight' && s.phaseFrame < 30) {
+      this.banner('FIGHT!', 300, 90, '#ffd166');
+    } else if (s.phase === 'roundEnd') {
+      const ko = s.fighters.some((f) => f.hp === 0);
+      if (s.phaseFrame < 90) this.banner(ko ? 'K.O.' : 'TIME', 300, 96, '#ff5e5e');
+      else this.banner(s.winner < 0 ? 'DRAW' : `P${s.winner + 1} WIN`, 300, 72, '#fff');
+    } else if (s.phase === 'matchEnd') {
+      const w = s.fighters[0].roundWins > s.fighters[1].roundWins ? 1 : 2;
+      this.banner(`P${w} 赢得比赛！`, 300, 72, '#ffd166');
+    }
+  }
+
+  private drawDebugPanel(s: GameState): void {
+    const ctx = this.ctx;
+    ctx.font = `13px Consolas, ${FONT}`;
+    for (let i = 0; i < 2; i++) {
+      const f = s.fighters[i];
+      const lines = [
+        `P${i + 1} ${f.state} f${f.stateFrame}${f.stun ? ` stun ${f.stun}` : ''}${f.hitstop ? ` hitstop ${f.hitstop}` : ''}`,
+        f.move
+          ? `${moveOf(s.builds[i], f.move.id).name} f${f.move.frame} [${movePhase(moveOf(s.builds[i], f.move.id), f.move.frame)}]${f.move.contact ? ' 已接触' : ''}`
+          : '—',
+        `x ${(f.x / SUB).toFixed(1)}  y ${(f.y / SUB).toFixed(1)}  hp ${f.hp}`,
+      ];
+      const x = i === 0 ? 20 : VIEW_W - 300;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(x - 6, 96, 286, 62);
+      ctx.fillStyle = '#9ef0b5';
+      ctx.textAlign = 'left';
+      lines.forEach((l, k) => ctx.fillText(l, x, 113 + k * 18));
+    }
+    const adv = s.adv;
+    if (adv.result !== null) {
+      const sign = adv.result > 0 ? '+' : '';
+      const label = adv.resultKind === 'hit' ? '命中' : '被防';
+      ctx.font = `bold 16px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = adv.result >= 0 ? '#9ef0b5' : '#ff8a8a';
+      ctx.fillText(`帧优势（${label}）：${sign}${adv.result}`, VIEW_W / 2, 96);
+    }
+  }
+}
+
+/** 出带 wield 标记的招式时，换成「武器在出招那只手上」的外观 */
+function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
+  if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
+  return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
+}

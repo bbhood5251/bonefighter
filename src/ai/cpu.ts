@@ -1,0 +1,576 @@
+import { CHAR } from '../data/character';
+import { MOVES, moveTotal, type MoveData, type NormalSlot } from '../data/moves';
+import { moveOf, type FighterBuild } from '../logic/build';
+import { SUB } from '../logic/fixed';
+import { IN, type ButtonName } from '../logic/input';
+import { STAGE_WIDTH, isActionable, moveDuration } from '../logic/sim';
+import type { Fighter, GameState, Projectile } from '../logic/types';
+import type { Controller } from './controller';
+import { dirBits } from './dirs';
+import type { HabitKey, Personality } from './personality';
+import { Rng } from './rng';
+
+// 性格 AI（第一期：效用打分）。分三层：
+// 0. 被抓住：按拆投率在拆投窗口内按投技。
+// 1. 反应层：看到 reactionFrames 帧之前的局面 —— 对手出招就防（按概率、上下段可能猜错）、
+//    对手跳过来就对空、对手出招落空/被防就反打。每个事件只掷一次骰子，不会每帧重掷。
+//    快招靠反应来不及，所以对手进入攻击距离时还会「预先防御」（像人一样按着后），频率看防守水平和攻击性。
+// 2. 连段层：自己的招打中了（自己的状态是即时知道的），按概率取消接下一招。
+// 3. 立回层：每隔 thinkEvery 帧给候选动作打分（靠近/后退/等/跑/后跳/跳入/各个招式），按分数加权随机选。
+//    僵持太久、血量落后时会越来越急（再龟缩的性格也不会永远不进攻）。
+//    对手越爱防（按着后、挡住自己的招），越想走近投他；自己的招被防后也会马上考虑投。
+// 空中层：有空中下冲必杀技（鹰落踢）时，跳在空中推算「现在搓招会冲到哪里落地」，落点刚好在对手身前就出。
+// 当身（铁壁）：反应层看到对手的打击或飞行道具时，按概率改用当身——估算判定到达的时间，落在架势窗口里才按。
+//    快招靠反应架不住，所以会读节奏：记下对手在身前出招的间隔，算准下一招大概什么时候来，提前架。
+// 招式的距离、发生、伤害、被防是否安全全部从角色构成里实时读取，所以装备、自定义招式不用适配。
+
+const BTN: Record<ButtonName, number> = { LP: IN.LP, HP: IN.HP, LK: IN.LK, HK: IN.HK };
+/** 对手受击框前沿离脚底中心的大概距离（像素） */
+const BODY = 28;
+const HISTORY = 40;
+/** 内置投技的距离（像素，脚底中心之间） */
+const THROW_RANGE = MOVES.throw_f.grab!.range;
+
+/** 一帧要输出的东西：相对方向（小键盘）+ 按键 */
+interface Step {
+  d: number;
+  b: number;
+}
+
+/** 一个可以出的招：怎么按、数据是什么 */
+interface Option {
+  id: string;
+  habit: HabitKey;
+  m: MoveData;
+  steps: Step[];
+}
+
+interface Seen {
+  frame: number;
+  fighters: [Fighter, Fighter];
+  projectiles: Projectile[];
+}
+
+export class CpuController implements Controller {
+  readonly rng: Rng;
+  private history: Seen[] = [];
+  private queue: Step[] = [];
+  /** 防御：保持「后（+下）」直到这一帧 */
+  private guardUntil = -1;
+  private guardLow = false;
+  private nextThink = 0;
+  private nextGuard = 0;
+  private reachCache = new WeakMap<FighterBuild, number>();
+  /** 已经掷过骰子的事件（对手某一招 / 某一跳 / 自己某一招的连段） */
+  private rolled = new Map<string, boolean>();
+  private lastFrame = -1;
+  /** 上一次有人被打中的帧，用来衡量僵持了多久 */
+  private lastContact = 0;
+  /** 对手有多爱防御（0~1，滑动平均）：贴近时按着后、自己的招被挡住都会让它升高 */
+  private guardiness = 0;
+  /** 对手有多爱在够得着自己的距离出招（0~1，滑动平均） */
+  private pokiness = 0;
+  /** 对手在身前出招的节奏：上一招开始的帧、两招之间的平均间隔（-1 = 还不知道） */
+  private lastPoke = -1;
+  private pokeGap = -1;
+  private wasBusy = false;
+
+  constructor(readonly p: Personality) {
+    this.rng = new Rng(`cpu:${p.seed}:${p.difficulty}`);
+  }
+
+  decide(s: GameState, me: 0 | 1): number {
+    if (s.frame !== this.lastFrame + 1) this.forget();
+    this.lastFrame = s.frame;
+    this.history.push({ frame: s.frame, fighters: structuredClone(s.fighters), projectiles: structuredClone(s.projectiles) });
+    if (this.history.length > HISTORY) this.history.shift();
+    // 只有真打中才算「有进展」：一直被挡住也会越来越急
+    if (s.events.some((e) => e.kind === 'hit') || s.phase !== 'fight') this.lastContact = s.frame;
+    this.watchGuard(s, me);
+    const f = s.fighters[me];
+    if (s.phase !== 'fight') {
+      this.queue = [];
+      return 0;
+    }
+    return this.think(s, me) ?? this.out(f, { d: 5, b: 0 });
+  }
+
+  private forget(): void {
+    this.history = [];
+    this.queue = [];
+    this.guardUntil = -1;
+    this.rolled.clear();
+    this.nextThink = 0;
+    this.nextGuard = 0;
+    this.lastContact = this.lastFrame + 1;
+  }
+
+  /** 统计对手爱不爱防：只看已经「看到」的东西（自己的招被防是即时知道的） */
+  private watchGuard(s: GameState, me: 0 | 1): void {
+    for (const e of s.events) {
+      if (e.attacker !== me) continue;
+      if (e.kind === 'block') this.guardiness = Math.min(1, this.guardiness + 0.25);
+      if (e.kind === 'hit') this.guardiness *= 0.6;
+    }
+    const seen = this.history[Math.max(0, this.history.length - 1 - this.p.params.reactionFrames)];
+    const so = seen.fighters[me === 0 ? 1 : 0];
+    const f = seen.fighters[me];
+    // 对手缩着不动（后退、蹲着、防御硬直）：离得近涨得快，远一点也慢慢涨
+    const near = Math.abs(so.x - f.x) / SUB < 200;
+    if (near && so.state === 'attack' && so.move?.frame === 0 && !MOVES[so.move.id]?.grab) {
+      this.pokiness = Math.min(1, this.pokiness + 0.3);
+      const gap = seen.frame - this.lastPoke;
+      if (this.lastPoke >= 0 && gap < 240) this.pokeGap = this.pokeGap < 0 ? gap : Math.round(this.pokeGap * 0.6 + gap * 0.4);
+      this.lastPoke = seen.frame;
+    } else this.pokiness *= 0.996;
+    if (so.state === 'walkB' || so.state === 'blockstun' || so.state === 'crouch') {
+      const near = Math.abs(so.x - f.x) / SUB < 160;
+      this.guardiness = Math.min(1, this.guardiness + (near ? 0.01 : 0.003));
+    } else {
+      this.guardiness *= 0.997;
+    }
+  }
+
+  private out(f: Fighter, st: Step): number {
+    return dirBits(st.d, f.facing) | st.b;
+  }
+
+  /** 每个事件只掷一次骰子 */
+  private roll(key: string, p: number): boolean {
+    let v = this.rolled.get(key);
+    if (v === undefined) {
+      v = this.rng.chance(p);
+      this.rolled.set(key, v);
+      if (this.rolled.size > 64) this.rolled.delete(this.rolled.keys().next().value!);
+    }
+    return v;
+  }
+
+  private think(s: GameState, me: 0 | 1): number | null {
+    const P = this.p.params;
+    const f = s.fighters[me];
+    const o = s.fighters[me === 0 ? 1 : 0];
+    const b = s.builds[me];
+    const ob = s.builds[me === 0 ? 1 : 0];
+    const seen = this.history[Math.max(0, this.history.length - 1 - P.reactionFrames)];
+    const so = seen.fighters[me === 0 ? 1 : 0];
+    const gap = Math.abs(o.x - f.x) / SUB;
+
+    // ---- 被抓住：拆投（像人一样靠预判，反应快的按得早）
+    if (f.state === 'thrown') {
+      this.queue = [];
+      const key = `tech:${s.frame - f.stateFrame}`;
+      const at = Math.min(CHAR.throwTech - 2, 1 + Math.trunc(P.reactionFrames / 4));
+      return this.roll(key, P.techRate) && f.stateFrame === at ? IN.LP | IN.LK : 0;
+    }
+
+    // 自己的招刚收完（例如被防住后）：马上重新决策，不等下一个决策点（投、继续压、或退开）
+    const busy = !isActionable(f);
+    if (this.wasBusy && !busy && f.state !== 'crouch') this.nextThink = Math.min(this.nextThink, s.frame);
+    this.wasBusy = busy;
+
+    // ---- 连段：自己的招碰到对手了（命中或被防），按概率取消接下一招
+    if (f.state === 'attack' && f.move?.contact && this.queue.length === 0) {
+      const hit = o.state === 'hitstun' || o.state === 'airHit';
+      const key = `combo:${f.move.id}:${s.frame - f.move.frame}`;
+      if (this.roll(key, hit ? P.comboRate : P.comboRate * this.p.style.pressure * 0.6)) {
+        const next = this.followUp(b, moveOf(b, f.move.id), gap, hit, s, me);
+        if (next) this.queue = this.press(next);
+      }
+    }
+
+    // ---- 空中层：鹰落踢
+    const dive = this.airDive(s, me, f, o, b);
+    if (dive) {
+      this.queue = dive;
+      return this.out(f, this.queue.shift()!);
+    }
+
+    if (this.queue.length) return this.out(f, this.queue.shift()!);
+
+    // 防御硬直里一直按着后
+    if (f.state === 'blockstun') return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+    if (!isActionable(f)) return null;
+
+    // 读节奏架当身：对手出招很有规律时，算准下一招判定出来的时候架好（贴到投技距离就不架了，会被投）
+    const parry = this.specials(b, s, me).find((x) => x.m.parry);
+    if (parry && this.pokeGap > 0 && this.pokiness > 0.3 && gap > THROW_RANGE && gap < this.maxReach(ob, s, me === 0 ? 1 : 0) + BODY + 25) {
+      const next = this.lastPoke + this.pokeGap;
+      // 估计对手的招大约 7 帧出判定；读得准不准看猜招水平
+      const err = this.roll(`rhythm:${next}`, P.guessRate) ? 0 : this.rng.int(-8, 8);
+      const lead = parry.steps.length - 1 + parry.m.parry![0];
+      const until = next + 7 + err - s.frame;
+      if (until >= lead + 3 && until <= lead + 5 && this.roll(`parry:rhythm:${next}`, this.parryRate())) {
+        this.queue = this.press(parry);
+        return this.out(f, this.queue.shift()!);
+      }
+    }
+
+    // ---- 反应层（看的是 reactionFrames 帧之前的对手）
+    // 对手跳过来：预判落点，对空招的发生正好赶上对手落到打击高度时按；来不及就防
+    const jump = this.jumpIn(seen, so, ob, f);
+    if (jump) {
+      const aa = this.antiAir(b, s, me, gap);
+      if (aa && this.roll(`aa:${jump.key}`, P.antiAirRate)) {
+        const t = jump.framesTo(Math.min(150, top(aa.m) - 10)) - P.reactionFrames;
+        if (t > aa.m.startup + 1) return this.out(f, { d: 5, b: 0 });
+        if (t >= aa.m.startup - 3) {
+          this.queue = this.press(aa);
+          return this.out(f, this.queue.shift()!);
+        }
+      } else if (jump.framesTo(110) - P.reactionFrames > 6) {
+        return this.out(f, { d: 5, b: 0 });
+      }
+    }
+    const threat = jump ? { key: jump.key, level: 'high' as const, until: this.lastFrame + 24 } : this.threat(seen, so, ob, f, me);
+    if (threat?.arrives !== undefined) {
+      const parry = this.specials(b, s, me).find((x) => x.m.parry);
+      if (parry && this.roll(`parry:${threat.key}`, this.parryRate())) {
+        // 架势在按完指令后（steps - 1 帧）开始，parry 区间内被打到就算成功
+        const t = threat.arrives - P.reactionFrames;
+        const lead = parry.steps.length - 1 + parry.m.parry![0];
+        if (t >= lead && t <= lead + parry.m.parry![1] - parry.m.parry![0] - 2) {
+          this.queue = this.press(parry);
+          this.guardUntil = -1;
+          return this.out(f, this.queue.shift()!);
+        }
+        // 还早：先按着后等；已经来不及就照常防
+        if (t > lead) return this.out(f, { d: threat.level === 'low' ? 1 : 4, b: 0 });
+      }
+    }
+    if (threat) {
+      const { key, level, until } = threat;
+      if (this.roll(`block:${key}`, P.blockRate)) {
+        const right = level === 'low' ? true : level === 'high' ? false : f.state === 'crouch' || this.rng.chance(0.4);
+        this.guardLow = this.roll(`guess:${key}`, P.guessRate) ? right : !right;
+        // 中段招蹲防也能挡，猜反了也不要紧
+        if (level === 'mid') this.guardLow = right;
+        this.guardUntil = until;
+        return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+      }
+    }
+
+    // 反打：看到对手出招进入收招，用来得及的招打回去
+    const pun = this.punishWindow(so, ob, o);
+    if (pun > 0 && this.roll(`punish:${so.move?.id}:${seen.frame - (so.move?.frame ?? 0)}`, P.punishRate)) {
+      const opt = this.options(b, s, me)
+        .filter((x) => x.m.startup <= pun && reach(x.m) + BODY >= gap && !x.m.projectile)
+        .sort((x, y) => y.m.damage - x.m.damage)[0];
+      if (opt) {
+        this.queue = this.press(opt);
+        return this.out(f, this.queue.shift()!);
+      }
+    }
+
+    // 正在防御（预先防御或反应防御）：保持方向。看清对手出的招后上面的反应层可以改成蹲防/站防
+    if (s.frame <= this.guardUntil) return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+
+    // 预先防御：对手够得着自己时，有一定概率先按着后
+    if (s.frame >= this.nextGuard && gap < this.maxReach(ob, s, me === 0 ? 1 : 0) + BODY + 25) {
+      this.nextGuard = s.frame + P.thinkEvery + this.rng.int(0, 4);
+      // 已经贴到投技距离了，光按着后只会被投，少防一些、留机会给立回层（投 / 出快招 / 退开）
+      const close = gap <= THROW_RANGE + 10 ? 0.5 : 1;
+      if (this.rng.chance(close * P.blockRate ** 2 * (0.5 + 0.5 * (1 - this.p.style.aggression)))) {
+        // 防守越好守得越久（不会刚举起手就放下）
+        this.guardUntil = s.frame + P.thinkEvery + this.rng.int(2, 8) + Math.round(24 * P.blockRate);
+        // 不知道对手会出什么：下段比中段（跳攻）常见，多数时候蹲防
+        this.guardLow = this.rng.chance(0.25 + 0.65 * P.guessRate);
+        this.nextThink = Math.max(this.nextThink, this.guardUntil);
+        return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+      }
+    }
+
+    // ---- 立回层
+    if (s.frame < this.nextThink) return null;
+    this.nextThink = s.frame + P.thinkEvery + this.rng.int(0, 3);
+    this.queue = this.neutral(s, me, gap);
+    return this.queue.length ? this.out(f, this.queue.shift()!) : null;
+  }
+
+  /** 对手（看到的）正在威胁自己：出招且够得着、跳过来、飞行道具飞过来 */
+  private threat(
+    seen: Seen,
+    so: Fighter,
+    ob: FighterBuild,
+    f: Fighter,
+    me: 0 | 1,
+  ): { key: string; level: MoveData['level']; until: number; arrives?: number } | null {
+    const gap = Math.abs(so.x - f.x) / SUB;
+    if (so.move && (so.state === 'attack' || so.state === 'air')) {
+      const m = moveOf(ob, so.move.id);
+      const left = moveDuration(m, ob) - so.move.frame;
+      const activeEnd = m.startup - 1 + m.active;
+      if (so.move.frame < activeEnd && reach(m) + BODY + 20 >= gap) {
+        const start = seen.frame - so.move.frame;
+        // 投技挡不住也当不了；还没出判定的打击记下「从看到的那一帧起还要几帧出判定」
+        const arrives = !m.grab && so.move.frame < m.startup - 1 ? m.startup - 1 - so.move.frame : undefined;
+        return { key: `${so.move.id}:${start}`, level: so.state === 'air' ? 'high' : m.level, until: this.lastFrame + left + 4, arrives };
+      }
+    }
+    for (const p of seen.projectiles) {
+      if (p.owner === me) continue;
+      const dx = f.x - p.x;
+      if (Math.sign(dx) === Math.sign(p.vx) && Math.abs(dx) / SUB < 280) {
+        const arrives = Math.max(0, Math.floor((Math.abs(dx) - 30 * SUB) / Math.abs(p.vx)));
+        return { key: `proj:${p.moveId}:${p.life}`, level: 'mid', until: this.lastFrame + Math.ceil(Math.abs(dx) / Math.abs(p.vx)) + 4, arrives };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 对手（看到的）跳向自己：返回一个按抛物线预测「还要几帧落到某高度」的函数（从看到的那一帧算起）。
+   * 只认真正的跳入（在空中、离得不远、朝自己来或垂直跳）
+   */
+  private jumpIn(seen: Seen, so: Fighter, ob: FighterBuild, f: Fighter): { key: string; framesTo(h: number): number } | null {
+    if (so.state !== 'air' || so.y <= 0) return null;
+    const gap = Math.abs(so.x - f.x) / SUB;
+    const toward = so.vx === 0 || Math.sign(f.x - so.x) === Math.sign(so.vx);
+    if (!toward || gap > 300) return null;
+    return {
+      key: `jump:${seen.frame - so.stateFrame}`,
+      framesTo(h: number): number {
+        let y = so.y;
+        let vy = so.vy;
+        let n = 0;
+        // 先过最高点，再落到 h 像素以下
+        while (n < 90 && (vy > 0 || y > h * SUB)) {
+          y += vy;
+          vy -= ob.gravity;
+          n++;
+        }
+        // 水平方向：落下来时离自己太远也打不到
+        const x = so.x + so.vx * n;
+        return Math.abs(x - f.x) / SUB > 160 ? 999 : n;
+      },
+    };
+  }
+
+  /** 对手（看到的）处于收招中时，现在开始还剩几帧不能动；0 表示没有破绽 */
+  private punishWindow(so: Fighter, ob: FighterBuild, o: Fighter): number {
+    if (so.state !== 'attack' || !so.move || o.state !== 'attack' || o.move?.id !== so.move.id) return 0;
+    const m = moveOf(ob, o.move.id);
+    if (o.move.frame < m.startup - 1 + m.active) return 0;
+    return moveDuration(m, ob) - o.move.frame;
+  }
+
+  /** 对手地面招式的最远距离（不含飞行道具），按构成缓存 */
+  private maxReach(ob: FighterBuild, s: GameState, who: 0 | 1): number {
+    let r = this.reachCache.get(ob);
+    if (r === undefined) {
+      r = Math.max(0, ...this.options(ob, s, who).filter((o) => !o.m.projectile).map((o) => reach(o.m)));
+      this.reachCache.set(ob, r);
+    }
+    return r;
+  }
+
+  // ---------------------------------------------------------------- 招式与按法
+
+  /** 当前能出的所有招（站/蹲普通技、必杀技、特殊技） */
+  private options(b: FighterBuild, s: GameState, me: 0 | 1): Option[] {
+    const out: Option[] = [];
+    const ownProj = s.projectiles.some((p) => p.owner === me);
+    for (const stance of ['stand', 'crouch'] as const) {
+      for (const btn of ['LP', 'HP', 'LK', 'HK'] as const) {
+        const id = b.normals[stance][btn];
+        out.push({ id, habit: `${stance}.${btn}`, m: moveOf(b, id), steps: [{ d: stance === 'crouch' ? 2 : 5, b: BTN[btn] }] });
+      }
+    }
+    for (const x of this.specials(b, s, me)) {
+      if (x.m.projectile && ownProj) continue;
+      // 空中必杀技（空中层管）、当身（反应层管）不在地面立回里用
+      if (x.m.stance === 'air' || x.m.parry) continue;
+      out.push(x);
+    }
+    for (const id of b.commands) {
+      const m = moveOf(b, id);
+      out.push({ id, habit: 'command', m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] });
+    }
+    // 投技：背后离墙近时用后投把对手扔进墙角
+    const f = s.fighters[me];
+    const behind = f.facing === 1 ? f.x / SUB : STAGE_WIDTH - f.x / SUB;
+    const back = behind < 220;
+    out.push({ id: back ? 'throw_b' : 'throw_f', habit: 'throw', m: moveOf(b, back ? 'throw_b' : 'throw_f'), steps: [{ d: back ? 4 : 5, b: IN.LP | IN.LK }] });
+    return out;
+  }
+
+  /** 已解锁的必杀技（搓招）及其按法 */
+  private specials(b: FighterBuild, _s: GameState, _me: 0 | 1): Option[] {
+    return b.specials.map((id) => {
+      const m = moveOf(b, id);
+      const digits = [...m.motion!.input].map(Number);
+      const btn = m.motion!.button === 'P' ? (m.damage > 80 ? IN.HP : IN.LP) : m.damage > 80 ? IN.HK : IN.LK;
+      return { id, habit: 'special' as const, m, steps: digits.map((d, i) => ({ d, b: i === digits.length - 1 ? btn : 0 })) };
+    });
+  }
+
+  /** 看到攻击时改用当身的概率：防守好的、爱用必杀技的更常用 */
+  private parryRate(): number {
+    return Math.min(0.9, this.p.params.blockRate * 0.55 * this.p.habits.special);
+  }
+
+  /**
+   * 空中下冲：跳起后、还没出过空中攻击时，推算「现在开始搓招，冲下去落在哪」。
+   * 落点在对手身前（踢腿正好扫到对手）就按概率出；每次跳跃只掷一次骰子（在第一次够得着时）。
+   */
+  private airDive(s: GameState, me: 0 | 1, f: Fighter, o: Fighter, b: FighterBuild): Step[] | null {
+    if (f.state !== 'air' || f.move || f.airActionUsed || o.y > 0) return null;
+    const opt = this.specials(b, s, me).find((x) => x.m.stance === 'air' && x.m.dive);
+    if (!opt) return null;
+    const m = opt.m;
+    // 按完指令（steps 帧）后出招，再过 startup - 1 帧开始下冲；之前照常抛物线
+    let x = f.x;
+    let y = f.y;
+    let vy = f.vy;
+    for (let n = 0; n < opt.steps.length - 1 + m.startup; n++) {
+      x += f.vx;
+      y += vy;
+      vy -= b.gravity;
+    }
+    if (y < 30 * SUB) return null;
+    const t = y / m.dive!.vy;
+    const land = x + m.dive!.vx * f.facing * t;
+    // 对手在落点前方多远（像素）：踢腿判定在脚前 26~72，对手受击框半宽约 BODY
+    const ahead = ((o.x - land) * f.facing) / SUB;
+    if (ahead < 10 || ahead > 70) return null;
+    const st = this.p.style;
+    if (!this.roll(`dive:${s.frame - f.stateFrame}`, Math.min(0.95, (0.35 + 0.5 * st.aggression) * this.p.habits.special))) return null;
+    return this.press(opt);
+  }
+
+  /** 按一个招的输入序列：搓招可能失误（漏掉中间一个方向），按完松开一帧 */
+  private press(o: Option): Step[] {
+    let steps = o.steps.map((x) => ({ ...x }));
+    if (steps.length > 1 && this.rng.chance(this.p.params.motionError)) {
+      steps.splice(this.rng.int(1, steps.length - 2), 1);
+    }
+    // 方向至少按 1 帧，搓招每个方向按 1~2 帧
+    steps = steps.flatMap((x) => (x.b || steps.length === 1 ? [x] : this.rng.chance(0.3) ? [x, x] : [x]));
+    return [...steps, { d: steps[steps.length - 1].d === 2 ? 2 : 5, b: 0 }];
+  }
+
+  /** 连段：取消接一招够得着的 */
+  private followUp(b: FighterBuild, cur: MoveData, gap: number, hit: boolean, s: GameState, me: 0 | 1): Option | null {
+    const cands = this.options(b, s, me).filter((x) => {
+      if (reach(x.m) + BODY + 6 < gap) return false;
+      if (x.m.special) return !!cur.specialCancel;
+      return !!cur.cancelInto?.includes(x.habit as NormalSlot) && x.m.startup <= 10;
+    });
+    if (!cands.length) return null;
+    // 打中了挑伤害高的，被防了挑安全的
+    const score = (x: Option) =>
+      (hit ? x.m.damage / 40 : blockAdv(x.m) / 6) * this.p.habits[x.habit] + this.rng.next() * this.p.params.temperature * 3;
+    return cands.reduce((a, c) => (score(c) > score(a) ? c : a));
+  }
+
+  /** 对空：挑判定够高、出得快的招，无敌的优先 */
+  private antiAir(b: FighterBuild, s: GameState, me: 0 | 1, gap: number): Option | null {
+    const score = (x: Option) => {
+      const top = Math.max(0, ...x.m.hitboxes.map((h) => h.y + h.h));
+      if (top < 140 || x.m.stance === 'crouch' || x.m.projectile) return -1;
+      const far = Math.max(0, ...x.m.hitboxes.map((h) => h.x + h.w));
+      if (far + 60 < gap) return -1;
+      return top / 60 - x.m.startup / 6 + (x.m.invuln ? 2 : 0) + (x.m.launch ? 1 : 0);
+    };
+    const best = this.options(b, s, me).reduce<[Option | null, number]>((a, x) => {
+      const v = score(x);
+      return v > a[1] ? [x, v] : a;
+    }, [null, 0]);
+    return best[0];
+  }
+
+  // ---------------------------------------------------------------- 立回
+
+  private neutral(s: GameState, me: 0 | 1, gap: number): Step[] {
+    const st = this.p.style;
+    const P = this.p.params;
+    const b = s.builds[me];
+    // 急躁度：僵持越久、血量落后越多越急，急了就缩短想保持的距离、更想进攻
+    const quiet = s.frame - this.lastContact;
+    const hpGap = s.fighters[me === 0 ? 1 : 0].hp / s.builds[me === 0 ? 1 : 0].maxHp - s.fighters[me].hp / b.maxHp;
+    const urgency = Math.min(1, quiet / (180 + 360 * (1 - st.aggression)) + Math.max(0, hpGap) * (1 - s.timer / (99 * 60)));
+    // 对手越爱防，越想贴上去投
+    const want = Math.min(P.preferredGap * (1 - 0.6 * urgency), this.guardiness > 0.4 ? THROW_RANGE - 10 : 9999);
+    const far = gap - want;
+    const hold = (d: number, n: number): Step[] => Array.from({ length: n }, () => ({ d, b: 0 }));
+    const dur = () => P.thinkEvery + this.rng.int(2, 8);
+
+    const acts: { score: number; steps: () => Step[] }[] = [
+      { score: 0.2 + st.aggression * 0.9 + urgency + (far > 20 ? 0.9 + this.guardiness * 0.8 : -0.6), steps: () => hold(6, dur()) },
+      { score: 0.1 + (1 - st.aggression) * 0.5 + (far < -30 ? 0.9 : -0.7), steps: () => hold(4, dur()) },
+      { score: 0.25 + (1 - st.aggression) * 0.5 + (Math.abs(far) < 40 ? 0.4 : 0), steps: () => hold(this.rng.chance(0.3) ? 2 : 5, dur()) },
+    ];
+    if (far > 140) acts.push({ score: st.mobility * 1.3 + st.aggression * 0.4, steps: () => [{ d: 6, b: 0 }, { d: 5, b: 0 }, ...hold(6, this.rng.int(10, 30))] });
+    if (far < -40 && gap < 180) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }] });
+    // 跳入：向前跳，过了最高点按空中重攻击
+    if (gap > 110 && gap < 330) {
+      acts.push({
+        score: st.jumpiness * 1.6 * (gap < 280 ? 1 : 0.4),
+        steps: () => {
+          const btn = this.rng.chance(0.6) ? IN.HK : IN.HP;
+          const delay = CHAR.jumpSquat + Math.round(26 + (gap - 200) / 20) + this.rng.int(-2, 2);
+          return [{ d: 9, b: 0 }, ...hold(5, Math.max(8, delay)), { d: 5, b: btn }];
+        },
+      });
+    }
+    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => [{ d: this.rng.chance(0.5) ? 8 : 7, b: 0 }] });
+    // 有鹰落踢：远一点也敢跳过去，空中层看准时机下冲
+    if (gap > 160 && gap < 460 && b.specials.some((id) => moveOf(b, id).dive)) {
+      acts.push({
+        score: (0.6 + st.jumpiness + st.aggression * 0.6) * this.p.habits.special,
+        steps: () => [{ d: 9, b: 0 }, ...hold(5, 40)],
+      });
+    }
+
+    for (const o of this.options(b, s, me)) {
+      const r = reach(o.m) + BODY;
+      let score: number;
+      if (o.m.grab) {
+        // 投技：只在投得到的距离考虑；对手越爱防越想投（防御挡不住投）
+        if (gap > o.m.grab.range - 6) continue;
+        score = 0.2 + this.guardiness * 2.4 + st.aggression * 0.3 + urgency * 0.4;
+      } else if (o.m.projectile) {
+        score = gap > 200 ? 0.4 + st.range * 1.6 : -1;
+      } else if (r >= gap - 4) {
+        // 够得着：攻击性高、出得快、伤害高的更想出；被防不安全的按冒险程度扣分
+        score = 0.5 + st.aggression * 0.9 + urgency * 0.6 + o.m.damage / 150 - o.m.startup / 25;
+        const adv = blockAdv(o.m);
+        if (adv < -4) score -= (1 - st.risk) * Math.min(1.4, -adv / 10);
+        // 刚好在最远处戳的招（立回大师的 footsies）
+        if (r - gap < 30) score += 0.2;
+        // 对手一直在防：打击多半被挡，还会把自己推远，不如贴上去投
+        score *= 1 - 0.6 * this.guardiness;
+      } else continue;
+      score *= this.p.habits[o.habit];
+      acts.push({ score, steps: () => this.press(o) });
+    }
+
+    // 按分数加权随机：温度低（水平高）几乎总选最优，温度高更随性
+    const best = Math.max(...acts.map((a) => a.score));
+    const i = this.rng.weighted(acts.map((a) => Math.exp((a.score - best) / P.temperature)));
+    return i < 0 ? [] : acts[i].steps();
+  }
+}
+
+/** 招式最远能打到哪（像素，相对脚底中心），算上出招前冲 */
+export function reach(m: MoveData): number {
+  if (m.grab) return m.grab.range - BODY;
+  let r = 0;
+  for (const h of m.hitboxes) r = Math.max(r, h.x + h.w);
+  if (m.projectile) r = Math.max(r, 1000);
+  if (m.advance && m.advance.vx > 0) {
+    const frames = Math.max(0, Math.min(m.advance.to, m.startup - 1 + m.active) - m.advance.from);
+    r += (m.advance.vx * frames) / SUB;
+  }
+  return r;
+}
+
+/** 判定框最高处离地多少像素 */
+function top(m: MoveData): number {
+  return Math.max(0, ...m.hitboxes.map((h) => h.y + h.h));
+}
+
+/** 被防后的帧优势（粗略：防御硬直 - 判定剩余与收招） */
+export function blockAdv(m: MoveData): number {
+  return m.blockstun - (moveTotal(m) - (m.startup - 1));
+}

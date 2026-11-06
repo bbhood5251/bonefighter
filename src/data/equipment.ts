@@ -1,0 +1,54 @@
+import type { EquipItem, EquipPart } from '../equipment/types';
+
+// 内置装备。图片在 public/equipment/，尺寸以世界像素为单位绘制。
+// 绘制约定：肢体类图片横向（左端 = 关节）；头/身体/后背类图片竖直、面朝右，
+// 因骨骼方向不同，头和身体用 rotation 90，后背用 -90。
+
+const img = (name: string) => `/equipment/${name}.svg`;
+
+function part(slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}): EquipPart {
+  return { slot, image: img(name), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...extra };
+}
+
+const head = (name: string, pivot: [number, number]) => part('head', name, pivot, { rotation: 90 });
+const torso = (name: string, pivot: [number, number]) => part('torso', name, pivot, { rotation: 90 });
+// back 骨骼局部 +y 指向身体后方，offset 的 y 分量可把装备挪离脊柱
+const back = (name: string, pivot: [number, number], rotation = -90, offset: [number, number] = [0, 0]) =>
+  part('back', name, pivot, { rotation, offset, layer: 'behind' });
+const pair = (slot: string, name: string, pivot: [number, number]) => part(slot, name, pivot, { symmetric: true });
+
+export const BUILTIN_ITEMS: EquipItem[] = [
+  { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [20, 36])] },
+  { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36])] },
+  { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
+  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2 }, tags: ['fire'], parts: [head('crown_flame', [22, 40])] },
+
+  { id: 'chest_iron', name: '铁胸甲', slot: 'torso', stats: { str: 0, agi: -2, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('chest_iron', [24, 56])] },
+  { id: 'vest_leather', name: '皮甲', slot: 'torso', stats: { str: 1, agi: 1, end: 4, wgt: 4 }, tags: ['leather'], parts: [torso('vest_leather', [24, 56])] },
+  { id: 'robe_blood', name: '血纹战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['blood', 'cloth'], parts: [torso('robe_blood', [26, 56])] },
+  { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
+
+  { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [back('cape_wind', [40, 22])] },
+  { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [back('wings', [62, 44])] },
+  {
+    id: 'sword_back', name: '背负大剑', slot: 'back', stats: { str: 6, agi: -2, end: 0, wgt: 10 }, tags: ['metal', 'heavy', 'blade'],
+    parts: [back('sword_back', [11, 50], -118, [-4, 16])],
+    // 「大剑」修正的站重拳拔剑横斩：握柄在拳心，剑身沿手的方向伸出
+    wield: [part('hand', 'sword_back', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+  },
+
+  { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
+  { id: 'shield_arm', name: '臂盾', slot: 'arms', stats: { str: 0, agi: -1, end: 6, wgt: 6 }, tags: ['metal', 'shield'], parts: [pair('forearm_R', 'shield_arm', [2, 18])] },
+  { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
+
+  { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },
+  { id: 'claws', name: '钢爪', slot: 'hands', stats: { str: 3, agi: 3, end: 0, wgt: 2 }, tags: ['blade', 'claw'], parts: [pair('hand_R', 'claws', [5, 11])] },
+  { id: 'gloves_wind', name: '疾风手甲', slot: 'hands', stats: { str: 2, agi: 3, end: 0, wgt: 1 }, tags: ['wind', 'fist'], parts: [pair('hand_R', 'gloves_wind', [4, 10])] },
+  { id: 'gauntlet_flame', name: '炎拳套', slot: 'hands', stats: { str: 4, agi: 0, end: 0, wgt: 3 }, tags: ['fire', 'fist'], parts: [pair('hand_R', 'gauntlet_flame', [6, 15])] },
+
+  { id: 'greaves_iron', name: '铁护胫', slot: 'legs', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [pair('shin_R', 'greaves_iron', [4, 10])] },
+  { id: 'wraps_wind', name: '疾风绑腿', slot: 'legs', stats: { str: 0, agi: 4, end: 1, wgt: 1 }, tags: ['wind', 'cloth'], parts: [pair('shin_R', 'wraps_wind', [2, 9])] },
+
+  { id: 'boots_iron', name: '铁靴', slot: 'feet', stats: { str: 3, agi: -1, end: 2, wgt: 6 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'boots_iron', [5, 11])] },
+  { id: 'boots_wind', name: '疾风靴', slot: 'feet', stats: { str: 0, agi: 5, end: 0, wgt: 1 }, tags: ['wind', 'kick'], parts: [pair('foot_R', 'boots_wind', [8, 15])] },
+];

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bone Fighter</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        overflow-x: hidden;
+      }
+      /* 背景：电脑对打的实况 */
+      #bg {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        object-fit: cover;
+        filter: saturate(0.85) brightness(0.55);
+        z-index: 0;
+      }
+      .veil {
+        position: fixed;
+        inset: 0;
+        background: linear-gradient(90deg, rgba(10, 11, 16, 0.94) 0%, rgba(10, 11, 16, 0.75) 42%, rgba(10, 11, 16, 0.1) 75%);
+        z-index: 1;
+      }
+      main {
+        position: relative;
+        z-index: 2;
+        max-width: 560px;
+        padding: 6vh 40px 40px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 56px;
+        letter-spacing: 2px;
+        color: #fff;
+        text-shadow: 0 4px 24px rgba(200, 83, 46, 0.6);
+      }
+      h1 small { display: block; font-size: 18px; color: #ffd166; letter-spacing: 8px; margin-top: 4px; }
+      .tag { color: #9aa0b4; margin: 10px 0 26px; font-size: 14px; line-height: 1.7; }
+      .modes { display: grid; gap: 10px; }
+      .mode {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 4px 12px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: rgba(30, 32, 44, 0.86);
+        border: 1px solid #3a3d4a;
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        transition: transform 0.08s, border-color 0.08s, background 0.08s;
+      }
+      .mode:hover, .mode:focus-visible { border-color: #e0703f; background: rgba(46, 36, 34, 0.92); transform: translateX(4px); outline: none; }
+      .mode b { font-size: 18px; color: #fff; }
+      .mode span { grid-column: 1 / -1; color: #9aa0b4; font-size: 13px; }
+      .mode i { font-style: normal; color: #ffd166; font-size: 13px; }
+      .mode.hero { background: rgba(200, 83, 46, 0.25); border-color: #c8532e; }
+      .diffs { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+      .diffs button {
+        font: inherit;
+        font-size: 13px;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 14px;
+        padding: 3px 14px;
+        cursor: pointer;
+      }
+      .diffs button:hover { background: #c8532e; border-color: #e0703f; }
+      .diffs button.on { background: #c8532e; border-color: #e0703f; }
+      h2 { font-size: 14px; color: #9aa0b4; font-weight: normal; margin: 26px 0 10px; letter-spacing: 2px; }
+      .tools { display: flex; gap: 10px; flex-wrap: wrap; }
+      .tools a {
+        color: #7cc8ff;
+        text-decoration: none;
+        padding: 6px 14px;
+        border: 1px solid #2f4a63;
+        border-radius: 8px;
+        background: rgba(20, 30, 42, 0.8);
+        font-size: 14px;
+      }
+      .tools a:hover { border-color: #7cc8ff; }
+      .keys { margin-top: 26px; font-size: 12px; color: #8b8fa3; line-height: 1.9; }
+      .keys b { color: #ffd166; font-weight: normal; }
+      kbd {
+        background: #23252f;
+        border: 1px solid #3a3d4a;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+        font-family: Consolas, monospace;
+        font-size: 11px;
+        color: #d8d8e0;
+      }
+      .now {
+        position: fixed;
+        right: 18px;
+        bottom: 14px;
+        z-index: 2;
+        font-size: 12px;
+        color: #c7cad6;
+        background: rgba(10, 11, 16, 0.6);
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+      #streak { color: #7ee2a0; }
+      @media (max-width: 640px) {
+        main { padding: 24px 16px; }
+        h1 { font-size: 40px; }
+        .veil { background: rgba(10, 11, 16, 0.86); }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bg"></canvas>
+    <div class="veil"></div>
+    <main>
+      <h1>BONE FIGHTER<small>骨 斗</small></h1>
+      <p class="tag">骨骼动画格斗。每件装备都带标签和属性，凑出不同的组合就能解锁不同的必杀技、被动和音效。</p>
+
+      <div class="modes">
+        <div class="mode hero" data-href="./play.html?mode=cpu" tabindex="0">
+          <b>对战电脑</b><i id="streak"></i>
+          <span>每个对手的性格和整套装备都由种子决定，打赢了换下一个。</span>
+          <div class="diffs" id="diffs"></div>
+        </div>
+        <a class="mode" href="./play.html?mode=versus"><b>双人对战</b><i>同一台电脑</i><span>P1 用 WASD，P2 用方向键 + 小键盘，也支持两个手柄。</span></a>
+        <a class="mode" href="./play.html?mode=online"><b>联机对战</b><i>回滚网络</i><span>同一浏览器的两个标签页，或通过中继服务器跨电脑对战。</span></a>
+        <a class="mode" href="./play.html?mode=watch"><b>观战</b><i>电脑 vs 电脑</i><span>两个随机对手连续对打，看看各种装备组合怎么打。</span></a>
+        <a class="mode" href="./play.html?mode=training"><b>训练场</b><i>调试工具</i><span>判定框、帧优势、单步、木桩模式、电脑性格调试——原来的调试页面。</span></a>
+      </div>
+
+      <h2>工坊</h2>
+      <div class="tools">
+        <a href="./editor.html">装备编辑器</a>
+        <a href="./moves.html">招式编辑器</a>
+      </div>
+
+      <div class="keys">
+        <div><b>P1</b> 移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
+        <div><b>P2</b> 移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
+        <div>对战中 <kbd>Esc</kbd> 暂停菜单（配装 / 换对手 / 返回）</div>
+      </div>
+    </main>
+    <div class="now" id="now"></div>
+    <script type="module" src="/src/menu.ts"></script>
+  </body>
+</html>

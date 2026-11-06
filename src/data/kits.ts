@@ -1,0 +1,34 @@
+import type { Loadout } from '../equipment/types';
+
+// 成套配装：电脑对手按种子挑一套；配装面板里也能一键套用，方便试技能组合。
+
+export interface Kit {
+  id: string;
+  name: string;
+  /** 这套能用的招式（只用于展示） */
+  blurb: string;
+  loadout: Loadout;
+}
+
+export const KITS: readonly Kit[] = [
+  {
+    id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳',
+    loadout: { hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
+  },
+  {
+    id: 'ninja', name: '疾风忍者', blurb: '风刃、鹰落踢、滑铲、疾风脚',
+    loadout: { head: 'hood_ninja', hands: 'gloves_wind', legs: 'wraps_wind', feet: 'boots_wind', back: 'cape_wind' },
+  },
+  {
+    id: 'juggernaut', name: '重装', blurb: '抱摔、铁山靠、重锤、大剑、霸体',
+    loadout: { torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back', hands: 'gauntlet_iron' },
+  },
+  {
+    id: 'bulwark', name: '盾卫', blurb: '铁壁、再生、铁山靠、升龙',
+    loadout: { arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
+  },
+  {
+    id: 'blood', name: '血爪', blurb: '吸血、裂爪突、低爪撩、二段跳',
+    loadout: { head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
+  },
+];

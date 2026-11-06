@@ -1,0 +1,169 @@
+import { KITS } from '../data/kits';
+import { EQUIP_SLOTS, type Loadout } from '../equipment/types';
+import { loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
+import { WEIGHT_LIMIT, computeBuild } from '../logic/build';
+import { STANCES } from '../render/stances';
+import { formatCheck, ruleHow, tagName } from './skillText';
+
+// 配装面板（DOM）。改动立即反映到画面上的外观；属性在「应用并重开」后进入对局。
+
+export interface LoadoutPanelHandlers {
+  onPreview(loadouts: [Loadout, Loadout], stances: [string, string]): void;
+  onApply(loadouts: [Loadout, Loadout], stances: [string, string]): void;
+  onClose(): void;
+}
+
+export class LoadoutPanel {
+  private loadouts: [Loadout, Loadout];
+  private stances: [string, string];
+
+  constructor(
+    private root: HTMLElement,
+    initial: [Loadout, Loadout],
+    initialStances: [string, string],
+    private handlers: LoadoutPanelHandlers,
+  ) {
+    this.loadouts = structuredClone(initial);
+    this.stances = [...initialStances];
+    this.render();
+  }
+
+  get isOpen(): boolean {
+    return !this.root.hidden;
+  }
+
+  open(): void {
+    this.root.hidden = false;
+    this.render();
+  }
+
+  close(): void {
+    this.root.hidden = true;
+  }
+
+  /** 装备库变化（编辑器保存了新装备）时刷新选项 */
+  refresh(): void {
+    if (this.isOpen) this.render();
+  }
+
+  private render(): void {
+    this.root.innerHTML = `
+      <div class="lp-head">
+        <h2>配装</h2>
+        <span class="lp-hint">外观即时预览，属性在「应用并重开」后生效</span>
+        <a href="./editor.html" target="_blank" class="lp-link">打开装备编辑器 ↗</a>
+        <a href="./moves.html" target="_blank" class="lp-link" style="margin-left:12px">打开招式编辑器 ↗</a>
+      </div>
+      <div class="lp-cols">${[0, 1].map((i) => this.column(i as 0 | 1)).join('')}</div>
+      <div class="lp-actions">
+        <button data-act="apply" class="primary">应用并重开</button>
+        <button data-act="close">关闭（6）</button>
+      </div>`;
+
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-p]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const p = Number(sel.dataset.p) as 0 | 1;
+        const slot = sel.dataset.slot as keyof Loadout;
+        if (sel.value) this.loadouts[p][slot] = sel.value;
+        else delete this.loadouts[p][slot];
+        this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
+        this.render();
+      });
+    });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-kit]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const kit = KITS.find((k) => k.id === sel.value);
+        if (!kit) return;
+        this.loadouts[Number(sel.dataset.kit)] = structuredClone(kit.loadout);
+        this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
+        this.render();
+      });
+    });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-stance]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        this.stances[Number(sel.dataset.stance)] = sel.value;
+        this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
+      });
+    });
+    this.root.querySelector('[data-act="apply"]')!.addEventListener('click', () => {
+      this.handlers.onApply(structuredClone(this.loadouts), [...this.stances]);
+    });
+    this.root.querySelector('[data-act="close"]')!.addEventListener('click', () => this.handlers.onClose());
+  }
+
+  private column(p: 0 | 1): string {
+    const l = this.loadouts[p];
+    const rows = EQUIP_SLOTS.map((slot) => {
+      const opts = slotItems(slot.id)
+        .map((it) => {
+          const sel = l[slot.id] === it.id ? ' selected' : '';
+          return `<option value="${esc(it.id)}"${sel}>${it.custom ? '★ ' : ''}${esc(it.name)}　${statLine(it.stats)}</option>`;
+        })
+        .join('');
+      return `<label><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">— 无 —</option>${opts}</select></label>`;
+    }).join('');
+    const stanceOpts = STANCES.map(
+      (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,
+    ).join('');
+    const cur = STANCES.find((s) => s.id === this.stances[p]);
+    const kitOpts = KITS.map((k) => `<option value="${k.id}" title="${esc(k.blurb)}">${esc(k.name)}：${esc(k.blurb)}</option>`).join('');
+    const kitRow = `<label><span>套装</span><select data-kit="${p}"><option value="">一键套用…</option>${kitOpts}</select></label>`;
+    const stanceRow = `<label title="${esc(cur?.desc ?? '')}"><span>站姿</span><select data-stance="${p}">${stanceOpts}</select></label>`;
+
+    const st = loadoutStats(l);
+    const b = computeBuild(st);
+    const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
+    const over = st.wgt > WEIGHT_LIMIT;
+    const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
+    return `
+      <section class="lp-col">
+        <h3>P${p + 1}</h3>
+        <div class="lp-slots">${rows}${stanceRow}${kitRow}</div>
+        <div class="lp-stats">
+          <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span>
+          <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
+        </div>
+        <div class="lp-derived">
+          <span>体力 <b>${b.maxHp}</b></span>
+          <span>伤害 ${pct(b.dmgPct)}</span>
+          <span>移速 ${pct(b.speedPct)}</span>
+          <span>跳跃 ${pct(b.jumpPct)}</span>
+          <span>奔跑 ${pct(b.runPct)}</span>
+          <span title="后跳距离 / 总帧数 / 起手无敌帧">后跳 <b>${b.backdashDist}</b>px · <b>${b.backdashFrames}</b> 帧 · 无敌 <b>${b.backdashInvuln}</b></span>
+          <span title="松开前进后滑行的帧数">刹车 <b>${b.runStop}</b> 帧</span>
+          <span>普通技收招 <b class="${b.recoveryCut ? 'up' : ''}">-${b.recoveryCut} 帧</b></span>
+          <span>受击退 ${pct(b.pushTakenPct)}</span>
+          <span>受击飞 ${pct(b.launchTakenPct)}</span>
+        </div>
+        <div class="lp-tags">${tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>'}</div>
+        <div class="lp-skills">${skillRows(l)}</div>
+      </section>`;
+  }
+}
+
+/** 技能解锁表：已解锁的显示指令，未解锁的显示还差什么 */
+function skillRows(l: Loadout): string {
+  return loadoutSkills(l)
+    .report.map(({ rule, ok, checks, shadowedBy }) => {
+      const need = checks
+        .map((c) => `<span class="${c.ok ? 'ok' : 'miss'}">${c.ok ? '✓' : '✗'} ${esc(formatCheck(c))}</span>`)
+        .join('');
+      const on = ok && !shadowedBy;
+      const shadow = shadowedBy ? `<span class="miss">被「${esc(shadowedBy.name)}」覆盖</span>` : '';
+      return `
+        <div class="lp-skill ${on ? 'on' : 'off'}" title="${esc(rule.desc)}">
+          <b>${on ? '★' : '☆'} ${esc(rule.name)}${rule.custom ? ' <small>✎</small>' : ''}</b><kbd>${esc(ruleHow(rule))}</kbd>${shadow}
+          <span class="lp-need">${need}</span>
+        </div>`;
+    })
+    .join('');
+}
+
+function statLine(s: { str: number; agi: number; end: number; wgt: number }): string {
+  const f = (k: string, v: number) => (v ? `${k}${v > 0 ? '+' : ''}${v}` : '');
+  return [f('力', s.str), f('敏', s.agi), f('耐', s.end), f('重', s.wgt)].filter(Boolean).join(' ');
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}

@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { MOVES } from '../src/data/moves';
+import { BASE_BUILD, BASE_STATS, addStats, computeBuild } from '../src/logic/build';
+import { SUB } from '../src/logic/fixed';
+import { createGame } from '../src/logic/sim';
+import type { Fighter } from '../src/logic/types';
+import { CLIPS, CLIP_META, angleDiff, sampleClip } from '../src/render/animations';
+import { plantedFoot, poseFighter } from '../src/render/fighterPose';
+import { limbTip, reachTip } from '../src/render/ik';
+import { solvePose } from '../src/render/skeleton';
+import { STANCES, stanceById, stancePose } from '../src/render/stances';
+
+// 站姿系统的自动校验：任何站姿下出招都打在判定框里、站立时双脚着地、走路不滑步。
+
+function fighter(patch: Partial<Fighter>): Fighter {
+  return { ...createGame().fighters[0], ...patch };
+}
+
+/** 出招肢体末端在局部坐标（x 向前、y 离脚底高度） */
+function tipLocal(f: Fighter, stanceId: string, limb: NonNullable<(typeof CLIP_META)[string]['strike']>) {
+  const fp = poseFighter(f, BASE_BUILD, stanceById(stanceId));
+  const t = limbTip(fp.sk, limb);
+  return { x: t.x + fp.px, y: fp.py - t.y };
+}
+
+describe('IK', () => {
+  it('够得着的目标精确到达，且不反折关节', () => {
+    const pose = stancePose(stanceById('karate'), 'idle', 0);
+    for (const target of [{ x: 50, y: -40 }, { x: 30, y: -70 }, { x: 45, y: -20 }]) {
+      const out = reachTip(pose, 'arm_R', target, 1);
+      const tip = limbTip(solvePose(out), 'arm_R');
+      expect(Math.hypot(tip.x - target.x, tip.y - target.y)).toBeLessThan(0.5);
+      expect(Math.sign(angleDiff(0, out.forearm_R))).toBe(Math.sign(angleDiff(0, pose.forearm_R)));
+    }
+  });
+});
+
+describe('站姿叠加', () => {
+  it('空手道站姿与原始动画完全一致（向后兼容）', () => {
+    const karate = stanceById('karate');
+    for (const name of Object.keys(CLIPS)) {
+      if (name === 'idle') continue;
+      for (const t of [0, 3, 7, 12]) {
+        const a = stancePose(karate, name, t);
+        const b = sampleClip(CLIPS[name], t);
+        for (const k of Object.keys(b)) {
+          if (k === 'rootX' || k === 'rootY') expect(a[k], `${name}@${t} ${k}`).toBeCloseTo(b[k], 6);
+          else expect(Math.abs(angleDiff(a[k], b[k])), `${name}@${t} ${k}`).toBeLessThan(1e-6);
+        }
+      }
+    }
+  });
+
+  it('所有站姿站立时双脚都贴地（高度差 ≤ 6 像素）', () => {
+    for (const st of STANCES) {
+      const sk = solvePose(stancePose(st, 'idle', 0));
+      const bottom = (n: string) => {
+        const b = sk[n];
+        return Math.max(b.y, b.y + Math.sin((b.angle * Math.PI) / 180) * b.length);
+      };
+      expect(Math.abs(bottom('foot_R') - bottom('foot_L')), st.id).toBeLessThanOrEqual(6);
+    }
+  });
+});
+
+describe('出招对准判定框', () => {
+  const strikes = Object.entries(CLIP_META).filter(([, m]) => m.strike);
+
+  for (const st of STANCES) {
+    it(`${st.name}：每个招式在生效帧时手/脚都在判定框内`, () => {
+      for (const [id, meta] of strikes) {
+        const m = MOVES[id];
+        const box = m.hitboxes[0];
+        const air = m.stance === 'air';
+        for (const frame of [m.startup - 1, m.startup - 1 + Math.floor((m.active - 1) / 2)]) {
+          const f = fighter({
+            state: air ? 'air' : 'attack',
+            y: air ? 100 * SUB : 0,
+            move: { id, frame, contact: false, armored: false },
+          });
+          const tip = tipLocal(f, st.id, meta.strike!);
+          const label = `${st.id} ${id} f${frame} tip=(${tip.x.toFixed(1)},${tip.y.toFixed(1)})`;
+          expect(tip.x, label).toBeGreaterThanOrEqual(box.x - 1);
+          expect(tip.x, label).toBeLessThanOrEqual(box.x + box.w + 1);
+          expect(tip.y, label).toBeGreaterThanOrEqual(box.y - 1);
+          expect(tip.y, label).toBeLessThanOrEqual(box.y + box.h + 1);
+        }
+      }
+    });
+  }
+});
+
+describe('走路不滑步', () => {
+  const heavy = computeBuild(addStats(BASE_STATS, { str: 0, agi: -2, end: 10, wgt: 30 }));
+  const light = computeBuild(addStats(BASE_STATS, { str: 0, agi: 20, end: 0, wgt: 0 }));
+
+  for (const st of STANCES) {
+    it(`${st.name}：着地脚在世界坐标中基本不动`, () => {
+      for (const build of [BASE_BUILD, heavy, light]) {
+        const drift: number[] = [];
+        let prev: { foot: string; x: number } | null = null;
+        for (let i = 0; i < 96; i++) {
+          const f = fighter({ state: 'walkF', stateFrame: i });
+          const fp = poseFighter(f, build, st);
+          const p = plantedFoot(fp.sk);
+          const worldX = (i * build.walkFwd) / SUB + fp.px + p.x;
+          if (prev && prev.foot === p.foot) drift.push(Math.abs(worldX - prev.x));
+          prev = { foot: p.foot, x: worldX };
+        }
+        drift.sort((a, b) => a - b);
+        const median = drift[Math.floor(drift.length / 2)];
+        expect(median, `${st.id} walk=${build.walkFwd}`).toBeLessThan(1);
+      }
+    });
+  }
+});
