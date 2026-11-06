@@ -18,6 +18,7 @@ import { moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { PALETTES, drawRig } from './rig';
+import { Stage } from './stage';
 import type { Stance } from './stances';
 
 export const VIEW_W = STAGE_WIDTH;
@@ -46,10 +47,22 @@ const GLOW_W = 520;
 const GLOW_H = 440;
 const GLOW_FOOT = 60;
 
+function shadeHex(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.round(v * f);
+  return `rgb(${c((n >> 16) & 255)},${c((n >> 8) & 255)},${c(n & 255)})`;
+}
+
+function hexAlpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 export class Renderer {
   private ctx: CanvasRenderingContext2D;
   private dpr: number;
   private glow: CanvasRenderingContext2D | null = null;
+  private stage: Stage;
 
   constructor(canvas: HTMLCanvasElement) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -58,6 +71,7 @@ export class Renderer {
     canvas.height = VIEW_H * dpr;
     this.ctx = canvas.getContext('2d')!;
     this.ctx.scale(dpr, dpr);
+    this.stage = new Stage(VIEW_W, VIEW_H, GROUND_Y, dpr);
   }
 
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
@@ -108,41 +122,7 @@ export class Renderer {
   // ---------------------------------------------------------------- 场景
 
   private drawStage(): void {
-    const ctx = this.ctx;
-    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
-    sky.addColorStop(0, '#1d2340');
-    sky.addColorStop(0.6, '#3b3f6b');
-    sky.addColorStop(1, '#7a5c7a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(-20, -20, VIEW_W + 40, GROUND_Y + 20);
-
-    // 远景剪影
-    ctx.fillStyle = '#2a2b4d';
-    ctx.beginPath();
-    ctx.moveTo(-20, GROUND_Y);
-    const peaks = [0, 420, 140, 470, 300, 400, 460, 500, 640, 380, 820, 470, 980, 410, 1140, 480, 1300, 430];
-    for (let i = 0; i < peaks.length; i += 2) ctx.lineTo(peaks[i], peaks[i + 1]);
-    ctx.lineTo(VIEW_W + 20, GROUND_Y);
-    ctx.fill();
-
-    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, VIEW_H);
-    floor.addColorStop(0, '#5a4636');
-    floor.addColorStop(1, '#2e241c');
-    ctx.fillStyle = floor;
-    ctx.fillRect(-20, GROUND_Y, VIEW_W + 40, VIEW_H - GROUND_Y + 20);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let x = -640; x <= VIEW_W + 640; x += 80) {
-      ctx.beginPath();
-      ctx.moveTo(VIEW_W / 2 + (x - VIEW_W / 2) * 0.55, GROUND_Y);
-      ctx.lineTo(x, VIEW_H);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(255,220,180,0.35)';
-    ctx.beginPath();
-    ctx.moveTo(0, GROUND_Y + 0.5);
-    ctx.lineTo(VIEW_W, GROUND_Y + 0.5);
-    ctx.stroke();
+    this.stage.draw(this.ctx, performance.now());
   }
 
   private drawShadow(f: Fighter): void {
@@ -286,52 +266,119 @@ export class Renderer {
   private drawHud(s: GameState, fx: Fx, ui: UiState): void {
     const ctx = this.ctx;
     const barW = 500;
-    const barH = 26;
+    const barH = 24;
     const top = 28;
+    const slant = 14;
+    /** 斜切的条：左边那条右端斜、右边那条左端斜（都朝中间） */
+    const bar = (x: number, w: number, left: boolean) => {
+      ctx.beginPath();
+      if (left) {
+        ctx.moveTo(x, top);
+        ctx.lineTo(x + w, top);
+        ctx.lineTo(x + w - slant, top + barH);
+        ctx.lineTo(x, top + barH);
+      } else {
+        ctx.moveTo(x, top);
+        ctx.lineTo(x + w, top);
+        ctx.lineTo(x + w, top + barH);
+        ctx.lineTo(x + slant, top + barH);
+      }
+      ctx.closePath();
+    };
     for (let i = 0; i < 2; i++) {
       const f = s.fighters[i];
       const maxHp = s.builds[i].maxHp;
       const left = i === 0;
+      const neon = PALETTES[i].neon;
       const x = left ? 60 : VIEW_W - 60 - barW;
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(x - 3, top - 3, barW + 6, barH + 6);
-      ctx.fillStyle = '#3a1010';
-      ctx.fillRect(x, top, barW, barH);
+      // 底框
+      ctx.fillStyle = 'rgba(8,6,12,0.82)';
+      bar(x - 4, barW + 8, left);
+      ctx.fill();
+      ctx.fillStyle = '#2a0e16';
+      bar(x, barW, left);
+      ctx.fill();
+      ctx.save();
+      bar(x, barW, left);
+      ctx.clip();
       const trailW = (Math.min(fx.hpTrail[i], maxHp) / maxHp) * barW;
       const hpW = (f.hp / maxHp) * barW;
       // 血条从靠近中间的一侧保留
-      ctx.fillStyle = '#e8573f';
+      ctx.fillStyle = '#ff3b5c';
       ctx.fillRect(left ? x + barW - trailW : x, top, trailW, barH);
       const g = ctx.createLinearGradient(0, top, 0, top + barH);
-      g.addColorStop(0, '#ffe680');
-      g.addColorStop(1, '#f2a530');
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.25, neon);
+      g.addColorStop(1, shadeHex(neon, 0.55));
       ctx.fillStyle = g;
       ctx.fillRect(left ? x + barW - hpW : x, top, hpW, barH);
+      // 分格刻度
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      for (let k = 1; k < 20; k++) ctx.fillRect(x + (barW * k) / 20, top, 2, barH);
+      ctx.restore();
+      // 霓虹边框：宽而透明 + 细而亮
+      bar(x - 2, barW + 4, left);
+      ctx.strokeStyle = hexAlpha(neon, 0.25);
+      ctx.lineWidth = 6;
+      ctx.stroke();
+      ctx.strokeStyle = neon;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
 
       ctx.font = `bold 18px ${FONT}`;
-      ctx.fillStyle = '#fff';
       ctx.textAlign = left ? 'left' : 'right';
       const name = left ? ui.p1Label : ui.p2Label;
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeText(name, left ? x : x + barW, top + barH + 24);
+      ctx.fillStyle = '#f2f4ff';
       ctx.fillText(name, left ? x : x + barW, top + barH + 24);
+      // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {
-        const cx = left ? x + barW - 12 - w * 22 : x + 12 + w * 22;
+        const cx = left ? x + barW - 18 - w * 22 : x + 18 + w * 22;
+        const cy = top + barH + 18;
         ctx.beginPath();
-        ctx.arc(cx, top + barH + 18, 7, 0, Math.PI * 2);
-        ctx.fillStyle = w < f.roundWins ? '#ffd166' : 'rgba(255,255,255,0.15)';
+        ctx.moveTo(cx, cy - 7);
+        ctx.lineTo(cx + 7, cy);
+        ctx.lineTo(cx, cy + 7);
+        ctx.lineTo(cx - 7, cy);
+        ctx.closePath();
+        const won = w < f.roundWins;
+        if (won) {
+          ctx.strokeStyle = hexAlpha(neon, 0.3);
+          ctx.lineWidth = 6;
+          ctx.stroke();
+        }
+        ctx.fillStyle = won ? neon : 'rgba(255,255,255,0.1)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
       }
     }
 
-    // 计时器
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
-    ctx.fillRect(VIEW_W / 2 - 38, 18, 76, 52);
-    ctx.font = `bold 40px ${FONT}`;
+    // 计时器：六边形框
+    const tx = VIEW_W / 2;
+    ctx.beginPath();
+    ctx.moveTo(tx - 30, 16);
+    ctx.lineTo(tx + 30, 16);
+    ctx.lineTo(tx + 42, 44);
+    ctx.lineTo(tx + 30, 72);
+    ctx.lineTo(tx - 30, 72);
+    ctx.lineTo(tx - 42, 44);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(8,6,12,0.88)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,60,170,0.3)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.strokeStyle = '#ff3caa';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = `bold 38px Consolas, ${FONT}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = s.timer < 10 * 60 ? '#ff6b6b' : '#fff';
-    ctx.fillText(String(Math.ceil(s.timer / 60)).padStart(2, '0'), VIEW_W / 2, 60);
+    ctx.fillStyle = s.timer < 10 * 60 ? '#ff3b5c' : '#ffffff';
+    ctx.fillText(String(Math.ceil(s.timer / 60)).padStart(2, '0'), tx, 58);
 
     // 连击提示
     const c = fx.combo;
