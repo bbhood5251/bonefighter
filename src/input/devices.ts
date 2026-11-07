@@ -42,6 +42,8 @@ export class InputDevices {
   private keys: [number, number] = [0, 0];
   dummy: DummyMode = 'human';
   onHotkey: (code: string) => void = () => {};
+  /** 额外的 P1 输入源（触屏键） */
+  extraP1: () => number = () => 0;
 
   constructor() {
     window.addEventListener('keydown', (e) => {
@@ -64,7 +66,7 @@ export class InputDevices {
   }
 
   read(): [number, number] {
-    const p1 = this.keys[0] | readPad(0);
+    const p1 = this.keys[0] | readPad(0) | this.extraP1();
     let p2 = this.keys[1] | readPad(1);
     switch (this.dummy) {
       case 'cpu':

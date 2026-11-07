@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Bone Fighter</title>
     <style>
       :root { color-scheme: dark; }
@@ -119,6 +119,22 @@
         h1 { font-size: 40px; }
         .veil { background: rgba(10, 11, 16, 0.86); }
       }
+      .touch-only { display: none; }
+      @media (pointer: coarse) {
+        .keys { display: none; }
+        .touch-only { display: block; }
+        .mode { padding: 14px 16px; }
+        .diffs button { padding: 7px 16px; font-size: 14px; }
+        .now { display: none; }
+      }
+      @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+        main { max-width: none; padding: 16px max(env(safe-area-inset-left), 20px) 20px; }
+        h1 { font-size: 34px; }
+        .tag { margin: 6px 0 12px; }
+        .modes { grid-template-columns: 1fr 1fr; }
+        .mode.hero { grid-column: 1 / -1; }
+        .veil { background: rgba(10, 11, 16, 0.82); }
+      }
     </style>
   </head>
   <body>
@@ -151,6 +167,7 @@
         <div><b>P2</b> 移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
         <div>对战中 <kbd>Esc</kbd> 暂停菜单（配装 / 换对手 / 返回）</div>
       </div>
+      <div class="keys touch-only">手机/平板：建议横屏。左半屏任意位置按下拖动就是摇杆，右下角是 轻拳 / 重拳 / 轻脚 / 重脚 / 投；画面上方 ☰ 打开菜单，⛶ 全屏。双人对战需要键盘或手柄。</div>
     </main>
     <div class="now" id="now"></div>
     <script type="module" src="/src/menu.ts"></script>

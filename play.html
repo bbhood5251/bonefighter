@@ -2,7 +2,9 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Bone Fighter · 对战</title>
     <style>
       :root { color-scheme: dark; }
@@ -146,6 +148,86 @@
       .menu-box h2 { margin: 0 0 6px; color: #ffd166; font-size: 22px; }
       .menu-box p { margin: 0 0 6px; color: #9aa0b4; font-size: 13px; }
       .menu-box button { padding: 7px 14px; font-size: 15px; }
+
+      /* ---------------- 触屏（手机/平板） ---------------- */
+      body.touch {
+        min-height: 100svh;
+        justify-content: center;
+        overscroll-behavior: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+      }
+      body.touch .help, body.touch .topbar { display: none; }
+      body.touch .stage { margin: 0; }
+      body.touch canvas {
+        width: min(100vw, 100svh * 16 / 9);
+        border-radius: 0;
+        box-shadow: none;
+      }
+      @media (orientation: portrait) {
+        /* 竖屏：画面放在上方，下面留给摇杆和按键 */
+        body.touch { justify-content: flex-start; padding-top: max(env(safe-area-inset-top), 24px); }
+        body.touch .rotate-hint { display: block; }
+      }
+      .rotate-hint { display: none; color: #8b8fa3; font-size: 13px; line-height: 1.6; text-align: center; margin-top: 12px; padding: 0 16px; max-width: 100%; box-sizing: border-box; }
+      .touch-ui[hidden], .touch-top[hidden] { display: none; }
+      .touch-stick-zone {
+        position: fixed; left: 0; bottom: 0; width: 46vw; height: 62svh; z-index: 5;
+        touch-action: none;
+      }
+      .touch-stick-base {
+        position: absolute; left: 22%; top: 62%; width: 104px; height: 104px; margin: -52px 0 0 -52px;
+        border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.18); background: rgba(10, 12, 20, 0.28);
+        transition: opacity 0.15s; opacity: 0.55; pointer-events: none;
+      }
+      .touch-stick-base.on { opacity: 1; transition: none; }
+      .touch-stick-knob {
+        position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5), rgba(255, 154, 31, 0.35) 60%, rgba(255, 154, 31, 0.15));
+        border: 2px solid rgba(255, 178, 80, 0.75); box-shadow: 0 0 14px rgba(255, 154, 31, 0.45);
+      }
+      .touch-pad {
+        position: fixed; z-index: 5; touch-action: none;
+        right: max(env(safe-area-inset-right), 14px); bottom: max(env(safe-area-inset-bottom), 14px);
+        display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(2, 62px); gap: 10px;
+        grid-template-areas: "th lp hp" ". lk hk";
+      }
+      .touch-btn {
+        display: flex; align-items: center; justify-content: center; border-radius: 50%;
+        font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000;
+        background: rgba(14, 16, 26, 0.45); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c) inset;
+        opacity: 0.85;
+      }
+      .touch-btn.on { background: var(--c); opacity: 1; transform: scale(0.94); }
+      .touch-btn.lp { grid-area: lp; --c: rgba(31, 228, 255, 0.7); }
+      .touch-btn.hp { grid-area: hp; --c: rgba(255, 60, 170, 0.75); }
+      .touch-btn.lk { grid-area: lk; --c: rgba(40, 240, 180, 0.7); }
+      .touch-btn.hk { grid-area: hk; --c: rgba(255, 154, 31, 0.8); }
+      .touch-btn.th { grid-area: th; --c: rgba(200, 200, 220, 0.6); width: 48px; height: 48px; align-self: end; justify-self: end; font-size: 13px; }
+      .touch-top {
+        position: absolute; left: 50%; top: 17%; transform: translateX(-50%); z-index: 4;
+        display: flex; gap: 8px;
+      }
+      .touch-menu {
+        width: 34px; height: 34px; padding: 0; border-radius: 8px; font-size: 17px; line-height: 1;
+        background: rgba(14, 16, 26, 0.55); border-color: rgba(255, 255, 255, 0.25);
+      }
+      @media (orientation: portrait) {
+        .touch-pad { grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(2, 66px); gap: 10px; bottom: max(env(safe-area-inset-bottom), 40px); }
+        .touch-stick-zone { height: 55svh; width: 50vw; }
+        .touch-stick-base { top: 60%; left: 40%; }
+      }
+      /* 观战只要菜单键；有面板/菜单打开时收起摇杆和按键，免得挡住点击 */
+      body.touch-watch .touch-stick-zone, body.touch-watch .touch-pad { display: none; }
+      body:has(#pausemenu:not([hidden]), #result:not([hidden]), #loadout:not([hidden]), #netpanel:not([hidden]), #cpupanel:not([hidden])) :is(.touch-stick-zone, .touch-pad, .touch-top) {
+        display: none;
+      }
+      body.touch #loadout, body.touch #netpanel, body.touch #cpupanel { top: 3%; max-height: 94%; left: 6px; right: 6px; padding: 8px 10px; }
+      body.touch .menu-box { padding: 12px 18px; gap: 6px; max-height: 92%; overflow-y: auto; }
+      body.touch .menu-box button { padding: 9px 14px; }
+      @media (max-width: 720px) { .lp-cols { grid-template-columns: minmax(0, 1fr); } }
     </style>
   </head>
   <body>
@@ -162,6 +244,7 @@
       <div id="pausemenu" hidden></div>
       <div id="result" hidden></div>
     </div>
+    <div class="rotate-hint">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
     <div class="help">
       <div><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
       <div><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>

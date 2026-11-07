@@ -8,6 +8,7 @@ import {
 } from './equipment/registry';
 import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
+import { TouchControls, isTouchDevice } from './input/touch';
 import type { FighterBuild } from './logic/build';
 import { createGame, hashState, resetMatch, step } from './logic/sim';
 import type { GameState } from './logic/types';
@@ -73,6 +74,20 @@ function active(): [Loadout, Loadout] {
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new Renderer(canvas);
 const devices = new InputDevices();
+
+// 手机/平板：触屏摇杆和按键给 P1；观战模式只需要菜单键
+const touch = new TouchControls();
+touch.visible = false;
+document.querySelector('.stage')!.append(touch.topBar);
+function enableTouch(): void {
+  document.body.classList.add('touch');
+  touch.visible = true;
+  document.body.classList.toggle('touch-watch', MODE === 'watch');
+}
+if (isTouchDevice()) enableTouch();
+window.addEventListener('touchstart', () => document.body.classList.contains('touch') || enableTouch(), { once: true, passive: true });
+devices.extraP1 = () => touch.bits;
+touch.onMenu = () => togglePause();
 let fx = new Fx();
 
 let loadouts = loadLoadouts();
