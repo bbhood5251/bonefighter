@@ -114,6 +114,7 @@
         border-radius: 6px;
       }
       #streak { color: #7ee2a0; }
+      #account { margin-bottom: 14px; min-height: 26px; }
       @media (max-width: 640px) {
         main { padding: 24px 16px; }
         h1 { font-size: 40px; }
@@ -141,6 +142,7 @@
     <canvas id="bg"></canvas>
     <div class="veil"></div>
     <main>
+      <div id="account"></div>
       <h1>BONE FIGHTER<small>骨 斗</small></h1>
       <p class="tag">骨骼动画格斗。每件装备都带标签和属性，凑出不同的组合就能解锁不同的必杀技、被动和音效。</p>
 
@@ -170,6 +172,6 @@
       <div class="keys touch-only">手机/平板：建议横屏。左半屏任意位置按下拖动就是摇杆，右下角是 轻拳 / 重拳 / 轻脚 / 重脚 / 投；画面上方 ☰ 打开菜单，⛶ 全屏。双人对战需要键盘或手柄。</div>
     </main>
     <div class="now" id="now"></div>
-    <script type="module" src="/src/menu.ts"></script>
+    <script type="module" src="/src/entries/menu.ts"></script>
   </body>
 </html>

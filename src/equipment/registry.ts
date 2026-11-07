@@ -1,3 +1,4 @@
+import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { sanitizeSounds } from '../audio/presets';
 import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
 import { BUILTIN_ITEMS } from '../data/equipment';
@@ -7,14 +8,21 @@ import { evaluateSkills } from '../logic/skills';
 import type { EquipItem, EquipPart, EquipSlot, EquipView, EquipViews, Loadout, WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
+// 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
 
-const CUSTOM_KEY = 'bf.customItems';
-const MOVES_KEY = 'bf.customMoves';
-const LOADOUT_KEY = 'bf.loadouts';
+const CUSTOM_KEY: DataKey = 'bf.customItems';
+const MOVES_KEY: DataKey = 'bf.customMoves';
+const LOADOUT_KEY: DataKey = 'bf.loadouts';
 
-function readJson<T>(key: string, fallback: T): T {
+/** 写存档并通知同步 */
+function writeJson(key: DataKey, value: unknown): void {
+  localStorage.setItem(dataKey(key), JSON.stringify(value));
+  noteLocalChange();
+}
+
+function readJson<T>(key: DataKey, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(dataKey(key));
     return raw ? (JSON.parse(raw) as T) : fallback;
   } catch {
     return fallback;
@@ -55,11 +63,11 @@ export function getCustomItems(): EquipItem[] {
 export function saveCustomItem(item: EquipItem): void {
   const list = getCustomItems().filter((it) => it.id !== item.id);
   list.push({ ...sanitizeItem(item), custom: true });
-  localStorage.setItem(CUSTOM_KEY, JSON.stringify(list));
+  writeJson(CUSTOM_KEY, list);
 }
 
 export function deleteCustomItem(id: string): void {
-  localStorage.setItem(CUSTOM_KEY, JSON.stringify(getCustomItems().filter((it) => it.id !== id)));
+  writeJson(CUSTOM_KEY, getCustomItems().filter((it) => it.id !== id));
 }
 
 export function getAllItems(): EquipItem[] {
@@ -129,11 +137,11 @@ export function saveCustomMove(c: CustomMove): void {
   const i = list.findIndex((x) => x.id === clean.id);
   if (i >= 0) list[i] = clean;
   else list.push(clean);
-  localStorage.setItem(MOVES_KEY, JSON.stringify(list));
+  writeJson(MOVES_KEY, list);
 }
 
 export function deleteCustomMove(id: string): void {
-  localStorage.setItem(MOVES_KEY, JSON.stringify(getCustomMoves().filter((c) => c.id !== id)));
+  writeJson(MOVES_KEY, getCustomMoves().filter((c) => c.id !== id));
 }
 
 export function loadoutSkills(l: Loadout): ReturnType<typeof evaluateSkills> {
@@ -186,7 +194,7 @@ export function loadLoadouts(): [Loadout, Loadout] {
 }
 
 export function saveLoadouts(l: [Loadout, Loadout]): void {
-  localStorage.setItem(LOADOUT_KEY, JSON.stringify(l));
+  writeJson(LOADOUT_KEY, l);
 }
 
 export function mirrorSlot(slot: string): string | null {

@@ -1,3 +1,5 @@
+import { openShareDialog } from '../account/ui';
+import { itemPayload } from '../account/share';
 import { resolveSound } from '../audio/resolve';
 import { Synth } from '../audio/synth';
 import { BUILTIN_ITEMS } from '../data/equipment';
@@ -565,6 +567,12 @@ $('export').addEventListener('click', () => {
   a.download = `${item.name || 'equipment'}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+});
+
+$('share').addEventListener('click', () => {
+  if (!item.name.trim()) return toast('请先填写名称', true);
+  if (!item.parts.some((p) => p.image)) return toast('至少需要一个带图片的部件', true);
+  openShareDialog('item', item.name, () => itemPayload(structuredClone(item)));
 });
 
 $('import').addEventListener('click', () => $('import-file').click());

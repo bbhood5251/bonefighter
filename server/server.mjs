@@ -1,0 +1,65 @@
+// Bone Fighter 服务器：一个端口上同时提供
+//   - 账户与分享 API（/api/…，见 api.mjs，数据存 server/data/db.json）
+//   - 联机中继（WebSocket，见 relay.mjs）
+//   - 打包后的游戏页面（dist/，先 npm run build；开发时用 vite，它会把 /api 转发过来）
+//
+// 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE 可改）
+
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { createApi } from './api.mjs';
+import { MAX_MESSAGE, attachRelay } from './relay.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const port = Number(process.env.PORT || 8787);
+const dataFile = process.env.DATA_FILE || join(here, 'data', 'db.json');
+const dist = resolve(here, '..', 'dist');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.ico': 'image/x-icon',
+};
+
+const api = createApi({ file: dataFile });
+
+function serveStatic(req, res) {
+  let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  if (path.endsWith('/')) path += 'index.html';
+  const file = normalize(join(dist, path));
+  if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(existsSync(dist) ? 'Not found' : '还没有打包：先运行 npm run build（开发时请用 npm run dev 打开页面）');
+    return;
+  }
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
+  createReadStream(file).pipe(res);
+}
+
+const server = createServer(async (req, res) => {
+  if (await api.handle(req, res)) return;
+  if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
+  res.writeHead(405).end();
+});
+
+attachRelay(new WebSocketServer({ server, maxPayload: MAX_MESSAGE }));
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    api.flush();
+    process.exit(0);
+  });
+}
+
+server.listen(port, () => {
+  console.log(`Bone Fighter 服务器已启动：http://0.0.0.0:${port}`);
+  console.log(`  账户数据：${dataFile}`);
+  console.log(`  联机中继：ws://<本机 IP>:${port}`);
+});

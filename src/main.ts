@@ -9,6 +9,7 @@ import {
 import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
+import { dataKey, noteLocalChange } from './account/session';
 import type { FighterBuild } from './logic/build';
 import { createGame, hashState, resetMatch, step } from './logic/sim';
 import type { GameState } from './logic/types';
@@ -100,7 +101,7 @@ const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] =>
 let equipViews = viewsOf(itemsOf(active()));
 
 // 站姿（纯外观）：本地配置存浏览器，联机时用双方交换来的
-const STANCE_KEY = 'bf.stances';
+const STANCE_KEY = dataKey('bf.stances');
 function loadStances(): [string, string] {
   try {
     const v = JSON.parse(localStorage.getItem(STANCE_KEY) ?? 'null');
@@ -194,6 +195,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     shownStances = [...st];
     try {
       localStorage.setItem(STANCE_KEY, JSON.stringify(st));
+      noteLocalChange();
     } catch {
       /* 存不了就算了 */
     }
@@ -229,11 +231,11 @@ document.getElementById('open-loadout')!.addEventListener('click', () => (panel.
 // 编辑器（另一个标签页）保存装备后同步
 window.addEventListener('storage', (e) => {
   if (net) return;
-  if (e.key === 'bf.customItems') {
+  if (e.key === dataKey('bf.customItems')) {
     equipViews = viewsOf(itemsOf(active()));
     sound.setItems(itemsOf(active()));
     panel.refresh();
-  } else if (e.key === 'bf.customMoves') {
+  } else if (e.key === dataKey('bf.customMoves')) {
     // 招式编辑器保存了招式：用新的招式库重开，回到这个页面就能直接试
     resetMatch(state, buildsOf(active()));
     fx = new Fx();

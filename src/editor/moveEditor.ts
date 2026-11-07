@@ -1,3 +1,5 @@
+import { openShareDialog } from '../account/ui';
+import { movePayload } from '../account/share';
 import {
   BUTTONS,
   COMMAND_DIRS,
@@ -194,7 +196,7 @@ function gap(): number {
 const preview = $<HTMLCanvasElement>('preview');
 const pctx = preview.getContext('2d')!;
 const stage = document.createElement('canvas');
-const renderer = new Renderer(stage);
+const renderer = new Renderer(stage, { camera: false });
 const SCALE = 2;
 preview.width = CROP.w * SCALE;
 preview.height = CROP.h * SCALE;
@@ -819,6 +821,11 @@ $('export').addEventListener('click', () => {
   a.download = `${c.move.name || 'move'}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+});
+
+$('share').addEventListener('click', () => {
+  const c = clean();
+  openShareDialog('move', c.move.name, () => movePayload(c));
 });
 
 $('import').addEventListener('click', () => $('import-file').click());

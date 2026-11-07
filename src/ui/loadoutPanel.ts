@@ -1,3 +1,6 @@
+import { getSession } from '../account/session';
+import { kitPayload } from '../account/share';
+import { openShareDialog } from '../account/ui';
 import { KITS } from '../data/kits';
 import { EQUIP_SLOTS, type Loadout } from '../equipment/types';
 import { loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
@@ -85,6 +88,15 @@ export class LoadoutPanel {
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
       });
     });
+    this.root.querySelectorAll<HTMLElement>('[data-share]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = Number(btn.dataset.share) as 0 | 1;
+        const owner = getSession()?.name;
+        const title = prompt('给这套配装起个名字', owner ? `${owner} 的配装` : '我的配装');
+        if (title == null) return;
+        openShareDialog('kit', title.trim() || '我的配装', () => kitPayload(this.loadouts[p], this.stances[p]));
+      });
+    });
     this.root.querySelector('[data-act="apply"]')!.addEventListener('click', () => {
       this.handlers.onApply(structuredClone(this.loadouts), [...this.stances]);
     });
@@ -117,7 +129,7 @@ export class LoadoutPanel {
     const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
     return `
       <section class="lp-col">
-        <h3>P${p + 1}</h3>
+        <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
         <div class="lp-slots">${rows}${stanceRow}${kitRow}</div>
         <div class="lp-stats">
           <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span>

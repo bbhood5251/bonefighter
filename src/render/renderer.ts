@@ -47,6 +47,22 @@ const GLOW_W = 520;
 const GLOW_H = 440;
 const GLOW_FOOT = 60;
 
+/** 镜头：两人靠近时拉近，最远也能把两人都框住 */
+const ZOOM_MAX = 1.45;
+/** 两人距离之外再留的宽度（够放下两个角色的身体和出拳） */
+const FRAME_PAD = 560;
+/** 每帧向目标靠近的比例 */
+const CAM_EASE = 0.1;
+/** 角色头顶离脚底的大约高度，用来判断跳起时要不要把镜头往上抬 */
+const HEAD = 250;
+
+interface Camera {
+  x: number;
+  z: number;
+  /** 镜头上抬的世界像素 */
+  lift: number;
+}
+
 function shadeHex(hex: string, f: number): string {
   const n = parseInt(hex.slice(1), 16);
   const c = (v: number) => Math.round(v * f);
@@ -63,15 +79,48 @@ export class Renderer {
   private dpr: number;
   private glow: CanvasRenderingContext2D | null = null;
   private stage: Stage;
+  private cam: Camera | null;
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
+  constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = dpr;
     canvas.width = VIEW_W * dpr;
     canvas.height = VIEW_H * dpr;
     this.ctx = canvas.getContext('2d')!;
     this.ctx.scale(dpr, dpr);
-    this.stage = new Stage(VIEW_W, VIEW_H, GROUND_Y, dpr);
+    this.cam = opts.camera === false ? null : { x: VIEW_W / 2, z: 1, lift: 0 };
+    // 镜头会把背景放大，烘焙得更细一些免得糊
+    this.stage = new Stage(VIEW_W, VIEW_H, GROUND_Y, this.cam ? Math.min(dpr * 1.4, 2.6) : dpr);
+  }
+
+  /** 跟随两名角色：中点居中，距离越近拉得越近；跳得高时往上抬，镜头不出舞台 */
+  private updateCamera(s: GameState): void {
+    const cam = this.cam;
+    if (!cam) return;
+    const [a, b] = s.fighters;
+    const ax = a.x / SUB;
+    const bx = b.x / SUB;
+    const zt = Math.min(ZOOM_MAX, Math.max(1, VIEW_W / (Math.abs(ax - bx) + FRAME_PAD)));
+    cam.z += (zt - cam.z) * CAM_EASE;
+    const half = VIEW_W / 2 / cam.z;
+    const xt = Math.min(VIEW_W - half, Math.max(half, (ax + bx) / 2));
+    cam.x += (xt - cam.x) * CAM_EASE * 1.5;
+    cam.x = Math.min(VIEW_W - half, Math.max(half, cam.x));
+    // 画面顶端对应的世界 y；最高的头顶要留 30 像素
+    const top = GROUND_Y - GROUND_Y / cam.z;
+    const head = GROUND_Y - Math.max(a.y, b.y) / SUB - HEAD;
+    const lt = Math.min(Math.max(0, top - (head - 30)), top);
+    cam.lift += (lt - cam.lift) * CAM_EASE * 2;
+  }
+
+  private applyCamera(): void {
+    const cam = this.cam;
+    if (!cam) return;
+    const ctx = this.ctx;
+    ctx.translate(VIEW_W / 2, GROUND_Y);
+    ctx.scale(cam.z, cam.z);
+    ctx.translate(-cam.x, -(GROUND_Y - cam.lift));
   }
 
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
@@ -80,6 +129,8 @@ export class Renderer {
     const sx = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
     const sy = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
     ctx.translate(sx, sy);
+    this.updateCamera(s);
+    this.applyCamera();
 
     this.drawStage();
     for (const f of s.fighters) this.drawShadow(f);

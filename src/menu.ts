@@ -8,8 +8,23 @@ import { Fx } from './render/fx';
 import { Renderer } from './render/renderer';
 import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
 import { loadCpuConfig } from './ui/cpuPanel';
+import { mountAccountBar, openImportDialog } from './account/ui';
 
 // 主菜单：左边选模式，背景是两个随机电脑对手的实况对打（不出声）。
+
+// ---------------------------------------------------------------- 账户与分享链接
+
+mountAccountBar(document.getElementById('account')!);
+{
+  // 分享链接 index.html?share=CODE：直接弹出导入框，然后把参数从地址栏去掉
+  const url = new URL(location.href);
+  const code = url.searchParams.get('share');
+  if (code) {
+    url.searchParams.delete('share');
+    history.replaceState(null, '', url);
+    openImportDialog(code);
+  }
+}
 
 // ---------------------------------------------------------------- 选难度
 
