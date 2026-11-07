@@ -174,8 +174,11 @@ export class CpuController implements Controller {
       const hit = o.state === 'hitstun' || o.state === 'airHit';
       const key = `combo:${f.move.id}:${s.frame - f.move.frame}`;
       if (this.roll(key, hit ? P.comboRate : P.comboRate * this.p.style.pressure * 0.6)) {
-        const next = this.followUp(b, moveOf(b, f.move.id), gap, hit, s, me);
-        if (next) this.queue = this.press(next);
+        // 衍生技优先：这是这一招设计好的后续
+        const fu = this.derived(b, f);
+        const next = fu ? null : this.followUp(b, moveOf(b, f.move.id), gap, hit, s, me);
+        if (fu) this.queue = fu;
+        else if (next) this.queue = this.press(next);
       }
     }
 
@@ -447,6 +450,18 @@ export class CpuController implements Controller {
     // 方向至少按 1 帧，搓招每个方向按 1~2 帧
     steps = steps.flatMap((x) => (x.b || steps.length === 1 ? [x] : this.rng.chance(0.3) ? [x, x] : [x]));
     return [...steps, { d: steps[steps.length - 1].d === 2 ? 2 : 5, b: 0 }];
+  }
+
+  /** 当前这招能接的衍生技（打中/碰到的条件满足）：直接按它的键 */
+  private derived(b: FighterBuild, f: Fighter): Step[] | null {
+    const mv = f.move!;
+    for (const id of b.followUps) {
+      const fu = moveOf(b, id).followUp!;
+      if (!fu.after.includes(mv.id) || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
+      const bit = fu.button === 'P' ? IN.LP : fu.button === 'K' ? IN.LK : IN[fu.button];
+      return [{ d: fu.dir ?? 5, b: bit }, { d: 5, b: 0 }];
+    }
+    return null;
   }
 
   /** 连段：取消接一招够得着的 */

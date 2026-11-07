@@ -10,6 +10,22 @@ export type NormalSlot = `${Stance}.${ButtonName}`;
 export type NormalTable = Record<Stance, Record<ButtonName, string>>;
 
 /**
+ * 衍生技：接在别的招式后面、再按一个键才能使出的招。本身没有搓招指令，平时用不出来。
+ * 声明写在衍生技自己身上（「我接在谁后面」），所以自定义招式也能挂到内置招式后面，
+ * 衍生技后面还可以再挂衍生技，组成一串连段。和普通招式一样要由技能规则解锁（可以设属性门槛）。
+ */
+export interface FollowUp {
+  /** 接在哪些招式后面（招式 id） */
+  after: string[];
+  /** 按哪个键：P / K = 任意拳 / 任意脚，或者具体按键 */
+  button: ButtonName | 'P' | 'K';
+  /** 同时按住的方向（小键盘记法，按面朝方向）；不写 = 任意方向 */
+  dir?: number;
+  /** hit = 前一招打中才能接（默认）；contact = 被防住也能接 */
+  on?: 'hit' | 'contact';
+}
+
+/**
  * 帧数据约定：招式帧从 0 开始；startup = N 表示第 N 帧（frame = N-1）开始出判定。
  * 总帧数 = startup - 1 + active + recovery，结束那一帧即可行动。
  * 动画片段与招式同名（见 render/animations.ts）。
@@ -67,6 +83,8 @@ export interface MoveData {
   grab?: { range: number; back?: boolean; noTech?: boolean };
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
+  /** 衍生技：见 FollowUp */
+  followUp?: FollowUp;
   /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
   parry?: [number, number];
   /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
@@ -247,6 +265,27 @@ const list: MoveData[] = [
     hitboxes: [{ x: 40, y: 56, w: 72, h: 44 }],
     hurtExtend: { x: 20, y: 56, w: 60, h: 44 },
     damage: 75, hitstun: 18, blockstun: 12, level: 'mid',
+  },
+  // 裂爪突的衍生技：裂爪突打中后再按脚 → 追爪；追爪打中后按拳 → 裂空爪。
+  // 裂爪突单发打中也是收招比硬直长（会被反击），接上追爪才变成有利，接满三段击飞收尾。
+  {
+    id: 'fu_claw_chase', name: '追爪', stance: 'stand', ...HEAVY, hitstop: 9,
+    followUp: { after: ['sp_clawrush'], button: 'K' },
+    startup: 6, active: 3, recovery: 15,
+    advance: { from: 0, to: 6, vx: 450 },
+    hitboxes: [{ x: 38, y: 70, w: 70, h: 44 }],
+    hurtExtend: { x: 20, y: 70, w: 60, h: 40 },
+    damage: 50, hitstun: 22, blockstun: 10, level: 'mid', anim: 's_hp',
+  },
+  {
+    id: 'fu_claw_rend', name: '裂空爪', stance: 'stand', ...HEAVY, hitstop: 13,
+    followUp: { after: ['fu_claw_chase'], button: 'P' },
+    startup: 5, active: 6, recovery: 24,
+    // 追爪会把对手推开一段，裂空爪边上挑边往前扑
+    advance: { from: 0, to: 7, vx: 700 },
+    hitboxes: [{ x: 24, y: 70, w: 80, h: 140 }],
+    hurtExtend: { x: 8, y: 90, w: 60, h: 110 },
+    damage: 80, hitstun: 0, blockstun: 12, level: 'mid', launch: true, anim: 'sp_uppercut',
   },
 
   // ---------------- 第二批：装备组合解锁。动画借用已有片段（按帧数据自动拉伸）

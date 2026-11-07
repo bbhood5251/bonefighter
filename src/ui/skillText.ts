@@ -19,7 +19,11 @@ export const tagName = (t: string) => TAG_NAMES[t] ?? t;
 export function formatNotation(n: string | undefined): string {
   if (!n) return '';
   const m = /^(\D*?)\s*(\d+)([A-Z]*)$/.exec(n);
-  if (!m) return n;
+  if (!m) {
+    // 衍生技：'裂爪突命中后 K' → 裂爪突命中后 + 脚
+    const f = /^(.*?)\s+([A-Z]+)$/.exec(n);
+    return f && BUTTONS[f[2]] ? `${f[1]} + ${BUTTONS[f[2]]}` : n;
+  }
   const dirs = [...m[2]].map((d) => ARROWS[d] ?? d).join('');
   const pre = m[1] ? `${m[1]} ` : '';
   return m[3] ? `${pre}${dirs} + ${BUTTONS[m[3]] ?? m[3]}` : pre + dirs;

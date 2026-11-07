@@ -60,6 +60,8 @@ export interface FighterBuild {
   specials: string[];
   /** 已解锁的特殊技（方向 + 按键） */
   commands: string[];
+  /** 已解锁的衍生技（按规则顺序，排在前面的优先） */
+  followUps: string[];
   /** 由技能规则解锁的被动 id */
   passives: string[];
   /** 普通技表（默认表 + 装备替换） */
@@ -132,8 +134,9 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterB
     pushTakenPct: clamp(100 - dW, 50, 130),
     launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
     moves,
-    specials: moves.filter((id) => base[id].motion && rank(id) >= 0).sort((a, b) => rank(a) - rank(b)),
-    commands: moves.filter((id) => base[id].command),
+    specials: moves.filter((id) => base[id].motion && !base[id].followUp && rank(id) >= 0).sort((a, b) => rank(a) - rank(b)),
+    commands: moves.filter((id) => base[id].command && !base[id].followUp),
+    followUps: moves.filter((id) => base[id].followUp),
     passives: [...skills.passives],
     normals,
     moveData: { ...defs, ...modifyMoves(normals, skills.mods ?? [], base) },

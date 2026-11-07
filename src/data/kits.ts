@@ -28,7 +28,7 @@ export const KITS: readonly Kit[] = [
     loadout: { arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {
-    id: 'blood', name: '血爪', blurb: '吸血、裂爪突、低爪撩、二段跳',
+    id: 'blood', name: '血爪', blurb: '吸血、裂爪突·追爪·裂空爪、低爪撩、二段跳',
     loadout: { head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
   },
 ];

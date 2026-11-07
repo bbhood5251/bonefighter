@@ -27,6 +27,8 @@ export interface MoveInstance {
   frame: number;
   /** 本招是否已经命中或被防（每招只判定一次，也是取消的前提） */
   contact: boolean;
+  /** 本招打中了（不算被防、霸体、当身）。衍生技默认要求前一招打中 */
+  hit: boolean;
   /** 霸体是否已经吃过一击 */
   armored: boolean;
 }

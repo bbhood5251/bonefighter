@@ -4,6 +4,7 @@ import {
   BUTTONS,
   COMMAND_DIRS,
   EQUIP_SLOTS,
+  FOLLOW_BUTTONS,
   LIMITS,
   MAX_HITBOXES,
   NORMAL_SLOTS,
@@ -84,6 +85,7 @@ function load(c: CustomMove): void {
 function defaultBind(m: MoveData): MoveBind {
   if (m.motion) return { kind: 'motion', input: m.motion.input, button: m.motion.button };
   if (m.command) return { kind: 'command', dir: m.command.dir, button: m.command.button };
+  if (m.followUp) return { kind: 'followup', after: m.followUp.after[0], button: m.followUp.button, on: m.followUp.on ?? 'hit' };
   const slot = NORMAL_SLOTS.find((s) => normalAt(MOVE_TABLE, s) === m.id);
   if (slot) return { kind: 'slot', slot };
   return { kind: 'slot', slot: m.stance === 'air' ? 'air.HP' : `${m.stance}.HP` };
@@ -111,8 +113,10 @@ const DIR_BIT: Record<number, number> = {
 /** 试招用的构成：基础属性 + 只有这一个招式 */
 function previewBuild(c: CustomMove): FighterBuild {
   const slot = c.bind.kind === 'slot';
+  // 衍生技：把它接的那一串招也放进来（内置必杀技/特殊技/衍生技要解锁才能出）
+  const parent = chainOf(c)?.slice(0, -1) ?? [];
   return computeBuild(BASE_STATS, {
-    moves: slot ? [] : [c.id],
+    moves: slot ? [] : [...parent, c.id],
     passives: [],
     normals: slot ? { [(c.bind as { slot: NormalSlot }).slot]: c.id } : {},
     mods: [],
@@ -121,14 +125,64 @@ function previewBuild(c: CustomMove): FighterBuild {
 }
 
 /** 出这一招需要的 P1 输入序列 */
+/** 内置招式的出招输入（衍生技试招时先出它接的那一招） */
+function parentInputs(id: string): number[] | null {
+  const m = MOVES[id];
+  if (!m || m.stance === 'air') return null;
+  if (m.motion) {
+    const dirs = [...m.motion.input].map((d) => DIR_BIT[Number(d)]);
+    dirs[dirs.length - 1] |= m.motion.button === 'P' ? IN.LP : IN.LK;
+    return dirs;
+  }
+  if (m.command) return [DIR_BIT[m.command.dir] | BTN_BIT[m.command.button]];
+  const slot = NORMAL_SLOTS.find((s) => normalAt(MOVE_TABLE, s) === id);
+  if (!slot || slotStance(slot) === 'air') return null;
+  const [stance, btn] = slot.split('.') as ['stand' | 'crouch', ButtonName];
+  return [(stance === 'crouch' ? IN.DOWN : 0) | BTN_BIT[btn]];
+}
+
+/**
+ * 衍生技试招要先打出它前面的整串招：[起手招, …, 前一招, 这一招]。
+ * 前面是自定义招式（不在内置招式表里）时没法试，返回 null。
+ */
+function chainOf(c: CustomMove): string[] | null {
+  if (c.bind.kind !== 'followup') return null;
+  const chain = [c.id];
+  let after: string | undefined = c.bind.after;
+  for (let n = 0; after && n < 6; n++) {
+    const m: MoveData | undefined = MOVES[after];
+    if (!m) return null;
+    chain.unshift(after);
+    after = m.followUp?.after[0];
+  }
+  return chain;
+}
+
+/** 某个衍生技的按键与条件（内置的看招式数据，正在编辑的看出招方式） */
+function followOf(c: CustomMove, id: string): { button: string; on: 'hit' | 'contact' } | null {
+  if (id === c.id && c.bind.kind === 'followup') return { button: c.bind.button, on: c.bind.on };
+  const fu = MOVES[id]?.followUp;
+  return fu ? { button: fu.button, on: fu.on ?? 'hit' } : null;
+}
+
+/** 衍生技按键 → 输入位 */
+function followBit(b: string): number {
+  return b === 'P' ? IN.LP : b === 'K' ? IN.LK : BTN_BIT[b as ButtonName];
+}
+
 function inputsFor(c: CustomMove): { seq: number[]; hold: number } {
   const b = c.bind;
+  if (b.kind === 'followup') {
+    const chain = chainOf(c);
+    return { seq: (chain && parentInputs(chain[0])) ?? [], hold: 0 };
+  }
   if (b.kind === 'motion') {
     const dirs = [...b.input].map((d) => DIR_BIT[Number(d)]);
     dirs[dirs.length - 1] |= b.button === 'P' ? IN.LP : IN.LK;
     return { seq: dirs, hold: 0 };
   }
   if (b.kind === 'command') return { seq: [DIR_BIT[b.dir] | BTN_BIT[b.button]], hold: 0 };
+  if (b.kind !== 'slot') return { seq: [], hold: 0 };
   const [stance, btn] = b.slot.split('.') as ['stand' | 'crouch' | 'air', ButtonName];
   if (stance === 'crouch') return { seq: [IN.DOWN | BTN_BIT[btn]], hold: IN.DOWN };
   // 空中技：向前跳，起跳后指定帧数再按（模拟跳入攻击，时机可调）
@@ -155,17 +209,28 @@ function simulate(restart = false): void {
   const out: GameState[] = [];
   let hits = 0;
   let blocks = 0;
+  /** 这一招自己打中/被防的次数（衍生技试招时前一招的命中不算） */
+  let ownHits = 0;
   let started = false;
   let tail = -1;
+  const fb = c.bind.kind === 'followup' ? c.bind : null;
+  const chain = chainOf(c) ?? [];
   for (let t = 0; t < 400 && out.length < 260; t++) {
-    step(s, [t < seq.length ? seq[t] : hold, p2]);
+    let input = t < seq.length ? seq[t] : hold;
+    const f0 = s.fighters[0];
+    // 衍生技：串里的前一招碰到（或打中）对手后，按下一段的键（隔帧按，保证是新按下）
+    const at = f0.move ? chain.indexOf(f0.move.id) : -1;
+    const next = at >= 0 && at < chain.length - 1 ? followOf(c, chain[at + 1]) : null;
+    if (next && f0.move!.contact && (next.on === 'contact' || f0.move!.hit) && t % 2 === 0) input |= followBit(next.button);
+    step(s, [input, p2]);
     const f = s.fighters[0];
-    if (!started && f.move?.id === c.id) started = true;
+    if (!started && f.move && (f.move.id === c.id || chain.includes(f.move.id))) started = true;
     if (!started) continue;
     out.push(structuredClone(s));
     hits += s.events.filter((e) => e.kind === 'hit' && e.attacker === 0).length;
+    ownHits += s.events.filter((e) => (e.kind === 'hit' || e.kind === 'block') && e.attacker === 0 && e.move === c.id).length;
     blocks += s.events.filter((e) => e.kind === 'block' && e.attacker === 0).length;
-    const busy = f.move?.id === c.id || s.projectiles.length > 0 || s.adv.on;
+    const busy = (!!f.move && (f.move.id === c.id || chain.includes(f.move.id))) || s.projectiles.length > 0 || s.adv.on;
     if (!busy && tail < 0) tail = 24;
     if (tail >= 0 && --tail <= 0) break;
   }
@@ -179,7 +244,13 @@ function simulate(restart = false): void {
   const advText = adv != null ? `，帧优势 <b class="${adv >= 0 ? 'good' : 'bad'}">${sign(adv)}</b>` : '';
   const m = c.move;
   const frames = `发生 ${m.startup} · 持续 ${m.active} · 收招 ${m.recovery} · 共 ${moveTotal(m)} 帧`;
-  if (!snaps.length) summary = '<span class="bad">没能出招（检查出招方式）</span>';
+  const linked = !fb || snaps.some((x) => x.fighters[0].move?.id === c.id);
+  if (fb && !chainOf(c)) summary = '<span class="muted">接在自定义招式后面的衍生技没法在这里试招，游戏里可以用</span>';
+  else if (!snaps.length) summary = '<span class="bad">没能出招（检查出招方式）</span>';
+  else if (!linked)
+    summary = `<span class="bad">没接上：${esc(MOVES[fb!.after]?.name ?? fb!.after)}${fb!.on === 'hit' ? '没打中（木桩在防御？或者拉近距离）' : '没碰到对手（拉近距离试试）'}</span>`;
+  else if (fb && !ownHits)
+    summary = `<span class="bad">接上了，但衍生技没打到</span>（对手被前一招推远了：加长判定框，或加一段前进）`;
   else if (hits) summary = `<span class="good">命中</span>${hits > 1 ? ` ×${hits}` : ''}，伤害 ${dmg}${advText}`;
   else if (blocks) summary = `被防${blocks > 1 ? ` ×${blocks}` : ''}，削血 ${dmg}${advText}`;
   else summary = '<span class="muted">没打到</span>';
@@ -455,6 +526,22 @@ function bindFields(b: MoveBind): string {
     return `<label>指令 <select data-path="bind.input" data-struct>${options(MOTIONS.map((m) => [m, m]), b.input)}</select></label>
       <label>按键 <select data-path="bind.button" data-struct>${options([['P', '任意拳'], ['K', '任意脚']], b.button)}</select></label>`;
   }
+  if (b.kind === 'followup') {
+    const parents = [
+      ...Object.values(MOVES)
+        .filter((m) => m.stance !== 'air')
+        .map((m) => [m.id, `${m.name}${m.followUp ? '（衍生技）' : m.motion || m.command ? '' : '（普通技）'}`] as const),
+      ...getCustomMoves()
+        .filter((x) => x.id !== cur.id && x.move.stance !== 'air')
+        .map((x) => [x.id, `★ ${x.move.name}`] as const),
+    ];
+    return `<label>接在 <select data-path="bind.after" data-struct>${options(parents, b.after)}</select></label>
+      <label>之后按 <select data-path="bind.button" data-struct>${options(
+        FOLLOW_BUTTONS.map((x) => [x, x === 'P' ? '任意拳' : x === 'K' ? '任意脚' : BUTTON_NAMES[x]]),
+        b.button,
+      )}</select></label>
+      <label>条件 <select data-path="bind.on" data-struct>${options([['hit', '前一招打中'], ['contact', '打中或被防']], b.on)}</select></label>`;
+  }
   return `<label>方向 <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
     <label>按键 <select data-path="bind.button" data-struct>${options(BUTTONS.map((x) => [x, BUTTON_NAMES[x]]), b.button)}</select></label>`;
 }
@@ -499,7 +586,7 @@ function renderForm(): void {
     <div class="row"><label style="flex:1">说明 <input class="wide" data-path="desc" value="${esc(cur.desc)}" maxlength="60" placeholder="显示在配装面板的提示里" /></label></div>
     <div class="row">
       <label>出招方式 <select data-act="bindKind">${options(
-        [['slot', '替换普通技'], ['motion', '搓招必杀技'], ['command', '方向 + 按键（特殊技）']],
+        [['slot', '替换普通技'], ['motion', '搓招必杀技'], ['command', '方向 + 按键（特殊技）'], ['followup', '衍生技（接在某招后面）']],
         b.kind,
       )}</select></label>
       ${bindFields(b)}
@@ -716,7 +803,9 @@ form.addEventListener('change', (e) => {
       ? { kind, input: '236', button: 'P' }
       : kind === 'command'
         ? { kind, dir: 6, button: 'HP' }
-        : { kind, slot: cur.move.stance === 'crouch' ? 'crouch.HP' : 'stand.HP' };
+        : kind === 'followup'
+          ? { kind, after: 'sp_clawrush', button: 'P', on: 'hit' }
+          : { kind, slot: cur.move.stance === 'crouch' ? 'crouch.HP' : 'stand.HP' };
   changed(true);
 });
 

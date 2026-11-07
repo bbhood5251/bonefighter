@@ -248,6 +248,22 @@ describe('空中必杀技与当身', () => {
     expect(hits / used).toBeGreaterThan(0.5);
   });
 
+  it('血爪打中裂爪突后会接衍生技，连到裂空爪', () => {
+    const used = { fu_claw_chase: 0, fu_claw_rend: 0, sp_clawrush: 0 } as Record<string, number>;
+    for (const seed of SEEDS) {
+      const cpu = createController('cpu', { seed, difficulty: 'hard' });
+      const s = fight([BASE_BUILD, kit('blood')]);
+      for (let t = 0; t < 2400 && s.phase === 'fight'; t++) {
+        step(s, [0, cpu.decide(s, 1)]);
+        for (const e of s.events) if (e.kind === 'hit' && e.attacker === 1 && e.move && e.move in used) used[e.move]++;
+        s.fighters[0].hp = 1000;
+      }
+    }
+    expect(used.sp_clawrush).toBeGreaterThan(2);
+    expect(used.fu_claw_chase).toBeGreaterThan(0);
+    expect(used.fu_claw_rend).toBeGreaterThan(0);
+  });
+
   /** 对手站在旁边每隔一阵出一招重拳（或在远处放波），电脑穿盾卫套装 */
   function parries(difficulty: Difficulty, fireballs: boolean) {
     let parry = 0;

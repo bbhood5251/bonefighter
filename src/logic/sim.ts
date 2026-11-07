@@ -397,10 +397,27 @@ function takePress(
 }
 
 function startMove(f: Fighter, b: FighterBuild, id: string): void {
-  f.move = { id, frame: 0, contact: false, armored: false };
+  f.move = { id, frame: 0, contact: false, hit: false, armored: false };
   enter(f, 'attack');
   f.crouching = moveOf(b, id).stance === 'crouch';
   f.vx = 0;
+}
+
+/** 衍生技：当前招式之后、按下 b 键（输入历史下标 k）能接的衍生技 */
+function pickFollowUp(s: GameState, i: 0 | 1, b: ButtonName, k: number): string | null {
+  const f = s.fighters[i];
+  const build = s.builds[i];
+  const mv = f.move!;
+  for (const id of build.followUps) {
+    const fu = moveOf(build, id).followUp!;
+    if (!fu.after.includes(mv.id)) continue;
+    if ((fu.on ?? 'hit') === 'hit' && !mv.hit) continue;
+    if (fu.button === 'P' || fu.button === 'K' ? !buttonMatches(fu.button, b) : fu.button !== b) continue;
+    if (fu.dir !== undefined && numpad(f.inputs[k], f.facing) !== fu.dir) continue;
+    if (!canUseMove(s, i, id)) continue;
+    return id;
+  }
+  return null;
 }
 
 function tryCancel(s: GameState, i: 0 | 1): void {
@@ -408,6 +425,11 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   const mv = f.move;
   if (!mv || !mv.contact) return;
   const b = s.builds[i];
+  // 衍生技优先于普通取消
+  if (b.followUps.length) {
+    const fu = takePress(s, f, (btn, k) => pickFollowUp(s, i, btn, k));
+    if (fu) return startMove(f, b, fu);
+  }
   const cur = moveOf(b, mv.id);
   if (!cur.cancelInto && !cur.specialCancel) return;
   // 普通技按按键位置判断能否接续，所以被装备替换过的位置照样能连
@@ -428,7 +450,7 @@ function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
     return build.normals.air[b];
   });
   if (id) {
-    f.move = { id, frame: 0, contact: false, armored: false };
+    f.move = { id, frame: 0, contact: false, hit: false, armored: false };
     f.airActionUsed = true;
   }
 }
@@ -901,6 +923,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   d.hp = Math.max(0, d.hp - dmg);
   d.calm = 0;
   d.move = null;
+  if (!projectile && a.move) a.move.hit = true;
   drain(s, ai, dmg);
 
   if (d.hp === 0) {

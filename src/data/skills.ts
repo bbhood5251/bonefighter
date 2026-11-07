@@ -54,8 +54,18 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'clawrush', name: '裂爪突', kind: 'move', grants: 'sp_clawrush', notation: '236K',
-    desc: '高速前冲斩击，被防有破绽',
+    desc: '高速前冲斩击。单发打中也收招慢，会被反击；敏捷够高可以接衍生技',
     requires: { slotTags: { hands: ['claw'] }, stats: { agi: 14 } },
+  },
+  {
+    id: 'claw_chase', name: '追爪', kind: 'move', grants: 'fu_claw_chase', notation: '裂爪突命中后 K',
+    desc: '衍生技：裂爪突打中后追加一爪，打中后变成有利',
+    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 18 } },
+  },
+  {
+    id: 'claw_rend', name: '裂空爪', kind: 'move', grants: 'fu_claw_rend', notation: '追爪命中后 P',
+    desc: '衍生技：追爪打中后上挑击飞，三段连击收尾',
+    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 22 } },
   },
   {
     id: 'overhead', name: '重锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',

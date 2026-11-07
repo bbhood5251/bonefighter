@@ -169,7 +169,7 @@ describe('被动', () => {
   it('霸体只能吃一击', () => {
     const s = fightAt(60, [BASE_BUILD, withSkills([], ['armor'])]);
     // P2 站重脚起手（发生 10 帧），且本招已经吃过一次霸体
-    Object.assign(s.fighters[1], { state: 'attack', stateFrame: 0, move: { id: 's_hk', frame: 0, contact: false, armored: true } });
+    Object.assign(s.fighters[1], { state: 'attack', stateFrame: 0, move: { id: 's_hk', frame: 0, contact: false, hit: false, armored: true } });
     step(s, [IN.LP, 0]);
     hold(s, [0, 0], 3);
     expect(s.fighters[1].state).toBe('hitstun');

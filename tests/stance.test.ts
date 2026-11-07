@@ -76,7 +76,7 @@ describe('出招对准判定框', () => {
           const f = fighter({
             state: air ? 'air' : 'attack',
             y: air ? 100 * SUB : 0,
-            move: { id, frame, contact: false, armored: false },
+            move: { id, frame, contact: false, hit: false, armored: false },
           });
           const tip = tipLocal(f, st.id, meta.strike!);
           const label = `${st.id} ${id} f${frame} tip=(${tip.x.toFixed(1)},${tip.y.toFixed(1)})`;

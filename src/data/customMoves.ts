@@ -1,6 +1,6 @@
 import { sanitizeSounds } from '../audio/presets';
 import type { Box } from './character';
-import { MOTIONS, motionWindow, moveTotal, type HitLevel, type MoveData, type NormalSlot, type Stance } from './moves';
+import { MOTIONS, MOVES, motionWindow, moveTotal, type HitLevel, type MoveData, type NormalSlot, type Stance } from './moves';
 import type { Requirement, SkillRule } from './skills';
 import type { Stats } from '../logic/build';
 import type { ButtonName } from '../logic/input';
@@ -9,11 +9,17 @@ import type { ButtonName } from '../logic/input';
 // 数据来自本机存储或联机对方，进入逻辑层之前一律经过 sanitizeCustomMove 规范化并夹到合理范围，
 // 保证双方算出同样的角色构成，也防止对方塞进 0 帧发生、上万伤害之类的数据。
 
-/** 出招方式：替换某个按键位置的普通技 / 搓招必杀技 / 方向 + 按键的特殊技 */
+/** 出招方式：替换某个按键位置的普通技 / 搓招必杀技 / 方向 + 按键的特殊技 / 接在某招后面的衍生技 */
 export type MoveBind =
   | { kind: 'slot'; slot: NormalSlot }
   | { kind: 'motion'; input: string; button: 'P' | 'K' }
-  | { kind: 'command'; dir: number; button: ButtonName };
+  | { kind: 'command'; dir: number; button: ButtonName }
+  | { kind: 'followup'; after: string; button: FollowButton; on: 'hit' | 'contact' };
+
+export type FollowButton = ButtonName | 'P' | 'K';
+export const FOLLOW_BUTTONS: readonly FollowButton[] = ['P', 'K', 'LP', 'HP', 'LK', 'HK'];
+/** 衍生技能接的招式 id：内置招式或自定义招式 */
+const AFTER_RE = /^[a-z][a-z0-9_]{0,31}$/;
 
 export interface CustomMove {
   /** 'cm_' 开头，同时是招式 id 与技能规则 id */
@@ -91,6 +97,14 @@ function sanitizeBind(v: unknown): MoveBind {
     if (v.kind === 'slot' && NORMAL_SLOTS.includes(v.slot as NormalSlot)) return { kind: 'slot', slot: v.slot as NormalSlot };
     if (v.kind === 'motion' && MOTIONS.includes(v.input as string)) {
       return { kind: 'motion', input: v.input as string, button: v.button === 'K' ? 'K' : 'P' };
+    }
+    if (v.kind === 'followup' && typeof v.after === 'string' && AFTER_RE.test(v.after)) {
+      return {
+        kind: 'followup',
+        after: v.after,
+        button: FOLLOW_BUTTONS.includes(v.button as FollowButton) ? (v.button as FollowButton) : 'P',
+        on: v.on === 'contact' ? 'contact' : 'hit',
+      };
     }
     if (v.kind === 'command' && COMMAND_DIRS.includes(Number(v.dir))) {
       return { kind: 'command', dir: Number(v.dir), button: BUTTONS.includes(v.button as ButtonName) ? (v.button as ButtonName) : 'HP' };
@@ -175,6 +189,7 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
     m.motion = { input: bind.input, button: bind.button, window: motionWindow(bind.input) };
   } else {
     if (bind.kind === 'command') m.command = { dir: bind.dir, button: bind.button };
+    if (bind.kind === 'followup') m.followUp = { after: [bind.after], button: bind.button, on: bind.on };
     // 必杀技本身不能再取消；普通技/特殊技可以按按键位置取消接普通技，或取消接必杀技
     const cancel = (Array.isArray(src.cancelInto) ? src.cancelInto : []).filter(
       (s, i, a): s is NormalSlot => NORMAL_SLOTS.includes(s as NormalSlot) && slotStance(s as NormalSlot) !== 'air' && a.indexOf(s) === i,
@@ -233,6 +248,7 @@ export function sanitizeRemoteMoves(raw: unknown): CustomMove[] {
 export function bindNotation(b: MoveBind): string {
   if (b.kind === 'motion') return `${b.input}${b.button}`;
   if (b.kind === 'command') return `${b.dir}${b.button}`;
+  if (b.kind === 'followup') return `${MOVES[b.after]?.name ?? '自定义招式'}${b.on === 'hit' ? '命中' : '碰到'}后 ${b.button}`;
   return '';
 }
 
