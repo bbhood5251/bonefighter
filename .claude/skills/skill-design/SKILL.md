@@ -1,0 +1,138 @@
+---
+name: skill-design
+description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技能解锁规则（SkillRule）、必杀技/特殊技/衍生技/超必杀/普通技替换/数值修正/被动，以及动画、声音、电脑 AI、测试的接入。新增或修改 src/data/moves.ts、src/data/skills.ts、src/render/animations.ts、被动效果或招式编辑器数据格式时使用。
+---
+
+# 技能设计（Bone Fighter）
+
+核心思路：**装备不直接带招式**。`src/data/skills.ts` 里的每条 `SkillRule` 写「需要什么标签/部位/属性」，满足就解锁一个效果。
+引擎 `evaluateSkills`（`src/logic/skills.ts`）是纯函数，结果进 `computeBuild`（`src/logic/build.ts`）生成 `FighterBuild`，对局中只读 build。
+自定义装备、招式编辑器做的招式走的是同一套规则，所以内置技能和玩家技能一视同仁。
+
+装备那一侧（数值、标签、图片）见 `gear-design` skill。
+
+## 先决定：是哪一种技能
+
+| 想做的 | 规则 kind | 招式数据 | 例子 |
+|---|---|---|---|
+| 搓招必杀技（236P 等） | `move` | 新 `MoveData` + `motion` + `special: true` | 波动 `sp_fireball` |
+| 超必杀（消耗能量） | `move` | 同上 + `super: 1 或 2`，指令用 `236236`/`214214` | 爆裂拳 `su_burst` |
+| 特殊技（方向 + 键，6HP） | `move` | 新 `MoveData` + `command: { dir, button }` | 重锤 `cmd_overhead` |
+| 衍生技（某招打中后再按键） | `move` | 新 `MoveData` + `followUp` | 追爪 `fu_claw_chase` |
+| 替换某个按键位置的普通技 | `normal` + `replaces: 'crouch.LP'` | 新 `MoveData`（无 motion/command） | 低爪撩 `c_lp_claw` |
+| 改现有招式的数值/距离/声音 | `modifier` + `modify: MoveMod` | 不需要新招式 | 大剑、炎龙拳 |
+| 被动 | `passive` + `grants: PassiveId` | 不需要；在 `sim.ts` 写效果 | 二段跳、霸体、吸血、再生 |
+
+**能用招式编辑器（`moves.html`）做的就别写代码**：不需要新动画、新被动、新机制时，编辑器能做搓招/特殊技/替换/衍生/超必杀（消耗 0~2 格）。下面讲的是写进代码的内置技能。
+
+## 一、技能规则（`src/data/skills.ts`）
+
+```ts
+{
+  id: 'claw_chase', name: '追爪', kind: 'move', grants: 'fu_claw_chase',
+  notation: '裂爪突命中后 K',            // 出招表显示；小键盘记法会转成箭头
+  desc: '衍生技：裂爪突打中后追加一爪，打中后变成有利',
+  requires: { slotTags: { hands: ['claw'] }, stats: { agi: 18 } },
+}
+```
+
+`requires` 三种条件，全部满足才解锁：
+- `tags: { fire: 2 }`：全身至少 2 件装备带 fire（每件算一次）。
+- `slotTags: { hands: ['claw'] }`：手部那件装备带其中任一标签。
+- `stats: { str: 16 }`：总属性下限（装备 + 基础 10）。
+- `requires: {}`：人人都有（爆裂拳就是这样，保证没配装也有超必杀可用）。
+
+**规则顺序有意义**：
+- `normal`：多条规则替换同一位置时，排在前面的生效，后面的显示为被覆盖。
+- 同一搓招指令有多招时（如三招都是 `236236P`），排在前面的优先；能量/条件不够就往后落。所以更强、条件更苛刻的放前面。
+- `modifier`：在替换之后按顺序叠加；`modify.moves` 可以按招式 id 修正必杀技（例如「需先能用升龙」的炎龙拳）。
+- 必杀技之间按 `MOTIONS` 里指令的顺序排优先级（长指令优先）。
+
+设计门槛的经验：用 1~2 个条件把技能锁在一个「主题」上（标签/部位），再用一个属性门槛做成长曲线。衍生技的串联就是用越来越高的门槛实现的：裂爪突 agi 14 → 追爪 18 → 裂空爪 22。
+
+## 二、招式数据（`src/data/moves.ts`）
+
+完整字段注释在 `MoveData` 接口里，重点：
+
+- **帧数**：帧从 0 开始；`startup = N` 表示第 N 帧出判定。总帧数 = `startup - 1 + active + recovery`。
+- **判定框** `Box { x, y, w, h }`：像素，x 朝面朝方向为正，y 从脚底向上。参考受击框：站立身体 `x -24..24, y 0..118`，头 `y 118..156`；蹲 `y 0..104`。
+- `hurtExtend`：出招伸出去的肢体受击框，做「打空会被抓」的风险。
+- `level`：`high` 中段（必须站防）、`low` 下段（必须蹲防）、`mid` 都能防。
+- 命中效果：`hitstun`（击退硬直）、`knockdown`（击倒）、`launch`（击飞）、`push`（击退速度，子像素/帧；轻 500，重 800，`SUB = 100`）。
+- `hitstop`：命中停顿，轻 7，重 11，超必杀 14~20。用 `...LIGHT` / `...HEAVY` 展开默认值。
+- `cancelInto: NormalSlot[]`：命中/被防后可取消接的**按键位置**（不是招式 id，这样被替换后连段关系仍成立）。`specialCancel: true`：可取消接必杀技/超必杀。
+- `motion: { input: '236', button: 'P', window }`：`input` 必须在 `MOTIONS` 里；`window` 用 `motionWindow(input)` 的值（3 位 12，4~5 位 18，6 位 28）。新增指令要加进 `MOTIONS`（顺序 = 优先级）并检查 `logic/input.ts` 的输入历史长度。
+- `command: { dir: 6, button: 'HP' }`：特殊技。
+- `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
+- `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
+- 其他机制：`projectile`（飞行道具，同时只能一发）、`invuln: [from, to]`、`advance`（前冲）、`armor`（配合霸体被动）、`grab`（投技）、`dive`（空中下冲）、`parry`（当身）、`wield`/`weapon`（手持武器）。
+- `anim`：借用现有动画片段（按帧数据自动拉伸），不写就用与招式同名的片段。
+- `sound: { swing, hit, projectile }`：招式自带声音，优先级低于装备。
+
+### 数值参考（未计力量加成，dmgPct 100%）
+
+| 招式 | 发生 | 持续 | 收招 | 总帧 | 伤害 | 击中硬直/防御硬直 |
+|---|---|---|---|---|---|---|
+| 站轻拳 s_lp | 4 | 3 | 7 | 13 | 30 | 13 / 11 |
+| 站重拳 s_hp | 8 | 4 | 16 | 27 | 90 | 22 / 18 |
+| 扫堂腿 c_hk（下段击倒） | 9 | 4 | 22 | 34 | 90 | — / 14 |
+| 重锤 cmd_overhead（中段） | 20 | 3 | 14 | 36 | 70 | 18 / 14 |
+| 波动 sp_fireball | 12 | 1 | 30 | 42 | 60 | 18 / 14 |
+| 升龙 sp_uppercut（无敌） | 4 | 10 | 26 | 39 | 120 | 击飞 / 14 |
+| 裂爪突 sp_clawrush | 9 | 6 | 20 | 34 | 75 | 18 / 12 |
+| 追爪 fu_claw_chase | 6 | 3 | 15 | 23 | 50 | 22 / 10 |
+| 抱摔 sp_suplex（指令投） | 6 | 3 | 36 | 44 | 190 | — |
+| 爆裂拳 su_burst（1 格） | 5 | 6 | 30 | 40 | 220 | 击倒 / 20 |
+| 铁山崩 su_quake（1 格） | 6 | 6 | 34 | 45 | 290 | 击倒 / 24 |
+| 灭杀·极 su_ultimate（2 格） | 3 | 10 | 40 | 52 | 420 | 击飞 / 26 |
+
+体力 1000。判断强弱的公式：命中/被防后的有利帧 ≈ `hitstun(或 blockstun) - (剩余 active + recovery)`。被防后负很多的招就要有代价之外的好处（无敌、击倒、距离）。
+平衡原则：越强的效果门槛越高；超必杀伤害 200~300（1 格）/ ~420（2 格）；必杀技打空要能被惩罚。
+
+## 三、动画（`src/render/animations.ts`）
+
+- 优先用 `anim: '<现有片段>'` 借动画：`s_lp s_hp s_lk s_hk c_lp c_hp c_lk c_hk j_lk j_hp cmd_overhead sp_fireball sp_uppercut sp_spinkick sp_clawrush sp_parry throw_f` 等。
+- 要新动画：在 `CLIPS` 加与招式同名的 `clip(length, loop, keys)`，并在 `CLIP_META` 写 `ref`（stand/crouch）和出招肢体 `strike`（`arm_R`/`arm_L`/`leg_R`），或 `override` 让站姿不影响某些肢体。
+- `tests/stance.test.ts` 会对所有带 `strike` 的片段，检查每种站姿下生效帧手/脚尖都落在 `hitboxes[0]` 里。判定框和动画对不上时这里会报错，调整判定框或关键帧。
+
+## 四、被动（只有新被动需要）
+
+1. `src/data/skills.ts` 的 `PassiveId` 加 id。
+2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire）。
+3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
+4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
+
+## 五、自动接入、不用另外改的部分
+
+- 出招表、配装面板的技能列表、「还差什么」提示：读 `SKILL_RULES` 自动生成（`src/ui/skillText.ts`，超必杀自动标「N 格能量」）。
+- 电脑 AI（`src/ai/cpu.ts`）：从 build 的 `specials / commands / followUps` 取招，按帧数据判断用途；超必杀只在能量够时、在反打和连段收尾里用。新招表现奇怪时再看 `cpu.ts`。
+- 爬塔敌人用 `KITS` 和随机装备，自动带上新技能。
+- 新机制字段（MoveData 加新属性）如果要让招式编辑器可编辑，需同时改 `src/data/customMoves.ts` 的 `sanitizeCustomMove`（所有外部数据都过这里，要夹取范围）和 `src/editor/moveEditor.ts`。
+
+## 六、测试与验证
+
+新技能至少写一个测试（参考 `tests/followup.test.ts`、`tests/super.test.ts`、`tests/skills2.test.ts`）：
+- 用 `itemsBuild([...])` 或 `loadoutBuild(KITS...)` 造配装，断言 `build.specials / commands / followUps / passives / normals` 包含新招。
+- 用 `createGame` + `step(s, [p1Input, p2Input])` 跑帧，输入用 `IN.DOWN | IN.RIGHT | IN.HP` 等（面朝右），检查 `s.events` 里的 `hit` / `block` 事件和伤害。
+- 门槛不满足时不解锁。
+
+已有测试会断言部分「某配装解锁了哪些招」的完整列表（`m3.test.ts`、`skills2.test.ts`、`customMoves.test.ts`、`kits.test.ts`）。加了人人都有或宽条件的规则时，这些列表要一起更新，先确认是预期变化。
+
+```bash
+npm test
+```
+```bash
+npm run build
+```
+
+最后在浏览器里看：`npm run dev`，`play.html` 训练模式（`6` 配装，`0` 能量全满），或 `moves.html` 招式编辑器预览。README 的「技能解锁」一节有新机制时补充说明。
+
+## 检查清单
+
+1. `moves.ts`：MoveData（必要时更新 `MOTIONS`）。
+2. `skills.ts`：SkillRule，放在合适的顺序位置。
+3. 动画：`anim` 借用，或新 `CLIPS` + `CLIP_META`。
+4. 被动 / 新机制：`sim.ts` 实现 + 升 `PROTOCOL_VERSION`。
+5. 编辑器可编辑？→ `customMoves.ts` sanitize + `moveEditor.ts`。
+6. 需要新装备来凑条件？→ `gear-design`。可选：在 `kits.ts` 加一套配装。
+7. 测试 + 构建通过，浏览器里实际打一遍。
