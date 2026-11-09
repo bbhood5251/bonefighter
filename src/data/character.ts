@@ -40,6 +40,12 @@ export const CHAR = {
   throwTech: 8,
   /** 被当身弹开后的硬直 */
   parryStun: 26,
+  /** 闪避成功攒的能量 */
+  evadeMeter: 120,
+  /** 精准格挡：开始按后之后这么多帧内挡住才算 */
+  justGuardWindow: 6,
+  /** 精准格挡成功攒的能量 */
+  justGuardMeter: 80,
   /** 能量条：一格多少点，最多几格 */
   meterBar: 1000,
   meterBars: 2,

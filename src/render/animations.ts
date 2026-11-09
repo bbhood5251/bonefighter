@@ -51,6 +51,13 @@ const DOWN: Pose = {
   thigh_L: 0, shin_L: 6, foot_L: -96,
 };
 
+/** 翻滚抱团：四肢收紧 */
+const TUCK: Pose = {
+  ...JUMP, torso: -40, neck: -40, head: -10,
+  upper_arm_R: 100, forearm_R: -140, upper_arm_L: 110, forearm_L: -140,
+  thigh_R: -60, shin_R: 150, foot_R: -90, thigh_L: -50, shin_L: 150, foot_L: -100,
+};
+
 const walkKey = (tR: number, sR: number, tL: number, sL: number): Pose => ({
   ...GUARD, torso: -78, ...legs(tR, sR, tL, sL),
 });
@@ -296,6 +303,30 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [35, GUARD],
   ]),
+  /** 闪身：上身后仰、重心后移，像躲过一拳 */
+  dg_sidestep: clip(23, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -112, neck: 20, head: 10, upper_arm_R: 160, forearm_R: -130, upper_arm_L: 175, forearm_L: -140, ...legs(40, 30, 125, 25), rootX: -12, rootY: 4 }],
+    [12, { ...GUARD, torso: -115, neck: 22, head: 10, upper_arm_R: 160, forearm_R: -130, upper_arm_L: 175, forearm_L: -140, ...legs(40, 30, 125, 25), rootX: -14, rootY: 4 }],
+    [23, GUARD],
+  ]),
+  /** 翻滚：抱团、骨盆转一整圈，每段 120° 保证插值方向一致 */
+  dg_roll: clip(28, false, [
+    [0, CROUCH],
+    [2, { ...TUCK, pelvis: 0, rootY: 40 }],
+    [7, { ...TUCK, pelvis: 120, rootY: 52 }],
+    [12, { ...TUCK, pelvis: 240, rootY: 52 }],
+    [17, { ...TUCK, pelvis: 360, rootY: 40 }],
+    [22, { ...CROUCH, pelvis: 360 }],
+    [28, { ...GUARD, pelvis: 360 }],
+  ]),
+  /** 化劲：前手张开往外拨，后手护脸；架势帧保持 */
+  pr_deflect: clip(33, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -88, upper_arm_R: 75, forearm_R: -60, hand_R: -40, upper_arm_L: 140, forearm_L: -135, ...legs(55, 40, 120, 15), rootY: -4 }],
+    [13, { ...GUARD, torso: -88, upper_arm_R: 78, forearm_R: -58, hand_R: -40, upper_arm_L: 140, forearm_L: -135, ...legs(55, 40, 120, 15), rootY: -4 }],
+    [33, GUARD],
+  ]),
   /** 二段跳前空翻：骨盆转一整圈，每段 120° 保证插值方向一致 */
   jump2: clip(16, false, [
     [0, { ...JUMP, pelvis: 0 }],
@@ -409,6 +440,8 @@ const ARMS = ['upper_arm_R', 'forearm_R', 'hand_R', 'upper_arm_L', 'forearm_L', 
 export const CLIP_META: Record<string, ClipMeta> = {
   crouch: { ref: 'crouch' },
   jump2: { ref: 'stand', override: ['pelvis'] },
+  dg_roll: { ref: 'absolute' },
+  pr_deflect: { ref: 'stand', override: ARMS },
   s_lp: { ref: 'stand', strike: 'arm_R' },
   s_hp: { ref: 'stand', strike: 'arm_L' },
   s_lk: { ref: 'stand', strike: 'leg_R' },

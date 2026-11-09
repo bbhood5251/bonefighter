@@ -89,6 +89,18 @@ export interface MoveData {
   followUp?: FollowUp;
   /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
   parry?: [number, number];
+  /** 当身只接这些段位（不写 = 全部）。接不住的段位照常挨打 */
+  parryLevels?: HitLevel[];
+  /** 当身成功后立刻使出这一招（招式 id，不需要另外解锁）。对手在 CHAR.parryStun 硬直里，发生够快就一定打中 */
+  parryCounter?: string;
+  /**
+   * 闪避：[from, to] 帧内打击和飞行道具都打不到（投技照样能抓）。
+   * 这期间本来会被打中 = 闪避成功：攒一点能量，剩下的帧可以取消出任何招（反击）。
+   * through = 期间不和对手互相推挤，可以从对手身边穿过去（翻滚）
+   */
+  evade?: { frames: [number, number]; through?: boolean };
+  /** 防反：只能在防御硬直里使出，消耗这么多能量（一格 = CHAR.meterBar）。平时同样的输入出别的招 */
+  guardCancel?: number;
   /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
   sound?: Partial<Record<'swing' | 'hit' | 'projectile', string>>;
   /** 播放的动画片段，默认与招式同名。自定义招式借用内置招式的动画（按帧数据自动拉伸对齐） */
@@ -290,6 +302,54 @@ const list: MoveData[] = [
     damage: 80, hitstun: 0, blockstun: 12, level: 'mid', launch: true, anim: 'sp_uppercut',
   },
 
+  // ---------------- 闪避类：闪避帧内打不到（投技能抓）。躲开了攻击 = 闪避成功，剩下的帧可以取消出任何招
+  {
+    id: 'dg_sidestep', name: '闪身', stance: 'stand', hitstop: 0, push: 0,
+    command: { dir: 4, button: 'LK' },
+    startup: 1, active: 14, recovery: 8,
+    evade: { frames: [1, 12] },
+    advance: { from: 1, to: 10, vx: -250 },
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  {
+    id: 'dg_roll', name: '翻滚', stance: 'crouch', hitstop: 0, push: 0,
+    command: { dir: 6, button: 'LK' },
+    startup: 1, active: 18, recovery: 10,
+    evade: { frames: [1, 16], through: true },
+    advance: { from: 2, to: 18, vx: 950 },
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  // ---------------- 招架类
+  {
+    // 化劲：只接上段/中段的打击，接住后自动还一掌（对手在当身硬直里，一定打中）
+    id: 'pr_deflect', name: '化劲', stance: 'stand', hitstop: 0, push: 0, special: true,
+    motion: { input: '421', button: 'K', window: 12 },
+    startup: 2, active: 12, recovery: 20,
+    parry: [1, 12], parryLevels: ['high', 'mid'], parryCounter: 'pr_deflect_hit',
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'pr_deflect',
+  },
+  {
+    id: 'pr_deflect_hit', name: '卸力掌', stance: 'stand', ...HEAVY, special: true, hitstop: 14,
+    startup: 4, active: 3, recovery: 16,
+    hitboxes: [{ x: 36, y: 86, w: 56, h: 40 }],
+    hurtExtend: { x: 24, y: 90, w: 50, h: 30 },
+    damage: 110, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1200, anim: 's_hp',
+  },
+  {
+    // 防反：防御硬直里 → + 重拳，消耗半格能量，起手无敌把对手弹开
+    id: 'gc_repel', name: '防反', stance: 'stand', ...HEAVY, special: true, hitstop: 12,
+    command: { dir: 6, button: 'HP' }, guardCancel: 500,
+    startup: 4, active: 4, recovery: 24,
+    invuln: [0, 8],
+    advance: { from: 0, to: 7, vx: 700 },
+    hitboxes: [{ x: 30, y: 70, w: 80, h: 70 }],
+    hurtExtend: { x: 20, y: 80, w: 50, h: 40 },
+    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1600, anim: 'cmd_shoulder',
+    sound: { hit: 'hit_metal' },
+  },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {
     id: 'su_burst', name: '爆裂拳', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,

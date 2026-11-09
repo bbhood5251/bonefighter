@@ -17,6 +17,9 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 |---|---|---|---|
 | 搓招必杀技（236P 等） | `move` | 新 `MoveData` + `motion` + `special: true` | 波动 `sp_fireball` |
 | 超必杀（消耗能量） | `move` | 同上 + `super: 1 或 2`，指令用 `236236`/`214214` | 爆裂拳 `su_burst` |
+| 闪避（躲开后可取消反击） | `move` | 无判定框 + `evade: { frames, through? }`，一般用 `command` | 闪身 `dg_sidestep`、翻滚 `dg_roll` |
+| 当身 / 招架 | `move` | 无判定框 + `parry: [from, to]`，可加 `parryLevels`、`parryCounter` | 铁壁 `sp_parry`、化劲 `pr_deflect` |
+| 防反（防御硬直里出招） | `move` | `command` 或 `motion` + `guardCancel: 能量点数` | 防反 `gc_repel` |
 | 特殊技（方向 + 键，6HP） | `move` | 新 `MoveData` + `command: { dir, button }` | 重锤 `cmd_overhead` |
 | 衍生技（某招打中后再按键） | `move` | 新 `MoveData` + `followUp` | 追爪 `fu_claw_chase` |
 | 替换某个按键位置的普通技 | `normal` + `replaces: 'crouch.LP'` | 新 `MoveData`（无 motion/command） | 低爪撩 `c_lp_claw` |
@@ -65,6 +68,9 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `command: { dir: 6, button: 'HP' }`：特殊技。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
+- `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
+- `parry: [from, to]`：当身。`parryLevels` 只接某些段位（`['low']` = 截下段）；`parryCounter: '<招式 id>'` 接住后直接开始这招（不需要解锁，不能是当身/超必杀）。对手吃 `CHAR.parryStun`(26) 帧硬直，反击发生 + 顿帧要在这之内。
+- `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
 - 其他机制：`projectile`（飞行道具，同时只能一发）、`invuln: [from, to]`、`advance`（前冲）、`armor`（配合霸体被动）、`grab`（投技）、`dive`（空中下冲）、`parry`（当身）、`wield`/`weapon`（手持武器）。
 - `anim`：借用现有动画片段（按帧数据自动拉伸），不写就用与招式同名的片段。
 - `sound: { swing, hit, projectile }`：招式自带声音，优先级低于装备。
@@ -82,6 +88,11 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 | 裂爪突 sp_clawrush | 9 | 6 | 20 | 34 | 75 | 18 / 12 |
 | 追爪 fu_claw_chase | 6 | 3 | 15 | 23 | 50 | 22 / 10 |
 | 抱摔 sp_suplex（指令投） | 6 | 3 | 36 | 44 | 190 | — |
+| 闪身 dg_sidestep（闪避 1~12） | 1 | 14 | 8 | 22 | — | — |
+| 翻滚 dg_roll（闪避 1~16，穿身） | 1 | 18 | 10 | 28 | — | — |
+| 化劲 pr_deflect（当身 1~12，上/中段） | 2 | 12 | 20 | 33 | — | — |
+| 卸力掌 pr_deflect_hit（化劲的反击） | 4 | 3 | 16 | 22 | 110 | 击倒 |
+| 防反 gc_repel（半格，无敌 0~8） | 4 | 4 | 24 | 31 | 60 | 击倒 / 14 |
 | 爆裂拳 su_burst（1 格） | 5 | 6 | 30 | 40 | 220 | 击倒 / 20 |
 | 铁山崩 su_quake（1 格） | 6 | 6 | 34 | 45 | 290 | 击倒 / 24 |
 | 灭杀·极 su_ultimate（2 格） | 3 | 10 | 40 | 52 | 420 | 击飞 / 26 |
@@ -98,14 +109,14 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 ## 四、被动（只有新被动需要）
 
 1. `src/data/skills.ts` 的 `PassiveId` 加 id。
-2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire）。
+2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`））。
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
 
 ## 五、自动接入、不用另外改的部分
 
 - 出招表、配装面板的技能列表、「还差什么」提示：读 `SKILL_RULES` 自动生成（`src/ui/skillText.ts`，超必杀自动标「N 格能量」）。
-- 电脑 AI（`src/ai/cpu.ts`）：从 build 的 `specials / commands / followUps` 取招，按帧数据判断用途；超必杀只在能量够时、在反打和连段收尾里用。新招表现奇怪时再看 `cpu.ts`。
+- 电脑 AI（`src/ai/cpu.ts`）：从 build 的 `specials / commands / followUps / guards` 取招，按帧数据判断用途；超必杀只在能量够时、在反打和连段收尾里用；当身按威胁的段位挑（`parries()`），闪避招（`dodges()`）在反应层用，闪避成功后反打，防御硬直里能量够会防反（`guards()`）。新招表现奇怪时再看 `cpu.ts`。
 - 爬塔敌人用 `KITS` 和随机装备，自动带上新技能。
 - 新机制字段（MoveData 加新属性）如果要让招式编辑器可编辑，需同时改 `src/data/customMoves.ts` 的 `sanitizeCustomMove`（所有外部数据都过这里，要夹取范围）和 `src/editor/moveEditor.ts`。
 

@@ -49,6 +49,8 @@ export const SOUND_PRESETS = {
   armor: '霸体',
   round_fight: '开战',
   super: '超必杀',
+  evade: '闪避',
+  justguard: '精准格挡',
 } as const;
 
 export type SoundId = keyof typeof SOUND_PRESETS;

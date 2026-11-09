@@ -31,6 +31,10 @@ export interface MoveInstance {
   hit: boolean;
   /** 霸体是否已经吃过一击 */
   armored: boolean;
+  /** 闪避成功（闪避帧内躲开了攻击）：剩下的帧可以取消出任何招 */
+  evaded?: boolean;
+  /** 这一招被对手闪避掉了：剩下的判定帧不再生效（不会等闪避结束再打中） */
+  dodged?: boolean;
 }
 
 export interface Fighter {
@@ -78,11 +82,13 @@ export interface Projectile {
   y: number;
   vx: number;
   life: number;
+  /** 被对手闪避过：穿过去，不再打中他 */
+  dodged?: boolean;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
 export interface HitEvent {
-  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super';
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel';
   /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */
   move?: string;
   attacker: 0 | 1;

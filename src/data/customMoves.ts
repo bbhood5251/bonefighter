@@ -206,6 +206,29 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
     const b = frame(src.invuln[1]);
     m.invuln = [Math.min(a, b), Math.max(a, b)];
   }
+  // 闪避：帧内打不到，躲开攻击后可以取消出任何招
+  if (isObj(src.evade) && Array.isArray(src.evade.frames)) {
+    const a = frame(src.evade.frames[0]);
+    const b = frame(src.evade.frames[1]);
+    m.evade = { frames: [Math.min(a, b), Math.max(a, b)], ...(src.evade.through ? { through: true } : {}) };
+  }
+  // 当身：可以只接某些段位；反击只能用内置招式（不能再是当身）
+  if (Array.isArray(src.parry)) {
+    const a = frame(src.parry[0]);
+    const b = frame(src.parry[1]);
+    m.parry = [Math.min(a, b), Math.max(a, b)];
+    const lv = Array.isArray(src.parryLevels)
+      ? LEVELS.filter((l) => (src.parryLevels as unknown[]).includes(l))
+      : [];
+    if (lv.length && lv.length < LEVELS.length) m.parryLevels = lv;
+    const c = src.parryCounter;
+    if (typeof c === 'string' && MOVES[c] && !MOVES[c].parry && !MOVES[c].super) m.parryCounter = c;
+  }
+  // 防反：防御硬直里出招，消耗半格或一格能量（只有搓招/特殊技，和超必杀互斥）
+  if ((bind.kind === 'motion' || bind.kind === 'command') && !m.super) {
+    const gc = Math.round(int(src.guardCancel, [0, 1000], 0) / 500) * 500;
+    if (gc) m.guardCancel = gc;
+  }
   if (isObj(src.advance)) {
     const a = frame(src.advance.from);
     const b = frame(src.advance.to);

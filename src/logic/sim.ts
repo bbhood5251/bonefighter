@@ -114,7 +114,7 @@ export function step(s: GameState, rawInputs: readonly [number, number]): void {
   const [a, b] = s.fighters;
   clampX(a);
   clampX(b);
-  separate(a, b);
+  if (!passing(s, 0) && !passing(s, 1)) separate(a, b);
   faceOpponent(a, b);
   faceOpponent(b, a);
 
@@ -211,8 +211,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       }
       break;
     }
-    case 'hitstun':
     case 'blockstun':
+      if (canAct && tryGuardCancel(s, i)) break;
+      if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
+      break;
+    case 'hitstun':
       if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
       break;
     case 'thrown':
@@ -450,8 +453,15 @@ function pickFollowUp(s: GameState, i: 0 | 1, b: ButtonName, k: number): string 
 function tryCancel(s: GameState, i: 0 | 1): void {
   const f = s.fighters[i];
   const mv = f.move;
-  if (!mv || !mv.contact) return;
+  if (!mv) return;
   const b = s.builds[i];
+  // 闪避成功：剩下的帧可以取消出任何招（不能接着再闪避）
+  if (mv.evaded) {
+    const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, (id) => !moveOf(b, id).evade));
+    if (id) beginMove(s, i, id);
+    return;
+  }
+  if (!mv.contact) return;
   // 衍生技优先于普通取消
   if (b.followUps.length) {
     const fu = takePress(s, f, (btn, k) => pickFollowUp(s, i, btn, k));
@@ -472,6 +482,87 @@ function beginMove(s: GameState, i: 0 | 1, id: string): void {
   startMove(s.fighters[i], b, id);
   const m = moveOf(b, id);
   if (m.super) startSuper(s, i, m);
+}
+
+/** 防反：防御硬直里按出已解锁的防反招，扣能量后立刻出招 */
+function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (!b.guards.length) return false;
+  const id = takePress(s, f, (btn, k) => {
+    for (const gid of b.guards) {
+      const m = moveOf(b, gid);
+      if (f.meter < m.guardCancel!) continue;
+      if (m.command) {
+        if (m.command.button === btn && m.command.dir === numpad(f.inputs[k], f.facing)) return gid;
+      } else if (m.motion && buttonMatches(m.motion.button, btn) && matchMotion(f.inputs, f.facing, m.motion.input, k, m.motion.window)) {
+        return gid;
+      }
+    }
+    return null;
+  });
+  if (!id) return false;
+  const m = moveOf(b, id);
+  f.meter -= m.guardCancel!;
+  f.stun = 0;
+  startMove(f, b, id);
+  s.events.push({ kind: 'guardcancel', attacker: i, x: Math.trunc(f.x / SUB), y: 110, heavy: true, combo: 0, damage: 0, move: id });
+  return true;
+}
+
+/** 正在闪避（招式的闪避帧内；或拥有「见切」时后跳的无敌帧） */
+function evading(f: Fighter, b: FighterBuild): boolean {
+  if (f.state === 'backdash') return f.stateFrame <= b.backdashInvuln && b.passives.includes('mikiri');
+  if (f.state !== 'attack' || !f.move) return false;
+  const ev = moveOf(b, f.move.id).evade;
+  return !!ev && f.move.frame >= ev.frames[0] && f.move.frame <= ev.frames[1];
+}
+
+/** 翻滚穿身：闪避帧内不和对手推挤 */
+function passing(s: GameState, i: 0 | 1): boolean {
+  const f = s.fighters[i];
+  if (f.state !== 'attack' || !f.move) return false;
+  const ev = moveOf(s.builds[i], f.move.id).evade;
+  return !!ev?.through && f.move.frame >= ev.frames[0] && f.move.frame <= ev.frames[1];
+}
+
+/** 不算无敌/闪避时本来的受击框（用来判断闪避有没有「躲开」东西） */
+function bodyBoxes(f: Fighter, b: FighterBuild): Box[] {
+  const stance = hurtStance(f, b);
+  return stance === 'none' ? [] : HURT[stance];
+}
+
+/** 闪避成功：攒能量，招式剩下的帧可以取消；见切的后跳直接恢复行动 */
+function evadeSuccess(s: GameState, di: 0 | 1, x: number, y: number): void {
+  const d = s.fighters[di];
+  if (d.state === 'backdash') enter(d, 'idle');
+  else if (d.move) {
+    if (d.move.evaded) return;
+    d.move.evaded = true;
+  }
+  gainMeter(s, di, CHAR.evadeMeter);
+  s.events.push({ kind: 'evade', attacker: di === 0 ? 1 : 0, x, y, heavy: false, combo: 0, damage: 0 });
+}
+
+/** 打击判定碰到了正在闪避的人的身体 → 闪避成功（招式照样打空） */
+function checkEvade(s: GameState, ai: 0 | 1): void {
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  const bd = s.builds[di];
+  if (!evading(d, bd) || d.move?.evaded) return;
+  const a = s.fighters[ai];
+  for (const hb of activeHitboxes(a, s.builds[ai])) {
+    const A = worldBox(a, hb);
+    for (const hu of bodyBoxes(d, bd)) {
+      const o = overlap(A, worldBox(d, hu));
+      if (o) {
+        const c = center(o);
+        a.move!.dodged = true;
+        evadeSuccess(s, di, c.x, c.y);
+        return;
+      }
+    }
+  }
 }
 
 function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
@@ -568,7 +659,20 @@ function updateProjectiles(s: GameState): void {
       if (p.life <= 0) continue;
       const di = p.owner === 0 ? 1 : 0;
       const d = s.fighters[di];
+      if (p.dodged) continue;
       const box = projectileBox(s, p);
+      if (evading(d, s.builds[di])) {
+        for (const hu of bodyBoxes(d, s.builds[di])) {
+          const o = overlap(box, worldBox(d, hu));
+          if (o) {
+            const c = center(o);
+            p.dodged = true;
+            evadeSuccess(s, di, c.x, c.y);
+            break;
+          }
+        }
+        if (p.dodged) continue;
+      }
       for (const hu of hurtboxes(d, s.builds[di])) {
         const o = overlap(box, worldBox(d, hu));
         if (o) {
@@ -658,6 +762,7 @@ export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
   if (f.move) {
     const m = moveOf(b, f.move.id);
     if (m.invuln && f.move.frame >= m.invuln[0] && f.move.frame <= m.invuln[1]) return [];
+    if (m.evade && f.move.frame >= m.evade.frames[0] && f.move.frame <= m.evade.frames[1]) return [];
     if (m.hurtExtend && f.move.frame >= m.startup - 1) return [...boxes, m.hurtExtend];
   }
   return boxes;
@@ -665,7 +770,7 @@ export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
 
 /** 当前生效的攻击判定（未出判定或已命中时为空） */
 export function activeHitboxes(f: Fighter, b: FighterBuild): Box[] {
-  if (!f.move || f.move.contact) return [];
+  if (!f.move || f.move.contact || f.move.dodged) return [];
   const m = moveOf(b, f.move.id);
   return isActiveFrame(m, f.move.frame) ? m.hitboxes : [];
 }
@@ -730,6 +835,8 @@ function detectHits(s: GameState): void {
     startGrab(s, g0 ? 0 : 1);
     return;
   }
+  checkEvade(s, 0);
+  checkEvade(s, 1);
   // 同时检测再结算，双方同帧命中即为相杀
   const h0 = findHit(s, 0);
   const h1 = findHit(s, 1);
@@ -783,7 +890,8 @@ function canGrab(s: GameState, ai: 0 | 1): boolean {
   const d = s.fighters[di];
   if (d.y !== 0 || !THROWABLE.has(d.state)) return false;
   // 无敌中（后跳起手、升龙等）抓不到
-  if (hurtboxes(d, s.builds[di]).length === 0 || inInvuln(d, s.builds[di])) return false;
+  const bd = s.builds[di];
+  if ((hurtboxes(d, bd).length === 0 && !(evading(d, bd) && d.state === 'attack')) || inInvuln(d, bd)) return false;
   return Math.abs(d.x - a.x) <= m.grab.range * SUB;
 }
 
@@ -865,6 +973,14 @@ function canBlock(s: GameState, di: 0 | 1, m: MoveData): boolean {
   return true;
 }
 
+/** 精准格挡：现在按着后，且最近 justGuardWindow 帧内有一帧没按（刚按下去） */
+function justGuard(d: Fighter): boolean {
+  const back = backBit(d.facing);
+  if (!(d.inputs[0] & back)) return false;
+  for (let k = 1; k <= CHAR.justGuardWindow; k++) if (!(d.inputs[k] & back)) return true;
+  return false;
+}
+
 function applyPush(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
   const a = s.fighters[ai];
   const di = ai === 0 ? 1 : 0;
@@ -898,9 +1014,18 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
 
   // 当身：架势中被打中 → 化解，打过来的一方陷入硬直（飞行道具只是被弹掉）
   const pm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
-  if (pm?.parry && d.move!.frame >= pm.parry[0] && d.move!.frame <= pm.parry[1]) {
-    d.move = null;
-    enter(d, 'idle');
+  if (
+    pm?.parry &&
+    d.move!.frame >= pm.parry[0] &&
+    d.move!.frame <= pm.parry[1] &&
+    (!pm.parryLevels || pm.parryLevels.includes(m.level))
+  ) {
+    const counter = pm.parryCounter && moveOf(s.builds[di], pm.parryCounter) ? pm.parryCounter : null;
+    if (counter) startMove(d, s.builds[di], counter);
+    else {
+      d.move = null;
+      enter(d, 'idle');
+    }
     d.hitstop = 14;
     if (!projectile) {
       a.move = null;
@@ -942,11 +1067,14 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.crouching = auto ? m.level === 'low' : (d.inputs[0] & IN.DOWN) !== 0;
     d.stun = m.blockstun;
     d.combo = 0;
-    applyPush(s, ai, h, projectile);
+    // 被动「精准格挡」：刚按下后就挡住 → 防御硬直减半、不被推开、多攒能量
+    const just = !auto && s.builds[di].passives.includes('just_guard') && justGuard(d);
+    if (just) d.stun = Math.max(1, Math.trunc(m.blockstun / 2));
+    else applyPush(s, ai, h, projectile);
     // 能量：被防住也攒一点；防住的一方也攒一点
-    if (!m.super) gainMeter(s, ai, (m.damage * 6 * s.builds[ai].meterPct) / 1000);
-    gainMeter(s, di, (m.damage * 3) / 10);
-    s.events.push({ kind: 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
+    if (!m.super && !m.guardCancel) gainMeter(s, ai, (m.damage * 6 * s.builds[ai].meterPct) / 1000);
+    gainMeter(s, di, (m.damage * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
+    s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
     startAdv(s, ai, 'block');
     return;
   }
@@ -964,7 +1092,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   if (!projectile && a.move) a.move.hit = true;
   drain(s, ai, dmg);
   // 能量：打中攒得最多（力量越高越快）；挨打的一方也攒一些。超必杀本身不攒
-  if (!m.super) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+  if (!m.super && !m.guardCancel) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
 
   if (d.hp === 0) {

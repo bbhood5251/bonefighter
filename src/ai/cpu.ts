@@ -182,6 +182,16 @@ export class CpuController implements Controller {
       }
     }
 
+    // ---- 闪避成功：马上挑一招打回去（够得着、伤害高的）
+    if (f.state === 'attack' && f.move?.evaded && this.queue.length === 0) {
+      if (this.roll(`evaded:${s.frame - f.move.frame}`, P.punishRate)) {
+        const opt = this.options(b, s, me, true)
+          .filter((x) => reach(x.m) + BODY + 6 >= gap && !x.m.projectile)
+          .sort((x, y) => y.m.damage - x.m.damage)[0];
+        if (opt) this.queue = this.press(opt);
+      }
+    }
+
     // ---- 空中层：鹰落踢
     const dive = this.airDive(s, me, f, o, b);
     if (dive) {
@@ -191,12 +201,19 @@ export class CpuController implements Controller {
 
     if (this.queue.length) return this.out(f, this.queue.shift()!);
 
-    // 防御硬直里一直按着后
-    if (f.state === 'blockstun') return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+    // 防御硬直里：有防反和能量时按概率用（每次被压制只掷一次），否则一直按着后
+    if (f.state === 'blockstun') {
+      const gc = this.guards(b, f);
+      if (gc && this.roll(`gc:${s.frame - f.stateFrame}`, this.parryRate() * 0.5)) {
+        this.queue = this.press(gc);
+        return this.out(f, this.queue.shift()!);
+      }
+      return this.out(f, { d: this.guardLow ? 1 : 4, b: 0 });
+    }
     if (!isActionable(f)) return null;
 
     // 读节奏架当身：对手出招很有规律时，算准下一招判定出来的时候架好（贴到投技距离就不架了，会被投）
-    const parry = this.specials(b, s, me).find((x) => x.m.parry);
+    const parry = this.parries(b, s, me, 'mid');
     if (parry && this.pokeGap > 0 && this.pokiness > 0.3 && gap > THROW_RANGE && gap < this.maxReach(ob, s, me === 0 ? 1 : 0) + BODY + 25) {
       const next = this.lastPoke + this.pokeGap;
       // 估计对手的招大约 7 帧出判定；读得准不准看猜招水平
@@ -227,7 +244,18 @@ export class CpuController implements Controller {
     }
     const threat = jump ? { key: jump.key, level: 'high' as const, until: this.lastFrame + 24 } : this.threat(seen, so, ob, f, me);
     if (threat?.arrives !== undefined) {
-      const parry = this.specials(b, s, me).find((x) => x.m.parry);
+      const dodge = this.dodges(b, s, me);
+      if (dodge && this.roll(`evade:${threat.key}`, this.parryRate())) {
+        const ev = dodge.m.evade!.frames;
+        const t = threat.arrives - P.reactionFrames;
+        const lead = dodge.steps.length - 1 + ev[0];
+        if (t >= lead && t <= lead + ev[1] - ev[0] - 3) {
+          this.queue = this.press(dodge);
+          this.guardUntil = -1;
+          return this.out(f, this.queue.shift()!);
+        }
+      }
+      const parry = this.parries(b, s, me, threat.level);
       if (parry && this.roll(`parry:${threat.key}`, this.parryRate())) {
         // 架势在按完指令后（steps - 1 帧）开始，parry 区间内被打到就算成功
         const t = threat.arrives - P.reactionFrames;
@@ -382,12 +410,13 @@ export class CpuController implements Controller {
     for (const x of this.specials(b, s, me)) {
       if (x.m.projectile && ownProj) continue;
       // 空中必杀技（空中层管）、当身（反应层管）不在地面立回里用
-      if (x.m.stance === 'air' || x.m.parry) continue;
+      if (x.m.stance === 'air' || x.m.parry || x.m.evade) continue;
       if (x.m.super && !supers) continue;
       out.push(x);
     }
     for (const id of b.commands) {
       const m = moveOf(b, id);
+      if (m.evade || m.parry) continue;
       out.push({ id, habit: 'command', m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] });
     }
     // 投技：背后离墙近时用后投把对手扔进墙角
@@ -408,6 +437,39 @@ export class CpuController implements Controller {
       const btn = m.motion!.button === 'P' ? (m.damage > 80 ? IN.HP : IN.LP) : m.damage > 80 ? IN.HK : IN.LK;
       return { id, habit: 'special' as const, m, steps: digits.map((d, i) => ({ d, b: i === digits.length - 1 ? btn : 0 })) };
     });
+  }
+
+  /** 能接住这个段位的当身（必杀技或特殊技） */
+  private parries(b: FighterBuild, s: GameState, me: 0 | 1, level: MoveData['level']): Option | undefined {
+    const ok = (m: MoveData) => !!m.parry && (!m.parryLevels || m.parryLevels.includes(level));
+    return this.specials(b, s, me).find((x) => ok(x.m)) ?? this.commandOpts(b).find((x) => ok(x.m));
+  }
+
+  /** 闪避招 */
+  private dodges(b: FighterBuild, s: GameState, me: 0 | 1): Option | undefined {
+    return this.commandOpts(b).find((x) => x.m.evade) ?? this.specials(b, s, me).find((x) => x.m.evade);
+  }
+
+  private commandOpts(b: FighterBuild): Option[] {
+    return b.commands.map((id) => {
+      const m = moveOf(b, id);
+      return { id, habit: 'command' as const, m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] };
+    });
+  }
+
+  /** 能量够用的防反 */
+  private guards(b: FighterBuild, f: Fighter): Option | undefined {
+    for (const id of b.guards) {
+      const m = moveOf(b, id);
+      if (f.meter < m.guardCancel!) continue;
+      if (m.command) return { id, habit: 'command', m, steps: [{ d: m.command.dir, b: BTN[m.command.button] }] };
+      if (m.motion) {
+        const digits = [...m.motion.input].map(Number);
+        const btn = m.motion.button === 'P' ? IN.HP : IN.HK;
+        return { id, habit: 'special', m, steps: digits.map((d, i) => ({ d, b: i === digits.length - 1 ? btn : 0 })) };
+      }
+    }
+    return undefined;
   }
 
   /** 看到攻击时改用当身的概率：防守好的、爱用必杀技的更常用 */

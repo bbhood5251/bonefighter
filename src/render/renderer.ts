@@ -365,6 +365,22 @@ export class Renderer {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    // 防守成功的字样
+    ctx.textAlign = 'center';
+    ctx.font = `italic bold 26px ${FONT}`;
+    for (const c of fx.callouts) {
+      ctx.globalAlpha = Math.min(1, c.t / 10);
+      const y = GROUND_Y - c.y;
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = hexAlpha(c.color, 0.3);
+      ctx.strokeText(c.text, c.x, y);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#000';
+      ctx.strokeText(c.text, c.x, y);
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, c.x, y);
+    }
+    ctx.globalAlpha = 1;
   }
 
   // ---------------------------------------------------------------- HUD

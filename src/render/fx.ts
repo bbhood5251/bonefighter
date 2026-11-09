@@ -21,8 +21,25 @@ export interface ComboPopup {
   timer: number;
 }
 
+/** 防守成功的字样（闪避！/ 精准！/ 防反！/ 招架！），飘在防守方头上 */
+export interface Callout {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  t: number;
+}
+
+const CALLOUTS: Partial<Record<HitEvent['kind'], [string, string]>> = {
+  evade: ['闪避！', '#28f0b4'],
+  justguard: ['精准！', '#ffffff'],
+  guardcancel: ['防反！', '#4fd8ff'],
+  parry: ['招架！', '#9ff4ff'],
+};
+
 export class Fx {
   particles: Particle[] = [];
+  callouts: Callout[] = [];
   shake = 0;
   combo: ComboPopup | null = null;
   /** 血条残影（红色缓降部分） */
@@ -71,6 +88,11 @@ export class Fx {
       p.life--;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
+    for (const c of this.callouts) {
+      c.t--;
+      c.y += 0.6;
+    }
+    this.callouts = this.callouts.filter((c) => c.t > 0);
     this.shake *= 0.85;
     if (this.shake < 0.3) this.shake = 0;
 
@@ -87,6 +109,31 @@ export class Fx {
   }
 
   private spawn(e: HitEvent): void {
+    const call = CALLOUTS[e.kind];
+    if (call) this.callouts.push({ x: e.x, y: Math.max(e.y, 150) + 20, text: call[0], color: call[1], t: 40 });
+    if (e.kind === 'evade') {
+      // 一道横向拉开的残影线
+      for (let i = 0; i < 12; i++) {
+        this.particles.push({
+          x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 60,
+          vx: (Math.random() - 0.5) * 10, vy: 0, life: 12 + Math.floor(Math.random() * 6), max: 18,
+          size: 1.5 + Math.random() * 2, color: i % 2 ? '#28f0b4' : '#e9fffb',
+        });
+      }
+      return;
+    }
+    if (e.kind === 'guardcancel') {
+      this.shake = Math.max(this.shake, 4);
+      this.armorFlash[e.attacker] = 16;
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2;
+        this.particles.push({
+          x: e.x, y: e.y, vx: Math.cos(ang) * 6, vy: Math.sin(ang) * 6, life: 16, max: 16,
+          size: 2.5, color: i % 2 ? '#4fd8ff' : '#ffffff',
+        });
+      }
+      return;
+    }
     if (e.kind === 'super') {
       this.superFlash = { attacker: e.attacker, move: e.move ?? '', t: 70 };
       this.shake = Math.max(this.shake, 6);
@@ -108,10 +155,10 @@ export class Fx {
         ? ['#fff3b0', '#ffb347', '#ff6b3d']
         : e.kind === 'armor'
           ? ['#ffd54a', '#ffffff', '#ffb000']
-          : e.kind === 'parry'
+          : e.kind === 'parry' || e.kind === 'justguard'
             ? ['#ffffff', '#9ff4ff', '#4fd8ff']
           : ['#bfe6ff', '#7cc8ff', '#ffffff'];
-    if (e.kind === 'armor' || e.kind === 'parry') {
+    if (e.kind === 'armor' || e.kind === 'parry' || e.kind === 'justguard') {
       const defender = 1 - e.attacker;
       this.armorFlash[defender] = 14;
       this.trailDelay[defender] = 30;

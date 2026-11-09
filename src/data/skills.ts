@@ -4,7 +4,7 @@ import type { Stats } from '../logic/build';
 // 技能规则：装备的标签组合 + 属性门槛 → 解锁必杀技 / 被动，替换某个按键位置上的普通技，或修正它的数值。
 // 自定义装备只要带上对应标签，也能参与解锁。
 
-export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen';
+export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -167,6 +167,37 @@ export const SKILL_RULES: readonly SkillRule[] = [
     id: 'regen', name: '再生', kind: 'passive', grants: 'regen',
     desc: '3 秒没受伤后开始缓慢回血（每秒 12 点）',
     requires: { stats: { end: 34 } },
+  },
+  // ---------------- 闪避类 / 招架类
+  {
+    id: 'sidestep', name: '闪身', kind: 'move', grants: 'dg_sidestep', notation: '4LK',
+    desc: '闪避：往后一晃，打击和飞行道具都打不到（会被投）。躲开攻击后可以马上出招反击，还攒一点能量',
+    requires: { tags: { wind: 2 } },
+  },
+  {
+    id: 'roll', name: '翻滚', kind: 'move', grants: 'dg_roll', notation: '6LK',
+    desc: '闪避：贴地往前滚，可以从对手身边穿过去绕到背后。滚完收招较长',
+    requires: { tags: { cloth: 2 }, stats: { agi: 15 } },
+  },
+  {
+    id: 'mikiri', name: '见切', kind: 'passive', grants: 'mikiri', notation: '44',
+    desc: '后跳的无敌帧躲开攻击也算闪避成功：立刻恢复行动，可以马上反击',
+    requires: { stats: { agi: 22 } },
+  },
+  {
+    id: 'deflect', name: '化劲', kind: 'move', grants: 'pr_deflect', notation: '421K',
+    desc: '招架：接住上段和中段的攻击后自动还一掌击倒（接不住下段和投）',
+    requires: { slotTags: { hands: ['fist'] }, stats: { end: 16 } },
+  },
+  {
+    id: 'guard_cancel', name: '防反', kind: 'move', grants: 'gc_repel', notation: '防御中 6HP',
+    desc: '招架：防御硬直里按 → + 重拳，消耗半格能量，起手无敌把对手撞开击倒，摆脱压制',
+    requires: { slotTags: { arms: ['metal'] } },
+  },
+  {
+    id: 'just_guard', name: '精准格挡', kind: 'passive', grants: 'just_guard', notation: '攻击到达前一瞬间按后',
+    desc: '攻击打到前 6 帧内才按后防住：防御硬直减半、不被推开、多攒能量，更容易反打',
+    requires: { stats: { end: 18, agi: 12 } },
   },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
   {

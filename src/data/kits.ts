@@ -16,15 +16,15 @@ export const KITS: readonly Kit[] = [
     loadout: { hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
   },
   {
-    id: 'ninja', name: '疾风忍者', blurb: '风刃、鹰落踢、滑铲、疾风脚',
+    id: 'ninja', name: '疾风忍者', blurb: '风刃、鹰落踢、滑铲、疾风脚、闪身、翻滚、见切',
     loadout: { head: 'hood_ninja', hands: 'gloves_wind', legs: 'wraps_wind', feet: 'boots_wind', back: 'cape_wind' },
   },
   {
-    id: 'juggernaut', name: '重装', blurb: '抱摔、铁山靠、重锤、大剑、霸体',
+    id: 'juggernaut', name: '重装', blurb: '抱摔、铁山靠、重锤、大剑、霸体、化劲',
     loadout: { torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back', hands: 'gauntlet_iron' },
   },
   {
-    id: 'bulwark', name: '盾卫', blurb: '铁壁、再生、铁山靠、升龙',
+    id: 'bulwark', name: '盾卫', blurb: '铁壁、化劲、防反、再生、铁山靠、升龙',
     loadout: { arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {

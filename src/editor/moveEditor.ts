@@ -517,6 +517,14 @@ function options(list: readonly (readonly [string | number, string])[], value: s
   return list.map(([v, t]) => `<option value="${v}" ${String(v) === String(value) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 }
 
+/** 防反：只能在防御硬直里出，消耗能量 */
+function guardField(): string {
+  return `<label title="防反：只能在防御硬直里使出（被防住的时候按），消耗能量。平时同样的输入出别的招">防反 <select data-path="move.guardCancel" data-num data-struct>${options(
+    [[0, '否'], [500, '是 · 半格能量'], [1000, '是 · 一格能量']],
+    cur.move.guardCancel ?? 0,
+  )}</select></label>`;
+}
+
 function bindFields(b: MoveBind): string {
   if (b.kind === 'slot') {
     return `<label>按键位置 <select data-path="bind.slot" data-struct>${options(
@@ -530,7 +538,7 @@ function bindFields(b: MoveBind): string {
       <label title="超必杀：消耗能量，出招时全场定格。指令建议用 236236 / 214214">能量 <select data-path="move.super" data-num data-struct>${options(
         [[0, '不消耗（普通必杀技）'], [1, '1 格（超必杀）'], [2, '2 格（超必杀）']],
         cur.move.super ?? 0,
-      )}</select></label>`;
+      )}</select></label>${cur.move.super ? '' : guardField()}`;
   }
   if (b.kind === 'followup') {
     const parents = [
@@ -548,7 +556,7 @@ function bindFields(b: MoveBind): string {
       )}</select></label>
       <label>条件 <select data-path="bind.on" data-struct>${options([['hit', '前一招打中'], ['contact', '打中或被防']], b.on)}</select></label>`;
   }
-  return `<label>方向 <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
+  return `${guardField()}<label>方向 <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
     <label>按键 <select data-path="bind.button" data-struct>${options(BUTTONS.map((x) => [x, BUTTON_NAMES[x]]), b.button)}</select></label>`;
 }
 
@@ -580,6 +588,8 @@ function renderForm(): void {
   const pr = cur.move.projectile;
   const adv = cur.move.advance;
   const inv = cur.move.invuln;
+  const ev = cur.move.evade;
+  const pa = cur.move.parry;
   const tagHint = [...new Set(getAllItems().flatMap((it) => it.tags))].map((t) => `${t}（${tagName(t)}）`).join('、');
   const reqEmpty = !Object.keys(toRequirement()).length;
 
@@ -638,6 +648,31 @@ function renderForm(): void {
     <div class="opt">
       ${check('data-toggle="invuln"', '无敌帧', !!inv)}
       ${inv ? `<div class="grid">${num('move.invuln.0', '从第', [0, 200], inv[0], '招式帧，从 0 开始')}${num('move.invuln.1', '到第', [0, 200], inv[1])}</div>` : ''}
+    </div>
+    <div class="opt">
+      ${check('data-toggle="evade"', '闪避', !!ev, '这几帧打击和飞行道具都打不到（会被投）；躲开了攻击就可以马上取消出任何招')}
+      ${
+        ev
+          ? `<div class="grid">${num('move.evade.frames.0', '从第', [0, 200], ev.frames[0])}${num('move.evade.frames.1', '到第', [0, 200], ev.frames[1])}</div>
+            ${check('data-path="move.evade.through"', '穿身（期间不和对手推挤，能滚到背后）', !!ev.through)}`
+          : ''
+      }
+    </div>
+    <div class="opt">
+      ${check('data-toggle="parry"', '当身（招架）', !!pa, '这几帧被打中就化解，对手陷入硬直')}
+      ${
+        pa
+          ? `<div class="grid">${num('move.parry.0', '从第', [0, 200], pa[0])}${num('move.parry.1', '到第', [0, 200], pa[1])}</div>
+            <label>接哪些段位 <select data-act="parryLevels">${options(
+              [['all', '全部'], ['high,mid', '上段 + 中段'], ['low', '只接下段'], ['high', '只接上段（跳攻）']],
+              m.parryLevels?.join(',') ?? 'all',
+            )}</select></label>
+            <label>接住后反击 <select data-act="parryCounter">${options(
+              [['', '不反击（对手硬直，自己恢复）'], ...Object.values(MOVES).filter((x) => !x.parry && !x.super && x.hitboxes.length && x.stance !== 'air').map((x) => [x.id, x.name] as const)],
+              m.parryCounter ?? '',
+            )}</select></label>`
+          : ''
+      }
     </div>
     <div class="opt">
       ${check('data-toggle="advance"', '出招时移动', !!adv)}
@@ -802,6 +837,16 @@ function getPath(obj: unknown, path: string): unknown {
 
 form.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
+  if (el.dataset.act === 'parryLevels') {
+    cur.move.parryLevels = el.value === 'all' ? undefined : (el.value.split(',') as MoveData['level'][]);
+    changed(true);
+    return;
+  }
+  if (el.dataset.act === 'parryCounter') {
+    cur.move.parryCounter = el.value || undefined;
+    changed(true);
+    return;
+  }
   if (el.dataset.act !== 'bindKind') return;
   const kind = el.value as MoveBind['kind'];
   cur.bind =
@@ -850,6 +895,8 @@ function toggle(what: string, on: boolean): void {
   const total = moveTotal(clean().move);
   if (what === 'enabled') cur.disabled = !on || undefined;
   if (what === 'invuln') m.invuln = on ? [0, Math.max(0, m.startup - 2)] : undefined;
+  if (what === 'evade') m.evade = on ? { frames: [1, Math.max(1, m.startup + m.active - 3)] } : undefined;
+  if (what === 'parry') m.parry = on ? [1, Math.max(1, m.startup + m.active - 3)] : undefined;
   if (what === 'advance') m.advance = on ? { from: 0, to: m.startup + m.active, vx: 600 } : undefined;
   if (what === 'hurtExtend') {
     const h = m.hitboxes[0];
