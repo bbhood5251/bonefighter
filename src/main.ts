@@ -1,5 +1,6 @@
 import {
   buildEquipViews,
+  itemsBuild,
   itemsSkills,
   loadLoadouts,
   loadoutBuild,
@@ -27,14 +28,17 @@ import { createController, type Controller } from './ai/controller';
 import { SoundDirector } from './audio/director';
 import { Synth } from './audio/synth';
 import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
-import { DIFFICULTIES, randomSeed, type Difficulty } from './ai/personality';
+import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
 import { Rng } from './ai/rng';
 import { KITS, type Kit } from './data/kits';
+import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
+import { loadTower, saveTower } from './tower/store';
 
 // ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
 
-type Mode = 'training' | 'cpu' | 'versus' | 'online' | 'watch';
+type Mode = 'training' | 'cpu' | 'versus' | 'online' | 'watch' | 'tower';
 const MODE_NAMES: Record<Mode, string> = {
+  tower: '爬塔',
   training: '训练场',
   cpu: '对战电脑',
   versus: '双人对战',
@@ -63,7 +67,44 @@ function newOpponent(seed = randomSeed()): Opponent {
   return { cfg: { ...cpuBase, seed }, kit: KITS[new Rng(`${seed}#kit`).int(0, KITS.length - 1)] };
 }
 let opponents: [Opponent, Opponent] = [newOpponent(), newOpponent(params.get('seed') ?? undefined)];
-const oppLabel = (o: Opponent) => `${o.kit.name} · ${cpuLabel(o.cfg)}`;
+
+// ---------------------------------------------------------------- 爬塔：这一场的对手由塔里的节点决定
+
+const toTower = () => (location.href = './tower.html');
+const tower = MODE === 'tower' ? loadTowerFight() : null;
+function loadTowerFight() {
+  const save = loadTower();
+  const run = save.run;
+  const map = run ? generateMap(run.seed) : null;
+  const node = run?.fighting && map ? findNode(map, run.fighting) : null;
+  if (!run || !map || !node) {
+    location.replace('./tower.html');
+    return null;
+  }
+  const enemy = enemyOf(run, node);
+  return { save, run, map, node, enemy };
+}
+if (tower) {
+  const { node, enemy } = tower;
+  opponents[1] = {
+    cfg: { ...cpuBase, seed: enemy.seed, difficulty: enemy.difficulty },
+    kit: { id: 'tower', name: enemy.name, blurb: '', loadout: {} },
+  };
+  document.getElementById('mode-name')!.textContent = `爬塔 · 第 ${node.floor} 层`;
+}
+
+/** 这一局双方的装备：爬塔用塔里的装备（不带自定义招式），其他模式按配装 */
+function curItems(): [EquipItem[], EquipItem[]] {
+  return tower ? [equippedItems(tower.run), tower.enemy.items] : itemsOf(active());
+}
+function curBuilds(): [FighterBuild, FighterBuild] {
+  if (!tower) return buildsOf(active());
+  const [a, b] = curItems();
+  return [itemsBuild(a, []), itemsBuild(b, [])];
+}
+const oppLabel = (o: Opponent) =>
+  // 爬塔的对手种子很长，只显示名字和难度
+  MODE === 'tower' && o === opponents[1] ? `${o.kit.name} · ${DIFFICULTY_NAMES[o.cfg.difficulty]}` : `${o.kit.name} · ${cpuLabel(o.cfg)}`;
 
 /** 这一局实际用的配装：对战电脑时 P2 穿对手的套装，观战时两边都是 */
 function active(): [Loadout, Loadout] {
@@ -98,7 +139,7 @@ const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] =>
   buildEquipViews(items[0]),
   buildEquipViews(items[1]),
 ];
-let equipViews = viewsOf(itemsOf(active()));
+let equipViews = viewsOf(curItems());
 
 // 站姿（纯外观）：本地配置存浏览器，联机时用双方交换来的
 const STANCE_KEY = dataKey('bf.stances');
@@ -125,7 +166,7 @@ try {
   /* 默认开 */
 }
 const sound = new SoundDirector(synth);
-sound.setItems(itemsOf(active()));
+sound.setItems(curItems());
 // 浏览器要求用户先交互才能出声
 for (const ev of ['keydown', 'pointerdown'] as const) window.addEventListener(ev, () => synth.unlock());
 
@@ -147,7 +188,7 @@ for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.addEve
 renderSoundButton();
 
 /** 本地对战的状态；联机时换成会话里的状态 */
-let state: GameState = createGame(buildsOf(active()));
+let state: GameState = createGame(curBuilds());
 const ui = { debug: false, paused: false, stepOnce: false };
 
 /** 联机中 */
@@ -168,7 +209,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = [0, 1]
     .map((i) => {
-      const got = itemsSkills(items[i], moves?.[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined)).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
       const list = got.length
         ? got
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
@@ -179,7 +220,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
     .join('　｜　');
   document.getElementById('movelist')!.innerHTML = `${html}　<span class="none">（方向以面朝右为准）</span>`;
 }
-renderMoveList(itemsOf(active()));
+renderMoveList(curItems());
 
 // ---------------------------------------------------------------- 配装面板
 
@@ -199,15 +240,15 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     } catch {
       /* 存不了就算了 */
     }
-    equipViews = viewsOf(itemsOf(active()));
-    sound.setItems(itemsOf(active()));
-    resetMatch(state, buildsOf(active()));
+    equipViews = viewsOf(curItems());
+    sound.setItems(curItems());
+    resetMatch(state, curBuilds());
     fx = new Fx();
-    renderMoveList(itemsOf(active()));
+    renderMoveList(curItems());
     closePanel();
   },
   onClose() {
-    equipViews = viewsOf(itemsOf(active()));
+    equipViews = viewsOf(curItems());
     shownStances = [...stances];
     closePanel();
   },
@@ -232,14 +273,14 @@ document.getElementById('open-loadout')!.addEventListener('click', () => (panel.
 window.addEventListener('storage', (e) => {
   if (net) return;
   if (e.key === dataKey('bf.customItems')) {
-    equipViews = viewsOf(itemsOf(active()));
-    sound.setItems(itemsOf(active()));
+    equipViews = viewsOf(curItems());
+    sound.setItems(curItems());
     panel.refresh();
   } else if (e.key === dataKey('bf.customMoves')) {
     // 招式编辑器保存了招式：用新的招式库重开，回到这个页面就能直接试
-    resetMatch(state, buildsOf(active()));
+    resetMatch(state, curBuilds());
     fx = new Fx();
-    renderMoveList(itemsOf(active()));
+    renderMoveList(curItems());
     panel.refresh();
     showNotice('招式库已更新，已重开');
   }
@@ -265,7 +306,7 @@ const cpuPanel = new CpuPanel(document.getElementById('cpupanel')!, {
 let cpu: Controller = controllerOf(MODE === 'training' ? cpuPanel.config : opponents[1].cfg);
 /** 观战模式的 P1 */
 let cpu0: Controller = controllerOf(opponents[0].cfg);
-if (MODE === 'cpu' || MODE === 'watch') devices.dummy = 'cpu';
+if (MODE === 'cpu' || MODE === 'watch' || MODE === 'tower') devices.dummy = 'cpu';
 
 document.getElementById('open-cpu')!.addEventListener('click', toggleCpuPanel);
 
@@ -335,12 +376,12 @@ function connect(opts: NetConnectOptions): void {
 }
 
 function backToLocal(msg: string): void {
-  state = createGame(buildsOf(active()));
-  equipViews = viewsOf(itemsOf(active()));
-  sound.setItems(itemsOf(active()));
+  state = createGame(curBuilds());
+  equipViews = viewsOf(curItems());
+  sound.setItems(curItems());
   sound.reset();
   shownStances = [...stances];
-  renderMoveList(itemsOf(active()));
+  renderMoveList(curItems());
   fx = new Fx();
   showNotice(msg, 4000);
 }
@@ -380,7 +421,7 @@ devices.onHotkey = (code) => {
       break;
     case 'Digit6':
       if (panel.isOpen) {
-        equipViews = viewsOf(itemsOf(active()));
+        equipViews = viewsOf(curItems());
         shownStances = [...stances];
         closePanel();
       } else {
@@ -477,7 +518,7 @@ const toMenu = () => (location.href = './index.html');
 function togglePause(): void {
   if (!resultEl.hidden) return;
   if (panel.isOpen) {
-    equipViews = viewsOf(itemsOf(active()));
+    equipViews = viewsOf(curItems());
     shownStances = [...stances];
     closePanel();
     return;
@@ -487,6 +528,14 @@ function togglePause(): void {
   ui.paused = !net;
   const vsCpu = MODE === 'cpu' || MODE === 'watch';
   const buttons: [string, () => void, boolean?][] = [['继续', closePause, true]];
+  if (tower) {
+    buttons.push([`认输（扣 1 颗心，剩 ${tower.run.hearts - 1}）`, () => towerResult(false, true)]);
+    pauseEl.replaceChildren(
+      menuBox('暂停', `爬塔 · 第 ${tower.node.floor} 层　对手：${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　中途离开也算认输`, buttons),
+    );
+    pauseEl.hidden = false;
+    return;
+  }
   if (MODE === 'online') buttons.push(['联机面板', () => (closePause(), toggleNetPanel())]);
   else {
     buttons.push(['重开本局', () => newMatch(false)]);
@@ -508,17 +557,54 @@ function newMatch(newOpponents: boolean): void {
   if (newOpponents) opponents = [newOpponent(), newOpponent()];
   cpu = controllerOf(opponents[1].cfg);
   cpu0 = controllerOf(opponents[0].cfg);
-  const items = itemsOf(active());
+  const items = curItems();
   equipViews = viewsOf(items);
   sound.setItems(items);
   sound.reset();
-  resetMatch(state, buildsOf(active()));
+  resetMatch(state, curBuilds());
   fx = new Fx();
   renderMoveList(items);
   pauseEl.hidden = true;
   resultEl.hidden = true;
   ui.paused = false;
   if (MODE === 'cpu' && newOpponents) showNotice(`新对手：${oppLabel(opponents[1])}`);
+}
+
+/** 爬塔：记下这一场的结果，显示结算（赢了回地图领奖，输了可以再打一次） */
+function towerResult(won: boolean, forfeit: boolean): void {
+  if (!tower) return;
+  const { save, run, map, node } = tower;
+  finishFight(run, map, won);
+  if (run.result === 'won') save.best.clears++;
+  saveTower(save);
+  pauseEl.hidden = true;
+  ui.paused = true;
+  const hearts = `${'❤'.repeat(run.hearts)}${'♡'.repeat(Math.max(0, MAX_HEARTS - run.hearts))}`;
+  const buttons: [string, () => void, boolean?][] = [];
+  let title: string;
+  let note: string;
+  if (won) {
+    title = node.kind === 'boss' ? '登顶！' : '胜利！';
+    note = node.kind === 'boss' ? `你打到了第 ${node.floor} 层塔顶` : `第 ${node.floor} 层通过　${hearts}`;
+    buttons.push([node.kind === 'boss' ? '查看结算' : '领取奖励', toTower, true]);
+  } else {
+    title = forfeit ? '认输' : '败北';
+    note = run.result === 'lost' ? `心用完了，这一局止步第 ${node.floor} 层` : `扣 1 颗心　${hearts}`;
+    if (run.result !== 'lost') {
+      buttons.push([
+        '再打一次',
+        () => {
+          run.fighting = node.id;
+          saveTower(save);
+          newMatch(false);
+        },
+        true,
+      ]);
+      buttons.push(['回地图换装备', toTower]);
+    } else buttons.push(['查看结算', toTower, true]);
+  }
+  resultEl.replaceChildren(menuBox(title, note, buttons));
+  resultEl.hidden = false;
 }
 
 /** 比赛结束：停在结算画面（观战模式自动换下一场） */
@@ -530,6 +616,10 @@ function matchOver(): boolean {
     return true;
   }
   const w = state.fighters[0].roundWins > state.fighters[1].roundWins ? 0 : 1;
+  if (tower) {
+    towerResult(w === 0, false);
+    return true;
+  }
   let title = `P${w + 1} 获胜`;
   let note = `${state.fighters[0].roundWins} : ${state.fighters[1].roundWins}`;
   if (MODE === 'cpu') {
@@ -554,6 +644,7 @@ function matchOver(): boolean {
 
 if (MODE === 'online') toggleNetPanel();
 if (MODE === 'cpu') showNotice(`对手：${oppLabel(opponents[1])}`, 4000);
+if (tower) showNotice(`第 ${tower.node.floor} 层 · ${oppLabel(opponents[1])}`, 4000);
 
 // 固定 60Hz 逻辑步进，渲染跟随显示器刷新
 const DT = 1000 / 60;

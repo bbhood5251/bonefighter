@@ -15,6 +15,7 @@ export default defineConfig({
         editor: resolve(__dirname, 'editor.html'),
         moves: resolve(__dirname, 'moves.html'),
         play: resolve(__dirname, 'play.html'),
+        tower: resolve(__dirname, 'tower.html'),
       },
     },
   },
