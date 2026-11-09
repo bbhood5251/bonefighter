@@ -187,6 +187,9 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
   if (bind.kind === 'motion') {
     m.special = true;
     m.motion = { input: bind.input, button: bind.button, window: motionWindow(bind.input) };
+    // 超必杀：消耗 1~2 格能量（只有搓招必杀技可以）
+    const sup = int(src.super, [0, 2], 0);
+    if (sup) m.super = sup;
   } else {
     if (bind.kind === 'command') m.command = { dir: bind.dir, button: bind.button };
     if (bind.kind === 'followup') m.followUp = { after: [bind.after], button: bind.button, on: bind.on };

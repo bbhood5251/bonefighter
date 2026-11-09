@@ -46,7 +46,7 @@ describe('解锁', () => {
     expect(build('chest_iron', 'gauntlet_iron').commands).toContain('cmd_shoulder');
     expect(build('mask_oni', 'robe_blood').passives).toContain('vampire');
     expect(build('chest_iron', 'helm_iron', 'greaves_iron', 'shield_arm').passives).toContain('regen');
-    expect(build().specials).toEqual([]);
+    expect(build().specials).toEqual(['su_burst']);
   });
 
   it('修正可以作用在必杀技上：炎龙拳、爆炎波', () => {

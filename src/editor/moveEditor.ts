@@ -196,6 +196,8 @@ function inputsFor(c: CustomMove): { seq: number[]; hold: number } {
 function simulate(restart = false): void {
   const c = clean();
   const s = createGame([previewBuild(c), BASE_BUILD]);
+  // 试招时能量是满的（超必杀也能试）
+  s.training.fullMeter = true;
   s.phase = 'fight';
   s.phaseFrame = 100;
   s.fighters[0].x = ATK_X * SUB;
@@ -524,7 +526,11 @@ function bindFields(b: MoveBind): string {
   }
   if (b.kind === 'motion') {
     return `<label>指令 <select data-path="bind.input" data-struct>${options(MOTIONS.map((m) => [m, m]), b.input)}</select></label>
-      <label>按键 <select data-path="bind.button" data-struct>${options([['P', '任意拳'], ['K', '任意脚']], b.button)}</select></label>`;
+      <label>按键 <select data-path="bind.button" data-struct>${options([['P', '任意拳'], ['K', '任意脚']], b.button)}</select></label>
+      <label title="超必杀：消耗能量，出招时全场定格。指令建议用 236236 / 214214">能量 <select data-path="move.super" data-num data-struct>${options(
+        [[0, '不消耗（普通必杀技）'], [1, '1 格（超必杀）'], [2, '2 格（超必杀）']],
+        cur.move.super ?? 0,
+      )}</select></label>`;
   }
   if (b.kind === 'followup') {
     const parents = [

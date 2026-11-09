@@ -64,6 +64,9 @@ export class SoundDirector {
         case 'parry':
           this.player.play('parry', { pan });
           break;
+        case 'super':
+          this.player.play('super', { pan });
+          break;
         case 'grab':
           this.player.play('grab', { pan });
           break;

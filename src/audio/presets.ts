@@ -48,6 +48,7 @@ export const SOUND_PRESETS = {
   clash: '相杀',
   armor: '霸体',
   round_fight: '开战',
+  super: '超必杀',
 } as const;
 
 export type SoundId = keyof typeof SOUND_PRESETS;

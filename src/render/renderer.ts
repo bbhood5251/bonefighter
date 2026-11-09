@@ -133,10 +133,21 @@ export class Renderer {
     this.applyCamera();
 
     this.drawStage();
+    // 超必杀定格：场景压暗，只留角色亮着
+    if (s.freeze > 0) {
+      const k = Math.min(1, s.freeze / 8);
+      ctx.fillStyle = `rgba(6,2,14,${0.62 * k})`;
+      ctx.fillRect(-200, -200, VIEW_W + 400, VIEW_H + 400);
+    }
     for (const f of s.fighters) this.drawShadow(f);
     // 正在出招的一方画在上层
     const order = s.fighters[0].move && !s.fighters[1].move ? [1, 0] : [0, 1];
-    for (const i of order) this.drawFighter(s, s.fighters[i], i, looks[i], fx.armorFlash[i] > 0);
+    for (const i of order) {
+      const f = s.fighters[i];
+      // 超必杀出招期间全身发光（和霸体同一套发光）
+      const sup = !!f.move && f.state === 'attack' && !!moveOf(s.builds[i], f.move.id).super;
+      this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
+    }
     for (const p of s.projectiles) this.drawProjectile(s, p);
     if (ui.debug) {
       s.fighters.forEach((f, i) => this.drawBoxes(f, s.builds[i]));
@@ -146,6 +157,7 @@ export class Renderer {
     ctx.restore();
 
     this.drawHud(s, fx, ui);
+    this.drawSuperBanner(s, fx);
     this.drawAnnouncer(s);
     if (ui.debug) this.drawDebugPanel(s);
     if (ui.paused) this.banner('暂停 — 按 4 单步，按 3 继续', 690, 18, '#ffd166');
@@ -300,6 +312,49 @@ export class Renderer {
     ctx.stroke();
   }
 
+  /** 超必杀招名：从放招的一侧斜着划进来 */
+  private drawSuperBanner(s: GameState, fx: Fx): void {
+    const sf = fx.superFlash;
+    if (!sf) return;
+    const m = moveOf(s.builds[sf.attacker], sf.move);
+    const ctx = this.ctx;
+    const left = sf.attacker === 0;
+    const neon = PALETTES[sf.attacker].neon;
+    const inT = Math.min(1, (70 - sf.t) / 8);
+    const alpha = Math.min(1, sf.t / 12);
+    const y = 210;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // 斜切的底带
+    const bandX = left ? -40 + (1 - inT) * -600 : VIEW_W * 0.35 + (1 - inT) * 600;
+    ctx.beginPath();
+    ctx.moveTo(bandX, y - 46);
+    ctx.lineTo(bandX + VIEW_W * 0.7, y - 46);
+    ctx.lineTo(bandX + VIEW_W * 0.7 - 30, y + 18);
+    ctx.lineTo(bandX - 30, y + 18);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(8,4,16,0.78)';
+    ctx.fill();
+    ctx.strokeStyle = neon;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = `italic bold 54px ${FONT}`;
+    ctx.textAlign = left ? 'left' : 'right';
+    const tx = left ? 60 + (1 - inT) * -500 : VIEW_W - 60 + (1 - inT) * 500;
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = hexAlpha(neon, 0.35);
+    ctx.strokeText(m.name, tx, y);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#000';
+    ctx.strokeText(m.name, tx, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(m.name, tx, y);
+    ctx.font = `bold 16px ${FONT}`;
+    ctx.fillStyle = neon;
+    ctx.fillText(`超必杀 · ${m.super} 格能量`, tx, y - 52 + 18);
+    ctx.restore();
+  }
+
   private drawParticles(fx: Fx): void {
     const ctx = this.ctx;
     for (const p of fx.particles) {
@@ -313,6 +368,50 @@ export class Renderer {
   }
 
   // ---------------------------------------------------------------- HUD
+
+  /** 能量条：两格，靠 x 对齐（左边那条从 x 往右，右边那条从 x 往左）。攒满一格的亮起来 */
+  private drawMeter(meter: number, x: number, y: number, left: boolean, neon: string): void {
+    const ctx = this.ctx;
+    const segW = 120;
+    const h = 11;
+    const gap = 8;
+    const per = CHAR.meterBar;
+    const full = Math.floor(meter / per);
+    for (let k = 0; k < CHAR.meterBars; k++) {
+      const sx = left ? x + k * (segW + gap) : x - (k + 1) * segW - k * gap;
+      ctx.fillStyle = 'rgba(8,6,12,0.85)';
+      ctx.fillRect(sx - 2, y - 2, segW + 4, h + 4);
+      const fill = Math.max(0, Math.min(1, (meter - k * per) / per));
+      if (fill > 0) {
+        const w = segW * fill;
+        const g = ctx.createLinearGradient(0, y, 0, y + h);
+        const done = k < full;
+        g.addColorStop(0, done ? '#ffffff' : hexAlpha('#ffe27a', 0.9));
+        g.addColorStop(1, done ? neon : '#a8862a');
+        ctx.fillStyle = g;
+        ctx.fillRect(left ? sx : sx + segW - w, y, w, h);
+      }
+      ctx.strokeStyle = k < full ? neon : 'rgba(255,255,255,0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sx, y, segW, h);
+      if (k < full) {
+        ctx.strokeStyle = hexAlpha(neon, 0.3);
+        ctx.lineWidth = 5;
+        ctx.strokeRect(sx - 1, y - 1, segW + 2, h + 2);
+      }
+    }
+    if (full > 0) {
+      ctx.font = `bold 14px ${FONT}`;
+      ctx.textAlign = left ? 'left' : 'right';
+      const tx = left ? x + CHAR.meterBars * (segW + gap) + 4 : x - CHAR.meterBars * (segW + gap) - 4;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      const label = full >= CHAR.meterBars ? 'MAX' : `×${full}`;
+      ctx.strokeText(label, tx, y + h);
+      ctx.fillStyle = full >= CHAR.meterBars ? '#ff6af0' : neon;
+      ctx.fillText(label, tx, y + h);
+    }
+  }
 
   private drawHud(s: GameState, fx: Fx, ui: UiState): void {
     const ctx = this.ctx;
@@ -384,6 +483,7 @@ export class Renderer {
       ctx.strokeText(name, left ? x : x + barW, top + barH + 24);
       ctx.fillStyle = '#f2f4ff';
       ctx.fillText(name, left ? x : x + barW, top + barH + 24);
+      this.drawMeter(f.meter, left ? x : x + barW, top + barH + 38, left, neon);
       // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {
         const cx = left ? x + barW - 18 - w * 22 : x + 18 + w * 22;

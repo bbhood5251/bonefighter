@@ -50,6 +50,8 @@ export interface FighterBuild {
   gravity: number;
   /** 普通技收招减少帧数 */
   recoveryCut: number;
+  /** 打中对手攒能量的倍率 %（力量越高攒得越快） */
+  meterPct: number;
   /** 受到的击退倍率 % */
   pushTakenPct: number;
   /** 受到的击飞高度倍率 % */
@@ -131,6 +133,7 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterB
     jumpVy: Math.trunc((CHAR.jumpVy * jumpPct) / 100),
     gravity: CHAR.gravity + Math.trunc(Math.max(0, dW) / 5),
     recoveryCut: clamp(Math.trunc(dA / 8), 0, 3),
+    meterPct: clamp(100 + 4 * dS, 60, 200),
     pushTakenPct: clamp(100 - dW, 50, 130),
     launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
     moves,

@@ -29,6 +29,8 @@ export class Fx {
   hpTrail: [number, number] = [1000, 1000];
   /** 霸体吃招后的发光剩余帧 */
   armorFlash: [number, number] = [0, 0];
+  /** 刚放出的超必杀：招名横幅 */
+  superFlash: { attacker: 0 | 1; move: string; t: number } | null = null;
   private trailDelay: [number, number] = [0, 0];
   private lastRound = -1;
   /** 已经播放过的事件（帧号 → 事件键），回滚重算时同一事件不重复播放 */
@@ -73,6 +75,7 @@ export class Fx {
     if (this.shake < 0.3) this.shake = 0;
 
     if (this.combo && --this.combo.timer <= 0) this.combo = null;
+    if (this.superFlash && --this.superFlash.t <= 0) this.superFlash = null;
 
     for (let i = 0; i < 2; i++) {
       if (this.armorFlash[i] > 0) this.armorFlash[i]--;
@@ -84,6 +87,21 @@ export class Fx {
   }
 
   private spawn(e: HitEvent): void {
+    if (e.kind === 'super') {
+      this.superFlash = { attacker: e.attacker, move: e.move ?? '', t: 70 };
+      this.shake = Math.max(this.shake, 6);
+      // 一圈往外散的亮点
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        const sp = 5 + Math.random() * 4;
+        this.particles.push({
+          x: e.x, y: e.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: 20 + Math.floor(Math.random() * 8), max: 28, size: 3 + Math.random() * 2,
+          color: ['#ffffff', '#ffe27a', '#ff6af0'][i % 3],
+        });
+      }
+      return;
+    }
     const n = e.kind === 'hit' || e.kind === 'armor' ? (e.heavy ? 22 : 14) : 8;
     const colors =
       e.kind === 'hit'

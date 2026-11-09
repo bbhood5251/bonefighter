@@ -402,6 +402,10 @@ devices.onHotkey = (code) => {
     return;
   }
   if (code === 'Digit7') return toggleNetPanel();
+  if (code === 'Digit0' && !net) {
+    state.training.fullMeter = !state.training.fullMeter;
+    return showNotice(state.training.fullMeter ? '能量：一直满（练超必杀）' : '能量：正常攒');
+  }
   if (code === 'Digit8') return toggleCpuPanel();
   if (code === 'Digit9') return toggleSound();
   if (net) return showNotice('联机中只能使用 1（判定框）和 7（联机面板）');

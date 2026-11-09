@@ -68,5 +68,7 @@ export function ruleHow(rule: SkillRule): string {
     return `${what.join('、')}：${parts.join(' ')}`;
   }
   if (rule.kind === 'passive') return rule.notation ? `被动 · ${formatNotation(rule.notation)}` : '被动';
+  const m = rule.move ?? (rule.grants ? MOVES[rule.grants] : undefined);
+  if (m?.super) return `${formatNotation(rule.notation)} · ${m.super} 格能量`;
   return formatNotation(rule.notation);
 }

@@ -140,7 +140,8 @@ describe('对局中', () => {
     const hcf = { ...custom({ bind: { kind: 'motion', input: '41236', button: 'P' } }), id: 'cm_hcf' };
     hcf.move = { ...hcf.move, id: 'cm_hcf' };
     const b = build(qcf, hcf);
-    expect(b.specials).toEqual(['cm_hcf', 'cm_test']);
+    // 爆裂拳（人人都有的超必杀，指令最长）排最前
+    expect(b.specials).toEqual(['su_burst', 'cm_hcf', 'cm_test']);
     const s = fightAt(300, b);
     play(s, [IN.LEFT, IN.LEFT | IN.DOWN, IN.DOWN, IN.DOWN | IN.RIGHT, IN.RIGHT | IN.LP]);
     expect(s.fighters[0].move?.id).toBe('cm_hcf');

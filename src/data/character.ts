@@ -40,6 +40,11 @@ export const CHAR = {
   throwTech: 8,
   /** 被当身弹开后的硬直 */
   parryStun: 26,
+  /** 能量条：一格多少点，最多几格 */
+  meterBar: 1000,
+  meterBars: 2,
+  /** 放超必杀时全场定格的帧数（画面变暗、亮一下） */
+  superFreeze: 32,
   /** 投技输入：轻拳 + 轻脚，两键先后相差不超过这么多帧都算同时按 */
   throwLeniency: 3,
   /** 抓住时把被投方拉到离投方多远（像素） */

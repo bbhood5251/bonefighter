@@ -206,6 +206,12 @@ const RECIPES: Record<SoundId, (k: Kit, heavy: boolean) => void> = {
     k.noise(0.24, 'bandpass', 1200, 5200, 4, 0.5);
     k.tone(0.18, 1500, 2700, 'sine', 0.05);
   },
+  super: (k) => {
+    // 往上冲的扫频 + 一声亮的和弦 + 一阵气流
+    k.tone(0.45, 180, 1400, 'sawtooth', 0.22);
+    k.ring(0.9, [523, 784, 1047, 1568], 0.25);
+    k.noise(0.5, 'bandpass', 600, 3000, 2, 0.35);
+  },
   parry: (k) => {
     k.noise(0.04, 'highpass', 4000, 8000, 1, 0.6);
     k.ring(0.6, [880, 1320, 1980, 2640], 0.3);

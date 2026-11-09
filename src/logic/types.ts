@@ -64,6 +64,8 @@ export interface Fighter {
   roundWins: number;
   /** 距上次受伤的帧数（被动「再生」用） */
   calm: number;
+  /** 能量（0 ~ CHAR.meterBar × CHAR.meterBars），跨回合保留；放超必杀消耗 */
+  meter: number;
 }
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
@@ -80,7 +82,7 @@ export interface Projectile {
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
 export interface HitEvent {
-  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech';
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super';
   /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */
   move?: string;
   attacker: 0 | 1;
@@ -117,6 +119,8 @@ export interface GameState {
   builds: [FighterBuild, FighterBuild];
   projectiles: Projectile[];
   adv: AdvantageTracker;
-  training: { p2AutoBlock: boolean };
+  training: { p2AutoBlock: boolean; fullMeter?: boolean };
+  /** 超必杀定格剩余帧：期间只记录输入，其他都不动 */
+  freeze: number;
   events: HitEvent[];
 }

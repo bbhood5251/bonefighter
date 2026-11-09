@@ -52,7 +52,7 @@ export class InputDevices {
       if (m) {
         this.keys[m[0]] |= m[1];
         e.preventDefault();
-      } else if (/^Digit[1-9]$/.test(e.code) || e.code === 'Escape') {
+      } else if (/^Digit[0-9]$/.test(e.code) || e.code === 'Escape') {
         this.onHotkey(e.code);
       }
     });

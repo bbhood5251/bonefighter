@@ -83,6 +83,8 @@ export interface MoveData {
   grab?: { range: number; back?: boolean; noTech?: boolean };
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
+  /** 超必杀：消耗几格能量（1 或 2）。出招时全场定格一下 */
+  super?: number;
   /** 衍生技：见 FollowUp */
   followUp?: FollowUp;
   /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
@@ -288,6 +290,71 @@ const list: MoveData[] = [
     damage: 80, hitstun: 0, blockstun: 12, level: 'mid', launch: true, anim: 'sp_uppercut',
   },
 
+  // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
+  {
+    id: 'su_burst', name: '爆裂拳', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
+    motion: { input: '236236', button: 'P', window: 28 },
+    startup: 5, active: 6, recovery: 30,
+    invuln: [0, 8],
+    advance: { from: 0, to: 8, vx: 900 },
+    hitboxes: [{ x: 40, y: 80, w: 80, h: 60 }],
+    hurtExtend: { x: 20, y: 80, w: 70, h: 56 },
+    damage: 220, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, push: 1400, anim: 's_hp',
+  },
+  {
+    id: 'su_inferno', name: '炎龙·灭世', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 18,
+    motion: { input: '236236', button: 'P', window: 28 },
+    startup: 4, active: 12, recovery: 34,
+    invuln: [0, 12],
+    advance: { from: 0, to: 8, vx: 600 },
+    hitboxes: [{ x: 0, y: 80, w: 76, h: 180 }],
+    hurtExtend: { x: 0, y: 100, w: 50, h: 140 },
+    damage: 270, hitstun: 0, blockstun: 22, level: 'mid', launch: true, anim: 'sp_uppercut',
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
+  },
+  {
+    id: 'su_ultimate', name: '灭杀·极', stance: 'stand', ...HEAVY, special: true, super: 2, hitstop: 20,
+    motion: { input: '236236', button: 'P', window: 28 },
+    startup: 3, active: 10, recovery: 40,
+    invuln: [0, 14],
+    advance: { from: 0, to: 12, vx: 1300 },
+    hitboxes: [{ x: 20, y: 60, w: 100, h: 160 }],
+    hurtExtend: { x: 0, y: 80, w: 70, h: 120 },
+    damage: 420, hitstun: 0, blockstun: 26, level: 'mid', launch: true, anim: 'sp_uppercut',
+  },
+  {
+    id: 'su_clawstorm', name: '千刃裂空', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
+    motion: { input: '236236', button: 'K', window: 28 },
+    startup: 5, active: 10, recovery: 30,
+    invuln: [0, 10],
+    advance: { from: 2, to: 15, vx: 1400 },
+    hitboxes: [{ x: 30, y: 50, w: 96, h: 70 }],
+    hurtExtend: { x: 20, y: 56, w: 70, h: 50 },
+    damage: 250, hitstun: 0, blockstun: 18, level: 'mid', knockdown: true, anim: 'sp_clawrush',
+    sound: { hit: 'hit_claw' },
+  },
+  {
+    id: 'su_tempest', name: '风神斩', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 14,
+    motion: { input: '214214', button: 'P', window: 28 },
+    startup: 10, active: 1, recovery: 26,
+    invuln: [0, 10],
+    hitboxes: [],
+    projectile: { frame: 9, x: 70, y: 70, w: 60, h: 110, vx: 1300, life: 70, look: 'blade' },
+    damage: 210, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    sound: { projectile: 'projectile_wind' },
+  },
+  {
+    id: 'su_quake', name: '铁山崩', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 18,
+    motion: { input: '214214', button: 'K', window: 28 },
+    startup: 6, active: 6, recovery: 34,
+    invuln: [0, 12],
+    advance: { from: 0, to: 10, vx: 900 },
+    hitboxes: [{ x: 20, y: 20, w: 100, h: 140 }],
+    hurtExtend: { x: 10, y: 30, w: 80, h: 120 },
+    damage: 290, hitstun: 0, blockstun: 24, level: 'mid', knockdown: true, push: 1800, anim: 'sp_clawrush',
+    sound: { hit: 'hit_metal' },
+  },
+
   // ---------------- 第二批：装备组合解锁。动画借用已有片段（按帧数据自动拉伸）
   {
     id: 'sp_windblade', name: '风刃', stance: 'stand', ...LIGHT, special: true,
@@ -346,11 +413,12 @@ export const MOVES: Record<string, MoveData> = Object.fromEntries(list.map((m) =
  * 可用的搓招指令，按检测优先级排列：长指令先于短指令，623/421 先于 236/214
  * （6236 两者都匹配时优先升龙）。角色构成里的必杀技列表按这个顺序排好（见 build.ts）。
  */
-export const MOTIONS: readonly string[] = ['41236', '63214', '623', '421', '236', '214'];
+export const MOTIONS: readonly string[] = ['236236', '214214', '41236', '63214', '623', '421', '236', '214'];
 
 /** 搓招指令的输入窗口（帧）：指令越长给的时间越多 */
 export function motionWindow(input: string): number {
-  return input.length > 3 ? 18 : 12;
+  // 两次四分之一圈（超必杀）给 28 帧；输入历史要比它长（logic/input.ts INPUT_HISTORY）
+  return input.length >= 6 ? 28 : input.length > 3 ? 18 : 12;
 }
 
 /** 默认普通技表。装备可以通过技能规则替换其中的位置（build.normals）。 */

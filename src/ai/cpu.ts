@@ -256,7 +256,7 @@ export class CpuController implements Controller {
     // 反打：看到对手出招进入收招，用来得及的招打回去
     const pun = this.punishWindow(so, ob, o);
     if (pun > 0 && this.roll(`punish:${so.move?.id}:${seen.frame - (so.move?.frame ?? 0)}`, P.punishRate)) {
-      const opt = this.options(b, s, me)
+      const opt = this.options(b, s, me, true)
         .filter((x) => x.m.startup <= pun && reach(x.m) + BODY >= gap && !x.m.projectile)
         .sort((x, y) => y.m.damage - x.m.damage)[0];
       if (opt) {
@@ -369,8 +369,8 @@ export class CpuController implements Controller {
 
   // ---------------------------------------------------------------- 招式与按法
 
-  /** 当前能出的所有招（站/蹲普通技、必杀技、特殊技） */
-  private options(b: FighterBuild, s: GameState, me: 0 | 1): Option[] {
+  /** 当前能出的所有招（站/蹲普通技、必杀技、特殊技）。超必杀只在反打和连段里用（supers = true），立回里不乱放 */
+  private options(b: FighterBuild, s: GameState, me: 0 | 1, supers = false): Option[] {
     const out: Option[] = [];
     const ownProj = s.projectiles.some((p) => p.owner === me);
     for (const stance of ['stand', 'crouch'] as const) {
@@ -383,6 +383,7 @@ export class CpuController implements Controller {
       if (x.m.projectile && ownProj) continue;
       // 空中必杀技（空中层管）、当身（反应层管）不在地面立回里用
       if (x.m.stance === 'air' || x.m.parry) continue;
+      if (x.m.super && !supers) continue;
       out.push(x);
     }
     for (const id of b.commands) {
@@ -398,8 +399,10 @@ export class CpuController implements Controller {
   }
 
   /** 已解锁的必杀技（搓招）及其按法 */
-  private specials(b: FighterBuild, _s: GameState, _me: 0 | 1): Option[] {
-    return b.specials.map((id) => {
+  private specials(b: FighterBuild, s: GameState, me: 0 | 1): Option[] {
+    // 超必杀：能量不够的不算（同一个指令能量不够时游戏会放普通必杀技，这里干脆不考虑）
+    const meter = s.fighters[me].meter;
+    return b.specials.filter((id) => (moveOf(b, id).super ?? 0) * CHAR.meterBar <= meter).map((id) => {
       const m = moveOf(b, id);
       const digits = [...m.motion!.input].map(Number);
       const btn = m.motion!.button === 'P' ? (m.damage > 80 ? IN.HP : IN.LP) : m.damage > 80 ? IN.HK : IN.LK;
@@ -466,7 +469,7 @@ export class CpuController implements Controller {
 
   /** 连段：取消接一招够得着的 */
   private followUp(b: FighterBuild, cur: MoveData, gap: number, hit: boolean, s: GameState, me: 0 | 1): Option | null {
-    const cands = this.options(b, s, me).filter((x) => {
+    const cands = this.options(b, s, me, true).filter((x) => {
       if (reach(x.m) + BODY + 6 < gap) return false;
       if (x.m.special) return !!cur.specialCancel;
       return !!cur.cancelInto?.includes(x.habit as NormalSlot) && x.m.startup <= 10;

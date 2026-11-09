@@ -42,12 +42,12 @@ export function isActionable(f: Fighter): boolean {
   return ACTIONABLE.has(f.state);
 }
 
-function newFighter(x: number, facing: 1 | -1, roundWins: number, maxHp: number): Fighter {
+function newFighter(x: number, facing: 1 | -1, roundWins: number, maxHp: number, meter = 0): Fighter {
   return {
     x: x * SUB, y: 0, vx: 0, vy: 0, facing, hp: maxHp,
     state: 'idle', stateFrame: 0, stun: 0, crouching: false,
     move: null, airActionUsed: false, airJumped: false, slide: 0, hitstop: 0, combo: 0,
-    inputs: new Array<number>(INPUT_HISTORY).fill(0), consumed: -1, roundWins, calm: 0,
+    inputs: new Array<number>(INPUT_HISTORY).fill(0), consumed: -1, roundWins, calm: 0, meter,
   };
 }
 
@@ -64,17 +64,19 @@ export function createGame(builds: [FighterBuild, FighterBuild] = [BASE_BUILD, B
     ],
     builds: [structuredClone(builds[0]), structuredClone(builds[1])],
     projectiles: [],
-    adv: newAdv(), training: { p2AutoBlock: false }, events: [],
+    adv: newAdv(), training: { p2AutoBlock: false }, events: [], freeze: 0,
   };
 }
 
 function resetRound(s: GameState): void {
   const [a, b] = s.fighters;
   s.fighters = [
-    newFighter(START_X[0], 1, a.roundWins, s.builds[0].maxHp),
-    newFighter(START_X[1], -1, b.roundWins, s.builds[1].maxHp),
+    // 能量跨回合保留
+    newFighter(START_X[0], 1, a.roundWins, s.builds[0].maxHp, a.meter),
+    newFighter(START_X[1], -1, b.roundWins, s.builds[1].maxHp, b.meter),
   ];
   s.projectiles = [];
+  s.freeze = 0;
   s.phase = 'intro';
   s.phaseFrame = 0;
   s.timer = ROUND_TIME;
@@ -98,6 +100,12 @@ export function step(s: GameState, rawInputs: readonly [number, number]): void {
     const f = s.fighters[i];
     f.inputs.unshift(canAct ? cleanInput(rawInputs[i]) : 0);
     f.inputs.length = INPUT_HISTORY;
+    if (s.training.fullMeter) f.meter = METER_MAX;
+  }
+  // 超必杀定格：只记录输入（可以趁机输入下一招），其他都不动
+  if (s.freeze > 0) {
+    s.freeze--;
+    return;
   }
 
   updateFighter(s, 0, canAct);
@@ -272,7 +280,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
   }
   const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, () => true));
   if (id) {
-    startMove(f, b, id);
+    beginMove(s, i, id);
     return;
   }
   const held = f.inputs[0];
@@ -332,9 +340,28 @@ function buttonMatches(group: 'P' | 'K', b: ButtonName): boolean {
 }
 
 function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
+  const m = moveOf(s.builds[i], id);
+  // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
+  if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
   // 自己的飞行道具还在场上时不能再发
-  if (moveOf(s.builds[i], id).projectile) return !s.projectiles.some((p) => p.owner === i);
+  if (m.projectile) return !s.projectiles.some((p) => p.owner === i);
   return true;
+}
+
+const METER_MAX = CHAR.meterBar * CHAR.meterBars;
+
+/** 攒能量（封顶两格） */
+function gainMeter(s: GameState, i: 0 | 1, amount: number): void {
+  const f = s.fighters[i];
+  f.meter = Math.min(METER_MAX, f.meter + Math.max(0, Math.trunc(amount)));
+}
+
+/** 放超必杀：扣能量、全场定格 */
+function startSuper(s: GameState, i: 0 | 1, m: MoveData): void {
+  const f = s.fighters[i];
+  f.meter -= m.super! * CHAR.meterBar;
+  s.freeze = CHAR.superFreeze;
+  s.events.push({ kind: 'super', attacker: i, x: Math.trunc(f.x / SUB), y: 120, heavy: true, combo: 0, damage: 0, move: m.id });
 }
 
 /** 按键 → 招式：必杀技 > 特殊技 > 普通技。k 为按键所在的输入历史下标 */
@@ -428,7 +455,7 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   // 衍生技优先于普通取消
   if (b.followUps.length) {
     const fu = takePress(s, f, (btn, k) => pickFollowUp(s, i, btn, k));
-    if (fu) return startMove(f, b, fu);
+    if (fu) return beginMove(s, i, fu);
   }
   const cur = moveOf(b, mv.id);
   if (!cur.cancelInto && !cur.specialCancel) return;
@@ -436,7 +463,15 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   const allow = (id: string, slot?: NormalSlot) =>
     moveOf(b, id).special ? !!cur.specialCancel : !!slot && !!cur.cancelInto?.includes(slot);
   const id = takePress(s, f, (b, k) => chooseGroundMove(s, i, b, k, allow));
-  if (id) startMove(f, b, id);
+  if (id) beginMove(s, i, id);
+}
+
+/** 出招（超必杀另外扣能量、定格） */
+function beginMove(s: GameState, i: 0 | 1, id: string): void {
+  const b = s.builds[i];
+  startMove(s.fighters[i], b, id);
+  const m = moveOf(b, id);
+  if (m.super) startSuper(s, i, m);
 }
 
 function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
@@ -908,6 +943,9 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.stun = m.blockstun;
     d.combo = 0;
     applyPush(s, ai, h, projectile);
+    // 能量：被防住也攒一点；防住的一方也攒一点
+    if (!m.super) gainMeter(s, ai, (m.damage * 6 * s.builds[ai].meterPct) / 1000);
+    gainMeter(s, di, (m.damage * 3) / 10);
     s.events.push({ kind: 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
     startAdv(s, ai, 'block');
     return;
@@ -925,6 +963,9 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   d.move = null;
   if (!projectile && a.move) a.move.hit = true;
   drain(s, ai, dmg);
+  // 能量：打中攒得最多（力量越高越快）；挨打的一方也攒一些。超必杀本身不攒
+  if (!m.super) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+  gainMeter(s, di, dmg / 2);
 
   if (d.hp === 0) {
     launch(s, di, h.dir, CHAR.airHitVy);

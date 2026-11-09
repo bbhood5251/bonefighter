@@ -168,4 +168,35 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '3 秒没受伤后开始缓慢回血（每秒 12 点）',
     requires: { stats: { end: 34 } },
   },
+  // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
+  {
+    id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',
+    desc: '两格能量的超必杀：瞬间冲到身前上挑，伤害极高。能量只有一格时同样的指令放一格的版本',
+    requires: { stats: { str: 20 } },
+  },
+  {
+    id: 'inferno', name: '炎龙·灭世', kind: 'move', grants: 'su_inferno', notation: '236236P',
+    desc: '一格能量：烈焰冲天的升龙，起手无敌，命中击飞',
+    requires: { tags: { fire: 2 }, stats: { str: 14 } },
+  },
+  {
+    id: 'clawstorm', name: '千刃裂空', kind: 'move', grants: 'su_clawstorm', notation: '236236K',
+    desc: '一格能量：高速突进斩，距离很远，命中击倒',
+    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 16 } },
+  },
+  {
+    id: 'tempest', name: '风神斩', kind: 'move', grants: 'su_tempest', notation: '214214P',
+    desc: '一格能量：放出巨大的风刃，飞得快，命中击倒',
+    requires: { tags: { wind: 3 } },
+  },
+  {
+    id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',
+    desc: '一格能量：全身撞过去，伤害最高的一格超必杀',
+    requires: { tags: { heavy: 2 }, stats: { str: 16 } },
+  },
+  {
+    id: 'burst', name: '爆裂拳', kind: 'move', grants: 'su_burst', notation: '236236P',
+    desc: '一格能量：人人都会的超必杀，冲上去一拳打倒',
+    requires: {},
+  },
 ];
