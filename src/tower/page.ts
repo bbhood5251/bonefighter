@@ -1,12 +1,14 @@
 import { DIFFICULTY_NAMES, randomSeed } from '../ai/personality';
 import { getSession } from '../account/session';
 import { BUILTIN_ITEMS } from '../data/equipment';
-import { itemsSkills, itemsStats } from '../equipment/registry';
+import { itemsSkills, itemsStats, saveCustomItem } from '../equipment/registry';
 import { EQUIP_SLOTS, type EquipItem, type EquipSlot } from '../equipment/types';
 import { WEIGHT_LIMIT, computeBuild } from '../logic/build';
 import { formatCheck, ruleHow, tagName } from '../ui/skillText';
 import {
   FLOORS,
+  LEGEND_TIER,
+  LORD_FLOORS,
   MAX_HEARTS,
   MAX_TIER,
   NODE_INFO,
@@ -14,7 +16,10 @@ import {
   type TowerMap,
   type TowerNode,
   type TowerRun,
+  type Drop,
   currentFloor,
+  dropName,
+  nodeLoot,
   enemyOf,
   enter,
   equip,
@@ -39,7 +44,7 @@ let map: TowerMap | null = save.run ? generateMap(save.run.seed) : null;
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const slotName = (slot: string) => EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
-const tierCls = (t: number) => (t >= 2 ? 't2' : t === 1 ? 't1' : '');
+const tierCls = (t: number) => (t >= LEGEND_TIER ? 't3' : t >= 2 ? 't2' : t === 1 ? 't1' : '');
 const heartsHtml = (n: number) => `<span class="hearts">${'❤'.repeat(n)}<i>${'♡'.repeat(Math.max(0, MAX_HEARTS - n))}</i></span>`;
 
 function persist(): void {
@@ -73,8 +78,9 @@ function render(): void {
   const nextFloor = Math.min(FLOORS, currentFloor(run) + 1);
   const here = app.querySelector<HTMLElement>(`.node.open, .node.here, [data-node^="${nextFloor}-"]`);
   here?.scrollIntoView({ block: 'center' });
-  if (run.result) showEnd(run);
-  else if (run.reward) showReward(run);
+  // 塔顶打完先挑极品，再看结算
+  if (run.reward) showReward(run);
+  else if (run.result) showEnd(run);
 }
 
 // ---------------------------------------------------------------- 开局介绍
@@ -84,15 +90,27 @@ function introHtml(): string {
     <h2>爬塔</h2>
     <p class="muted">从塔底空手出发，一路捡装备、凑技能，打到第 ${FLOORS} 层塔顶。</p>
     <ul>
-      <li>每层有 2~3 个节点可选：<b>⚔ 战斗</b>、<b>💀 精英</b>（更强，掉强化装备）、<b>🔥 休整</b>（回心或强化装备）、<b>🎁 宝箱</b>（白拿一件强化装备）。只能走连着的路</li>
+      <li>每层有 2~3 个节点可选：<b>⚔ 战斗</b>、<b>💀 精英</b>（更强，掉强化装备）、<b>🔥 休整</b>（回心或强化装备）、<b>🎁 宝箱</b>（白拿一件强化装备）。只能走连着的路，地图上会标出每条路掉什么装备</li>
+      <li>第 ${LORD_FLOORS.join('、')} 层各有一个 <b>👹 首领</b>：可以绕开，打赢了从 3 件<b class="t3">极品</b>装备里挑 1 件。塔顶守卫也掉极品，挑中的那件能<b>带出塔</b>，放进装备库，所有模式都能用</li>
       <li>每场赢了从 3 件装备里挑 1 件。装备进背包，随时换着穿，装备的标签和属性凑齐了就解锁技能——右边会提示「还差一点」的技能</li>
-      <li>装备有 +1 / +2 强化版：主属性更高，+2 还更轻</li>
+      <li>装备有 +1 / +2 强化版：主属性更高，+2 还更轻；<span class="t3">极·</span>极品更强（主属性 +6、副属性 +2、轻 2）</li>
       <li>一共 ${MAX_HEARTS} 颗心：输一场扣一颗，可以换装备再打同一个对手；心扣光这一局就结束了</li>
       <li>对手越往上越强：难度从简单到大师，装备越来越多。塔顶守卫穿一整套 +2 装备</li>
       <li>爬塔只用内置装备和招式（自定义招式不带进来）</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">开始爬塔</button></p>
   </div>`;
+}
+
+// ---------------------------------------------------------------- 掉落
+
+function dropsHtml(drops: Drop[], sep = '、'): string {
+  return drops.map((d) => `<span class="${tierCls(d.tier)}">${esc(dropName(d))}</span>`).join(sep);
+}
+
+function nodeSummary(run: TowerRun, n: TowerNode): string {
+  const loot = nodeLoot(run.seed, n);
+  return loot.length ? `掉落：${loot.map(dropName).join('、')}` : '回 1 颗心，或强化一件装备';
 }
 
 // ---------------------------------------------------------------- 地图
@@ -106,7 +124,8 @@ function mapHtml(run: TowerRun, m: TowerMap): string {
   const walked = new Set(run.path);
   const here = run.path[run.path.length - 1];
   const fighting = run.fighting;
-  const h = PAD * 2 + (FLOORS - 1) * ROW;
+  // 底部多留一点：第 1 层中间节点的掉落写在它下面
+  const h = PAD * 2 + (FLOORS - 1) * ROW + 44;
   const lines: string[] = [];
   for (const row of m) {
     for (const n of row) {
@@ -129,9 +148,24 @@ function mapHtml(run: TowerRun, m: TowerMap): string {
       const info = NODE_INFO[n.kind];
       const cls = [n.kind, walked.has(n.id) ? 'done' : '', n.id === here ? 'here' : '', open.has(n.id) ? 'open' : '', n.id === fighting ? 'open' : ''];
       const lost = run.losses[n.id] ? `（输过 ${run.losses[n.id]} 次）` : '';
-      return `<button class="node ${cls.join(' ')}" data-node="${n.id}" style="left:${n.x * 100}%;top:${yOf(n.floor)}px" title="第 ${n.floor} 层 · ${info.name}${lost}：${info.desc}" ${
+      const tip = walked.has(n.id)
+        ? `第 ${n.floor} 层 · ${info.name}（走过了）`
+        : `第 ${n.floor} 层 · ${info.name}${lost}\n${info.desc}\n${nodeSummary(run, n)}`;
+      const btn = `<button class="node ${cls.join(' ')}" data-node="${n.id}" style="left:${n.x * 100}%;top:${yOf(n.floor)}px" title="${esc(tip)}" ${
         open.has(n.id) ? '' : 'tabindex="-1"'
       }>${info.icon}</button>`;
+      if (!open.has(n.id)) return btn;
+      // 现在能去的节点旁边直接写出掉落（靠右的写在左边，免得出界）
+      const loot = nodeLoot(run.seed, n);
+      // 靠左的写在右边、靠右的写在左边；中间的写在下面（下面是走过的层），三个并排时不会挤在一起
+      const pos =
+        n.x > 0.6
+          ? `right:calc(${(1 - n.x) * 100}% + 34px);top:${yOf(n.floor)}px;text-align:right`
+          : n.x < 0.4
+            ? `left:calc(${n.x * 100}% + 34px);top:${yOf(n.floor)}px`
+            : `left:${n.x * 100}%;top:${yOf(n.floor) + 30}px;transform:translateX(-50%);text-align:center`;
+      const body = loot.length ? dropsHtml(loot, '<br>') : '<span class="muted">回心 / 强化</span>';
+      return `${btn}<div class="drop-tag" style="${pos}">${body}</div>`;
     })
     .join('');
   return `<div class="map" style="height:${h}px"><svg>${lines.join('')}</svg>${labels}${nodes}</div>`;
@@ -167,7 +201,22 @@ function sideHtml(run: TowerRun): string {
     .filter((r) => !r.ok && r.checks.filter((c) => !c.ok).length === 1 && r.checks.some((c) => c.ok))
     .slice(0, 6);
   const bag = run.inventory.filter((t) => !Object.values(run.equipped).includes(t.uid));
-  return `
+  const routes = map ? reachable(run, map) : [];
+  const routeCard = routes.length
+    ? `<div class="card"><h2>下一步 <span class="muted" style="font-size:12px;font-weight:normal">（点一条路，或点地图上发光的节点）</span></h2><div class="routes">${routes
+        .map((n) => {
+          const info = NODE_INFO[n.kind];
+          const loot = nodeLoot(run.seed, n);
+          const fight = n.kind === 'fight' || n.kind === 'elite' || n.kind === 'lord' || n.kind === 'boss';
+          const foe = fight ? enemyOf(run, n) : null;
+          const lootHtml = loot.length ? dropsHtml(loot) : '<span class="muted">回 1 颗心，或强化一件装备</span>';
+          return `<button class="route ${n.kind}" data-node="${n.id}"><b>${info.icon} ${info.name}${
+            foe ? `　<span class="muted">${esc(foe.name)} · ${DIFFICULTY_NAMES[foe.difficulty]}</span>` : ''
+          }</b><span class="loot">${lootHtml}</span></button>`;
+        })
+        .join('')}</div></div>`
+    : '';
+  return `${routeCard}
     <div class="card"><h2>装备</h2>
       <div class="slots">${slots}</div>
       <div class="stats">
@@ -316,10 +365,19 @@ function showReward(run: TowerRun): void {
     return;
   }
   const node = r.from === 'start' ? null : findNode(map!, r.from);
-  const title =
-    r.from === 'start' ? '挑一件起手装备' : node?.kind === 'treasure' ? '🎁 宝箱：挑一件' : node?.kind === 'elite' ? '💀 精英掉落：挑一件' : '战利品：挑一件';
+  const titles: Record<string, string> = {
+    boss: '👑 塔顶战利品：挑一件极品带出塔',
+    lord: '👹 首领掉落：挑一件极品',
+    treasure: '🎁 宝箱：挑一件',
+    elite: '💀 精英掉落：挑一件',
+  };
+  const title = r.from === 'start' ? '挑一件起手装备' : titles[node?.kind ?? ''] ?? '战利品：挑一件';
+  const hint =
+    node?.kind === 'boss'
+      ? '挑中的这件会放进你的装备库（★ 开头），对战电脑、双人、联机都能穿。'
+      : '拿到的装备进背包，同部位空着会自动穿上；之后随时可以在右边换。';
   const d = dialog(
-    `<h2>${title}</h2><p class="muted">拿到的装备进背包，同部位空着会自动穿上；之后随时可以在右边换。</p>
+    `<h2>${title}</h2><p class="muted">${hint}</p>
     <div class="cards">${r.choices.map((t) => itemCard(run, t)).join('')}</div>
     <div class="row"><button data-skip>都不要</button></div>`,
     false,
@@ -327,13 +385,25 @@ function showReward(run: TowerRun): void {
   d.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest('button');
     if (!el) return;
-    if (el.dataset.pick) takeReward(run, el.dataset.pick);
-    else if (el.hasAttribute('data-skip')) takeReward(run, null);
+    if (el.dataset.pick) {
+      takeReward(run, el.dataset.pick);
+      if (node?.kind === 'boss' && run.trophy) exportTrophy(run.trophy);
+    } else if (el.hasAttribute('data-skip')) takeReward(run, null);
     else return;
     persist();
     closeDialog();
     render();
   });
+}
+
+/** 塔顶的极品带出塔：存成装备库里的自定义装备 */
+function exportTrophy(t: TowerItem): void {
+  const e = toEquip(t)!;
+  try {
+    saveCustomItem({ ...e, id: `custom_tower_${Date.now().toString(36)}`, custom: true });
+  } catch {
+    toast('装备库存不下了（浏览器存储空间不足）');
+  }
 }
 
 function showNode(run: TowerRun, node: TowerNode): void {
@@ -354,6 +424,9 @@ function showNode(run: TowerRun, node: TowerNode): void {
     <div class="muted">装备：</div>
     <div class="enemy-gear">${enemy.items.map((e) => `<i>${esc(e.name)}</i>`).join('') || '<span class="muted">空手</span>'}</div>
     <div class="muted">技能：${skills.length ? skills.map(esc).join('、') : '无'}</div>
+    <p>赢了从这 3 件里挑 1 件：${dropsHtml(nodeLoot(run.seed, node))}${
+      node.kind === 'boss' ? '<br><span class="muted">（挑中的极品会带出塔，放进装备库）</span>' : ''
+    }</p>
     <p class="muted">三局两胜。输了扣 1 颗心，可以回来换装备再打。</p>
     <div class="row"><button data-close>再想想</button><button class="pri" data-go>开战</button></div>`);
   d.querySelector('[data-close]')!.addEventListener('click', closeDialog);
@@ -377,6 +450,11 @@ function showEnd(run: TowerRun): void {
     <p>${won ? `你打穿了全部 ${FLOORS} 层。` : `止步第 ${floor} 层（还差 ${FLOORS - floor} 层）。`}</p>
     <p class="muted">赢了 ${fights} 场 · 输了 ${losses} 场 · 收集了 ${run.inventory.length} 件装备</p>
     <p class="muted">最终装备：${equippedItems(run).map((e) => esc(e.name)).join('、') || '无'}</p>
+    ${
+      run.trophy
+        ? `<p>带出塔的极品：<b class="t3">${esc(toEquip(run.trophy)!.name)}</b>　<span class="muted">已放进装备库，在配装面板里选（★ 开头）</span></p>`
+        : ''
+    }
     <div class="row"><button data-close>看看地图</button><button class="pri" data-act="start">再来一局</button></div>`,
   );
   d.querySelector('[data-close]')!.addEventListener('click', closeDialog);

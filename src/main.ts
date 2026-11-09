@@ -586,7 +586,7 @@ function towerResult(won: boolean, forfeit: boolean): void {
   if (won) {
     title = node.kind === 'boss' ? '登顶！' : '胜利！';
     note = node.kind === 'boss' ? `你打到了第 ${node.floor} 层塔顶` : `第 ${node.floor} 层通过　${hearts}`;
-    buttons.push([node.kind === 'boss' ? '查看结算' : '领取奖励', toTower, true]);
+    buttons.push([node.kind === 'boss' || node.kind === 'lord' ? '挑选极品' : '领取奖励', toTower, true]);
   } else {
     title = forfeit ? '认输' : '败北';
     note = run.result === 'lost' ? `心用完了，这一局止步第 ${node.floor} 层` : `扣 1 颗心　${hearts}`;

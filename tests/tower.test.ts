@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { itemsBuild } from '../src/equipment/registry';
 import {
   FLOORS,
+  LEGEND_TIER,
+  LORD_FLOORS,
   MAX_HEARTS,
+  nodeLoot,
   enemyOf,
   enter,
   equip,
@@ -48,10 +51,20 @@ describe('地图', () => {
     expect(JSON.stringify(generateMap('seed-b'))).not.toBe(JSON.stringify(map));
   });
 
+  it('第 5、10 层各有一个首领，其他层没有', () => {
+    for (let i = 0; i < 30; i++) {
+      const m = generateMap(`L${i}`);
+      m.forEach((row, f) => {
+        const lords = row.filter((n) => n.kind === 'lord').length;
+        expect(lords).toBe(LORD_FLOORS.includes(f + 1) ? 1 : 0);
+      });
+    }
+  });
+
   it('很多种子下都不会生成一整层都不用打的层（第 3~12 层）', () => {
     for (let i = 0; i < 50; i++) {
       const m = generateMap(`s${i}`);
-      for (const row of m.slice(1, FLOORS - 2)) expect(row.some((n) => n.kind === 'fight' || n.kind === 'elite')).toBe(true);
+      for (const row of m.slice(1, FLOORS - 2)) expect(row.some((n) => n.kind === 'fight' || n.kind === 'elite' || n.kind === 'lord')).toBe(true);
     }
   });
 });
@@ -126,6 +139,36 @@ describe('一局的流程', () => {
     expect(run.path).toHaveLength(FLOORS);
     expect(run.path[FLOORS - 1]).toBe(`${FLOORS}-0`);
     expect(run.inventory.length).toBeGreaterThan(5);
+    // 打赢塔顶：挑一件极品带出塔
+    expect(run.reward?.choices.every((c) => c.tier === LEGEND_TIER)).toBe(true);
+    const pick = run.reward!.choices[2];
+    takeReward(run, pick.uid);
+    expect(run.trophy).toEqual(pick);
+  });
+
+  it('选路时看到的掉落就是打完拿到的（和之前拿了什么无关）', () => {
+    const run = newRun('loot');
+    const map = generateMap(run.seed);
+    expect(run.reward!.choices.map((c) => [c.base, c.tier])).toEqual(nodeLoot(run.seed, null).map((d) => [d.base, d.tier]));
+    takeReward(run, run.reward!.choices[0].uid);
+    const node = reachable(run, map)[1];
+    const preview = nodeLoot(run.seed, node);
+    expect(preview).toHaveLength(3);
+    expect(new Set(preview.map((d) => d.base)).size).toBe(3);
+    enter(run, map, node.id);
+    finishFight(run, map, true);
+    expect(run.reward!.choices.map((c) => ({ base: c.base, tier: c.tier }))).toEqual(preview);
+  });
+
+  it('首领和塔顶掉极品，宝箱和精英掉强化，休整不掉', () => {
+    const map = generateMap('kinds');
+    for (const n of map.flat()) {
+      const loot = nodeLoot('kinds', n);
+      if (n.kind === 'lord' || n.kind === 'boss') expect(loot.every((d) => d.tier === LEGEND_TIER)).toBe(true);
+      else if (n.kind === 'elite' || n.kind === 'treasure') expect(loot.every((d) => d.tier === 1 || d.tier === 2)).toBe(true);
+      else if (n.kind === 'rest') expect(loot).toEqual([]);
+      else expect(loot.every((d) => d.tier < LEGEND_TIER)).toBe(true);
+    }
   });
 
   it('休整：回心不超过上限；锻造把装备强化一阶，最高 +2', () => {
@@ -154,6 +197,35 @@ describe('一局的流程', () => {
     expect(equippedItems(run)).toEqual([]);
     equip(run, slot, t.uid);
     expect(equippedItems(run).map((e) => e.id)).toEqual([t.uid]);
+  });
+});
+
+describe('极品', () => {
+  it('主属性 +6、第二属性 +2、重量 -2，名字带「极·」；休整强化不到极品', () => {
+    const base = toEquip({ uid: 'a', base: 'gauntlet_iron', tier: 0 })!;
+    const leg = toEquip({ uid: 'b', base: 'gauntlet_iron', tier: LEGEND_TIER })!;
+    expect(leg.name).toBe('极·铁拳套');
+    const sum = (e: typeof base) => e.stats.str + e.stats.agi + e.stats.end;
+    expect(sum(leg) - sum(base)).toBe(8);
+    expect(leg.stats.wgt).toBe(base.stats.wgt - 2);
+    // 很轻的装备重量不会减成负数
+    expect(toEquip({ uid: 'c', base: 'hood_ninja', tier: LEGEND_TIER })!.stats.wgt).toBe(0);
+
+    const run = newRun('forge-legend');
+    run.inventory.push({ uid: 'x', base: 'claws', tier: LEGEND_TIER });
+    run.reward = { from: 'y', kind: 'forge', choices: [] };
+    rest(run, { forge: 'x' });
+    expect(run.inventory.find((t) => t.uid === 'x')!.tier).toBe(LEGEND_TIER);
+  });
+
+  it('首领比同层精英更难，穿满七个部位', () => {
+    const run = newRun('lord');
+    const map = generateMap(run.seed);
+    const lord = map[4].find((n) => n.kind === 'lord')!;
+    const e = enemyOf(run, lord);
+    expect(e.items).toHaveLength(7);
+    expect(e.name.startsWith('首领')).toBe(true);
+    expect(['hard', 'master']).toContain(e.difficulty);
   });
 });
 

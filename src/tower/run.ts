@@ -11,16 +11,23 @@ import type { EquipItem, EquipSlot, Loadout } from '../equipment/types';
 
 export const FLOORS = 15;
 export const MAX_HEARTS = 3;
+/** 休整能强化到的最高阶 */
 export const MAX_TIER = 2;
+/** 极品：只有首领和塔顶会掉 */
+export const LEGEND_TIER = 3;
+export const TIER_NAMES = ['普通', '精良', '稀有', '极品'];
+/** 首领出现的楼层（每层一个，可以绕开） */
+export const LORD_FLOORS = [5, 10];
 
-export type NodeKind = 'fight' | 'elite' | 'rest' | 'treasure' | 'boss';
+export type NodeKind = 'fight' | 'elite' | 'lord' | 'rest' | 'treasure' | 'boss';
 
 export const NODE_INFO: Record<NodeKind, { name: string; icon: string; desc: string }> = {
   fight: { name: '战斗', icon: '⚔', desc: '普通对手。赢了从 3 件装备里挑 1 件' },
   elite: { name: '精英', icon: '💀', desc: '更强的对手，穿着强化过的整套装备。掉落一定是强化装备' },
+  lord: { name: '首领', icon: '👹', desc: '可选的挑战：比精英还强，穿满全身强化装备。赢了从 3 件极品装备里挑 1 件' },
   rest: { name: '休整', icon: '🔥', desc: '回复 1 颗心，或者把一件装备强化一阶' },
   treasure: { name: '宝箱', icon: '🎁', desc: '不用打，从 3 件强化装备里挑 1 件' },
-  boss: { name: '塔顶', icon: '👑', desc: '最后的对手：大师级，全身 +2 装备' },
+  boss: { name: '塔顶', icon: '👑', desc: '最后的对手：大师级，全身 +2 装备。赢了挑一件极品装备带出塔，放进装备库，所有模式都能用' },
 };
 
 export interface TowerNode {
@@ -70,6 +77,8 @@ export interface TowerRun {
   result: 'won' | 'lost' | null;
   /** 道具编号计数 */
   serial: number;
+  /** 打败塔顶后带出塔的极品 */
+  trophy?: TowerItem;
   started: number;
 }
 
@@ -87,9 +96,14 @@ export function generateMap(seed: string): TowerMap {
     }
     floors.push(nodes);
   }
+  // 首领：指定楼层随机一个节点
+  for (const f of LORD_FLOORS) floors[f - 1][rng.int(0, floors[f - 1].length - 1)].kind = 'lord';
   // 同一层不全是休整/宝箱：至少有一场战斗
   for (const row of floors.slice(1, FLOORS - 2)) {
-    if (!row.some((n) => n.kind === 'fight' || n.kind === 'elite')) row[rng.int(0, row.length - 1)].kind = 'fight';
+    if (!row.some((n) => n.kind === 'fight' || n.kind === 'elite' || n.kind === 'lord')) {
+      const free = row.filter((n) => n.kind !== 'lord');
+      free[rng.int(0, free.length - 1)].kind = 'fight';
+    }
   }
   // 连线：按位置就近连，保证每个节点都有入口和出口
   for (let f = 0; f < FLOORS - 1; f++) {
@@ -147,13 +161,26 @@ export function currentFloor(run: TowerRun): number {
 
 const STAT_KEYS = ['str', 'agi', 'end'] as const;
 
-/** 强化：在装备最突出的属性上加 2×阶数，+2 再减 1 重量 */
+/**
+ * 强化：+1 / +2 在装备最突出的属性上加 2 / 4，+2 再减 1 重量。
+ * 极品：主属性 +6、第二属性 +2、重量 -2（不会减到负数）。
+ */
 export function tierBonus(base: EquipItem, tier: number): Stats {
-  const main = STAT_KEYS.reduce((a, k) => (base.stats[k] > base.stats[a] ? k : a), 'str' as (typeof STAT_KEYS)[number]);
+  const order = [...STAT_KEYS].sort((a, b) => base.stats[b] - base.stats[a] || STAT_KEYS.indexOf(a) - STAT_KEYS.indexOf(b));
   const out: Stats = { str: 0, agi: 0, end: 0, wgt: 0 };
-  out[main] += 2 * tier;
+  if (tier >= LEGEND_TIER) {
+    out[order[0]] += 6;
+    out[order[1]] += 2;
+    out.wgt -= Math.min(2, Math.max(0, base.stats.wgt));
+    return out;
+  }
+  out[order[0]] += 2 * tier;
   if (tier >= 2 && base.stats.wgt > 0) out.wgt -= 1;
   return out;
+}
+
+export function tierLabel(name: string, tier: number): string {
+  return tier >= LEGEND_TIER ? `极·${name}` : tier ? `${name}+${tier}` : name;
 }
 
 /** 爬塔装备 → 游戏用的装备（id 换成 uid，名字带强化阶数） */
@@ -164,7 +191,7 @@ export function toEquip(t: TowerItem): EquipItem | null {
   return {
     ...base,
     id: t.uid,
-    name: t.tier ? `${base.name}+${t.tier}` : base.name,
+    name: tierLabel(base.name, t.tier),
     stats: {
       str: base.stats.str + bonus.str,
       agi: base.stats.agi + bonus.agi,
@@ -184,23 +211,44 @@ export function equippedItems(run: TowerRun): EquipItem[] {
 
 function newItem(run: TowerRun, base: string, tier: number): TowerItem {
   run.serial++;
-  return { uid: `tw${run.serial}`, base, tier: Math.min(MAX_TIER, Math.max(0, tier)) };
+  return { uid: `tw${run.serial}`, base, tier: Math.min(LEGEND_TIER, Math.max(0, tier)) };
 }
 
-/** 掉落：3 件不同的内置装备，阶数按楼层和节点类型随机 */
-function rollChoices(run: TowerRun, rng: Rng, floor: number, kind: NodeKind | 'start'): TowerItem[] {
-  const owned = new Set(run.inventory.map((t) => `${t.base}:${t.tier}`));
+/** 一件掉落（还没拿到手，所以没有 uid） */
+export interface Drop {
+  base: string;
+  tier: number;
+}
+
+/**
+ * 节点的掉落：3 件不同的内置装备。只由这一局的种子和节点决定（和之前拿了什么无关），
+ * 所以选路时就能看到每条路会掉什么，打完拿到的就是看到的这几件。node = null 是开局的起手装备。
+ */
+export function nodeLoot(seed: string, node: TowerNode | null): Drop[] {
+  if (node && node.kind === 'rest') return [];
+  const rng = new Rng(`${seed}#${node?.id ?? 'start'}#loot`);
   const pool = [...BUILTIN_ITEMS];
-  const out: TowerItem[] = [];
+  const out: Drop[] = [];
+  const f = node?.floor ?? 0;
   while (out.length < 3 && pool.length) {
     const base = pool.splice(rng.int(0, pool.length - 1), 1)[0];
     let tier = 0;
-    if (kind === 'elite' || kind === 'treasure') tier = rng.chance(0.25 + floor * 0.04) ? 2 : 1;
-    else if (kind === 'fight') tier = rng.chance(0.03 * floor) ? (rng.chance(0.2) ? 2 : 1) : 0;
-    if (owned.has(`${base.id}:${tier}`)) continue;
-    out.push(newItem(run, base.id, tier));
+    if (!node) tier = 0;
+    else if (node.kind === 'lord' || node.kind === 'boss') tier = LEGEND_TIER;
+    else if (node.kind === 'elite' || node.kind === 'treasure') tier = rng.chance(0.25 + f * 0.04) ? 2 : 1;
+    else tier = rng.chance(0.03 * f) ? (rng.chance(0.2) ? 2 : 1) : 0;
+    out.push({ base: base.id, tier });
   }
   return out;
+}
+
+export function dropName(d: Drop): string {
+  const base = BUILTIN_ITEMS.find((b) => b.id === d.base);
+  return base ? tierLabel(base.name, d.tier) : d.base;
+}
+
+function choicesOf(run: TowerRun, node: TowerNode | null): TowerItem[] {
+  return nodeLoot(run.seed, node).map((d) => newItem(run, d.base, d.tier));
 }
 
 // ---------------------------------------------------------------- 一局的流程
@@ -221,7 +269,7 @@ export function newRun(seed: string): TowerRun {
     started: Date.now(),
   };
   // 开局先挑一件起手装备
-  run.reward = { from: 'start', kind: 'pick', choices: rollChoices(run, new Rng(`${seed}#start`), 0, 'start') };
+  run.reward = { from: 'start', kind: 'pick', choices: choicesOf(run, null) };
   return run;
 }
 
@@ -229,7 +277,6 @@ export function newRun(seed: string): TowerRun {
 export function enter(run: TowerRun, map: TowerMap, id: string): 'fight' | 'done' {
   const node = reachable(run, map).find((n) => n.id === id);
   if (!node) throw new Error('这个节点现在去不了');
-  const rng = new Rng(`${run.seed}#${id}#loot`);
   if (node.kind === 'rest') {
     run.path.push(id);
     run.reward = { from: id, kind: 'forge', choices: [] };
@@ -237,7 +284,7 @@ export function enter(run: TowerRun, map: TowerMap, id: string): 'fight' | 'done
   }
   if (node.kind === 'treasure') {
     run.path.push(id);
-    run.reward = { from: id, kind: 'pick', choices: rollChoices(run, rng, node.floor, 'treasure') };
+    run.reward = { from: id, kind: 'pick', choices: choicesOf(run, node) };
     return 'done';
   }
   run.fighting = id;
@@ -257,12 +304,9 @@ export function finishFight(run: TowerRun, map: TowerMap, won: boolean): void {
     return;
   }
   run.path.push(id);
-  if (node.kind === 'boss') {
-    run.result = 'won';
-    return;
-  }
-  const rng = new Rng(`${run.seed}#${id}#loot`);
-  run.reward = { from: id, kind: 'pick', choices: rollChoices(run, rng, node.floor, node.kind) };
+  // 塔顶：这一局赢了，还能挑一件极品带出塔
+  if (node.kind === 'boss') run.result = 'won';
+  run.reward = { from: id, kind: 'pick', choices: choicesOf(run, node) };
 }
 
 /** 领取奖励：挑一件（uid），或者跳过（null）。新装备对应部位空着就自动装上 */
@@ -270,6 +314,7 @@ export function takeReward(run: TowerRun, uid: string | null): void {
   const r = run.reward;
   if (!r || r.kind !== 'pick') return;
   const t = uid ? r.choices.find((c) => c.uid === uid) : null;
+  if (t && r.from === `${FLOORS}-0`) run.trophy = t;
   if (t) {
     run.inventory.push(t);
     const slot = toEquip(t)!.slot;
@@ -316,16 +361,24 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
   const rng = new Rng(`${run.seed}#${node.id}#enemy`);
   const f = node.floor;
   let difficulty = DIFF_BY_FLOOR[f - 1];
-  if (node.kind === 'elite') difficulty = DIFF_ORDER[Math.min(3, DIFF_ORDER.indexOf(difficulty) + 1)];
+  const up = node.kind === 'elite' ? 1 : node.kind === 'lord' ? 2 : 0;
+  difficulty = DIFF_ORDER[Math.min(3, DIFF_ORDER.indexOf(difficulty) + up)];
   const kit = KITS[rng.int(0, KITS.length - 1)];
   const mk = (base: string, tier: number) => toEquip({ uid: `en_${base}`, base, tier: Math.min(MAX_TIER, tier) })!;
 
   let items: EquipItem[];
   let name: string;
-  if (node.kind === 'boss' || node.kind === 'elite') {
+  if (node.kind === 'boss' || node.kind === 'elite' || node.kind === 'lord') {
     const tier = node.kind === 'boss' ? 2 : f >= 9 ? 2 : 1;
     items = Object.values(kit.loadout).map((id) => mk(id!, tier));
-    name = node.kind === 'boss' ? `塔顶守卫 · ${kit.name}` : `精英 · ${kit.name}`;
+    name = node.kind === 'boss' ? `塔顶守卫 · ${kit.name}` : node.kind === 'lord' ? `首领 · ${kit.name}` : `精英 · ${kit.name}`;
+    // 首领穿满全身：套装没有的部位也补上强化装备
+    if (node.kind === 'lord') {
+      for (const slot of SLOTS.filter((sl) => !items.some((it) => it.slot === sl))) {
+        const pool = BUILTIN_ITEMS.filter((it) => it.slot === slot);
+        items.push(mk(pool[rng.int(0, pool.length - 1)].id, tier));
+      }
+    }
   } else {
     // 普通对手：一半照着某套装备穿几件，一半随便捡的
     const count = Math.min(7, 1 + Math.floor(f / 2));
