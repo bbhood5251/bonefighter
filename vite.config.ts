@@ -1,5 +1,9 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+
+// 不用 __dirname：新版 Vite 的原生配置加载器不支持（会打警告）
+const root = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   server: {
@@ -11,11 +15,11 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        editor: resolve(__dirname, 'editor.html'),
-        moves: resolve(__dirname, 'moves.html'),
-        play: resolve(__dirname, 'play.html'),
-        tower: resolve(__dirname, 'tower.html'),
+        main: resolve(root, 'index.html'),
+        editor: resolve(root, 'editor.html'),
+        moves: resolve(root, 'moves.html'),
+        play: resolve(root, 'play.html'),
+        tower: resolve(root, 'tower.html'),
       },
     },
   },

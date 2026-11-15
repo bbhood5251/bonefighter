@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MOVES } from '../src/data/moves';
+import { MOVES, moveTotal } from '../src/data/moves';
 import { BASE_BUILD, BASE_STATS, addStats, computeBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { createGame } from '../src/logic/sim';
 import type { Fighter } from '../src/logic/types';
 import { CLIPS, CLIP_META, angleDiff, sampleClip } from '../src/render/animations';
 import { plantedFoot, poseFighter } from '../src/render/fighterPose';
-import { limbTip, reachTip } from '../src/render/ik';
+import { JOINT_LIMITS, limbTip, reachTip } from '../src/render/ik';
 import { solvePose } from '../src/render/skeleton';
 import { STANCES, stanceById, stancePose } from '../src/render/stances';
 
@@ -110,6 +110,26 @@ describe('走路不滑步', () => {
         drift.sort((a, b) => a - b);
         const median = drift[Math.floor(drift.length / 2)];
         expect(median, `${st.id} walk=${build.walkFwd}`).toBeLessThan(1);
+      }
+    });
+  }
+});
+
+describe('关节不反折', () => {
+  // 站姿基准 + 动作增量 + IK 之后，膝盖只往前弯、手肘只往一个方向弯（曾经：重装/拳击站姿下踢腿膝盖反折）
+  for (const st of STANCES) {
+    it(`${st.name}：所有招式每一帧的膝、肘都在活动范围内`, () => {
+      for (const m of Object.values(MOVES)) {
+        const air = m.stance === 'air';
+        for (let frame = 0; frame < moveTotal(m); frame++) {
+          const f = fighter({ state: air ? 'air' : 'attack', y: air ? 100 * SUB : 0, move: { id: m.id, frame, contact: false, hit: false, armored: false } });
+          const pose = poseFighter(f, BASE_BUILD, st).pose;
+          for (const [bone, [lo, hi]] of Object.entries(JOINT_LIMITS)) {
+            const v = angleDiff(0, pose[bone] ?? 0);
+            expect(v, `${st.id} ${m.id} f${frame} ${bone}`).toBeGreaterThanOrEqual(lo - 0.5);
+            expect(v, `${st.id} ${m.id} f${frame} ${bone}`).toBeLessThanOrEqual(hi + 0.5);
+          }
+        }
       }
     });
   }

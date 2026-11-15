@@ -1,4 +1,5 @@
 import { CLIPS, REF_POSES, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
+import { limitJoints } from './ik';
 import { BONES, type Pose } from './skeleton';
 
 // 站姿模板：只需定义「站立」和「下蹲」两个基准姿势。
@@ -109,9 +110,9 @@ export function stancePose(st: Stance, clipName: string, frame: number): Pose {
     const add = additive(st, raw, 'stand', 1, undefined);
     const out: Pose = { ...raw };
     for (const n of BONE_NAMES) out[n] = lerpAngle(raw[n] ?? 0, add[n] ?? 0, w);
-    return out;
+    return limitJoints(out);
   }
-  return additive(st, raw, meta.ref, amp, meta.override);
+  return limitJoints(additive(st, raw, meta.ref, amp, meta.override));
 }
 
 function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, override?: readonly string[]): Pose {

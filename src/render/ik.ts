@@ -14,6 +14,35 @@ export const LIMB_CHAINS: Record<Limb, { upper: string; lower: string; end: stri
   leg_L: { upper: 'thigh_L', lower: 'shin_L', end: 'foot_L' },
 };
 
+/**
+ * 关节活动范围（局部角度，度）：膝盖只能往前弯（小腿角为正），手肘只能往一个方向弯（前臂角为负）。
+ * 站姿基准 + 动作增量叠出来的姿势可能超出这个范围（例如站姿本来就伸直的腿再叠加踢腿的伸展），
+ * 不夹住的话关节会反折，IK 也会顺着反折的方向去解。
+ */
+export const JOINT_LIMITS: Record<string, readonly [number, number]> = {
+  // 留一点余量（膝 5°、肘 8°，看不出来）：手脚要伸直才够得着判定框时，IK 的解会在 0 附近正负抖动
+  shin_R: [-5, 170],
+  shin_L: [-5, 170],
+  forearm_R: [-170, 8],
+  forearm_L: [-170, 8],
+};
+
+/** 各肢体关节自然的弯曲方向（下段局部角度的正负） */
+const BEND: Record<Limb, 1 | -1> = { arm_R: -1, arm_L: -1, leg_R: 1, leg_L: 1 };
+
+/** 把姿势里的膝、肘夹到活动范围内 */
+export function limitJoints(pose: Pose): Pose {
+  let out: Pose | null = null;
+  for (const [bone, [lo, hi]] of Object.entries(JOINT_LIMITS)) {
+    const v = pose[bone];
+    if (v === undefined) continue;
+    const a = angleDiff(0, v);
+    const c = Math.min(hi, Math.max(lo, a));
+    if (c !== v) (out ??= { ...pose })[bone] = c;
+  }
+  return out ?? pose;
+}
+
 export interface Point {
   x: number;
   y: number;
@@ -60,15 +89,15 @@ export function reachTip(pose: Pose, limb: Limb, target: Point, weight: number):
     const lowerWorld = secondWorld - phi;
     return { upperLocal: upperWorld - parentAngle, lowerLocal: angleDiff(upperWorld, lowerWorld) };
   };
-  // 选与原姿势弯曲方向相同的解
-  const bend = Math.sign(angleDiff(0, pose[lower] ?? 0)) || 1;
+  // 选关节自然弯曲方向的解（不看原姿势的正负：伸直的腿角度在 0 附近，正负随站姿乱跳）
+  const bend = BEND[limb];
   const s1 = solve(1);
   const s2 = solve(-1);
   const pick = Math.sign(s1.lowerLocal) === bend ? s1 : s2;
 
-  return {
+  return limitJoints({
     ...pose,
     [upper]: lerpAngle(pose[upper] ?? 0, pick.upperLocal, weight),
     [lower]: lerpAngle(pose[lower] ?? 0, pick.lowerLocal, weight),
-  };
+  });
 }

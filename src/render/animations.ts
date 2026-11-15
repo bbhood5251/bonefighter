@@ -169,8 +169,8 @@ export const CLIPS: Record<string, Clip> = {
   s_lk_low: clip(20, false, [
     [0, GUARD],
     [3, { ...GUARD, torso: -86, thigh_R: 20, shin_R: 80, foot_R: -60, ...legsBack(108, 5) }],
-    [5, { ...GUARD, torso: -96, neck: 8, thigh_R: 50, shin_R: -5, foot_R: -20, ...legsBack(108, 5), rootX: 4 }],
-    [7, { ...GUARD, torso: -96, neck: 8, thigh_R: 52, shin_R: -5, foot_R: -20, ...legsBack(108, 5), rootX: 4 }],
+    [5, { ...GUARD, torso: -96, neck: 8, thigh_R: 50, shin_R: 0, foot_R: -25, ...legsBack(108, 5), rootX: 4 }],
+    [7, { ...GUARD, torso: -96, neck: 8, thigh_R: 52, shin_R: 0, foot_R: -25, ...legsBack(108, 5), rootX: 4 }],
     [12, { ...GUARD, torso: -86, thigh_R: 20, shin_R: 80, foot_R: -60, ...legsBack(108, 5) }],
     [20, GUARD],
   ]),
