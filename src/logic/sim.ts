@@ -263,11 +263,12 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
 
 /** 被动「二段跳」：空中重新按下上（需先松开） */
 function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
-  if (f.airJumped || !b.passives.includes('double_jump')) return false;
+  const jet = b.passives.includes('jet_jump');
+  if (f.airJumped || (!jet && !b.passives.includes('double_jump'))) return false;
   if (!(f.inputs[0] & IN.UP) || f.inputs[1] & IN.UP) return false;
   const held = f.inputs[0];
   const dir = held & forwardBit(f.facing) ? 1 : held & backBit(f.facing) ? -1 : 0;
-  f.vy = Math.trunc((b.jumpVy * 85) / 100);
+  f.vy = Math.trunc((b.jumpVy * (jet ? 95 : 85)) / 100);
   f.vx = dir * b.jumpVx * f.facing;
   f.airJumped = true;
   f.stateFrame = 0;

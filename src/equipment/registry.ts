@@ -43,6 +43,9 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     layer: (['behind', 'under', 'front'] as const).find((l) => l === p.layer) ?? 'over',
     symmetric: !!p.symmetric,
     ...(p.hidesHair ? { hidesHair: true } : {}),
+    ...(Array.isArray(p.thrusters) && p.thrusters.length
+      ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
+      : {}),
   });
   return {
     id: String(raw.id),

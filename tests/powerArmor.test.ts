@@ -19,13 +19,15 @@ describe('钢誓动力甲', () => {
     expect(b.stats.str).toBeGreaterThanOrEqual(20);
     expect(b.stats.agi).toBeLessThan(10);
     expect(b.maxHp).toBeGreaterThan(1200);
-    expect(b.passives).toEqual(expect.arrayContaining(['double_jump', 'armor', 'regen']));
+    expect(b.passives).toEqual(expect.arrayContaining(['jet_jump', 'armor', 'regen']));
+    // 背包是喷射跳，不是羽翼的翻身二段跳
+    expect(b.passives).not.toContain('double_jump');
   });
 
-  it('只穿动力背包也能二段跳；空中再按上真的再跳一次', () => {
+  it('只穿动力背包也能喷射跳；空中再按上真的再跳一次，比羽翼的二段跳略高', () => {
     const pack = getAllItems().find((it) => it.id === 'pa_jumppack')!;
     const b = itemsBuild([pack], []);
-    expect(b.passives).toContain('double_jump');
+    expect(b.passives).toContain('jet_jump');
     const s = createGame([b, itemsBuild([], [])]);
     s.phase = 'fight';
     s.phaseFrame = 100;
@@ -35,6 +37,7 @@ describe('钢誓动力甲', () => {
     step(s, [IN.UP, 0]);
     expect(s.fighters[0].airJumped).toBe(true);
     expect(s.fighters[0].vy).toBeGreaterThan(vyBefore);
+    expect(s.fighters[0].vy).toBe(Math.trunc((b.jumpVy * 95) / 100));
   });
 
   it('起跳是推进器的声音', () => {

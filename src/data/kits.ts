@@ -28,7 +28,7 @@ export const KITS: readonly Kit[] = [
     loadout: { arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {
-    id: 'power', name: '钢誓动力甲', blurb: '二段跳、升龙、抱摔、铁山靠、重锤、霸体、再生、防反、化劲',
+    id: 'power', name: '钢誓动力甲', blurb: '喷射跳、升龙、抱摔、铁山靠、重锤、霸体、再生、防反、化劲',
     loadout: { head: 'pa_helm', torso: 'pa_chest', arms: 'pa_pauldron', hands: 'pa_gauntlet', legs: 'pa_greaves', feet: 'pa_boots', back: 'pa_jumppack' },
   },
   {

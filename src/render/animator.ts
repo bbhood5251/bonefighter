@@ -48,7 +48,8 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild): A
       return g('squat', 0);
     case 'air':
       if (f.move) return mv(false);
-      return f.airJumped && f.stateFrame < 16 ? a('jump2', f.stateFrame) : a('jump', 0);
+      if (f.airJumped && f.stateFrame < 16) return a(build.passives.includes('jet_jump') ? 'jump_jet' : 'jump2', f.stateFrame);
+      return a('jump', 0);
     case 'attack':
       return mv(true);
     case 'hitstun':

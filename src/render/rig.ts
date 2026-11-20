@@ -52,6 +52,8 @@ export interface RigOptions {
   highlight?: string;
   /** 只画装备，不画身体（调试用） */
   hideBody?: boolean;
+  /** 推进器火焰强度 0~1（喷射跳时由渲染器给出），带 thrusters 的装备部件会从喷口往下喷火 */
+  thrust?: number;
 }
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
@@ -64,7 +66,7 @@ export function drawRig(
 ): void {
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of SLOTS) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far);
+    for (const slot of SLOTS) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far, opts.thrust);
   };
   whole('behind');
   // 戴着罩住整个头的头盔时不画头发
@@ -73,9 +75,9 @@ export function drawRig(
   for (const slot of SLOTS) {
     const b = sk[slot.bone];
     const eq = equip?.[slot.name];
-    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far);
+    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust);
     if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair);
-    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far);
+    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust);
   }
   whole('front');
   if (opts.highlight) {
@@ -84,7 +86,7 @@ export function drawRig(
   }
 }
 
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPart, far: boolean): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPart, far: boolean, thrust = 0): void {
   const img = getImage(p.image);
   if (!img) return;
   const src = far ? getShadedImage(p.image, FAR_SHADE) : img;
@@ -95,7 +97,38 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPa
   ctx.translate(p.offset[0], p.offset[1]);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
+  // 火焰在装备后面（先画），从喷口沿图片的 +y（背包朝下）喷出
+  if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - p.pivot[0], ty - p.pivot[1], thrust, far);
   ctx.drawImage(src, -p.pivot[0], -p.pivot[1], img.naturalWidth, img.naturalHeight);
+  ctx.restore();
+}
+
+/** 推进器火焰：宽而透明的外焰 + 细亮的内芯（不用 shadowBlur）。k = 强度 0~1，长度随强度和一点闪烁变化 */
+function drawFlame(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, far: boolean): void {
+  const flick = 0.85 + 0.3 * Math.random();
+  const len = (14 + 34 * k) * flick;
+  const w = 4.5 + 2 * k;
+  const cone = (half: number, l: number, fill: string | CanvasGradient) => {
+    ctx.beginPath();
+    ctx.moveTo(x - half, y - 1);
+    ctx.quadraticCurveTo(x - half * 0.9, y + l * 0.55, x, y + l);
+    ctx.quadraticCurveTo(x + half * 0.9, y + l * 0.55, x + half, y - 1);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  };
+  ctx.save();
+  if (far) ctx.globalAlpha = 0.7;
+  const outer = ctx.createLinearGradient(0, y, 0, y + len * 1.15);
+  outer.addColorStop(0, 'rgba(255,178,31,0.75)');
+  outer.addColorStop(0.6, 'rgba(255,90,31,0.4)');
+  outer.addColorStop(1, 'rgba(255,60,20,0)');
+  cone(w * 1.6, len * 1.15, outer);
+  const inner = ctx.createLinearGradient(0, y, 0, y + len * 0.7);
+  inner.addColorStop(0, 'rgba(255,255,255,0.95)');
+  inner.addColorStop(0.5, 'rgba(255,236,160,0.8)');
+  inner.addColorStop(1, 'rgba(255,200,80,0)');
+  cone(w * 0.65, len * 0.7, inner);
   ctx.restore();
 }
 

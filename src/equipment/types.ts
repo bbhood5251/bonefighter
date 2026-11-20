@@ -52,6 +52,8 @@ export interface EquipPart {
   symmetric?: boolean;
   /** 头部装备：整个罩住头（头盔、头巾），不画角色的莫西干，免得头发从头盔里戳出来 */
   hidesHair?: boolean;
+  /** 推进器喷口（图片像素坐标）：喷射跳时从这些点往图片下方喷火 */
+  thrusters?: [number, number][];
 }
 
 export interface EquipItem {

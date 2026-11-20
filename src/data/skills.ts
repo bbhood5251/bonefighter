@@ -5,7 +5,8 @@ import type { Stats } from '../logic/build';
 // 自定义装备只要带上对应标签，也能参与解锁。
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
-export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot';
+/** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
+export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -151,8 +152,13 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'double_jump', name: '二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
-    desc: '空中再按一次上可再跳一次（带前翻）。背上要有羽翼或推进背包',
-    requires: { slotTags: { back: ['wings', 'jet'] } },
+    desc: '空中再按一次上可再跳一次（带前翻）',
+    requires: { slotTags: { back: ['wings'] } },
+  },
+  {
+    id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑',
+    desc: '空中再按一次上，背包推进器点火往上冲（比二段跳略高，不翻身）',
+    requires: { slotTags: { back: ['jet'] } },
   },
   {
     id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',

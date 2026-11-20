@@ -327,6 +327,21 @@ export const CLIPS: Record<string, Clip> = {
     [13, { ...GUARD, torso: -88, upper_arm_R: 78, forearm_R: -58, hand_R: -40, upper_arm_L: 140, forearm_L: -135, ...legs(55, 40, 120, 15), rootY: -4 }],
     [33, GUARD],
   ]),
+  /** 喷射跳：身体挺直、双腿并拢微屈（推进器在背后往下喷），双臂略张开稳住 */
+  jump_jet: clip(16, false, [
+    [0, JUMP],
+    [3, {
+      ...JUMP, torso: -90, neck: 2, head: -4,
+      upper_arm_R: 130, forearm_R: -40, upper_arm_L: 150, forearm_L: -35,
+      thigh_R: 70, shin_R: 30, foot_R: -100, thigh_L: 80, shin_L: 35, foot_L: -115, rootY: -6,
+    }],
+    [12, {
+      ...JUMP, torso: -90, neck: 2, head: -4,
+      upper_arm_R: 132, forearm_R: -45, upper_arm_L: 152, forearm_L: -40,
+      thigh_R: 66, shin_R: 36, foot_R: -102, thigh_L: 76, shin_L: 40, foot_L: -116, rootY: -6,
+    }],
+    [16, JUMP],
+  ]),
   /** 二段跳前空翻：骨盆转一整圈，每段 120° 保证插值方向一致 */
   jump2: clip(16, false, [
     [0, { ...JUMP, pelvis: 0 }],

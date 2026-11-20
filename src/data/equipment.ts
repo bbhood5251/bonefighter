@@ -70,7 +70,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'pa_boots', name: '动力甲·战靴', slot: 'feet', stats: { str: 2, agi: 0, end: 2, wgt: 5 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'pa_boots', [6, 12])] },
   {
     id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 5 }, tags: ['metal', 'jet'],
-    parts: [back('pa_jumppack', [38, 18])],
+    parts: [{ ...back('pa_jumppack', [38, 18]), thrusters: [[10, 57], [26, 57]] }],
   },
   // ---------------- 铁舞竞速义体：高速轮滑格斗用的轻型义体（义体 ×6，敏捷很高）。配合「铁舞术」系列技能
   { id: 'mb_visor', name: '竞速护目盔', slot: 'head', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cyborg'], parts: [head('mb_visor', [20, 36], true)] },
