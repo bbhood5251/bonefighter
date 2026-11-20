@@ -6,7 +6,7 @@ import type { Check } from '../logic/skills';
 
 export const TAG_NAMES: Record<string, string> = {
   metal: '金属', heavy: '重型', wind: '风', cloth: '布', fire: '火', leather: '皮革',
-  wings: '羽翼', blade: '利刃', fist: '拳套', claw: '爪', kick: '踢', blood: '血', shield: '盾',
+  wings: '羽翼', blade: '利刃', fist: '拳套', claw: '爪', kick: '踢', blood: '血', shield: '盾', tech: '科技',
 };
 
 const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重量' };

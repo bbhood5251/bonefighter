@@ -17,6 +17,11 @@ export interface Stats {
   wgt: number;
 }
 
+/** 一键技能槽最多几个（技能键 / → / ↓ / ← + 技能键） */
+export const QUICK_MAX = 4;
+/** 一键使出的技能伤害倍率 % */
+export const QUICK_DMG_PCT = 80;
+
 /** 角色本身（无装备）的属性 */
 export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10 };
 /** 总重量超过此值后额外减速 */
@@ -68,6 +73,10 @@ export interface FighterBuild {
   guards: string[];
   /** 由技能规则解锁的被动 id */
   passives: string[];
+  /** 一键技能槽数（每条解锁的 quick_slot 规则 +1，最多 QUICK_MAX） */
+  quickSlots: number;
+  /** 一键技能：第 i 个槽放的招式 id（'' = 空）。下标 0 技能键、1 前、2 下、3 后 */
+  quick: string[];
   /** 普通技表（默认表 + 装备替换） */
   normals: NormalTable;
   /** 自定义招式与被装备修正过的招式（招式 id → 实际数据），其余招式用 MOVES */
@@ -94,7 +103,34 @@ export function addStats(...list: Stats[]): Stats {
   return out;
 }
 
-export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterBuild {
+/** 能放进一键技能槽的招式：必杀技（含超必杀，普通的排前面）、特殊技。衍生技、防反不行 */
+export function quickCandidates(b: Pick<FighterBuild, 'specials' | 'commands' | 'moveData'>): string[] {
+  const mv = (id: string) => b.moveData[id] ?? MOVES[id];
+  const specials = b.specials.filter((id) => !mv(id).super);
+  const supers = b.specials.filter((id) => mv(id).super);
+  return [...specials, ...b.commands, ...supers];
+}
+
+/**
+ * 一键技能槽的实际内容：玩家指定的（必须已解锁、不重复）优先，
+ * 没指定（'' 或 undefined）的槽按候选顺序自动补上；'-' = 故意留空。
+ */
+export function resolveQuick(slots: number, candidates: readonly string[], assign: readonly string[] = []): string[] {
+  const out: string[] = [];
+  const used = new Set<string>();
+  for (let i = 0; i < slots; i++) {
+    const a = assign[i];
+    if (a && a !== '-' && candidates.includes(a) && !used.has(a)) {
+      out[i] = a;
+      used.add(a);
+    } else out[i] = a === '-' ? '' : '?';
+  }
+  const rest = candidates.filter((id) => !used.has(id) && !assign.includes(id));
+  for (let i = 0; i < slots; i++) if (out[i] === '?') out[i] = rest.shift() ?? '';
+  return out;
+}
+
+export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssign?: readonly string[]): FighterBuild {
   // 自定义招式（招式编辑器做的）和内置招式放在一起，替换与修正对它们一视同仁
   const defs = skills.moveDefs ?? {};
   const base: Record<string, MoveData> = { ...MOVES, ...defs };
@@ -115,6 +151,12 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterB
   const runSpeed = Math.trunc((CHAR.runSpeed * runPct) / 100);
   const backdashFrames = clamp(CHAR.backdashFrames + Math.trunc(dW / 5) - Math.trunc(dA / 5), 14, 28);
   const backdashDist = clamp(CHAR.backdashDist + 3 * dA - 2 * dW - 2 * over, 40, 180);
+  const specials = moves
+    .filter((id) => base[id].motion && !base[id].followUp && !base[id].guardCancel && rank(id) >= 0)
+    .sort((a, b) => rank(a) - rank(b));
+  const commands = moves.filter((id) => base[id].command && !base[id].followUp && !base[id].guardCancel);
+  const quickSlots = Math.min(QUICK_MAX, skills.passives.filter((p) => p === 'quick_slot').length);
+  const quick = resolveQuick(quickSlots, quickCandidates({ specials, commands, moveData: base }), quickAssign);
   return {
     stats: s,
     maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
@@ -139,13 +181,13 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS): FighterB
     pushTakenPct: clamp(100 - dW, 50, 130),
     launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
     moves,
-    specials: moves
-      .filter((id) => base[id].motion && !base[id].followUp && !base[id].guardCancel && rank(id) >= 0)
-      .sort((a, b) => rank(a) - rank(b)),
-    commands: moves.filter((id) => base[id].command && !base[id].followUp && !base[id].guardCancel),
+    specials,
+    commands,
     followUps: moves.filter((id) => base[id].followUp),
     guards: moves.filter((id) => base[id].guardCancel && (base[id].command || base[id].motion) && !base[id].followUp),
     passives: [...skills.passives],
+    quickSlots,
+    quick,
     normals,
     moveData: { ...defs, ...modifyMoves(normals, skills.mods ?? [], base) },
   };

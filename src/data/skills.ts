@@ -4,7 +4,8 @@ import type { Stats } from '../logic/build';
 // 技能规则：装备的标签组合 + 属性门槛 → 解锁必杀技 / 被动，替换某个按键位置上的普通技，或修正它的数值。
 // 自定义装备只要带上对应标签，也能参与解锁。
 
-export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard';
+/** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
+export type PassiveId = 'double_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -167,6 +168,27 @@ export const SKILL_RULES: readonly SkillRule[] = [
     id: 'regen', name: '再生', kind: 'passive', grants: 'regen',
     desc: '3 秒没受伤后开始缓慢回血（每秒 12 点）',
     requires: { stats: { end: 34 } },
+  },
+  // ---------------- 一键技能槽：每条 +1 个（最多 4 个）。技能键 / → / ↓ / ← + 技能键，各放一招
+  {
+    id: 'quick_base', name: '一键技能', kind: 'passive', grants: 'quick_slot', notation: '技能键',
+    desc: '人人都有 1 个一键技能槽：按技能键直接使出指定的必杀技，不用搓招（伤害 ×80%）。在配装面板里选放哪招',
+    requires: {},
+  },
+  {
+    id: 'quick_agi', name: '身法（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '→ 技能键',
+    desc: '敏捷够高：多 1 个一键技能槽',
+    requires: { stats: { agi: 18 } },
+  },
+  {
+    id: 'quick_visor', name: '战术辅助（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '↓ 技能键',
+    desc: '带科技装备：多 1 个一键技能槽',
+    requires: { tags: { tech: 1 } },
+  },
+  {
+    id: 'quick_neuro', name: '神经链接（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '← 技能键',
+    desc: '两件科技装备：再多 1 个一键技能槽',
+    requires: { tags: { tech: 2 } },
   },
   // ---------------- 闪避类 / 招架类
   {

@@ -97,6 +97,11 @@
       b.up { color: #7ee2a0 !important; }
       b.down { color: #ff8a8a !important; }
       .lp-tags { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+      .lp-quick { margin-top: 8px; padding: 6px 8px; border: 1px solid #3a3352; border-radius: 6px; background: rgba(120, 90, 220, 0.08); }
+      .lp-quick-head { margin-bottom: 4px; font-size: 13px; }
+      .lp-quick-head span { color: #b9a6ff; font-weight: bold; margin: 0 4px; }
+      .lp-quick-head em, .lp-quick > em { color: #8b8fa3; font-size: 12px; font-style: normal; }
+      .lp-quick-slots span { width: 76px; font-size: 12px; }
       .lp-tags i { font-style: normal; font-size: 11px; background: #2a2d3a; border-radius: 10px; padding: 0 8px; }
       .lp-tags em { color: #6b6f80; font-size: 12px; }
       .lp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
@@ -193,7 +198,7 @@
         position: fixed; z-index: 5; touch-action: none;
         right: max(env(safe-area-inset-right), 14px); bottom: max(env(safe-area-inset-bottom), 14px);
         display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(2, 62px); gap: 10px;
-        grid-template-areas: "th lp hp" ". lk hk";
+        grid-template-areas: "th lp hp" "sp lk hk";
       }
       .touch-btn {
         display: flex; align-items: center; justify-content: center; border-radius: 50%;
@@ -206,6 +211,7 @@
       .touch-btn.hp { grid-area: hp; --c: rgba(255, 60, 170, 0.75); }
       .touch-btn.lk { grid-area: lk; --c: rgba(40, 240, 180, 0.7); }
       .touch-btn.hk { grid-area: hk; --c: rgba(255, 154, 31, 0.8); }
+      .touch-btn.sp { grid-area: sp; --c: rgba(160, 120, 255, 0.75); width: 52px; height: 52px; align-self: center; justify-self: end; font-size: 13px; }
       .touch-btn.th { grid-area: th; --c: rgba(200, 200, 220, 0.6); width: 48px; height: 48px; align-self: end; justify-self: end; font-size: 13px; }
       .touch-top {
         position: absolute; left: 50%; top: 17%; transform: translateX(-50%); z-index: 4;
@@ -247,8 +253,9 @@
     </div>
     <div class="rotate-hint">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
     <div class="help">
-      <div><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
-      <div><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
+      <div><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
+      <div><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
+      <div><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
       <div><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
       <div><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
       <div id="movelist"></div>

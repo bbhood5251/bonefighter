@@ -69,6 +69,15 @@ items.bracer_iron = svg(28, 18,
   `<rect x="11.5" y="7" width="6" height="4" rx="0.5" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
   neon('M12.5 9 L16.5 9', AMBER, '#fff3c4', 0.8));
 
+// 神经臂环：深色环带 + 电路纹 + 一排青绿灯
+items.neuro_bracer = svg(28, 18,
+  lg('m', [[0, '#3a4250'], [0.5, '#232833'], [1, '#14171e']]),
+  P('M3 2.5 L26 2 L26 16 L3 15.5 Z', 'url(#m)') +
+  line('M5 5 L10 5 L12 8 L17 8 M5 13 L9 13 L11 10 L15 10 M18 13 L23 13', TEAL, 0.6, 'opacity="0.55"') +
+  line('M3.5 4 L25.5 3.5', '#7a8494', 0.8, 'opacity="0.6"') +
+  [8, 14, 20].map((x) => dot(x, 9, 0.9, TEAL)).join('') +
+  rivet(5, 9) + rivet(24, 9));
+
 items.bracer_flame = svg(28, 26,
   lg('f', FLAME) + lg('m', [[0, '#5a2a26'], [0.5, '#3a1d1c'], [1, '#1e1012']]),
   P('M4 10 Q6 3 9 1 Q10 6 13 6 Q14 1 18 0 Q18 6 21 7 Q23 3 26 4 Q25 8 26 10 Z', 'url(#f)', 1.2) +
@@ -193,6 +202,18 @@ items.crown_flame = svg(44, 48,
   P('M6 15 L38 15 L38 21 L6 21 Z', 'url(#b)', 1.4) +
   line('M14 15 V21 M24 15 V21', O, 0.8) +
   dot(31, 18, 1.4, FIRE) + rivet(9, 18) + rivet(19, 18));
+
+// 战术目镜：头带 + 前方一块发光的护目镜片 + 后脑的天线
+items.tac_visor = svg(44, 44,
+  lg('m', GUN) + lg('g', [[0, '#bff8ff'], [0.4, CYAN], [1, '#0a5a70']]),
+  P('M4 20 Q3 13 9 12 L9 22 Z', '#262a32', 1.2) +
+  line('M6 12 L2 3', '#4a4f5c', 1.4) + dot(2, 3, 1.1, CYAN) +
+  P('M6 13 L30 12 L30 21 L6 22 Z', 'url(#m)', 1.3) +
+  line('M8 14 L28 13.5', '#dfe6ee', 0.8, 'opacity="0.7"') +
+  P('M27 10 L43 12 L42 22 L27 23 Z', 'url(#g)', 1.4) +
+  line('M29 13 L40 14.5', '#ffffff', 1, 'opacity="0.8"') +
+  neon('M28 21.5 L41 20.5', CYAN, '#e6fbff', 0.8) +
+  rivet(12, 17) + rivet(22, 17) + dot(25, 16.5, 0.9, TEAL));
 
 // ---------- 躯干 ----------
 items.chest_iron = svg(48, 60,

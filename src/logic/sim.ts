@@ -5,7 +5,7 @@ import {
   type MoveData,
   type NormalSlot,
 } from '../data/moves';
-import { BASE_BUILD, moveOf, type FighterBuild } from './build';
+import { BASE_BUILD, QUICK_DMG_PCT, moveOf, type FighterBuild } from './build';
 import { FPS, SUB } from './fixed';
 import {
   BUFFER_FRAMES,
@@ -281,6 +281,11 @@ function groundControl(s: GameState, i: 0 | 1): void {
     startMove(f, b, f.inputs[0] & backBit(f.facing) ? 'throw_b' : 'throw_f');
     return;
   }
+  const q = takeQuick(s, i, () => true);
+  if (q) {
+    beginMove(s, i, q, true);
+    return;
+  }
   const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, () => true));
   if (id) {
     beginMove(s, i, id);
@@ -457,6 +462,8 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   const b = s.builds[i];
   // 闪避成功：剩下的帧可以取消出任何招（不能接着再闪避）
   if (mv.evaded) {
+    const q = takeQuick(s, i, (id) => !moveOf(b, id).evade);
+    if (q) return beginMove(s, i, q, true);
     const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, (id) => !moveOf(b, id).evade));
     if (id) beginMove(s, i, id);
     return;
@@ -469,6 +476,11 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   }
   const cur = moveOf(b, mv.id);
   if (!cur.cancelInto && !cur.specialCancel) return;
+  // 技能键也能取消：和搓招一样，只有能取消接必杀技的招才行
+  if (cur.specialCancel) {
+    const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
+    if (q) return beginMove(s, i, q, true);
+  }
   // 普通技按按键位置判断能否接续，所以被装备替换过的位置照样能连
   const allow = (id: string, slot?: NormalSlot) =>
     moveOf(b, id).special ? !!cur.specialCancel : !!slot && !!cur.cancelInto?.includes(slot);
@@ -476,12 +488,44 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   if (id) beginMove(s, i, id);
 }
 
-/** 出招（超必杀另外扣能量、定格） */
-function beginMove(s: GameState, i: 0 | 1, id: string): void {
+/** 出招（超必杀另外扣能量、定格）。quick = 用技能键一键使出 */
+function beginMove(s: GameState, i: 0 | 1, id: string, quick = false): void {
   const b = s.builds[i];
   startMove(s.fighters[i], b, id);
+  if (quick) s.fighters[i].move!.quick = true;
   const m = moveOf(b, id);
   if (m.super) startSuper(s, i, m);
+}
+
+/** 技能键：方向 → 第几个槽（按面朝方向）。不按方向 / 上 = 0，前 = 1，下 = 2，后 = 3 */
+export function quickSlotOf(dir: number): number {
+  if (dir === 6 || dir === 9) return 1;
+  if (dir <= 3) return 2;
+  if (dir === 4 || dir === 7) return 3;
+  return 0;
+}
+
+/**
+ * 从输入缓冲里找技能键（刚按下、没被用过），取出对应槽的招式。
+ * 地面只出地面招、空中只出空中招；能量不够、飞行道具还在等情况和搓招一样不出。
+ */
+function takeQuick(s: GameState, i: 0 | 1, allow: (id: string) => boolean): string | null {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (!b.quick.length) return null;
+  const air = f.state === 'air';
+  for (let k = 0; k < BUFFER_FRAMES; k++) {
+    const at = s.frame - k;
+    if (at <= f.consumed) break;
+    if (!(f.inputs[k] & IN.SP) || f.inputs[k + 1] & IN.SP) continue;
+    const id = b.quick[quickSlotOf(numpad(f.inputs[k], f.facing))];
+    if (!id) continue;
+    const m = moveOf(b, id);
+    if ((m.stance === 'air') !== air || !canUseMove(s, i, id) || !allow(id)) continue;
+    f.consumed = at;
+    return id;
+  }
+  return null;
 }
 
 /** 防反：防御硬直里按出已解锁的防反招，扣能量后立刻出招 */
@@ -566,6 +610,13 @@ function checkEvade(s: GameState, ai: 0 | 1): void {
 }
 
 function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
+  const i = s.fighters[0] === f ? 0 : 1;
+  const q = takeQuick(s, i, () => true);
+  if (q) {
+    f.move = { id: q, frame: 0, contact: false, hit: false, armored: false, quick: true };
+    f.airActionUsed = true;
+    return;
+  }
   const id = takePress(s, f, (b, k) => {
     for (const sid of build.specials) {
       const m = moveOf(build, sid);
@@ -614,6 +665,7 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
     y: f.y + pr.y * SUB,
     vx: pr.vx * f.facing,
     life: pr.life,
+    ...(f.move?.quick ? { quick: true } : {}),
   });
 }
 
@@ -676,7 +728,7 @@ function updateProjectiles(s: GameState): void {
       for (const hu of hurtboxes(d, s.builds[di])) {
         const o = overlap(box, worldBox(d, hu));
         if (o) {
-          applyHit(s, p.owner, { m: moveOf(s.builds[p.owner], p.moveId), ...center(o), dir: p.vx > 0 ? 1 : -1 }, true);
+          applyHit(s, p.owner, { m: moveOf(s.builds[p.owner], p.moveId), ...center(o), dir: p.vx > 0 ? 1 : -1, quick: p.quick }, true);
           p.life = 0;
           break;
         }
@@ -797,6 +849,8 @@ interface HitInfo {
   y: number;
   /** 击退方向（世界方向） */
   dir: 1 | -1;
+  /** 一键使出的招（伤害打折） */
+  quick?: boolean;
 }
 
 function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
@@ -810,7 +864,7 @@ function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
     const A = worldBox(a, hb);
     for (const hu of hurts) {
       const o = overlap(A, worldBox(d, hu));
-      if (o) return { m: moveOf(s.builds[ai], a.move!.id), ...center(o), dir: a.facing };
+      if (o) return { m: moveOf(s.builds[ai], a.move!.id), ...center(o), dir: a.facing, quick: a.move!.quick };
     }
   }
   return null;
@@ -958,7 +1012,7 @@ function landThrow(s: GameState, ai: 0 | 1): void {
     dir = (-a.facing) as 1 | -1;
   }
   a.hitstop = 0;
-  applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir }, false);
+  applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir, quick: a.move.quick }, false);
 }
 
 function canBlock(s: GameState, di: 0 | 1, m: MoveData): boolean {
@@ -1084,7 +1138,8 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   d.combo++;
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
   const scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
-  const raw = Math.trunc((m.damage * s.builds[ai].dmgPct) / 100);
+  let raw = Math.trunc((m.damage * s.builds[ai].dmgPct) / 100);
+  if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = Math.max(1, Math.trunc((raw * scale) / 100));
   d.hp = Math.max(0, d.hp - dmg);
   d.calm = 0;

@@ -1,6 +1,6 @@
 import { IN } from '../logic/input';
 
-// 触屏操作（手机/平板）：左半屏浮动摇杆，右下四个攻击键 + 投技键，右上菜单/全屏。
+// 触屏操作（手机/平板）：左半屏浮动摇杆，右下四个攻击键 + 投技键 + 技能键，右上菜单/全屏。
 // 只给 P1 提供输入位掩码，和键盘/手柄的结果按位或在一起。
 
 const BUTTONS: { label: string; bits: number; cls: string }[] = [
@@ -9,6 +9,7 @@ const BUTTONS: { label: string; bits: number; cls: string }[] = [
   { label: '轻脚', bits: IN.LK, cls: 'lk' },
   { label: '重脚', bits: IN.HK, cls: 'hk' },
   { label: '投', bits: IN.LP | IN.LK, cls: 'th' },
+  { label: '技能', bits: IN.SP, cls: 'sp' },
 ];
 
 /** 摇杆半径（CSS 像素）；手指拖出这个范围时底座跟着走 */

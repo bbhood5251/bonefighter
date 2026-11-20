@@ -13,6 +13,8 @@ const KEYMAP: Record<string, [0 | 1, number]> = {
   KeyK: [0, IN.HK],
   // 投技快捷键 = 轻拳 + 轻脚同时按
   KeyL: [0, IN.LP | IN.LK],
+  // 技能键：方向 + 技能键 = 一键技能
+  KeyO: [0, IN.SP],
   ArrowUp: [1, IN.UP],
   ArrowDown: [1, IN.DOWN],
   ArrowLeft: [1, IN.LEFT],
@@ -22,6 +24,7 @@ const KEYMAP: Record<string, [0 | 1, number]> = {
   Numpad1: [1, IN.LK],
   Numpad2: [1, IN.HK],
   Numpad3: [1, IN.LP | IN.LK],
+  Numpad6: [1, IN.SP],
 };
 
 /** cpu：P2 由电脑控制器操作（按键由 main 里的控制器给出，这里输出 0） */
@@ -94,7 +97,7 @@ function isFormField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
 }
 
-/** 标准手柄：十字键/左摇杆移动，X=轻拳 Y=重拳 A=轻脚 B=重脚 */
+/** 标准手柄：十字键/左摇杆移动，X=轻拳 Y=重拳 A=轻脚 B=重脚，RB=技能键 */
 function readPad(index: number): number {
   const pad = navigator.getGamepads?.()[index];
   if (!pad) return 0;
@@ -110,5 +113,6 @@ function readPad(index: number): number {
   if (btn(3)) bits |= IN.HP;
   if (btn(0)) bits |= IN.LK;
   if (btn(1)) bits |= IN.HK;
+  if (btn(5)) bits |= IN.SP;
   return bits;
 }

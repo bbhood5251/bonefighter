@@ -66,7 +66,9 @@ description: 给 Bone Fighter 设计/新增内置装备（EquipItem）：属性�
 
 ## 标签
 
-现有标签（`TAG_NAMES`）：`metal 金属, heavy 重型, wind 风, cloth 布, fire 火, leather 皮革, wings 羽翼, blade 利刃, fist 拳套, claw 爪, kick 踢, blood 血, shield 盾`。
+现有标签（`TAG_NAMES`）：`metal 金属, heavy 重型, wind 风, cloth 布, fire 火, leather 皮革, wings 羽翼, blade 利刃, fist 拳套, claw 爪, kick 踢, blood 血, shield 盾, tech 科技`。
+
+`tech` 目前用来开一键技能槽（1 件 +1、2 件再 +1），现有战术目镜（头）、神经臂环（手臂）。
 
 标签有两种用途，要分清：
 1. **主题标签**（按件数计）：`fire / wind / heavy / blood / metal`，规则写 `tags: { fire: 2 }` = 全身至少 2 件带 fire。一个主题至少要有 3~4 件装备分布在**不同部位**，否则凑不齐。

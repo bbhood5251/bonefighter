@@ -4,30 +4,38 @@ import { openShareDialog } from '../account/ui';
 import { KITS } from '../data/kits';
 import { EQUIP_SLOTS, type Loadout } from '../equipment/types';
 import { loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
-import { WEIGHT_LIMIT, computeBuild } from '../logic/build';
+import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
+import { MOVES } from '../data/moves';
+import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
 import { formatCheck, ruleHow, tagName } from './skillText';
 
 // 配装面板（DOM）。改动立即反映到画面上的外观；属性在「应用并重开」后进入对局。
 
+/** 一键技能槽的按法（下标 = 槽） */
+export const QUICK_KEYS = ['技能键', '→ + 技能键', '↓ + 技能键', '← + 技能键'];
+
 export interface LoadoutPanelHandlers {
   onPreview(loadouts: [Loadout, Loadout], stances: [string, string]): void;
-  onApply(loadouts: [Loadout, Loadout], stances: [string, string]): void;
+  onApply(loadouts: [Loadout, Loadout], stances: [string, string], quick: [string[], string[]]): void;
   onClose(): void;
 }
 
 export class LoadoutPanel {
   private loadouts: [Loadout, Loadout];
   private stances: [string, string];
+  private quick: [string[], string[]];
 
   constructor(
     private root: HTMLElement,
     initial: [Loadout, Loadout],
     initialStances: [string, string],
+    initialQuick: [string[], string[]],
     private handlers: LoadoutPanelHandlers,
   ) {
     this.loadouts = structuredClone(initial);
     this.stances = [...initialStances];
+    this.quick = [[...initialQuick[0]], [...initialQuick[1]]];
     this.render();
   }
 
@@ -88,6 +96,18 @@ export class LoadoutPanel {
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
       });
     });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-quick]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const [p, i] = sel.dataset.quick!.split(':').map(Number);
+        const q = this.quick[p];
+        q[i] = sel.value;
+        // 同一招只能放一个槽：别的槽手动选了同一招就改回自动
+        q.forEach((v, j) => {
+          if (j !== i && v === sel.value && v && v !== '-') q[j] = '';
+        });
+        this.render();
+      });
+    });
     this.root.querySelectorAll<HTMLElement>('[data-share]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const p = Number(btn.dataset.share) as 0 | 1;
@@ -98,7 +118,7 @@ export class LoadoutPanel {
       });
     });
     this.root.querySelector('[data-act="apply"]')!.addEventListener('click', () => {
-      this.handlers.onApply(structuredClone(this.loadouts), [...this.stances]);
+      this.handlers.onApply(structuredClone(this.loadouts), [...this.stances], [[...this.quick[0]], [...this.quick[1]]]);
     });
     this.root.querySelector('[data-act="close"]')!.addEventListener('click', () => this.handlers.onClose());
   }
@@ -148,8 +168,33 @@ export class LoadoutPanel {
           <span>受击飞 ${pct(b.launchTakenPct)}</span>
         </div>
         <div class="lp-tags">${tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>'}</div>
+        ${this.quickRows(p)}
         <div class="lp-skills">${skillRows(l)}</div>
       </section>`;
+  }
+
+  /** 一键技能：槽数由装备/属性决定，每个槽可以选放哪招（自动 = 按必杀技优先顺序补上） */
+  private quickRows(p: 0 | 1): string {
+    const b = loadoutBuild(this.loadouts[p], this.quick[p]);
+    const cands = quickCandidates(b);
+    const name = (id: string) => (b.moveData[id] ?? MOVES[id])?.name ?? id;
+    const rows = b.quick.map((cur, i) => {
+      const want = this.quick[p][i] ?? '';
+      const opts = [
+        `<option value="">自动${want === '' && cur ? `（${esc(name(cur))}）` : ''}</option>`,
+        `<option value="-"${want === '-' ? ' selected' : ''}>— 空 —</option>`,
+        ...cands.map((id) => `<option value="${esc(id)}"${want === id ? ' selected' : ''}>${esc(name(id))}</option>`),
+      ].join('');
+      return `<label><span>${QUICK_KEYS[i]}</span><select data-quick="${p}:${i}">${opts}</select></label>`;
+    });
+    const hint = b.quickSlots
+      ? `按法见左边，直接使出，伤害 ×${QUICK_DMG_PCT / 100}。敏捷 ≥ 18、科技装备可以多开槽`
+      : '没有一键技能槽';
+    return `
+        <div class="lp-quick">
+          <div class="lp-quick-head"><b>一键技能</b> <span>${b.quickSlots} 槽</span> <em>${hint}</em></div>
+          ${cands.length ? `<div class="lp-slots lp-quick-slots">${rows.join('')}</div>` : '<em>还没有解锁可以放进槽里的必杀技</em>'}
+        </div>`;
   }
 }
 

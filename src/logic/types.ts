@@ -35,6 +35,8 @@ export interface MoveInstance {
   evaded?: boolean;
   /** 这一招被对手闪避掉了：剩下的判定帧不再生效（不会等闪避结束再打中） */
   dodged?: boolean;
+  /** 用技能键一键使出的（伤害打折，见 QUICK_DMG_PCT） */
+  quick?: boolean;
 }
 
 export interface Fighter {
@@ -84,6 +86,8 @@ export interface Projectile {
   life: number;
   /** 被对手闪避过：穿过去，不再打中他 */
   dodged?: boolean;
+  /** 由一键技能放出 */
+  quick?: boolean;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

@@ -11,16 +11,16 @@ import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
 import { dataKey, noteLocalChange } from './account/session';
-import type { FighterBuild } from './logic/build';
+import { moveOf, type FighterBuild } from './logic/build';
 import { createGame, hashState, resetMatch, step } from './logic/sim';
 import type { GameState } from './logic/types';
-import { Netplay, type NetplayEvents } from './net/netplay';
+import { Netplay, cleanQuick, type NetplayEvents } from './net/netplay';
 import type { RollbackSession } from './net/session';
 import { BroadcastTransport, LaggyTransport, WebSocketTransport, type Transport } from './net/transport';
 import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
-import { LoadoutPanel } from './ui/loadoutPanel';
+import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
 import { ruleHow } from './ui/skillText';
 import type { CustomMove } from './data/customMoves';
@@ -98,9 +98,16 @@ function curItems(): [EquipItem[], EquipItem[]] {
   return tower ? [equippedItems(tower.run), tower.enemy.items] : itemsOf(active());
 }
 function curBuilds(): [FighterBuild, FighterBuild] {
-  if (!tower) return buildsOf(active());
+  const q = activeQuick();
+  if (!tower) return buildsOf(active(), q);
   const [a, b] = curItems();
-  return [itemsBuild(a, []), itemsBuild(b, [])];
+  return [itemsBuild(a, [], q[0]), itemsBuild(b, [], q[1])];
+}
+/** 这一局双方的一键技能配置：电脑 / 爬塔敌人 / 观战用自动 */
+function activeQuick(): [string[], string[]] {
+  if (MODE === 'watch') return [[], []];
+  if (MODE === 'cpu' || tower) return [quicks[0], []];
+  return quicks;
 }
 const oppLabel = (o: Opponent) =>
   // 爬塔的对手种子很长，只显示名字和难度
@@ -133,7 +140,10 @@ touch.onMenu = () => togglePause();
 let fx = new Fx();
 
 let loadouts = loadLoadouts();
-const buildsOf = (l: [Loadout, Loadout]): [FighterBuild, FighterBuild] => [loadoutBuild(l[0]), loadoutBuild(l[1])];
+const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]] = [[], []]): [FighterBuild, FighterBuild] => [
+  loadoutBuild(l[0], q[0]),
+  loadoutBuild(l[1], q[1]),
+];
 const itemsOf = (l: [Loadout, Loadout]): [EquipItem[], EquipItem[]] => [loadoutItems(l[0]), loadoutItems(l[1])];
 const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] => [
   buildEquipViews(items[0]),
@@ -153,6 +163,19 @@ function loadStances(): [string, string] {
   return [DEFAULT_STANCE, DEFAULT_STANCE];
 }
 let stances = loadStances();
+
+// 一键技能配置（每个槽放哪招，'' = 自动）：和站姿一样存浏览器、跟账户同步
+const QUICK_KEY = dataKey('bf.quick');
+function loadQuicks(): [string[], string[]] {
+  try {
+    const v = JSON.parse(localStorage.getItem(QUICK_KEY) ?? 'null');
+    if (Array.isArray(v) && v.length === 2) return [cleanQuick(v[0]), cleanQuick(v[1])];
+  } catch {
+    /* 用默认值 */
+  }
+  return [[], []];
+}
+let quicks = loadQuicks();
 /** 当前画面使用的站姿（配装面板预览 / 联机时可能与本地保存的不同） */
 let shownStances: [string, string] = [...stances];
 
@@ -215,7 +238,12 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
             .join('')
         : '<span class="none">无（在配装里凑齐标签解锁）</span>';
-      return `<b>P${i + 1} 技能</b>　${list}`;
+      // 一键技能：当前对局实际生效的槽
+      const b = state.builds[i];
+      const quick = b.quick
+        .map((id, k) => (id ? `<span class="sk">${esc(moveOf(b, id).name)} <kbd>${esc(QUICK_KEYS[k])}</kbd></span>` : ''))
+        .join('');
+      return `<b>P${i + 1} 技能</b>　${list}${quick ? `　<b>一键</b>　${quick}` : ''}`;
     })
     .join('　｜　');
   document.getElementById('movelist')!.innerHTML = `${html}　<span class="none">（方向以面朝右为准）</span>`;
@@ -224,18 +252,20 @@ renderMoveList(curItems());
 
 // ---------------------------------------------------------------- 配装面板
 
-const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, {
+const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, quicks, {
   onPreview(l, st) {
     equipViews = viewsOf(itemsOf(l));
     shownStances = st;
   },
-  onApply(l, st) {
+  onApply(l, st, q) {
     loadouts = l;
     saveLoadouts(l);
     stances = st;
+    quicks = q;
     shownStances = [...st];
     try {
       localStorage.setItem(STANCE_KEY, JSON.stringify(st));
+      localStorage.setItem(QUICK_KEY, JSON.stringify(q));
       noteLocalChange();
     } catch {
       /* 存不了就算了 */
@@ -372,7 +402,7 @@ function connect(opts: NetConnectOptions): void {
       if (wasPlaying) backToLocal(`联机结束：${reason}`);
     },
   };
-  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0]);
+  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0]);
 }
 
 function backToLocal(msg: string): void {

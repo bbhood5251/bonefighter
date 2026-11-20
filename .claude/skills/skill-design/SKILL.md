@@ -113,6 +113,13 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
 
+## 一键技能槽（技能键）
+
+- 槽数 = 解锁的 `grants: 'quick_slot'` 被动规则条数（`QUICK_MAX` = 4），所以「怎样多开一个槽」就是写一条规则，例如 `requires: { tags: { tech: 1 } }`。
+- 新招不需要做任何事就能放进槽：`quickCandidates(build)` 收录所有已解锁的必杀技和特殊技（衍生技 `followUp`、防反 `guardCancel` 除外）。
+- 一键使出时 `MoveInstance.quick = true`，伤害 ×`QUICK_DMG_PCT`%（飞行道具带 `Projectile.quick`）。别的规则（能量、飞行道具限一发、取消条件）和搓招完全一样。
+- 测试见 `tests/quick.test.ts`：`itemsBuild(items, [], ['招式 id', ...])` 第三个参数是槽的指定，`IN.SP` 是技能键。
+
 ## 五、自动接入、不用另外改的部分
 
 - 出招表、配装面板的技能列表、「还差什么」提示：读 `SKILL_RULES` 自动生成（`src/ui/skillText.ts`，超必杀自动标「N 格能量」）。

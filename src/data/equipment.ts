@@ -21,6 +21,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [20, 36])] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36])] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
+  { id: 'tac_visor', name: '战术目镜', slot: 'head', stats: { str: 0, agi: 2, end: 1, wgt: 1 }, tags: ['tech'], parts: [head('tac_visor', [20, 36])] },
   { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2 }, tags: ['fire'], parts: [head('crown_flame', [22, 40])] },
 
   { id: 'chest_iron', name: '铁胸甲', slot: 'torso', stats: { str: 0, agi: -2, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('chest_iron', [24, 56])] },
@@ -39,6 +40,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
 
   { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
   { id: 'shield_arm', name: '臂盾', slot: 'arms', stats: { str: 0, agi: -1, end: 6, wgt: 6 }, tags: ['metal', 'shield'], parts: [pair('forearm_R', 'shield_arm', [2, 18])] },
+  { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
   { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
 
   { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },

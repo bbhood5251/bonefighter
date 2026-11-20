@@ -108,8 +108,8 @@ export function itemsSkills(
 }
 
 /** 由装备列表算出战斗参数（联机时双方都用这个函数，从同一份装备与招式数据得到相同结果） */
-export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[]): FighterBuild {
-  return computeBuild(itemsStats(items), itemsSkills(items, customs).skills);
+export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[], quick?: readonly string[]): FighterBuild {
+  return computeBuild(itemsStats(items), itemsSkills(items, customs).skills, quick);
 }
 
 /** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */
@@ -148,8 +148,8 @@ export function loadoutSkills(l: Loadout): ReturnType<typeof evaluateSkills> {
   return itemsSkills(loadoutItems(l));
 }
 
-export function loadoutBuild(l: Loadout): FighterBuild {
-  return itemsBuild(loadoutItems(l));
+export function loadoutBuild(l: Loadout, quick?: readonly string[]): FighterBuild {
+  return itemsBuild(loadoutItems(l), undefined, quick);
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg)$/;

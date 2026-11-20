@@ -8,6 +8,8 @@ export const IN = {
   HP: 32,
   LK: 64,
   HK: 128,
+  /** 技能键：方向 + 技能键 = 一键使出配置好的技能（见 build.quick） */
+  SP: 256,
 } as const;
 
 export type ButtonName = 'LP' | 'HP' | 'LK' | 'HK';

@@ -33,7 +33,7 @@ describe('技能规则引擎', () => {
 
   it('无装备只有人人都有的超必杀', () => {
     // 没装备只有人人都有的超必杀「爆裂拳」
-    expect(unlocked([])).toEqual({ moves: ['su_burst'], passives: [], normals: {}, mods: [], moveDefs: {} });
+    expect(unlocked([])).toEqual({ moves: ['su_burst'], passives: ['quick_slot'], normals: {}, mods: [], moveDefs: {} });
   });
 
   it('两件火属性解锁波动，一件不够', () => {
@@ -58,19 +58,19 @@ describe('技能规则引擎', () => {
   it('默认配装：P1 火拳流、P2 重装流', () => {
     expect(loadoutSkills(DEFAULT_LOADOUTS[0]).skills).toEqual({
       moves: ['sp_fireball', 'sp_uppercut', 'sp_spinkick', 'su_inferno', 'su_burst'],
-      passives: [],
+      passives: ['quick_slot'],
       normals: {},
       mods: [],
       moveDefs: {},
     });
     expect(loadoutSkills(DEFAULT_LOADOUTS[1]).skills).toEqual({
       moves: ['cmd_overhead', 'cmd_shoulder', 'su_quake', 'su_burst'],
-      passives: ['armor'],
+      passives: ['armor', 'quick_slot'],
       normals: { 'stand.LK': 's_lk_low' },
       mods: [SKILL_RULES.find((r) => r.id === 'greatsword')!.modify],
       moveDefs: {},
     });
-    expect(loadoutBuild(DEFAULT_LOADOUTS[1]).passives).toEqual(['armor']);
+    expect(loadoutBuild(DEFAULT_LOADOUTS[1]).passives).toEqual(['armor', 'quick_slot']);
   });
 });
 
