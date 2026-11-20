@@ -6,8 +6,12 @@ import type { EquipItem, EquipPart } from '../equipment/types';
 
 const img = (name: string) => `/equipment/${name}.svg`;
 
+/** 已经画了 45 度图的装备（图片名）：public/equipment/<名字>_q.svg，由 scripts/gen-gear.cjs 生成 */
+const QUARTER = new Set(['crown_flame', 'robe_flame', 'gauntlet_flame', 'boots_wind']);
+
 function part(slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}): EquipPart {
-  return { slot, image: img(name), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...extra };
+  const q = QUARTER.has(name) ? { image45: img(`${name}_q`) } : {};
+  return { slot, image: img(name), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...q, ...extra };
 }
 
 // helmet = 整个罩住头（不画头发）

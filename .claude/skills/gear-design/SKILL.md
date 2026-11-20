@@ -139,3 +139,12 @@ node scripts/gen-gear.cjs public/equipment
    有些测试按装备组合断言解锁结果（`tests/m3.test.ts`、`skills2.test.ts`、`kits.test.ts`），失败时先判断是测试写死了旧列表还是装备真的破坏了某套配装。
 6. 浏览器里看外观：`editor.html` 逐帧、`play.html` 实战。
 7. README 的「装备」一节如有新机制要补充。
+
+## 45 度图（转身时用，可选）
+
+角色转身、斜对镜头时，带 `image45` 的部件会换成 45 度图；没有就一直用侧面图（肢体上的装备靠投影缩短，一般看得过去；头、身体、后背这类不对称的最需要）。
+
+- 在 `scripts/gen-gear.cjs` 末尾加 `items.<名字>_q = svg(...)`：画布尺寸、朝向（面朝右）、挂点都和侧面图一样，所以不用另写 `pivot45`。
+- 画法要点：靠镜头的一侧更宽；正面的东西（宝石、衣襟、指节、鞋头）从边缘挪到中间偏前；远侧压暗、能看到一点另一侧。
+- 把图片名加进 `src/data/equipment.ts` 的 `QUARTER`，然后 `node scripts/gen-gear.cjs public/equipment`。
+- 目前只做了试点的一套：`crown_flame`、`robe_flame`、`gauntlet_flame`、`boots_wind`。背面没有单独的图，复用 45 度图。

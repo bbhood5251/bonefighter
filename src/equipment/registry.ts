@@ -42,6 +42,8 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     scale: num(p.scale, 1),
     layer: (['behind', 'under', 'front'] as const).find((l) => l === p.layer) ?? 'over',
     symmetric: !!p.symmetric,
+    ...(typeof p.image45 === 'string' && p.image45 ? { image45: p.image45 } : {}),
+    ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
@@ -181,12 +183,19 @@ export function sanitizeRemoteItems(raw: unknown): EquipItem[] {
       slot: it.slot,
       stats: it.stats,
       tags: it.tags.slice(0, 12).map((t) => t.slice(0, 24)),
-      parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).slice(0, 8),
-      ...(it.wield ? { wield: it.wield.filter((p) => SAFE_IMAGE.test(p.image)).slice(0, 4) } : {}),
+      parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 8),
+      ...(it.wield ? { wield: it.wield.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 4) } : {}),
       ...(it.sounds ? { sounds: it.sounds } : {}),
     });
   }
   return out;
+}
+
+/** 对方发来的 45 度图同样只允许内置路径或内嵌图片，不合格就去掉（退回用侧面图） */
+function safe45(p: EquipPart): EquipPart {
+  if (!p.image45 || SAFE_IMAGE.test(p.image45)) return p;
+  const { image45: _drop, pivot45: _pivot, ...rest } = p;
+  return rest;
 }
 
 export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [

@@ -110,7 +110,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 优先用 `anim: '<现有片段>'` 借动画：`s_lp s_hp s_lk s_hk c_lp c_hp c_lk c_hk j_lk j_hp cmd_overhead sp_fireball sp_uppercut sp_spinkick fu_wheelspin su_thousand sp_clawrush sp_parry throw_f` 等；还有肩撞 `cmd_shoulder`（大幅度版 `su_quake`）、防御中前冲的前臂撞 `gc_repel`、贴地长侧踹 `sp_wheelrush`、空中下劈 `sp_heeldrop`、低身滑步 `dg_afterimage`。
 - 借动画前先想想动作像不像：肩撞别借爪刺、闪避滑步别借扫腿。不像就写新片段，别凑合。
 - 要新动画：在 `CLIPS` 加与招式同名的 `clip(length, loop, keys)`，并在 `CLIP_META` 写 `ref`（stand/crouch）和出招肢体 `strike`（`arm_R`/`arm_L`/`leg_R`），或 `override` 让站姿不影响某些肢体。
-- **转身（`yaw`）**：姿势里和 `rootX`/`rootY` 并列的特殊键，单位度，0 = 侧身朝前，180 = 转过去朝后，360 = 转回来。只写 `yaw`，肢体姿势不用跟着变——`drawRig` 按它横向压缩、翻面、对调前后层（`_L` 画到前面、装备的 behind/front 层对调）。
+- **转身（`yaw`）**：姿势里和 `rootX`/`rootY` 并列的特殊键，单位度，0 = 侧身朝前，180 = 转过去朝后，360 = 转回来。90 = 正对镜头，270 = 背对镜头。只写 `yaw`，肢体姿势不用跟着变——`drawRig` 先把骨架按它做立体投影（肩胯左右分开、朝镜头的肢体缩短、转过去的翻面并对调前后层），偏离侧面较多时躯干、头和带 `image45` 的装备换成 45 度 / 背面的画法。所以需要「正对镜头」的动作（双脚蹬踹、手撑地）可以直接把 `yaw` 停在 90 附近写姿势。
   - 插值是线性的、**不取最短路径**：转两圈就写 0 → 720，中间不用拆成 120° 一段。转完之后的关键帧要一直带着终值（`yaw: 720`），否则会倒着转回去。没写 `yaw` 的关键帧当 0。
   - `yaw` 不叠加站姿；带 `strike` 的片段，IK 权重会乘 `max(0, cos(yaw))`，所以**判定生效帧要转回正面**（`yaw` 是 360 的整数倍），否则站姿测试里手脚对不上判定框。全程在转的片段（旋风腿、千刃舞）不写 `strike`。
   - 参考：`spinKeys()`（腾空横转两圈）、`fu_wheelspin`（发生帧里转一圈再踢）、`thousandKeys()`（转三圈）。

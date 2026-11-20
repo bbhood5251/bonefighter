@@ -40,7 +40,8 @@ export function restAngle(name: string): number {
 
 /**
  * 姿势：骨骼名 → 局部角度；另有 rootX / rootY（根节点偏移，像素，仅视觉）和
- * yaw（绕竖轴的转身角度，度：0 = 侧身朝前，180 = 转过去朝后，360 = 转回来；只影响怎么画，见 rig.ts）
+ * yaw（绕竖轴的转身角度，度：0 = 侧身朝前，90 = 正对镜头，180 = 转过去朝后，270 = 背对镜头，360 = 转回来；
+ * 只影响怎么画，见下面的 projectSkeleton 和 rig.ts）
  */
 export type Pose = Record<string, number>;
 
@@ -157,4 +158,93 @@ export function lowestPoint(sk: SolvedSkeleton): number {
     max = Math.max(max, b.y + pad, ey + pad);
   }
   return max;
+}
+
+// ---------------------------------------------------------------- 转身：把侧面的骨架投影成转过一个角度的样子
+
+/** 肩、胯离身体中线的距离（像素）。_R 在靠镜头的一侧。转身时两边的手脚因此左右分开 */
+const SHOULDER_HALF = 16;
+const HIP_HALF = 10;
+
+function sideOffset(bone: string): number {
+  const side = bone.endsWith('_R') ? 1 : bone.endsWith('_L') ? -1 : 0;
+  if (!side) return 0;
+  return side * (/arm|hand/.test(bone) ? SHOULDER_HALF : HIP_HALF);
+}
+
+/** 有厚度的部位（不是细长的肢体）：转过去不会变薄，而是换成斜向 / 背面的画法 */
+const VOLUME = new Set(['pelvis', 'torso', 'neck', 'head', 'back']);
+
+export interface YawView {
+  yaw: number;
+  cos: number;
+  sin: number;
+  /** 没转身（或正好转回来）：按原来的侧面画 */
+  flat: boolean;
+  /** 朝向反了（90°~270°）：左右肢体对调前后层 */
+  turned: boolean;
+  /** 明显偏离侧面（超过约 20°）：躯干、头和装备换成 45 度的画法 / 图片 */
+  quarter: boolean;
+  /** 背朝镜头的那半圈（180°~360°）：斜向画法里不画脸和胸口 */
+  back: boolean;
+  /** 有厚度的部位的横向宽度倍率（相对 45 度图）：身体侧面厚 3、正面宽 5，转到哪算哪 */
+  wide: number;
+}
+
+const QUARTER_SIN = 0.34;
+
+export function yawView(yaw = 0): YawView {
+  const r = yaw * RAD;
+  const cos = Math.cos(r);
+  const sin = Math.sin(r);
+  const flat = Math.abs(sin) < 1e-4 && cos > 0;
+  const quarter = Math.abs(sin) > QUARTER_SIN;
+  return {
+    yaw, cos, sin, flat,
+    turned: cos < 0,
+    quarter,
+    back: sin < -QUARTER_SIN,
+    wide: quarter ? (3 * Math.abs(cos) + 5 * Math.abs(sin)) / 5.66 : 1,
+  };
+}
+
+/** 投影后的骨骼：位置、角度、长度都已经是转身后的；along / lateral 是画图片和身体部件时沿骨骼、垂直骨骼的缩放 */
+export interface BoneView extends BoneWorld {
+  along: number;
+  lateral: number;
+}
+
+/** 肢体正对镜头时最短缩到原长的多少（缩成 0 的话装备图就看不见了） */
+const MIN_FORESHORTEN = 0.28;
+
+/**
+ * 侧面的骨架（x 向前、y 向下）绕竖轴转 yaw 之后在屏幕上的样子：
+ * 关节的 x 乘 cos，再按肩 / 胯的侧向偏移乘 sin 分开；骨骼方向跟着投影——朝镜头的肢体变短，转过去的整根翻面。
+ * 肢体的粗细不变（圆柱从哪个角度看都一样粗），有厚度的部位用 wide。
+ */
+export function projectSkeleton(sk: SolvedSkeleton, v: YawView): Record<string, BoneView> {
+  const out: Record<string, BoneView> = {};
+  const sign = v.turned ? -1 : 1;
+  for (const b of BONES) {
+    const w = sk[b.name];
+    if (v.flat) {
+      out[b.name] = { ...w, along: 1, lateral: 1 };
+      continue;
+    }
+    const a = w.angle * RAD;
+    const dx = Math.cos(a) * v.cos;
+    const dy = Math.sin(a);
+    const k = Math.hypot(dx, dy);
+    const volume = VOLUME.has(b.name);
+    const along = b.name === 'pelvis' ? v.wide : Math.max(k, MIN_FORESHORTEN);
+    out[b.name] = {
+      x: w.x * v.cos - sideOffset(b.name) * v.sin,
+      y: w.y,
+      angle: k > 1e-6 ? Math.atan2(dy, dx) / RAD : w.angle,
+      length: w.length * k,
+      along,
+      lateral: sign * (volume && b.name !== 'pelvis' ? v.wide : 1),
+    };
+  }
+  return out;
 }

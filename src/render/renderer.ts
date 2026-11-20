@@ -240,17 +240,19 @@ export class Renderer {
     const turn = this.turnFlip(s, f, idx);
     ctx.save();
     ctx.translate(x, y - turn.hop);
-    ctx.scale(f.facing * turn.sx, 1);
+    ctx.scale(f.facing * turn.flip, 1);
     ctx.translate(px, -py);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw });
+    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + turn.yaw });
     ctx.restore();
   }
 
   /**
    * 翻面过场：对手跳过头顶或穿身之后，逻辑层是瞬间翻面的；这里只看每个角色 facing 的变化，
-   * 翻面后 TURN_FRAMES 帧内把人横向压扁再展开（前一半还是原来的朝向），顺带一个小垫步。不进逻辑状态。
+   * 翻面后 TURN_FRAMES 帧内真的转过来：前一半还按原来的朝向画，从侧面转到正对镜头（yaw 0 → 90），
+   * 后一半换成新朝向，从正对镜头转回侧面（90 → 0），顺带一个小垫步。左右手脚在正对镜头的那一瞬间交换，看不出跳变。
+   * 不进逻辑状态。
    */
-  private turnFlip(s: GameState, f: Fighter, idx: number): { sx: number; hop: number } {
+  private turnFlip(s: GameState, f: Fighter, idx: number): { flip: 1 | -1; yaw: number; hop: number } {
     const t = (this.turns[idx] ??= { facing: f.facing, start: -TURN_FRAMES });
     const canTurn = TURN_STATES.has(f.state);
     if (t.facing !== f.facing) {
@@ -258,10 +260,9 @@ export class Renderer {
       t.start = canTurn ? s.frame : -TURN_FRAMES;
     }
     const k = s.frame - t.start;
-    if (k < 0 || k >= TURN_FRAMES || !canTurn) return { sx: 1, hop: 0 };
+    if (k < 0 || k >= TURN_FRAMES || !canTurn) return { flip: 1, yaw: 0, hop: 0 };
     const u = (k + 1) / (TURN_FRAMES + 1);
-    const c = Math.cos(Math.PI * (1 - u));
-    return { sx: (c < 0 ? -1 : 1) * Math.max(Math.abs(c), 0.3), hop: Math.sin(Math.PI * u) * 5 };
+    return { flip: u < 0.5 ? -1 : 1, yaw: 180 * Math.min(u, 1 - u), hop: Math.sin(Math.PI * u) * 5 };
   }
 
   /** 残影：片段标了 trail 的招式，按前几帧的姿势在身后淡淡地再画两遍（位置按招式的前冲往回推） */

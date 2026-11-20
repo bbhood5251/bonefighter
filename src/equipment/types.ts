@@ -48,6 +48,13 @@ export interface EquipPart {
   rotation: number;
   scale: number;
   layer: EquipLayer;
+  /**
+   * 45 度图（可选）：角色转身、斜对着镜头时用它代替 image。画的是这件装备从斜前方看的样子，
+   * 朝向和尺寸约定与 image 相同。不写就一直用 image
+   */
+  image45?: string;
+  /** 45 度图的挂点，不写 = 和 pivot 相同 */
+  pivot45?: [number, number];
   /** 同时贴到另一侧的对称插槽（_R ↔ _L） */
   symmetric?: boolean;
   /** 头部装备：整个罩住头（头盔、头巾），不画角色的莫西干，免得头发从头盔里戳出来 */

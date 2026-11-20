@@ -1,6 +1,6 @@
 import type { EquipPart, EquipView } from '../equipment/types';
 import { getImage, getShadedImage } from './images';
-import { SLOTS, SLOTS_TURNED, type Attachment, type BoneWorld, type Paint, type SolvedSkeleton } from './skeleton';
+import { SLOTS, SLOTS_TURNED, projectSkeleton, yawView, type Attachment, type BoneView, type BoneWorld, type Paint, type SolvedSkeleton, type YawView } from './skeleton';
 
 // 角色绘制（游戏与装备编辑器共用）：
 // 先画所有 behind 装备，再按插槽顺序画「装备 under → 身体部件 → 装备 over」，最后画所有 front 装备。
@@ -54,12 +54,12 @@ export interface RigOptions {
   hideBody?: boolean;
   /** 推进器火焰强度 0~1（喷射跳时由渲染器给出），带 thrusters 的装备部件会从喷口往下喷火 */
   thrust?: number;
-  /** 转身角度（度，姿势里的 yaw）：横向压缩表现转动，转过身时翻面并对调前后层 */
+  /**
+   * 转身角度（度，姿势里的 yaw）：骨架按这个角度投影（肩胯左右分开、朝镜头的肢体缩短、转过去的翻面并对调前后层），
+   * 偏离侧面较多时躯干、头和装备换成 45 度 / 背面的画法
+   */
   yaw?: number;
 }
-
-/** 转身时身体最窄压到原来的多少（正对/背对镜头的那一瞬间） */
-const YAW_MIN_WIDTH = 0.3;
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
 export function drawRig(
@@ -69,52 +69,54 @@ export function drawRig(
   equip: EquipView | null,
   opts: RigOptions = {},
 ): void {
-  const c = Math.cos((opts.yaw ?? 0) * RAD);
-  const squash = Math.abs(c) < 0.9999;
-  // 转过身：整个人镜像，左右肢体对调前后层，装备的 behind / front 层也对调
-  const turned = c < 0;
+  const view = yawView(opts.yaw);
+  const bones = projectSkeleton(sk, view);
+  // 转过身：左右肢体对调前后层，装备的 behind / front 层也对调
+  const turned = view.turned;
   const slots = turned ? SLOTS_TURNED : SLOTS;
-  if (squash) {
-    ctx.save();
-    ctx.scale((turned ? -1 : 1) * Math.max(Math.abs(c), YAW_MIN_WIDTH), 1);
-  }
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far, opts.thrust);
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter);
   };
   whole(turned ? 'front' : 'behind');
   // 戴着罩住整个头的头盔时不画头发
   const head = equip?.head;
   const noHair = !!head && (['behind', 'under', 'over', 'front'] as const).some((l) => head[l].some((p) => p.hidesHair));
   for (const slot of slots) {
-    const b = sk[slot.bone];
+    const b = bones[slot.bone];
     const eq = equip?.[slot.name];
-    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust);
-    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair);
-    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust);
+    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
+    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view);
+    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
   }
   whole(turned ? 'behind' : 'front');
   if (opts.highlight) {
     const slot = SLOTS.find((s) => s.name === opts.highlight);
-    if (slot) drawBoneHighlight(ctx, sk[slot.bone]);
+    if (slot) drawBoneHighlight(ctx, bones[slot.bone]);
   }
-  if (squash) ctx.restore();
 }
 
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPart, far: boolean, thrust = 0): void {
-  const img = getImage(p.image);
+/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图） */
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false): void {
+  // 有 45 度图就提前开始加载，转身那一刻才不会缺图
+  const q = p.image45 ? getImage(p.image45) : null;
+  const use45 = quarter && !!q;
+  const image = use45 ? p.image45! : p.image;
+  const pivot = use45 ? (p.pivot45 ?? p.pivot) : p.pivot;
+  const img = use45 ? q : getImage(p.image);
   if (!img) return;
-  const src = far ? getShadedImage(p.image, FAR_SHADE) : img;
+  const src = far ? getShadedImage(image, FAR_SHADE) : img;
   if (!src) return;
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
+  if ('along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
   ctx.translate(p.offset[0], p.offset[1]);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
   // 火焰在装备后面（先画），从喷口沿图片的 +y（背包朝下）喷出
-  if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - p.pivot[0], ty - p.pivot[1], thrust, far);
-  ctx.drawImage(src, -p.pivot[0], -p.pivot[1], img.naturalWidth, img.naturalHeight);
+  if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - pivot[0], ty - pivot[1], thrust, far);
+  ctx.drawImage(src, -pivot[0], -pivot[1], img.naturalWidth, img.naturalHeight);
   ctx.restore();
 }
 
@@ -302,11 +304,13 @@ function isCyberLeg(slot: string, pal: Palette): boolean {
 
 // ---------------------------------------------------------------- 身体部件
 
-function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneWorld, slot: string, a: Attachment, pal: Palette, far: boolean, noHair = false): void {
+function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string, a: Attachment, pal: Palette, far: boolean, noHair: boolean, view: YawView): void {
   const p: Pen = { ctx, pal, far, tint: (c: string) => (far ? shade(c, FAR_SHADE) : c) };
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
+  // 肢体的长度已经按投影缩短了（b.length），这里只管垂直骨骼方向：翻面，以及有厚度的部位的宽度
+  if (b.lateral !== 1 || (a.kind === 'hips' && b.along !== 1)) ctx.scale(a.kind === 'hips' ? b.along : 1, b.lateral);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const len = b.length;
@@ -316,13 +320,15 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneWorld, slot: strin
       if (len > 0) drawLimb(p, slot, len, a.width, a.paint);
       break;
     case 'torso':
-      drawTorso(p, len, a.bottom, a.top);
+      if (view.quarter) drawTorsoQuarter(p, len, a.bottom, a.top, view.back);
+      else drawTorso(p, len, a.bottom, a.top);
       break;
     case 'hips':
       drawHips(p, a.width, a.height);
       break;
     case 'head':
-      drawHead(p, len, a.radius, noHair);
+      if (view.quarter) drawHeadQuarter(p, len, a.radius, noHair, view.back);
+      else drawHead(p, len, a.radius, noHair);
       break;
     case 'hand':
       drawHand(p, slot, len, a.radius);
@@ -634,24 +640,7 @@ function drawHead(p: Pen, len: number, r: number, noHair = false): void {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // 莫西干：沿头顶一排尖刺（从后脑到前额）。戴全罩头盔时不画
-  ctx.beginPath();
-  const spikes = noHair ? -1 : 6;
-  for (let i = 0; i <= spikes; i++) {
-    const t = (-115 + (i / spikes) * 135) * RAD;
-    const tip = r + 7 + (i % 2 ? 2 : 5) - (i === spikes ? 4 : 0);
-    const base = r - 1;
-    const half = 9 * RAD;
-    ctx.lineTo(cx + Math.cos(t - half) * base, Math.sin(t - half) * base);
-    ctx.lineTo(cx + Math.cos(t + 4 * RAD) * tip, Math.sin(t + 4 * RAD) * tip);
-    ctx.lineTo(cx + Math.cos(t + half) * base, Math.sin(t + half) * base);
-  }
-  ctx.closePath();
-  ctx.fillStyle = p.tint(pal.hair);
-  ctx.fill();
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  drawMohawk(p, cx, r, noHair);
 
   // 金属下颌
   ctx.beginPath();
@@ -685,6 +674,204 @@ function drawHead(p: Pen, len: number, r: number, noHair = false): void {
   ctx.arc(cx + 1, 2, 3, 0, Math.PI * 2);
   ctx.fill();
   neonDot(p, cx + 1, 2, 1.1);
+}
+
+/** 莫西干：沿头顶一排尖刺（从后脑到前额）。戴全罩头盔时不画 */
+function drawMohawk(p: Pen, cx: number, r: number, noHair: boolean): void {
+  const { ctx, pal } = p;
+  ctx.beginPath();
+  const spikes = noHair ? -1 : 6;
+  for (let i = 0; i <= spikes; i++) {
+    const t = (-115 + (i / spikes) * 135) * RAD;
+    const tip = r + 7 + (i % 2 ? 2 : 5) - (i === spikes ? 4 : 0);
+    const base = r - 1;
+    const half = 9 * RAD;
+    ctx.lineTo(cx + Math.cos(t - half) * base, Math.sin(t - half) * base);
+    ctx.lineTo(cx + Math.cos(t + 4 * RAD) * tip, Math.sin(t + 4 * RAD) * tip);
+    ctx.lineTo(cx + Math.cos(t + half) * base, Math.sin(t + half) * base);
+  }
+  ctx.closePath();
+  ctx.fillStyle = p.tint(pal.hair);
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+// ---------------------------------------------------------------- 斜向 / 背面的画法（转身时用）
+
+/**
+ * 躯干的 45 度画法：比侧面宽一点（露出肩宽）。斜前方能看到敞开的夹克两片衣襟、中间的背心和胸口能源核；
+ * back = 背朝镜头，只有夹克的后背和一道脊线
+ */
+function drawTorsoQuarter(p: Pen, len: number, bottom: number, top: number, back: boolean): void {
+  const { ctx, pal } = p;
+  const hb = bottom / 2 + 3;
+  const ht = top / 2 + 5;
+  const shape = () => {
+    ctx.beginPath();
+    ctx.moveTo(-4, -hb);
+    ctx.lineTo(len - 4, -ht);
+    ctx.lineTo(len + 3, -ht + 7);
+    ctx.lineTo(len + 3, ht - 7);
+    ctx.lineTo(len - 4, ht);
+    ctx.lineTo(-4, hb);
+    ctx.closePath();
+  };
+  shape();
+  ctx.fillStyle = p.tint('#2a2b2f');
+  ctx.fill();
+  ctx.save();
+  shape();
+  ctx.clip();
+  ctx.fillStyle = p.tint(pal.gi);
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  if (back) {
+    ctx.fillRect(-6, -hb - 4, len + 12, hb * 2 + 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    ctx.fillRect(-6, -hb - 4, len + 12, hb * 0.7);
+    // 脊线和下摆
+    ctx.strokeStyle = alpha(OUTLINE, 0.55);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(3, 0);
+    ctx.lineTo(len, 0);
+    ctx.moveTo(4, -hb);
+    ctx.lineTo(1, -hb * 0.4);
+    ctx.lineTo(5, 0);
+    ctx.lineTo(1, hb * 0.5);
+    ctx.lineTo(4, hb);
+    ctx.stroke();
+  } else {
+    // 远侧的那片夹克
+    ctx.beginPath();
+    ctx.moveTo(-6, -hb - 2);
+    ctx.lineTo(len + 4, -ht - 2);
+    ctx.lineTo(len + 4, -ht * 0.3);
+    ctx.lineTo(len - 11, -ht * 0.32);
+    ctx.lineTo(9, -hb * 0.22);
+    ctx.lineTo(4, -hb * 0.4);
+    ctx.lineTo(-6, -hb * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fillRect(-6, -hb - 2, len + 12, hb * 0.6);
+    // 近侧的衣襟
+    ctx.fillStyle = p.tint(pal.gi);
+    ctx.beginPath();
+    ctx.moveTo(-6, hb + 2);
+    ctx.lineTo(len + 4, ht + 2);
+    ctx.lineTo(len + 4, ht * 0.6);
+    ctx.lineTo(len - 12, ht * 0.5);
+    ctx.lineTo(9, hb * 0.62);
+    ctx.lineTo(3, hb * 0.5);
+    ctx.lineTo(-6, hb * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // 领口露出的皮肤
+    ctx.fillStyle = p.tint(pal.skin);
+    ctx.beginPath();
+    ctx.moveTo(len + 4, -ht * 0.25);
+    ctx.lineTo(len - 9, ht * 0.1);
+    ctx.lineTo(len + 4, ht * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  if (!back) {
+    // 胸口的护板 + 能源核（斜前方看在胸口中间偏前）
+    const cx = len * 0.6;
+    const cy = ht * 0.12;
+    ctx.beginPath();
+    ctx.roundRect(cx - 8, cy - 7, 16, 13, 3);
+    ctx.fillStyle = p.tint(pal.metalDark);
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    neonDot(p, cx, cy - 0.5, 2.8);
+    neonLine(p, () => {
+      ctx.moveTo(len - 3, ht * 0.52);
+      ctx.lineTo(len * 0.3, hb * 0.6);
+    }, 1.3);
+  }
+  // 斜挎背带
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(len + 1, -ht + 5);
+  ctx.lineTo(2, hb - 3);
+  ctx.stroke();
+  ctx.strokeStyle = p.tint('#3d3229');
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  shape();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+}
+
+/** 头的 45 度画法：护目镜绕过半张脸、能看到另一只眼的镜片；back = 后脑勺，只有头发和一块接口板 */
+function drawHeadQuarter(p: Pen, len: number, r: number, noHair: boolean, back: boolean): void {
+  const { ctx, pal } = p;
+  const cx = len * 0.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, 0, r + 1, r + 0.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = p.tint(pal.skin);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = 'rgba(30,30,40,0.28)';
+  ctx.fillRect(cx - r, -r - 2, r * 2 + 2, back ? r * 1.3 : r * 0.6);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(cx, 0, r + 1, r + 0.5, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  drawMohawk(p, cx, r, noHair);
+
+  if (back) {
+    // 后脑的接口板
+    ctx.beginPath();
+    ctx.roundRect(cx - 6, -4, 10, 8, 2);
+    ctx.fillStyle = p.tint(pal.metalDark);
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    neonDot(p, cx - 1, 0, 1.2);
+    return;
+  }
+  // 金属下颌（绕得更开）
+  ctx.beginPath();
+  ctx.arc(cx, 0, r + 1.5, 98 * RAD, 172 * RAD);
+  ctx.arc(cx, 0, r - 4, 172 * RAD, 98 * RAD, true);
+  ctx.closePath();
+  ctx.fillStyle = p.tint(pal.metal);
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // 护目镜：从近侧太阳穴绕到另一边
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, 0, r - 1, 40 * RAD, 106 * RAD);
+  ctx.stroke();
+  neonLine(p, () => ctx.arc(cx, 0, r - 1, 43 * RAD, 103 * RAD), 3);
+  // 另一只眼的镜片
+  neonDot(p, cx + Math.cos(72 * RAD) * (r - 7), Math.sin(72 * RAD) * (r - 7), 1.4);
+  ctx.fillStyle = p.tint(pal.metalDark);
+  ctx.beginPath();
+  ctx.arc(cx + 3, -2, 3, 0, Math.PI * 2);
+  ctx.fill();
+  neonDot(p, cx + 3, -2, 1.1);
 }
 
 function drawHand(p: Pen, slot: string, len: number, radius: number): void {
