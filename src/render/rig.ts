@@ -1,6 +1,6 @@
 import type { EquipPart, EquipView } from '../equipment/types';
 import { getImage, getShadedImage } from './images';
-import { SLOTS, type Attachment, type BoneWorld, type Paint, type SolvedSkeleton } from './skeleton';
+import { SLOTS, SLOTS_TURNED, type Attachment, type BoneWorld, type Paint, type SolvedSkeleton } from './skeleton';
 
 // 角色绘制（游戏与装备编辑器共用）：
 // 先画所有 behind 装备，再按插槽顺序画「装备 under → 身体部件 → 装备 over」，最后画所有 front 装备。
@@ -54,7 +54,12 @@ export interface RigOptions {
   hideBody?: boolean;
   /** 推进器火焰强度 0~1（喷射跳时由渲染器给出），带 thrusters 的装备部件会从喷口往下喷火 */
   thrust?: number;
+  /** 转身角度（度，姿势里的 yaw）：横向压缩表现转动，转过身时翻面并对调前后层 */
+  yaw?: number;
 }
+
+/** 转身时身体最窄压到原来的多少（正对/背对镜头的那一瞬间） */
+const YAW_MIN_WIDTH = 0.3;
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
 export function drawRig(
@@ -64,26 +69,36 @@ export function drawRig(
   equip: EquipView | null,
   opts: RigOptions = {},
 ): void {
+  const c = Math.cos((opts.yaw ?? 0) * RAD);
+  const squash = Math.abs(c) < 0.9999;
+  // 转过身：整个人镜像，左右肢体对调前后层，装备的 behind / front 层也对调
+  const turned = c < 0;
+  const slots = turned ? SLOTS_TURNED : SLOTS;
+  if (squash) {
+    ctx.save();
+    ctx.scale((turned ? -1 : 1) * Math.max(Math.abs(c), YAW_MIN_WIDTH), 1);
+  }
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of SLOTS) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far, opts.thrust);
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far, opts.thrust);
   };
-  whole('behind');
+  whole(turned ? 'front' : 'behind');
   // 戴着罩住整个头的头盔时不画头发
   const head = equip?.head;
   const noHair = !!head && (['behind', 'under', 'over', 'front'] as const).some((l) => head[l].some((p) => p.hidesHair));
-  for (const slot of SLOTS) {
+  for (const slot of slots) {
     const b = sk[slot.bone];
     const eq = equip?.[slot.name];
     if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust);
     if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair);
     if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust);
   }
-  whole('front');
+  whole(turned ? 'behind' : 'front');
   if (opts.highlight) {
     const slot = SLOTS.find((s) => s.name === opts.highlight);
     if (slot) drawBoneHighlight(ctx, sk[slot.bone]);
   }
+  if (squash) ctx.restore();
 }
 
 export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld, p: EquipPart, far: boolean, thrust = 0): void {

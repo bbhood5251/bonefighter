@@ -56,6 +56,10 @@ const CAM_EASE = 0.1;
 /** 角色头顶离脚底的大约高度，用来判断跳起时要不要把镜头往上抬 */
 const HEAD = 250;
 
+/** 翻面过场的帧数，以及哪些状态下才播（出招、受击、倒地时照旧瞬间翻面） */
+const TURN_FRAMES = 6;
+const TURN_STATES: ReadonlySet<Fighter['state']> = new Set(['idle', 'walkF', 'walkB', 'crouch', 'land']);
+
 interface Camera {
   x: number;
   z: number;
@@ -80,6 +84,8 @@ export class Renderer {
   private glow: CanvasRenderingContext2D | null = null;
   private stage: Stage;
   private cam: Camera | null;
+  /** 翻面过场用：每个角色上次看到的朝向、翻面发生在哪一帧 */
+  private turns: { facing: number; start: number }[] = [];
 
   /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
   constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
@@ -202,7 +208,7 @@ export class Renderer {
 
   private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean): void {
     const ctx = this.ctx;
-    const { sk, px, py } = poseFighter(f, s.builds[idx], look.stance);
+    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance);
     // 受击方顿帧时抖动
     const stunned = f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'airHit' || f.state === 'ko';
     const jitter = f.hitstop > 0 && stunned ? (s.frame % 2 ? 3 : -3) : 0;
@@ -213,6 +219,7 @@ export class Renderer {
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
+    this.drawTrail(s, f, idx, look, x, y);
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
       // 一帧几十次，霸体期间会卡一秒左右
@@ -222,7 +229,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing, 1);
       g.translate(px, -py);
-      drawRig(g, sk, PALETTES[idx], equip, { thrust });
+      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -230,12 +237,55 @@ export class Renderer {
       ctx.restore();
       return;
     }
+    const turn = this.turnFlip(s, f, idx);
     ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(f.facing, 1);
+    ctx.translate(x, y - turn.hop);
+    ctx.scale(f.facing * turn.sx, 1);
     ctx.translate(px, -py);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust });
+    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw });
     ctx.restore();
+  }
+
+  /**
+   * 翻面过场：对手跳过头顶或穿身之后，逻辑层是瞬间翻面的；这里只看每个角色 facing 的变化，
+   * 翻面后 TURN_FRAMES 帧内把人横向压扁再展开（前一半还是原来的朝向），顺带一个小垫步。不进逻辑状态。
+   */
+  private turnFlip(s: GameState, f: Fighter, idx: number): { sx: number; hop: number } {
+    const t = (this.turns[idx] ??= { facing: f.facing, start: -TURN_FRAMES });
+    const canTurn = TURN_STATES.has(f.state);
+    if (t.facing !== f.facing) {
+      t.facing = f.facing;
+      t.start = canTurn ? s.frame : -TURN_FRAMES;
+    }
+    const k = s.frame - t.start;
+    if (k < 0 || k >= TURN_FRAMES || !canTurn) return { sx: 1, hop: 0 };
+    const u = (k + 1) / (TURN_FRAMES + 1);
+    const c = Math.cos(Math.PI * (1 - u));
+    return { sx: (c < 0 ? -1 : 1) * Math.max(Math.abs(c), 0.3), hop: Math.sin(Math.PI * u) * 5 };
+  }
+
+  /** 残影：片段标了 trail 的招式，按前几帧的姿势在身后淡淡地再画两遍（位置按招式的前冲往回推） */
+  private drawTrail(s: GameState, f: Fighter, idx: number, look: FighterLook, x: number, y: number): void {
+    if (!f.move || f.state !== 'attack') return;
+    const build = s.builds[idx];
+    const m = moveOf(build, f.move.id);
+    if (!clipMeta(moveAnim(m, 0).clip).trail) return;
+    const ctx = this.ctx;
+    const frame = f.move.frame;
+    const equip = equipFor(f, build, look);
+    for (const [back, alpha] of [[4, 0.16], [2, 0.3]] as const) {
+      const gf = frame - back;
+      if (gf < 0 || gf >= m.startup - 1 + m.active + 6) continue;
+      const adv = m.advance ? Math.max(0, Math.min(frame, m.advance.to) - Math.max(gf, m.advance.from)) * m.advance.vx : 0;
+      const g = poseFighter({ ...f, move: { ...f.move, frame: gf } }, build, look.stance);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(x - (f.facing * adv) / SUB, y);
+      ctx.scale(f.facing, 1);
+      ctx.translate(g.px, -g.py);
+      drawRig(ctx, g.sk, PALETTES[idx], equip, { yaw: g.yaw });
+      ctx.restore();
+    }
   }
 
   private glowLayer(): CanvasRenderingContext2D {

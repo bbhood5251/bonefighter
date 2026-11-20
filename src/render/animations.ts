@@ -274,6 +274,25 @@ export const CLIPS: Record<string, Clip> = {
     [39, GUARD],
   ]),
   sp_spinkick: clip(35, false, spinKeys()),
+  /** 回旋刃踢：发生的 4 帧里贴地旋身一圈（每帧 90°），腿由低扫到平，生效期间继续往上挑 */
+  fu_wheelspin: clip(30, false, [
+    [0, GUARD],
+    [2, {
+      ...GUARD, torso: -84, upper_arm_R: 150, forearm_R: -50, upper_arm_L: 215, forearm_L: -40,
+      thigh_R: 70, shin_R: 20, foot_R: -60, ...legsBack(100, 12), yaw: 180,
+    }],
+    [4, {
+      ...GUARD, torso: -100, neck: 10, upper_arm_R: 125, forearm_R: -40, upper_arm_L: 235, forearm_L: -30,
+      thigh_R: 5, shin_R: 0, foot_R: -5, ...legsBack(98, 6), rootX: 4, yaw: 360,
+    }],
+    [9, {
+      ...GUARD, torso: -114, neck: 16, upper_arm_R: 140, forearm_R: -40, upper_arm_L: 250, forearm_L: -25,
+      thigh_R: -38, shin_R: 0, foot_R: 5, ...legsBack(95, 5), rootX: 6, yaw: 360,
+    }],
+    [17, { ...GUARD, torso: -92, thigh_R: 20, shin_R: 80, foot_R: -60, ...legsBack(100, 5), yaw: 360 }],
+    [30, { ...GUARD, yaw: 360 }],
+  ]),
+  su_thousand: clip(47, false, thousandKeys()),
   sp_clawrush: clip(34, false, [
     [0, GUARD],
     [4, {
@@ -434,17 +453,44 @@ export const CLIPS: Record<string, Clip> = {
   ]),
 };
 
-/** 旋风腿：踢出的腿在前后两侧交替，经过头顶，看起来像在原地旋转 */
+/**
+ * 旋风腿：腾空后身体前倾近水平、一条腿向后平伸，绕竖轴转两圈（yaw 0 → 720，每帧 36°）。
+ * 转身只写 yaw，肢体姿势不用跟着变——画的时候按 yaw 横向压缩、翻面、对调前后层（rig.ts）。
+ */
 function spinKeys(): [number, Pose][] {
-  const air = { ...GUARD, torso: -90, neck: 0, upper_arm_R: 170, forearm_R: 0, upper_arm_L: 0, forearm_L: 0, thigh_L: 100, shin_L: 60, foot_L: -160, rootY: -38 };
-  const front: Pose = { ...air, thigh_R: -5, shin_R: 0, foot_R: 0 };
-  const back: Pose = { ...air, thigh_R: 185, shin_R: 0, foot_R: 0, upper_arm_R: 0, upper_arm_L: 170 };
+  const spin: Pose = {
+    ...GUARD, torso: -25, neck: -25, head: -15,
+    upper_arm_R: 20, forearm_R: -10, upper_arm_L: 150, forearm_L: -60,
+    thigh_R: 178, shin_R: 0, foot_R: -15,
+    thigh_L: 40, shin_L: 120, foot_L: -100, rootY: -70,
+  };
   return [
     [0, GUARD],
-    [5, { ...GUARD, torso: -90, thigh_R: -10, shin_R: 100, foot_R: -60, rootY: -20 }],
-    [7, front], [11, back], [15, front], [19, back], [22, front],
-    [28, { ...SQUAT, rootY: 0 }],
-    [35, GUARD],
+    [4, { ...SQUAT, torso: -58, neck: -15, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 170, forearm_L: -60, yaw: 0 }],
+    [7, { ...spin, yaw: 108 }],
+    [15, { ...spin, torso: -20, thigh_R: 182, rootY: -76, yaw: 396 }],
+    [24, { ...spin, rootY: -62, yaw: 720 }],
+    [29, { ...SQUAT, rootY: 0, yaw: 720 }],
+    [35, { ...GUARD, yaw: 720 }],
+  ];
+}
+
+/** 千刃舞：贴地滑行中伸直腿连转三圈（yaw 0 → 1080，每帧 72°），最后一圈把腿挑到头顶 */
+function thousandKeys(): [number, Pose][] {
+  const whirl: Pose = {
+    ...GUARD, torso: -98, neck: 8, upper_arm_R: 105, forearm_R: -15, upper_arm_L: 260, forearm_L: -20,
+    thigh_R: 8, shin_R: 0, foot_R: -10, ...legsBack(96, 8), rootX: 4,
+  };
+  const high: Pose = { ...whirl, torso: -114, neck: 16, thigh_R: -48, foot_R: 5, rootX: 6, yaw: 1080 };
+  return [
+    [0, GUARD],
+    [1, { ...GUARD, torso: -85, thigh_R: 40, shin_R: 70, foot_R: -60, ...legsBack(100, 10), yaw: 0 }],
+    [3, { ...whirl, yaw: 144 }],
+    [11, { ...whirl, thigh_R: 0, yaw: 720 }],
+    [16, high],
+    [20, high],
+    [28, { ...GUARD, torso: -90, thigh_R: 20, shin_R: 80, foot_R: -60, ...legsBack(100, 5), yaw: 1080 }],
+    [47, { ...GUARD, yaw: 1080 }],
   ];
 }
 
@@ -476,11 +522,20 @@ export interface ClipMeta {
   override?: readonly string[];
   /** absolute 片段在这段帧内逐渐过渡到站姿（起身结束时接回各自的站姿） */
   stanceIn?: readonly [number, number];
+  /**
+   * override 的淡入淡出（片段帧号）：[a, b] 内从增量过渡到直接取值，[c, d] 内再过渡回增量。
+   * 片段首尾还是各自的站姿，中间（腾空、旋转）所有站姿都用同一个姿势。不写 = 全程直接取值
+   */
+  overrideIn?: readonly [number, number, number, number];
   /** 出招的肢体：生效帧前后用 IK 把它的末端拉进攻击判定框 */
   strike?: Limb;
+  /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
+  trail?: boolean;
 }
 
 const ARMS = ['upper_arm_R', 'forearm_R', 'hand_R', 'upper_arm_L', 'forearm_L', 'hand_L'] as const;
+const LEG_R = ['thigh_R', 'shin_R', 'foot_R'] as const;
+const LEG_L = ['thigh_L', 'shin_L', 'foot_L'] as const;
 
 export const CLIP_META: Record<string, ClipMeta> = {
   crouch: { ref: 'crouch' },
@@ -504,7 +559,10 @@ export const CLIP_META: Record<string, ClipMeta> = {
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_uppercut: { ref: 'stand', strike: 'arm_R' },
-  sp_spinkick: { ref: 'stand', override: ARMS },
+  // 腾空旋转的姿势和站姿无关：整身直接取值，起跳和落地时淡入淡出
+  sp_spinkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'], overrideIn: [0, 5, 29, 35] },
+  fu_wheelspin: { ref: 'stand', strike: 'leg_R' },
+  su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
   sp_parry: { ref: 'stand', override: ARMS },
   hit_crouch: { ref: 'crouch' },
@@ -537,7 +595,10 @@ export function sampleClip(c: Clip, frame: number): Pose {
   const out: Pose = {};
   const names = new Set([...Object.keys(k0.pose), ...Object.keys(k1.pose)]);
   for (const n of names) {
-    if (n === 'rootX' || n === 'rootY') {
+    if (n === 'yaw') {
+      // 转身角度：不取最短路径（转两圈就是 0 → 720），匀速，不做缓入缓出
+      out[n] = (k0.pose[n] ?? 0) + ((k1.pose[n] ?? 0) - (k0.pose[n] ?? 0)) * u;
+    } else if (n === 'rootX' || n === 'rootY') {
       out[n] = (k0.pose[n] ?? 0) + ((k1.pose[n] ?? 0) - (k0.pose[n] ?? 0)) * e;
     } else {
       out[n] = lerpAngle(k0.pose[n] ?? restAngle(n), k1.pose[n] ?? restAngle(n), e);

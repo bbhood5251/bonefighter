@@ -23,6 +23,8 @@ export interface FighterPose {
   px: number;
   /** 骨盆离脚底的高度 */
   py: number;
+  /** 转身角度（度），画的时候交给 drawRig */
+  yaw: number;
 }
 
 export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): FighterPose {
@@ -41,7 +43,8 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): Fighte
   if (strike && f.move && a.move) {
     const m = moveOf(build, f.move.id);
     const box = m.hitboxes[0];
-    const w = strikeWeight(f.move.frame, m.startup, m.active);
+    // IK 在没转身的姿势上算；转过去的帧按 cos(yaw) 减弱，背对时不硬拉手脚去对判定框
+    const w = strikeWeight(f.move.frame, m.startup, m.active) * Math.max(0, Math.cos(((pose.yaw ?? 0) * Math.PI) / 180));
     if (box && w > 0) {
       const tip = limbTip(sk, strike);
       // 转到局部坐标，夹进判定框，再转回骨盆坐标。
@@ -66,7 +69,7 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): Fighte
       }
     }
   }
-  return { pose, sk, px, py };
+  return { pose, sk, px, py, yaw: pose.yaw ?? 0 };
 }
 
 /** 判定生效前 3 帧逐渐对准，生效期间完全对准，收招后 4 帧内放开 */

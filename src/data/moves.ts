@@ -370,7 +370,7 @@ const list: MoveData[] = [
     advance: { from: 0, to: 9, vx: 1000 },
     hitboxes: [{ x: 16, y: 60, w: 72, h: 76 }],
     hurtExtend: { x: 10, y: 60, w: 60, h: 60 },
-    damage: 85, hitstun: 0, blockstun: 12, level: 'mid', launch: true, anim: 'sp_spinkick',
+    damage: 85, hitstun: 0, blockstun: 12, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
   },
   {
@@ -417,7 +417,7 @@ const list: MoveData[] = [
     advance: { from: 0, to: 16, vx: 1200 },
     hitboxes: [{ x: 16, y: 30, w: 92, h: 110 }],
     hurtExtend: { x: 10, y: 40, w: 70, h: 80 },
-    damage: 260, hitstun: 0, blockstun: 20, level: 'mid', launch: true, anim: 'sp_spinkick',
+    damage: 260, hitstun: 0, blockstun: 20, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高

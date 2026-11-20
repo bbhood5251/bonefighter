@@ -38,7 +38,10 @@ export function restAngle(name: string): number {
   return BONE_MAP[name]?.rest ?? 0;
 }
 
-/** 姿势：骨骼名 → 局部角度；另有 rootX / rootY（根节点偏移，像素，仅视觉） */
+/**
+ * 姿势：骨骼名 → 局部角度；另有 rootX / rootY（根节点偏移，像素，仅视觉）和
+ * yaw（绕竖轴的转身角度，度：0 = 侧身朝前，180 = 转过去朝后，360 = 转回来；只影响怎么画，见 rig.ts）
+ */
 export type Pose = Record<string, number>;
 
 export interface BoneWorld {
@@ -118,6 +121,14 @@ export const SLOTS: readonly SlotDef[] = [
   { name: 'forearm_R', bone: 'forearm_R', far: false, attachment: { kind: 'limb', width: 11, paint: 'skin' } },
   { name: 'hand_R', bone: 'hand_R', far: false, attachment: { kind: 'hand', radius: 7, paint: 'glove' } },
 ];
+
+const otherSide = (n: string): string => (n.endsWith('_L') ? `${n.slice(0, -1)}R` : n.endsWith('_R') ? `${n.slice(0, -1)}L` : n);
+
+/**
+ * 转过身（yaw 在 90°~270°）时的绘制顺序：左右肢体对调——原来靠镜头的 _R 画到后层并压暗，_L 画到前层。
+ * 每个位置上换成另一侧的插槽，明暗沿用这个位置原来的
+ */
+export const SLOTS_TURNED: readonly SlotDef[] = SLOTS.map((s) => ({ ...SLOTS.find((o) => o.name === otherSide(s.name))!, far: s.far }));
 
 function thickness(a: Attachment): number {
   switch (a.kind) {

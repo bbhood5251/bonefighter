@@ -116,25 +116,34 @@ export function stancePose(st: Stance, clipName: string, frame: number): Pose {
     const [a, b] = meta.stanceIn;
     const w = Math.min(1, Math.max(0, (t - a) / (b - a)));
     if (w <= 0) return raw;
-    const add = additive(st, raw, 'stand', 1, undefined);
+    const add = additive(st, raw, 'stand', 1);
     const out: Pose = { ...raw };
     for (const n of BONE_NAMES) out[n] = lerpAngle(raw[n] ?? 0, add[n] ?? 0, w);
     return limitJoints(out);
   }
-  return limitJoints(additive(st, raw, meta.ref, amp, meta.override));
+  let ow = 1;
+  if (meta.overrideIn) {
+    const [a, b, c, d] = meta.overrideIn;
+    ow = Math.min(1, Math.max(0, (t - a) / (b - a)), Math.max(0, (d - t) / (d - c)));
+  }
+  return limitJoints(additive(st, raw, meta.ref, amp, meta.override, ow));
 }
 
-function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, override?: readonly string[]): Pose {
+/** ow：override 骨骼直接取值的权重（0 = 和其他骨骼一样做增量） */
+function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, override?: readonly string[], ow = 1): Pose {
   const base = ref === 'stand' ? st.guard : st.crouch;
   const refPose = REF_POSES[ref];
   const out: Pose = { rootX: (raw.rootX ?? 0) * amp, rootY: (raw.rootY ?? 0) * amp };
+  // 转身角度和站姿无关，直接取片段值
+  if (raw.yaw !== undefined) out.yaw = raw.yaw;
   for (const n of BONE_NAMES) {
     const r = raw[n];
     if (r === undefined) {
       if (base[n] !== undefined) out[n] = base[n];
       continue;
     }
-    out[n] = override?.includes(n) ? r : (base[n] ?? 0) + amp * angleDiff(refPose[n] ?? 0, r);
+    const add = (base[n] ?? 0) + amp * angleDiff(refPose[n] ?? 0, r);
+    out[n] = override?.includes(n) ? (ow >= 1 ? r : lerpAngle(add, r, ow)) : add;
   }
   return out;
 }
