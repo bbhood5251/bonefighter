@@ -99,9 +99,9 @@ function curItems(): [EquipItem[], EquipItem[]] {
 }
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();
-  if (!tower) return buildsOf(active(), q);
+  if (!tower) return buildsOf(active(), q, stances);
   const [a, b] = curItems();
-  return [itemsBuild(a, [], q[0]), itemsBuild(b, [], q[1])];
+  return [itemsBuild(a, [], q[0], stances[0]), itemsBuild(b, [], q[1], stances[1])];
 }
 /** 这一局双方的一键技能配置：电脑 / 爬塔敌人 / 观战用自动 */
 function activeQuick(): [string[], string[]] {
@@ -140,9 +140,9 @@ touch.onMenu = () => togglePause();
 let fx = new Fx();
 
 let loadouts = loadLoadouts();
-const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]] = [[], []]): [FighterBuild, FighterBuild] => [
-  loadoutBuild(l[0], q[0]),
-  loadoutBuild(l[1], q[1]),
+const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]], st: [string, string]): [FighterBuild, FighterBuild] => [
+  loadoutBuild(l[0], q[0], st[0]),
+  loadoutBuild(l[1], q[1], st[1]),
 ];
 const itemsOf = (l: [Loadout, Loadout]): [EquipItem[], EquipItem[]] => [loadoutItems(l[0]), loadoutItems(l[1])];
 const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] => [
@@ -151,7 +151,7 @@ const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] =>
 ];
 let equipViews = viewsOf(curItems());
 
-// 站姿（纯外观）：本地配置存浏览器，联机时用双方交换来的
+// 站姿：决定动作的样子，也和装备一样参与技能解锁。本地配置存浏览器，联机时用双方交换来的
 const STANCE_KEY = dataKey('bf.stances');
 function loadStances(): [string, string] {
   try {
@@ -232,7 +232,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = [0, 1]
     .map((i) => {
-      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined)).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
       const list = got.length
         ? got
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)

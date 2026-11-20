@@ -94,6 +94,8 @@ export class LoadoutPanel {
       sel.addEventListener('change', () => {
         this.stances[Number(sel.dataset.stance)] = sel.value;
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
+        // 站姿也参与技能解锁，技能表要跟着变
+        this.render();
       });
     });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-quick]').forEach((sel) => {
@@ -169,13 +171,13 @@ export class LoadoutPanel {
         </div>
         <div class="lp-tags">${tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>'}</div>
         ${this.quickRows(p)}
-        <div class="lp-skills">${skillRows(l)}</div>
+        <div class="lp-skills">${skillRows(l, this.stances[p])}</div>
       </section>`;
   }
 
   /** 一键技能：槽数由装备/属性决定，每个槽可以选放哪招（自动 = 按必杀技优先顺序补上） */
   private quickRows(p: 0 | 1): string {
-    const b = loadoutBuild(this.loadouts[p], this.quick[p]);
+    const b = loadoutBuild(this.loadouts[p], this.quick[p], this.stances[p]);
     const cands = quickCandidates(b);
     const name = (id: string) => (b.moveData[id] ?? MOVES[id])?.name ?? id;
     const rows = b.quick.map((cur, i) => {
@@ -199,8 +201,8 @@ export class LoadoutPanel {
 }
 
 /** 技能解锁表：已解锁的显示指令，未解锁的显示还差什么 */
-function skillRows(l: Loadout): string {
-  return loadoutSkills(l)
+function skillRows(l: Loadout, stance: string): string {
+  return loadoutSkills(l, stance)
     .report.map(({ rule, ok, checks, shadowedBy }) => {
       const need = checks
         .map((c) => `<span class="${c.ok ? 'ok' : 'miss'}">${c.ok ? '✓' : '✗'} ${esc(formatCheck(c))}</span>`)

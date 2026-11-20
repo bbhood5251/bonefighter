@@ -14,7 +14,7 @@ export interface NetStart {
   items: [EquipItem[], EquipItem[]];
   /** 双方各自带来的自定义招式（各自的招式只按各自的配装判定） */
   moves: [CustomMove[], CustomMove[]];
-  /** 双方站姿 id（纯外观，未知 id 由显示端回退为默认站姿） */
+  /** 双方站姿 id：参与技能解锁（构建数据的一部分）。未知 id 不解锁任何站姿技能，显示端回退为默认站姿 */
   stances: [string, string];
 }
 
@@ -92,7 +92,7 @@ export class Netplay {
     localPlayer: 0 | 1,
     quick: [string[], string[]] = [[], []],
   ): void {
-    const state = createGame([itemsBuild(items[0], moves[0], quick[0]), itemsBuild(items[1], moves[1], quick[1])]);
+    const state = createGame([itemsBuild(items[0], moves[0], quick[0], stances[0]), itemsBuild(items[1], moves[1], quick[1], stances[1])]);
     this.session = new RollbackSession(state, {
       localPlayer,
       inputDelay: this.inputDelay,

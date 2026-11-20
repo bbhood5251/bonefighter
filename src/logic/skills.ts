@@ -2,18 +2,21 @@ import type { MoveData, MoveMod, NormalSlot } from '../data/moves';
 import { SKILL_RULES, type SkillRule } from '../data/skills';
 import type { Stats } from './build';
 
-// 技能规则引擎：纯函数，只看「每件装备的部位与标签」和总属性。
+// 技能规则引擎：纯函数，只看「每件装备的部位与标签」、总属性和站姿。
 // 与装备库/图片无关，因此逻辑层和测试都可以直接使用。
 
 export interface SkillInput {
   stats: Stats;
   items: readonly { slot: string; tags: readonly string[] }[];
+  /** 站姿 id；不传 = 没有站姿，要求站姿的规则都不解锁 */
+  stance?: string;
 }
 
 export type Check =
   | { kind: 'tag'; tag: string; have: number; need: number; ok: boolean }
   | { kind: 'slot'; slot: string; tags: readonly string[]; ok: boolean }
-  | { kind: 'stat'; stat: keyof Stats; have: number; need: number; ok: boolean };
+  | { kind: 'stat'; stat: keyof Stats; have: number; need: number; ok: boolean }
+  | { kind: 'stance'; stances: readonly string[]; ok: boolean };
 
 export interface RuleResult {
   rule: SkillRule;
@@ -54,6 +57,7 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
       const have = input.stats[stat];
       checks.push({ kind: 'stat', stat, have, need, ok: have >= need });
     }
+    if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: !!input.stance && r.stance.includes(input.stance) });
     return { rule, ok: checks.every((c) => c.ok), checks };
   });
   const unlocked = report.filter((r) => r.ok).map((r) => r.rule);

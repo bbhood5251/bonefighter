@@ -100,20 +100,22 @@ export function itemsStats(items: readonly EquipItem[]): Stats {
 /**
  * 装备 → 技能。customs 为参与判定的自定义招式：本地对战用本机招式库，联机时用该玩家自己带来的。
  * 自定义规则排在内置规则前面，替换同一按键位置时优先生效。
+ * stance：站姿 id，和装备一样参与解锁（不传 = 没有站姿）。
  */
 export function itemsSkills(
   items: readonly EquipItem[],
   customs: readonly CustomMove[] = activeCustomMoves(),
+  stance?: string,
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
-    { stats: itemsStats(items), items: items.map((it) => ({ slot: it.slot, tags: it.tags })) },
+    { stats: itemsStats(items), items: items.map((it) => ({ slot: it.slot, tags: it.tags })), stance },
     [...customs.map(customRule), ...SKILL_RULES],
   );
 }
 
 /** 由装备列表算出战斗参数（联机时双方都用这个函数，从同一份装备与招式数据得到相同结果） */
-export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[], quick?: readonly string[]): FighterBuild {
-  return computeBuild(itemsStats(items), itemsSkills(items, customs).skills, quick);
+export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[], quick?: readonly string[], stance?: string): FighterBuild {
+  return computeBuild(itemsStats(items), itemsSkills(items, customs, stance).skills, quick);
 }
 
 /** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */
@@ -148,12 +150,12 @@ export function deleteCustomMove(id: string): void {
   writeJson(MOVES_KEY, getCustomMoves().filter((c) => c.id !== id));
 }
 
-export function loadoutSkills(l: Loadout): ReturnType<typeof evaluateSkills> {
-  return itemsSkills(loadoutItems(l));
+export function loadoutSkills(l: Loadout, stance?: string): ReturnType<typeof evaluateSkills> {
+  return itemsSkills(loadoutItems(l), undefined, stance);
 }
 
-export function loadoutBuild(l: Loadout, quick?: readonly string[]): FighterBuild {
-  return itemsBuild(loadoutItems(l), undefined, quick);
+export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: string): FighterBuild {
+  return itemsBuild(loadoutItems(l), undefined, quick, stance);
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg)$/;

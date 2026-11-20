@@ -49,6 +49,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 **规则顺序有意义**：
 - `normal`：多条规则替换同一位置时，排在前面的生效，后面的显示为被覆盖。
 - 同一搓招指令有多招时（如三招都是 `236236P`），排在前面的优先；能量/条件不够就往后落。所以更强、条件更苛刻的放前面。
+- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能都是给一招普通技一点取舍的 `modifier`（`st_boxing` 等），默认的空手道没有。新增站姿技能要有得有失，别让某个站姿成为必选；改了要升 `PROTOCOL_VERSION`。
 - `modifier`：在替换之后按顺序叠加；`modify.moves` 可以按招式 id 修正必杀技（例如「需先能用升龙」的炎龙拳）。
 - 必杀技之间按 `MOTIONS` 里指令的顺序排优先级（长指令优先）。
 

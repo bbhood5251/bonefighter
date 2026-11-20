@@ -26,7 +26,7 @@ export const VIEW_H = 720;
 export const GROUND_Y = 640;
 const FONT = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 
-/** 纯外观：装备贴图 + 站姿（不进入逻辑状态） */
+/** 画面用的外观：装备贴图 + 站姿。站姿对数值的影响已经算在 builds 里，这里只管怎么画 */
 export interface FighterLook extends EquipViews {
   stance: Stance;
 }

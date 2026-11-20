@@ -101,7 +101,7 @@ function side(): Side {
 }
 
 let sides: [Side, Side] = [side(), side()];
-const state = createGame([loadoutBuild(sides[0].kit.loadout), loadoutBuild(sides[1].kit.loadout)]);
+const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance)]);
 let looks = makeLooks();
 
 function makeLooks() {
@@ -118,7 +118,7 @@ caption();
 
 function nextMatch(): void {
   sides = [side(), side()];
-  resetMatch(state, [loadoutBuild(sides[0].kit.loadout), loadoutBuild(sides[1].kit.loadout)]);
+  resetMatch(state, [loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance)]);
   looks = makeLooks();
   fx = new Fx();
   caption();

@@ -3,6 +3,7 @@ import type { Stats } from '../logic/build';
 import { MOVES, MOVE_TABLE, normalAt, type NormalSlot } from '../data/moves';
 import type { SkillRule } from '../data/skills';
 import type { Check } from '../logic/skills';
+import { STANCES } from '../render/stances';
 
 export const TAG_NAMES: Record<string, string> = {
   metal: '金属', heavy: '重型', wind: '风', cloth: '布', fire: '火', leather: '皮革',
@@ -39,6 +40,8 @@ export function formatCheck(c: Check): string {
     }
     case 'stat':
       return `${STAT_NAMES[c.stat]} ≥ ${c.need}（${c.have}）`;
+    case 'stance':
+      return `站姿：${c.stances.map((id) => STANCES.find((s) => s.id === id)?.name ?? id).join('/')}`;
   }
 }
 

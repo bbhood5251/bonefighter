@@ -15,6 +15,8 @@ export interface Requirement {
   slotTags?: Record<string, string[]>;
   /** 总属性下限 */
   stats?: Partial<Stats>;
+  /** 站姿须是其中之一（站姿 id，见 render/stances.ts）。站姿和装备一样参与解锁 */
+  stance?: string[];
 }
 
 export interface SkillRule {
@@ -95,6 +97,37 @@ export const SKILL_RULES: readonly SkillRule[] = [
     modify: { targets: ['stand.LP', 'crouch.LP'], reach: 12 },
     desc: '轻拳的判定沿爪尖延长',
     requires: { slotTags: { hands: ['claw'] } },
+  },
+  // ---------------- 站姿流派：每个站姿（默认的空手道除外）给一招普通技一点取舍，不改判定框
+  {
+    id: 'st_boxing', name: '快拳', kind: 'modifier',
+    modify: { targets: ['stand.HP'], startup: -2, damage: -10 },
+    desc: '拳击站姿：站重拳出手更快，伤害略低',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_sword', name: '居合', kind: 'modifier',
+    modify: { targets: ['stand.HP'], reach: 10, weapon: 0, recovery: 2 },
+    desc: '剑客低架：站重拳打得更远，收招略慢',
+    requires: { stance: ['sword'] },
+  },
+  {
+    id: 'st_ninja', name: '疾步', kind: 'modifier',
+    modify: { targets: ['stand.LK'], startup: -1, damage: -5 },
+    desc: '忍者站姿：站轻脚出手更快，伤害略低',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_heavy', name: '沉劲', kind: 'modifier',
+    modify: { targets: ['stand.HK'], damage: 15, startup: 2 },
+    desc: '重装站姿：站重脚伤害更高，出手更慢',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_ironwaltz', name: '滑步', kind: 'modifier',
+    modify: { targets: ['stand.HK'], recovery: -3, damage: -10 },
+    desc: '铁舞站姿：站重脚收招更快，伤害略低',
+    requires: { stance: ['ironwaltz'] },
   },
   {
     id: 'claw_swipe', name: '爪挥', kind: 'modifier',

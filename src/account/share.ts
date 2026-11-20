@@ -166,7 +166,7 @@ export function importShare(share: Share): ImportResult {
       localStorage.setItem(key, JSON.stringify(pair));
       noteLocalChange();
     } catch {
-      /* 站姿只是外观，存不了就算了 */
+      /* 站姿存不了就算了，配装本身已经导入 */
     }
   }
   return { items, moves, loadout };
