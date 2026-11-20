@@ -115,6 +115,88 @@ describe('连携小技', () => {
   });
 });
 
+describe('一键连招（连按重拳）', () => {
+  const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
+  const BAR = 1000;
+
+  /** 每 6 帧按一下重拳，返回依次打中的招式和造成的总伤害 */
+  function mash(s: GameState, frames = 260): { hits: string[]; damage: number; dropped: boolean } {
+    const hits: string[] = [];
+    let dropped = false;
+    const hp0 = s.fighters[1].hp;
+    for (let t = 0; t < frames; t++) {
+      step(s, [t % 6 === 0 && hits.length < 3 ? IN.HP : 0, 0]);
+      for (const e of s.events) if (e.kind === 'hit' && e.attacker === 0) hits.push(e.move!);
+      const o = s.fighters[1];
+      if (hits.length && hits.length < 3 && o.state === 'idle') dropped = true;
+    }
+    return { hits, damage: hp0 - s.fighters[1].hp, dropped };
+  }
+
+  it('没能量：站重拳 → 顶肘 → 普通必杀技，三下连上', () => {
+    const s = fight(fire());
+    const { hits, dropped } = mash(s);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_elbow']);
+    expect(['sp_uppercut', 'sp_spinkick', 'sp_fireball']).toContain(hits[2]);
+    expect(dropped).toBe(false);
+    expect(s.fighters[0].meter).toBeLessThan(BAR);
+  });
+
+  it('有一格能量：收尾放超必杀，扣一格', () => {
+    const s = fight(fire());
+    s.fighters[0].meter = BAR;
+    const { hits, dropped } = mash(s);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_elbow']);
+    expect(MOVES[hits[2]].super).toBe(1);
+    expect(dropped).toBe(false);
+    // 打中攒的那点能量不到一格：说明确实扣过一格
+    expect(s.fighters[0].meter).toBeLessThan(BAR);
+  });
+
+  it('收尾伤害打八折，比手动搓出来的低', () => {
+    const auto = mash(fight(fire())).damage;
+    const s = fight(fire());
+    const last = MOVES[mash(fight(fire())).hits[2]];
+    const motion = [...last.motion!.input].map((d) => ({ '2': D, '3': D | R, '6': R, '1': D | L, '4': L }[d] ?? 0));
+    motion[motion.length - 1] |= last.motion!.button === 'P' ? IN.HP : IN.HK;
+    const manual = combo(s, [[IN.HP], [R | IN.LP], motion]);
+    expect(manual.hits).toEqual(['s_hp', 'cmd_elbow', last.id]);
+    expect(auto).toBeLessThan(1000 - s.fighters[1].hp);
+  });
+
+  it('一招必杀技都没有、也没能量：用另一个小技收尾，之后不再接', () => {
+    const { hits } = mash(fight(itemsBuild([], [])));
+    expect(hits).toEqual(['s_hp', 'cmd_elbow', 'cmd_palm']);
+  });
+
+  it('手动接的小技后面也能按重拳收尾', () => {
+    const { hits } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [IN.HP]]);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_stepkick']);
+    expect(MOVES[hits[2]].special).toBe(true);
+  });
+
+  it('挥空时连按重拳只是一拳一拳地打，不会自动出招', () => {
+    const s = fight(fire(), 400);
+    const seen = new Set<string>();
+    for (let t = 0; t < 120; t++) {
+      step(s, [t % 6 === 0 ? IN.HP : 0, 0]);
+      if (s.fighters[0].move) seen.add(s.fighters[0].move.id);
+    }
+    expect([...seen]).toEqual(['s_hp']);
+  });
+
+  it('别的键不触发：重拳打中后连按轻脚不会自动接小技', () => {
+    const s = fight(fire());
+    const hits: string[] = [];
+    for (let t = 0; t < 60; t++) {
+      step(s, [t === 0 ? IN.HP : t > 6 && t % 5 === 0 ? IN.HK : 0, 0]);
+      for (const e of s.events) if (e.kind === 'hit' && e.attacker === 0) hits.push(e.move!);
+    }
+    expect(hits[0]).toBe('s_hp');
+    expect(hits).not.toContain('cmd_elbow');
+  });
+});
+
 describe('空中普通技', () => {
   it('四个键各有各的招', () => {
     expect(MOVE_TABLE.air).toEqual({ LP: 'j_lp', HP: 'j_hp', LK: 'j_lk', HK: 'j_hk' });

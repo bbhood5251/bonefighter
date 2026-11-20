@@ -69,6 +69,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `cancelInto: NormalSlot[]`：命中/被防后可取消接的**按键位置**（不是招式 id，这样被替换后连段关系仍成立）。`specialCancel: true`：可取消接必杀技/超必杀。
 - `motion: { input: '236', button: 'P', window }`：`input` 必须在 `MOTIONS` 里；`window` 用 `motionWindow(input)` 的值（3 位 12，4~5 位 18，6 位 28）。新增指令要加进 `MOTIONS`（顺序 = 优先级）并检查 `logic/input.ts` 的输入历史长度。
 - `command: { dir: 6, button: 'HP' }`：特殊技。
+- 一键连招（连按重拳，`sim.ts` 的 `autoNext` / `autoEnder`）会自动挑招：中间用发生最快的连携小技，收尾从 `build.specials` 里挑（超必杀优先，其次够得着、发生 ≤ 小技命中硬直、伤害高）。新的必杀技不用做任何事就会被考虑；空中技、当身、闪避、投技不会被选。
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）没有解锁条件、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。

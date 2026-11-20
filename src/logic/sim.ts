@@ -512,7 +512,71 @@ function tryCancel(s: GameState, i: 0 | 1): void {
     return !!slot && !!cur.cancelInto?.includes(slot);
   };
   const id = takePress(s, f, (b, k) => chooseGroundMove(s, i, b, k, allow));
-  if (id) beginMove(s, i, id);
+  if (id) return beginMove(s, i, id);
+  // 一键连招：上面什么都接不出来时，再按重拳就自动接下一步
+  const auto = takePress(s, f, (btn) => (btn === AUTO_BUTTON ? autoNext(s, i) : null));
+  if (auto) {
+    const step = !cur.chain && moveOf(b, auto).chain ? 1 : 2;
+    // 收尾的必杀技 / 超必杀和技能键一样伤害打折；中间的小技不打折
+    beginMove(s, i, auto, step === 2 && !!moveOf(b, auto).special);
+    f.move!.auto = step;
+  }
+}
+
+/** 一键连招按哪个键 */
+export const AUTO_BUTTON: ButtonName = 'HP';
+
+/**
+ * 一键连招的下一步（当前招已经碰到对手）：
+ *   能取消的普通技 → 最快的连携小技 → 收尾。
+ * 收尾：能量够就放超必杀（挑最贵的），不够就放普通必杀技（挑接得上的里面最疼的）；够不着对手的招排在最后；
+ * 一招必杀技都没有时用另一个小技收尾。手动接的小技（→ + 键）后面同样可以按重拳收尾。
+ */
+function autoNext(s: GameState, i: 0 | 1): string | null {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  const mv = f.move!;
+  const cur = moveOf(b, mv.id);
+  if (cur.special || cur.followUp || (cur.command && !cur.chain) || cur.stance === 'air') return null;
+  const chains = b.commands.filter((id) => moveOf(b, id).chain);
+  if (!cur.chain) {
+    if (!cur.specialCancel) return null;
+    let link: string | null = null;
+    for (const id of chains) if (!link || moveOf(b, id).startup < moveOf(b, link).startup) link = id;
+    return link ?? autoEnder(s, i, cur);
+  }
+  if ((mv.auto ?? 0) >= 2) return null;
+  const ender = autoEnder(s, i, cur);
+  if (ender) return ender;
+  let last: string | null = null;
+  for (const id of chains) if (id !== mv.id && (!last || moveOf(b, id).damage > moveOf(b, last).damage)) last = id;
+  return last;
+}
+
+/** 一键连招的收尾招：见 autoNext */
+function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
+  const b = s.builds[i];
+  // 对手身体最近的一侧离自己多远（像素）：前面几下会把对手推开，够不着的招不选
+  // 再留 24 像素：对手挨了上一下还在往后滑，等收尾招出判定时会更远一点
+  const gap = Math.trunc(Math.abs(s.fighters[1 - i].x - s.fighters[i].x) / SUB) - CHAR.pushHalfWidth + 24;
+  let best: string | null = null;
+  let bestScore = -1;
+  for (const id of b.specials) {
+    const m = moveOf(b, id);
+    // 空中技、当身、闪避、投技（硬直里抓不到）不适合收尾；能量不够的超必杀、还在场上的飞行道具出不了
+    if (m.stance === 'air' || m.parry || m.evade || m.grab || !canUseMove(s, i, id)) continue;
+    // 超必杀永远优先于普通必杀技，越贵越优先；其次是接得上的（发生不超过上一招的命中硬直）；最后比伤害
+    const links = m.startup <= cur.hitstun ? 1 : 0;
+    // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）
+    const adv = m.advance ? Math.trunc(((m.advance.to - m.advance.from) * m.advance.vx) / SUB) : 0;
+    const reach = m.projectile || m.hitboxes.some((h) => h.x + h.w + adv >= gap) ? 1 : 0;
+    const score = reach * 100_000_000 + (m.super ?? 0) * 1_000_000 + links * 100_000 + m.damage;
+    if (score > bestScore) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 /** 出招（超必杀另外扣能量、定格）。quick = 用技能键一键使出 */

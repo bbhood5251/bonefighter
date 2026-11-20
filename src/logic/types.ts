@@ -37,6 +37,8 @@ export interface MoveInstance {
   dodged?: boolean;
   /** 用技能键一键使出的（伤害打折，见 QUICK_DMG_PCT） */
   quick?: boolean;
+  /** 一键连招（连按重拳）接出来的：1 = 中间的小技，2 = 收尾（后面不再自动接） */
+  auto?: number;
 }
 
 export interface Fighter {
