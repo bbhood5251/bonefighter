@@ -102,7 +102,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 
 ## 三、动画（`src/render/animations.ts`）
 
-- 优先用 `anim: '<现有片段>'` 借动画：`s_lp s_hp s_lk s_hk c_lp c_hp c_lk c_hk j_lk j_hp cmd_overhead sp_fireball sp_uppercut sp_spinkick fu_wheelspin su_thousand sp_clawrush sp_parry throw_f` 等。
+- 优先用 `anim: '<现有片段>'` 借动画：`s_lp s_hp s_lk s_hk c_lp c_hp c_lk c_hk j_lk j_hp cmd_overhead sp_fireball sp_uppercut sp_spinkick fu_wheelspin su_thousand sp_clawrush sp_parry throw_f` 等；还有肩撞 `cmd_shoulder`（大幅度版 `su_quake`）、防御中前冲的前臂撞 `gc_repel`、贴地长侧踹 `sp_wheelrush`、空中下劈 `sp_heeldrop`、低身滑步 `dg_afterimage`。
+- 借动画前先想想动作像不像：肩撞别借爪刺、闪避滑步别借扫腿。不像就写新片段，别凑合。
 - 要新动画：在 `CLIPS` 加与招式同名的 `clip(length, loop, keys)`，并在 `CLIP_META` 写 `ref`（stand/crouch）和出招肢体 `strike`（`arm_R`/`arm_L`/`leg_R`），或 `override` 让站姿不影响某些肢体。
 - **转身（`yaw`）**：姿势里和 `rootX`/`rootY` 并列的特殊键，单位度，0 = 侧身朝前，180 = 转过去朝后，360 = 转回来。只写 `yaw`，肢体姿势不用跟着变——`drawRig` 按它横向压缩、翻面、对调前后层（`_L` 画到前面、装备的 behind/front 层对调）。
   - 插值是线性的、**不取最短路径**：转两圈就写 0 → 720，中间不用拆成 120° 一段。转完之后的关键帧要一直带着终值（`yaw: 720`），否则会倒着转回去。没写 `yaw` 的关键帧当 0。

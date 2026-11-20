@@ -69,6 +69,39 @@ const runKey = (tR: number, sR: number, tL: number, sL: number, armR: number, ar
   ...legs(tR, sR, tL, sL), rootY,
 });
 
+// ---- 专属动作里要保持好几帧的出招姿势
+
+/** 防反的撞击：上身前压，前臂竖在身前 */
+const SHOVE: Pose = {
+  ...GUARD, torso: -52, neck: -28, upper_arm_R: 95, forearm_R: -100, upper_arm_L: 175, forearm_L: -60,
+  ...legs(35, 55, 128, 5), rootX: 14,
+};
+/** 铁山靠的撞击：沉肩前压，前手折起来贴在胸前 */
+const BARGE: Pose = {
+  ...GUARD, torso: -55, neck: -30, head: 10, upper_arm_R: 150, forearm_R: -150, upper_arm_L: 200, forearm_L: -40,
+  ...legs(30, 60, 130, 5), rootX: 12,
+};
+/** 铁山崩的撞击：弓步冲到底，双臂一起架在身前 */
+const QUAKE: Pose = {
+  ...GUARD, torso: -40, neck: -35, head: 10, upper_arm_R: 100, forearm_R: -95, upper_arm_L: 120, forearm_L: -90,
+  ...legs(20, 60, 145, 5), rootX: 18,
+};
+/** 疾轮突的侧踹：支撑腿深屈，上身后仰，踢出的腿贴着地面伸直 */
+const SIDEKICK: Pose = {
+  ...GUARD, torso: -132, neck: 30, head: 10, upper_arm_R: 130, forearm_R: -70, upper_arm_L: 215, forearm_L: -30,
+  thigh_R: 8, shin_R: 0, foot_R: -55, thigh_L: 130, shin_L: 40, foot_L: -170, rootX: 6,
+};
+/** 落雷踵的下劈：一条腿笔直朝下，另一条腿收起 */
+const AXE: Pose = {
+  ...JUMP, torso: -78, neck: -18, upper_arm_R: 200, forearm_R: -30, upper_arm_L: 215, forearm_L: -30,
+  thigh_R: 72, shin_R: 0, foot_R: -50, thigh_L: 15, shin_L: 125, foot_L: -120,
+};
+/** 残影步的滑行 */
+const GLIDE: Pose = {
+  ...CROUCH, torso: -30, neck: -45, upper_arm_R: 200, forearm_R: -20, upper_arm_L: 215, forearm_L: -15,
+  thigh_R: 20, shin_R: 95, foot_R: -115, thigh_L: 140, shin_L: 35, foot_L: -25, rootX: 4,
+};
+
 export const CLIPS: Record<string, Clip> = {
   idle: clip(48, true, [
     [0, GUARD],
@@ -293,6 +326,75 @@ export const CLIPS: Record<string, Clip> = {
     [30, { ...GUARD, yaw: 360 }],
   ]),
   su_thousand: clip(47, false, thousandKeys()),
+  /** 防反：从防御姿势猛地前冲，竖起的前臂连肩一起撞出去 */
+  gc_repel: clip(31, false, [
+    [0, { ...GUARD, torso: -88, neck: 5, upper_arm_R: 115, forearm_R: -125, upper_arm_L: 120, forearm_L: -120, rootX: -2 }],
+    [2, { ...GUARD, torso: -70, neck: -15, upper_arm_R: 120, forearm_R: -120, upper_arm_L: 150, forearm_L: -130, ...legs(45, 55, 118, 10), rootX: 4 }],
+    [3, SHOVE],
+    [7, SHOVE],
+    [16, { ...GUARD, torso: -70, rootX: 6 }],
+    [31, GUARD],
+  ]),
+  /** 铁山靠：先侧身蓄力（yaw 60），判定帧拧回正面，沉肩、手臂贴身撞进去 */
+  cmd_shoulder: clip(34, false, [
+    [0, GUARD],
+    [6, {
+      ...GUARD, torso: -92, neck: 0, upper_arm_R: 150, forearm_R: -130, upper_arm_L: 170, forearm_L: -120,
+      ...legs(65, 45, 105, 25), rootX: -4, yaw: 60,
+    }],
+    [11, {
+      ...GUARD, torso: -86, neck: -5, upper_arm_R: 155, forearm_R: -140, upper_arm_L: 175, forearm_L: -120,
+      ...legs(50, 60, 110, 30), rootX: 0, yaw: 60,
+    }],
+    [13, BARGE],
+    [17, BARGE],
+    [24, { ...GUARD, torso: -72, rootX: 6 }],
+    [34, GUARD],
+  ]),
+  /** 铁山崩：铁山靠的全力版。蹲得更深、转得更开（yaw 80），整个人弹出去，双臂一起撞 */
+  su_quake: clip(45, false, [
+    [0, GUARD],
+    [3, {
+      ...GUARD, torso: -98, neck: 5, upper_arm_R: 170, forearm_R: -120, upper_arm_L: 190, forearm_L: -100,
+      ...legs(55, 60, 105, 45), rootX: -6, yaw: 80,
+    }],
+    [5, QUAKE],
+    [10, QUAKE],
+    [22, { ...GUARD, torso: -65, neck: -15, ...legs(45, 50, 120, 10), rootX: 8 }],
+    [45, GUARD],
+  ]),
+  /** 疾轮突：身体后仰压低，贴地滑行中一记伸得很长的侧踹 */
+  sp_wheelrush: clip(32, false, [
+    [0, GUARD],
+    [3, {
+      ...GUARD, torso: -108, neck: 15, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 200, forearm_L: -60,
+      thigh_R: 5, shin_R: 105, foot_R: -60, thigh_L: 120, shin_L: 40, foot_L: -160,
+    }],
+    [6, SIDEKICK],
+    [13, SIDEKICK],
+    [20, {
+      ...GUARD, torso: -100, neck: 8, thigh_R: 20, shin_R: 90, foot_R: -60, thigh_L: 115, shin_L: 30, foot_L: -145,
+    }],
+    [32, GUARD],
+  ]),
+  /** 落雷踵：空中把腿高抬过头，然后笔直往下劈，劈下去的姿势一直保持到落地 */
+  sp_heeldrop: clip(48, false, [
+    [0, JUMP],
+    [2, {
+      ...JUMP, torso: -104, neck: 12, upper_arm_R: 160, forearm_R: -60, upper_arm_L: 200, forearm_L: -40,
+      thigh_R: -75, shin_R: 8, foot_R: -40, thigh_L: 60, shin_L: 80, foot_L: -120,
+    }],
+    [4, AXE],
+    [44, AXE],
+    [48, JUMP],
+  ]),
+  /** 残影步：压低身子、双臂甩到身后，前腿屈膝、后腿拖着贴地滑过去（不出腿） */
+  dg_afterimage: clip(22, false, [
+    [0, CROUCH],
+    [2, GLIDE],
+    [13, { ...GLIDE, torso: -26, thigh_R: 16 }],
+    [22, CROUCH],
+  ]),
   sp_clawrush: clip(34, false, [
     [0, GUARD],
     [4, {
@@ -564,6 +666,13 @@ export const CLIP_META: Record<string, ClipMeta> = {
   fu_wheelspin: { ref: 'stand', strike: 'leg_R' },
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
+  gc_repel: { ref: 'stand', strike: 'arm_R' },
+  // 肩撞：蓄力时侧身（yaw），判定帧转回正面，所以折在胸前的前手照常用 IK 对准判定框
+  cmd_shoulder: { ref: 'stand', strike: 'arm_R' },
+  su_quake: { ref: 'stand', strike: 'arm_R' },
+  sp_wheelrush: { ref: 'stand', strike: 'leg_R' },
+  sp_heeldrop: { ref: 'stand', strike: 'leg_R' },
+  dg_afterimage: { ref: 'crouch', override: ARMS, overrideIn: [0, 2, 14, 22], trail: true },
   sp_parry: { ref: 'stand', override: ARMS },
   hit_crouch: { ref: 'crouch' },
   block: { ref: 'stand', override: ARMS },

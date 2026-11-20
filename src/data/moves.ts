@@ -347,7 +347,7 @@ const list: MoveData[] = [
     advance: { from: 0, to: 7, vx: 700 },
     hitboxes: [{ x: 30, y: 70, w: 80, h: 70 }],
     hurtExtend: { x: 20, y: 80, w: 50, h: 40 },
-    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1600, anim: 'cmd_shoulder',
+    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1600,
     sound: { hit: 'hit_metal' },
   },
   // ---------------- 铁舞术：高速义体格斗。快、远、靠读招和穿身，伤害中等
@@ -359,7 +359,7 @@ const list: MoveData[] = [
     advance: { from: 1, to: 14, vx: 1300 },
     hitboxes: [{ x: 30, y: 24, w: 58, h: 40 }],
     hurtExtend: { x: 20, y: 24, w: 52, h: 36 },
-    damage: 70, hitstun: 20, blockstun: 12, level: 'mid', anim: 's_lk',
+    damage: 70, hitstun: 20, blockstun: 12, level: 'mid',
     sound: { swing: 'whoosh_light' },
   },
   {
@@ -380,7 +380,7 @@ const list: MoveData[] = [
     startup: 5, active: 40, recovery: 4,
     dive: { vx: 350, vy: 1500 },
     hitboxes: [{ x: 6, y: -12, w: 50, h: 40 }],
-    damage: 80, hitstun: 18, blockstun: 12, level: 'high', hitstop: 12, knockdown: true, anim: 'j_lk',
+    damage: 80, hitstun: 18, blockstun: 12, level: 'high', hitstop: 12, knockdown: true,
   },
   {
     // 见势掌：读招。架势里被打中（任何段位）就卸开，立刻还一记震掌
@@ -406,7 +406,7 @@ const list: MoveData[] = [
     evade: { frames: [1, 13], through: true },
     advance: { from: 1, to: 12, vx: 1300 },
     hitboxes: [],
-    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'c_hk',
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
   },
   {
     // 千刃舞：一格能量。滑步贴身，旋身连斩把对手挑上天
@@ -481,7 +481,7 @@ const list: MoveData[] = [
     advance: { from: 0, to: 10, vx: 900 },
     hitboxes: [{ x: 20, y: 20, w: 100, h: 140 }],
     hurtExtend: { x: 10, y: 30, w: 80, h: 120 },
-    damage: 290, hitstun: 0, blockstun: 24, level: 'mid', knockdown: true, push: 1800, anim: 'sp_clawrush',
+    damage: 290, hitstun: 0, blockstun: 24, level: 'mid', knockdown: true, push: 1800,
     sound: { hit: 'hit_metal' },
   },
 
@@ -533,7 +533,7 @@ const list: MoveData[] = [
     advance: { from: 4, to: 18, vx: 600 },
     hitboxes: [{ x: 26, y: 70, w: 48, h: 70 }],
     hurtExtend: { x: 10, y: 70, w: 50, h: 70 },
-    damage: 95, hitstun: 22, blockstun: 20, level: 'mid', armor: true, anim: 'sp_clawrush',
+    damage: 95, hitstun: 22, blockstun: 20, level: 'mid', armor: true,
   },
 ];
 
