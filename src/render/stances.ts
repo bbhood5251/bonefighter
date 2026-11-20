@@ -16,6 +16,11 @@ export interface Stance {
   idleRate: number;
   /** 待机起伏幅度倍率 */
   idleAmp: number;
+  /**
+   * 专属动作：这个站姿下用哪个片段代替默认片段（默认片段名 → 替换片段名）。纯外观，判定框和帧数据不变；
+   * 替换片段照着原招式的帧数据写，并在 CLIP_META 里用 timing 注明是哪一招
+   */
+  clips?: Partial<Record<string, string>>;
 }
 
 const BONE_NAMES = BONES.map((b) => b.name);
@@ -50,6 +55,7 @@ export const STANCES: readonly Stance[] = [
       ...legs(75, 25, 105, 15),
     },
     idleRate: 1.7, idleAmp: 1.8,
+    clips: { s_hp: 's_hp_hook', c_hp: 'c_hp_upper' },
   }),
   stance({
     id: 'sword', name: '剑客低架', desc: '宽步低重心，前手前伸，后手收于腰间',
@@ -59,6 +65,7 @@ export const STANCES: readonly Stance[] = [
       ...legs(40, 50, 110, 30),
     },
     idleRate: 0.7, idleAmp: 0.6,
+    clips: { s_hp: 's_hp_draw' },
   }),
   stance({
     id: 'ninja', name: '忍者', desc: '深度前倾低伏，双手后摆',
@@ -73,6 +80,7 @@ export const STANCES: readonly Stance[] = [
       upper_arm_R: 190, forearm_R: -20, upper_arm_L: 200, forearm_L: -10,
     },
     idleRate: 1.2, idleAmp: 1,
+    clips: { s_lk: 's_lk_spin' },
   }),
   stance({
     id: 'heavy', name: '重装', desc: '宽站姿、沉肩，呼吸起伏慢而大',
@@ -82,6 +90,7 @@ export const STANCES: readonly Stance[] = [
       ...legs(50, 30, 115, 10),
     },
     idleRate: 0.6, idleAmp: 1.4,
+    clips: { s_hk: 's_hk_stomp' },
   }),
   stance({
     id: 'ironwaltz', name: '铁舞', desc: '轻身前倾、膝盖微曲像在滑行，前手张掌探出读招，后手护颌',
@@ -91,6 +100,7 @@ export const STANCES: readonly Stance[] = [
       ...legs(45, 55, 115, 15),
     },
     idleRate: 1.5, idleAmp: 0.8,
+    clips: { s_hk: 's_hk_glide' },
   }),
 ];
 

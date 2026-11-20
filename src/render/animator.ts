@@ -1,7 +1,7 @@
 import { MOVES, type MoveData } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import type { Fighter } from '../logic/types';
-import { CLIPS } from './animations';
+import { CLIPS, clipMeta } from './animations';
 
 export interface AnimFrame {
   clip: string;
@@ -22,11 +22,14 @@ export interface AnimRates {
   backdash: number;
 }
 
+/** 站姿的片段替换表：默认片段名 → 这个站姿下改用的片段名 */
+export type ClipSwaps = Partial<Record<string, string>>;
+
 /** 逻辑状态 → 动画片段与帧号。只读 Fighter，表现层不会反向影响逻辑。 */
-export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild): AnimFrame {
+export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, swaps?: ClipSwaps): AnimFrame {
   const g = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: true });
   const a = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: false });
-  const mv = (grounded: boolean): AnimFrame => ({ ...moveAnim(moveOf(build, f.move!.id), f.move!.frame), grounded, move: true });
+  const mv = (grounded: boolean): AnimFrame => ({ ...moveAnim(moveOf(build, f.move!.id), f.move!.frame, swaps), grounded, move: true });
 
   switch (f.state) {
     case 'idle':
@@ -77,10 +80,13 @@ const FALLBACK_CLIP: Record<MoveData['stance'], string> = { stand: 's_lp', crouc
 /**
  * 招式 → 动画片段与片段内帧号。片段默认与招式同名；借用别的招式的动画、或帧数被修正过时，
  * 按「发生 / 持续 / 收招」三段分别拉伸，让出招姿势正好落在实际的判定帧上。
+ * swaps：当前站姿的替换表，先按招式自己解析出片段，再查这个站姿有没有专属动作
  */
-export function moveAnim(m: MoveData, frame: number): { clip: string; frame: number } {
-  const clip = m.anim && CLIPS[m.anim] ? m.anim : CLIPS[m.id] ? m.id : FALLBACK_CLIP[m.stance];
-  const ref = MOVES[clip];
+export function moveAnim(m: MoveData, frame: number, swaps?: ClipSwaps): { clip: string; frame: number } {
+  const own = m.anim && CLIPS[m.anim] ? m.anim : CLIPS[m.id] ? m.id : FALLBACK_CLIP[m.stance];
+  const swap = swaps?.[own];
+  const clip = swap && CLIPS[swap] ? swap : own;
+  const ref = MOVES[clipMeta(clip).timing ?? clip];
   return { clip, frame: ref ? retime(frame, m, ref) : frame };
 }
 

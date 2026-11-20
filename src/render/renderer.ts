@@ -269,7 +269,7 @@ export class Renderer {
     if (!f.move || f.state !== 'attack') return;
     const build = s.builds[idx];
     const m = moveOf(build, f.move.id);
-    if (!clipMeta(moveAnim(m, 0).clip).trail) return;
+    if (!clipMeta(moveAnim(m, 0, look.stance.clips).clip).trail) return;
     const ctx = this.ctx;
     const frame = f.move.frame;
     const equip = equipFor(f, build, look);
@@ -680,5 +680,5 @@ export class Renderer {
 /** 出带 wield 标记的招式时，换成「武器在出招那只手上」的外观 */
 function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
   if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
-  return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
+  return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
 }

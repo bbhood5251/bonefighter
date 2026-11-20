@@ -28,7 +28,7 @@ export interface FighterPose {
 }
 
 export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): FighterPose {
-  const a = animate(f, walkRates(st, build), build);
+  const a = animate(f, walkRates(st, build), build, st.clips);
   let pose = stancePose(st, a.clip, a.frame);
   let sk = solvePose(pose);
   const px = pose.rootX ?? 0;

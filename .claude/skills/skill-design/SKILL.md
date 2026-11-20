@@ -24,6 +24,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 | 衍生技（某招打中后再按键） | `move` | 新 `MoveData` + `followUp` | 追爪 `fu_claw_chase` |
 | 替换某个按键位置的普通技 | `normal` + `replaces: 'crouch.LP'` | 新 `MoveData`（无 motion/command） | 低爪撩 `c_lp_claw` |
 | 改现有招式的数值/距离/声音 | `modifier` + `modify: MoveMod` | 不需要新招式 | 大剑、炎龙拳 |
+| 只换现有招式的动作 | `modifier` + `modify: { targets, anim }` | 不需要新招式，要一个带 `timing` 的片段 | 爪挥 |
 | 被动 | `passive` + `grants: PassiveId` | 不需要；在 `sim.ts` 写效果 | 二段跳、霸体、吸血、再生 |
 
 **能用招式编辑器（`moves.html`）做的就别写代码**：不需要新动画、新被动、新机制时，编辑器能做搓招/特殊技/替换/衍生/超必杀（消耗 0~2 格）。下面讲的是写进代码的内置技能。
@@ -111,6 +112,11 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
   - 参考：`spinKeys()`（腾空横转两圈）、`fu_wheelspin`（发生帧里转一圈再踢）、`thousandKeys()`（转三圈）。
 - `overrideIn: [a, b, c, d]`：让 `override` 的骨骼在 a~b 帧从「站姿增量」淡入到「直接取值」、c~d 帧再淡出。腾空/旋转这类和站姿无关的姿势用它，首尾还能接回各自的站姿。
 - `trail: true`：出招时在身后画两道残影（千刃舞）。
+- **只换动画的片段**（片段名不是招式 id）：两个用处——
+  - 装备换动作：`modify: { targets: ['stand.LP'], anim: 's_lp_claw' }`。注意 `anim` 会套到 `targets` / `moves` 命中的每一招上，别把蹲和站的位置写在同一条里。
+  - 站姿专属动作：`src/render/stances.ts` 里 `clips: { s_hp: 's_hp_hook' }`（默认片段名 → 替换片段名）。装备的 `anim` 优先于站姿替换。
+  - 这类片段照着原招式的帧数据写（帧数、判定帧位置一致），并在 `CLIP_META` 里写 `timing: '<原招式 id>'` 和 `strike`。判定框是原招式的，动作要能让出招肢体够到它（例如站重脚的判定框在胸口高度，就不能做成往下跺）。
+  - 出招肢体最好和原招式一样（声音、拔武器都按片段的 `strike` 选手）。
 - 翻面过场（对手跳过头顶后的转身）是渲染器自动做的（`renderer.ts` 的 `turnFlip`），不用在片段里写。
 - `tests/stance.test.ts` 会对所有带 `strike` 的片段，检查每种站姿下生效帧手/脚尖都落在 `hitboxes[0]` 里。判定框和动画对不上时这里会报错，调整判定框或关键帧。
 

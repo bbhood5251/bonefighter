@@ -97,6 +97,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { hands: ['claw'] } },
   },
   {
+    id: 'claw_swipe', name: '爪挥', kind: 'modifier',
+    modify: { targets: ['stand.LP'], anim: 's_lp_claw' },
+    desc: '站轻拳的动作变成从上往下的爪挥（只换动作，数值不变）',
+    requires: { slotTags: { hands: ['claw'] } },
+  },
+  {
     id: 'iron_kick', name: '铁靴', kind: 'modifier',
     modify: { targets: ['stand.HK', 'crouch.HK'], damage: 15, recovery: 2 },
     desc: '重脚伤害更高，收招略慢',

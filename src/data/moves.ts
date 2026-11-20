@@ -125,6 +125,8 @@ export interface MoveMod {
   /** 伤害变化 */
   damage?: number;
   wield?: boolean;
+  /** 只换动画：改用这个片段（render/animations.ts），帧数据和判定框不动。片段要在 CLIP_META 里写 timing */
+  anim?: string;
 }
 
 const LIGHT = { hitstop: 7, push: 500 };
@@ -612,6 +614,7 @@ export function modifyMoves(
       m.recovery = Math.min(90, Math.max(2, m.recovery + int(mod.recovery)));
       m.damage = Math.max(1, m.damage + int(mod.damage));
       if (mod.wield) m.wield = true;
+      if (mod.anim) m.anim = mod.anim;
       if (mod.sound) m.sound = { ...m.sound, ...mod.sound };
     }
   }

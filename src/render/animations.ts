@@ -102,6 +102,36 @@ const GLIDE: Pose = {
   thigh_R: 20, shin_R: 95, foot_R: -115, thigh_L: 140, shin_L: 35, foot_L: -25, rootX: 4,
 };
 
+const HOOK: Pose = {
+  ...GUARD, torso: -68, neck: -15, upper_arm_L: 95, forearm_L: -100, upper_arm_R: 150, forearm_R: -140,
+  ...legs(48, 48, 118, 10), rootX: 12,
+};
+const UPPER: Pose = {
+  ...GUARD, torso: -92, neck: 5, upper_arm_R: 30, forearm_R: -50, upper_arm_L: 165, forearm_L: -140,
+  ...legs(55, 35, 108, 10), rootX: 6, rootY: -8,
+};
+const LOWSPIN: Pose = {
+  ...GUARD, torso: -95, neck: 8, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 200, forearm_L: -50,
+  thigh_R: 30, shin_R: 0, foot_R: -15, ...legsBack(108, 20), rootX: 4, yaw: 360,
+};
+const DRAW: Pose = {
+  ...GUARD, torso: -72, neck: -12, upper_arm_L: 70, forearm_L: -5, upper_arm_R: 185, forearm_R: -30,
+  ...legs(42, 52, 122, 8), rootX: 14,
+};
+const THRUST: Pose = {
+  ...GUARD, torso: -112, neck: 14, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 195, forearm_L: -50,
+  thigh_R: -28, shin_R: 0, foot_R: -40, ...legsBack(95, 5), rootX: 4,
+};
+const STOMP: Pose = {
+  ...GUARD, torso: -68, neck: -15, upper_arm_R: 165, forearm_R: -80, upper_arm_L: 180, forearm_L: -90,
+  thigh_R: 55, shin_R: 40, foot_R: -95, ...legsBack(120, 10), rootX: 10,
+};
+const HIGHSPIN: Pose = {
+  ...GUARD, torso: -116, neck: 15, upper_arm_R: 150, forearm_R: -50, upper_arm_L: 215, forearm_L: -30,
+  thigh_R: -35, shin_R: 0, foot_R: 8, ...legsBack(96, 6), rootX: 6, yaw: 360,
+};
+const RAKE: Pose = { ...GUARD, torso: -68, neck: -12, upper_arm_R: 88, forearm_R: -12, hand_R: 25, upper_arm_L: 160, rootX: 6 };
+
 export const CLIPS: Record<string, Clip> = {
   idle: clip(48, true, [
     [0, GUARD],
@@ -388,6 +418,77 @@ export const CLIPS: Record<string, Clip> = {
     [44, AXE],
     [48, JUMP],
   ]),
+  // ---------------- 站姿专属动作（stances.ts 的 clips 替换表）和装备只换动画的修正（MoveMod.anim）。
+  // 帧号按 CLIP_META 里 timing 指的那一招写，判定框也是那一招的
+  /** 拳击 · 站重拳 → 后手勾拳：拧身蓄力（yaw），判定帧拧回来，屈着肘横着抡进去 */
+  s_hp_hook: clip(27, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -90, upper_arm_L: 200, forearm_L: -110, upper_arm_R: 140, forearm_R: -120, rootX: -3, yaw: 35 }],
+    [7, HOOK],
+    [10, { ...HOOK, torso: -64, upper_arm_L: 88 }],
+    [16, { ...HOOK, torso: -62, upper_arm_L: 60, forearm_L: -115, rootX: 10 }],
+    [27, GUARD],
+  ]),
+  /** 拳击 · 蹲重拳 → 上勾拳：先往下沉，蹬地带着屈臂的拳头往上顶，脚离地一点 */
+  c_hp_upper: clip(28, false, [
+    [0, CROUCH],
+    [2, { ...CROUCH, torso: -45, neck: -25, upper_arm_R: 100, forearm_R: -130 }],
+    [5, UPPER],
+    [9, { ...UPPER, rootY: -10 }],
+    [28, CROUCH],
+  ]),
+  /** 忍者 · 站轻脚 → 低回旋踢：发生帧里旋身一圈（每帧 90°），腿贴着地面扫出去 */
+  s_lk_spin: clip(17, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -72, thigh_R: 60, shin_R: 30, foot_R: -70, ...legsBack(105, 25), yaw: 180 }],
+    [4, LOWSPIN],
+    [6, LOWSPIN],
+    [10, { ...GUARD, torso: -84, thigh_R: 30, shin_R: 70, foot_R: -60, ...legsBack(104, 12), yaw: 360 }],
+    [17, { ...GUARD, yaw: 360 }],
+  ]),
+  /** 剑客 · 站重拳 → 拔刀式：压低身子、双手收在腰间，一步踏出横着拔出去 */
+  s_hp_draw: clip(27, false, [
+    [0, GUARD],
+    [4, {
+      ...GUARD, torso: -60, neck: -20, upper_arm_L: 170, forearm_L: -60, upper_arm_R: 160, forearm_R: -80,
+      ...legs(40, 60, 115, 25), rootX: -2, yaw: 30,
+    }],
+    [7, DRAW],
+    [10, { ...DRAW, upper_arm_L: 62 }],
+    [18, { ...DRAW, torso: -80, neck: -5, upper_arm_L: 35, forearm_L: -10, rootX: 10 }],
+    [27, GUARD],
+  ]),
+  /** 重装 · 站重脚 → 踏步蹬踹：膝盖提到胸口，脚跟直直蹬出去，收招时重重跺回地面 */
+  s_hk_stomp: clip(31, false, [
+    [0, GUARD],
+    [5, {
+      ...GUARD, torso: -92, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 185, forearm_L: -80,
+      thigh_R: -50, shin_R: 120, foot_R: -50, ...legsBack(98, 8),
+    }],
+    [9, THRUST],
+    [12, THRUST],
+    [17, STOMP],
+    [22, { ...STOMP, torso: -74 }],
+    [31, GUARD],
+  ]),
+  /** 铁舞 · 站重脚 → 滑步旋踢：先滑一小步，旋身一圈（yaw 0 → 360），腿借着转劲甩到头的高度 */
+  s_hk_glide: clip(31, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -78, ...legs(40, 60, 120, 20), rootX: -2, yaw: 0 }],
+    [7, { ...GUARD, torso: -90, thigh_R: 20, shin_R: 90, foot_R: -60, ...legsBack(100, 10), yaw: 216 }],
+    [9, HIGHSPIN],
+    [12, HIGHSPIN],
+    [20, { ...GUARD, torso: -95, thigh_R: -20, shin_R: 100, foot_R: -60, ...legsBack(100, 5), yaw: 360 }],
+    [31, { ...GUARD, yaw: 360 }],
+  ]),
+  /** 钢爪 · 站轻拳 → 爪挥：手举过头，从上往下斜着挠下来 */
+  s_lp_claw: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -84, upper_arm_R: 20, forearm_R: -60, hand_R: -20 }],
+    [3, RAKE],
+    [5, { ...RAKE, upper_arm_R: 100, forearm_R: -8, hand_R: 30 }],
+    [13, GUARD],
+  ]),
   /** 残影步：压低身子、双臂甩到身后，前腿屈膝、后腿拖着贴地滑过去（不出腿） */
   dg_afterimage: clip(22, false, [
     [0, CROUCH],
@@ -633,6 +734,11 @@ export interface ClipMeta {
   strike?: Limb;
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
   trail?: boolean;
+  /**
+   * 片段名不是招式 id 时（站姿专属动作、装备换的动作）：帧号是照着哪一招的帧数据写的。
+   * 实际出招的帧数不一样（被修正过、或别的招借用）时按它拉伸
+   */
+  timing?: string;
 }
 
 const ARMS = ['upper_arm_R', 'forearm_R', 'hand_R', 'upper_arm_L', 'forearm_L', 'hand_L'] as const;
@@ -672,6 +778,13 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_quake: { ref: 'stand', strike: 'arm_R' },
   sp_wheelrush: { ref: 'stand', strike: 'leg_R' },
   sp_heeldrop: { ref: 'stand', strike: 'leg_R' },
+  s_hp_hook: { ref: 'stand', strike: 'arm_L', timing: 's_hp' },
+  c_hp_upper: { ref: 'crouch', strike: 'arm_R', timing: 'c_hp' },
+  s_lk_spin: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
+  s_hp_draw: { ref: 'stand', strike: 'arm_L', timing: 's_hp' },
+  s_hk_stomp: { ref: 'stand', strike: 'leg_R', timing: 's_hk' },
+  s_hk_glide: { ref: 'stand', strike: 'leg_R', timing: 's_hk' },
+  s_lp_claw: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
   dg_afterimage: { ref: 'crouch', override: ARMS, overrideIn: [0, 2, 14, 22], trail: true },
   sp_parry: { ref: 'stand', override: ARMS },
   hit_crouch: { ref: 'crouch' },
