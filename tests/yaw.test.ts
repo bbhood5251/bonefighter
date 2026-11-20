@@ -78,13 +78,25 @@ describe('骨架投影', () => {
 });
 
 describe('装备的 45 度图', () => {
-  it('试点的一套（炎冠、火纹战袍、炎拳套、疾风靴）带 45 度图，别的装备没有也照常能用', () => {
-    const all = getAllItems();
-    for (const id of ['crown_flame', 'robe_flame', 'gauntlet_flame', 'boots_wind']) {
-      const it = all.find((x) => x.id === id)!;
-      for (const p of it.parts) expect(p.image45, id).toBe(p.image.replace('.svg', '_q.svg'));
+  // public/equipment 下所有 SVG 的源码（文件名 → 内容）
+  const svgs = Object.fromEntries(
+    Object.entries(import.meta.glob<string>('../public/equipment/*.svg', { query: '?raw', import: 'default', eager: true })).map(([k, v]) => [k.split('/').pop()!, v]),
+  );
+
+  it('每件内置装备的每个部件都有 45 度图，图片文件也真的存在', () => {
+    expect(Object.keys(svgs).length).toBeGreaterThan(70);
+    for (const it of getAllItems()) {
+      for (const p of [...it.parts, ...(it.wield ?? [])]) {
+        expect(p.image45, it.id).toBe(p.image.replace('.svg', '_q.svg'));
+        expect(svgs[p.image.split('/').pop()!], p.image).toBeTruthy();
+        expect(svgs[p.image45!.split('/').pop()!], p.image45).toBeTruthy();
+      }
     }
-    expect(all.find((x) => x.id === 'helm_iron')!.parts[0].image45).toBeUndefined();
+  });
+
+  it('45 度图的画布和侧面图一样大（挂点通用）', () => {
+    const size = (f: string) => /width="(\d+)" height="(\d+)"/.exec(svgs[f])!.slice(1, 3).join('x');
+    for (const f of Object.keys(svgs).filter((x) => x.endsWith('_q.svg'))) expect(size(f), f).toBe(size(f.replace('_q.svg', '.svg')));
   });
 
   it('清洗装备数据时保留 45 度图；对方发来的不安全地址会被去掉，装备本身留下', () => {
