@@ -137,7 +137,7 @@ describe('一键连招（连按重拳）', () => {
     const s = fight(fire());
     const { hits, dropped } = mash(s);
     expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_elbow']);
-    expect(['sp_uppercut', 'sp_spinkick', 'sp_fireball']).toContain(hits[2]);
+    expect(['sp_uppercut', 'sp_spinkick', 'sp_fireball', 'sp_dropkick']).toContain(hits[2]);
     expect(dropped).toBe(false);
     expect(s.fighters[0].meter).toBeLessThan(BAR);
   });

@@ -60,7 +60,7 @@ describe('技能规则引擎', () => {
 
   it('默认配装：P1 火拳流、P2 重装流', () => {
     expect(loadoutSkills(DEFAULT_LOADOUTS[0]).skills).toEqual({
-      moves: ['sp_fireball', 'sp_uppercut', 'sp_spinkick', 'su_inferno', 'su_burst', ...CHAIN],
+      moves: ['sp_fireball', 'sp_uppercut', 'sp_spinkick', 'sp_dropkick', 'sp_handspin', 'su_inferno', 'su_burst', ...CHAIN],
       passives: ['quick_slot'],
       normals: {},
       mods: [],

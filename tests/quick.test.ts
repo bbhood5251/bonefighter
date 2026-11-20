@@ -70,7 +70,8 @@ describe('配置', () => {
     expect(b.quick[0]).toBe('sp_uppercut');
     const four = itemsBuild([...fire().filter((i) => i.slot !== 'head' && i.slot !== 'arms'), ...items('tac_visor', 'neuro_bracer', 'boots_wind')], []);
     expect(four.quickSlots).toBe(4);
-    expect(four.quick.slice(0, 2)).toEqual(['sp_uppercut', 'sp_fireball']);
+    // 同样是 623 的升龙和飞身蹬排在 236 的波动前面（按指令优先级）
+    expect(four.quick.slice(0, 3)).toEqual(['sp_uppercut', 'sp_dropkick', 'sp_fireball']);
     // 候选顺序：超必杀都排在普通必杀技后面
     const c = quickCandidates(four);
     const firstSuper = c.findIndex((id) => id.startsWith('su_'));

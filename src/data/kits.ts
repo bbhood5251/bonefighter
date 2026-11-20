@@ -12,7 +12,7 @@ export interface Kit {
 
 export const KITS: readonly Kit[] = [
   {
-    id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳',
+    id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳、飞身蹬、撑地回旋',
     loadout: { hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
   },
   {

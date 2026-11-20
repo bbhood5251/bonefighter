@@ -57,6 +57,17 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
   },
   {
+    id: 'dropkick', name: '飞身蹬', kind: 'move', grants: 'sp_dropkick', notation: '623K',
+    desc: '助跑飞身，双脚蹬出去：飞得远、伤害高、击倒；落地要爬起来，被防或打空破绽很大',
+    requires: { slotTags: { feet: ['kick'] }, stats: { str: 13 } },
+  },
+  {
+    id: 'handspin', name: '撑地回旋', kind: 'move', grants: 'sp_handspin', notation: '236K',
+    desc: '单手撑地，腿贴着地面扫两圈：下段，身前身后都打得到，击倒；被防破绽很大',
+    // 不含爪：爪的 236K 是裂爪突
+    requires: { slotTags: { hands: ['fist', 'palm'] }, stats: { agi: 15 } },
+  },
+  {
     id: 'clawrush', name: '裂爪突', kind: 'move', grants: 'sp_clawrush', notation: '236K',
     desc: '高速前冲斩击。单发打中也收招慢，会被反击；敏捷够高可以接衍生技',
     requires: { slotTags: { hands: ['claw'] }, stats: { agi: 14 } },

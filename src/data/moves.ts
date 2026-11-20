@@ -323,6 +323,27 @@ const list: MoveData[] = [
     damage: 90, hitstun: 0, blockstun: 12, level: 'mid', knockdown: true,
   },
   {
+    // 飞身蹬：助跑两步整个人横着飞出去，双脚并拢蹬在胸口。飞得远、打得疼、一定击倒，
+    // 但落地是摔在地上再爬起来，被防住或打空都要挨一套
+    id: 'sp_dropkick', name: '飞身蹬', stance: 'stand', ...HEAVY, special: true, hitstop: 13,
+    motion: { input: '623', button: 'K', window: 14 },
+    startup: 13, active: 6, recovery: 26,
+    advance: { from: 4, to: 19, vx: 1000 },
+    hitboxes: [{ x: 30, y: 70, w: 70, h: 50 }],
+    hurtExtend: { x: 10, y: 66, w: 70, h: 50 },
+    damage: 130, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1500,
+  },
+  {
+    // 撑地回旋：一只手撑住地面，身体压到贴地，伸直的腿贴着地面扫两圈。下段，身前身后都扫得到，
+    // 出招时人是蹲着的（站着才打得到的高位攻击会落空）；被防住破绽很大
+    id: 'sp_handspin', name: '撑地回旋', stance: 'crouch', ...HEAVY, special: true,
+    motion: { input: '236', button: 'K', window: 12 },
+    startup: 9, active: 10, recovery: 20,
+    hitboxes: [{ x: -84, y: 0, w: 168, h: 36 }],
+    damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
+    sound: { swing: 'whoosh_light' },
+  },
+  {
     id: 'sp_clawrush', name: '裂爪突', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '236', button: 'K', window: 12 },
     startup: 9, active: 6, recovery: 20,

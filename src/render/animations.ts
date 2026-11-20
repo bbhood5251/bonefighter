@@ -102,6 +102,16 @@ const GLIDE: Pose = {
   thigh_R: 20, shin_R: 95, foot_R: -115, thigh_L: 140, shin_L: 35, foot_L: -25, rootX: 4,
 };
 
+/** 飞身蹬：躯干朝后上方躺平，双腿并拢朝前伸直（上下错开一点，两只脚都看得见），脚掌立起来 */
+const DROPKICK: Pose = {
+  ...GUARD, torso: -160, neck: 32, head: 20, upper_arm_R: 85, forearm_R: -25, upper_arm_L: 105, forearm_L: -35,
+  thigh_R: 4, shin_R: 0, foot_R: -80, thigh_L: -8, shin_L: 0, foot_L: -80, rootX: 8, rootY: -66, yaw: 35,
+};
+/** 撑地回旋：上身后仰，后手笔直撑到地面，前手抬起保持平衡；后腿收在身下，前腿贴地伸直 */
+const HANDSPIN: Pose = {
+  ...GUARD, torso: -120, neck: 22, head: 15, upper_arm_R: 80, forearm_R: -30, upper_arm_L: 215, forearm_L: 0, hand_L: 0,
+  thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
+};
 const AIRKICK: Pose = {
   ...JUMP, torso: -105, neck: 12, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 200, forearm_L: -40,
   thigh_R: 16, shin_R: 0, foot_R: -20, thigh_L: 100, shin_L: 80, foot_L: -150,
@@ -523,6 +533,38 @@ export const CLIPS: Record<string, Clip> = {
     [30, { ...GUARD, yaw: 360 }],
   ]),
   su_thousand: clip(47, false, thousandKeys()),
+  /**
+   * 飞身蹬：助跑下蹲 → 腾空收腿 → 整个人横过来、双脚并拢蹬出去（身体半转向镜头，yaw 35，能看到胸口和两条腿）
+   * → 摔坐在地上 → 爬起来。整身姿势和站姿无关（override + overrideIn）
+   */
+  sp_dropkick: clip(44, false, [
+    [0, GUARD],
+    [5, { ...SQUAT, torso: -58, neck: -15, upper_arm_R: 170, forearm_R: -70, upper_arm_L: 190, forearm_L: -60, rootX: 4, yaw: 0 }],
+    [9, {
+      ...GUARD, torso: -125, neck: 25, head: 15, upper_arm_R: 120, forearm_R: -60, upper_arm_L: 140, forearm_L: -60,
+      thigh_R: -45, shin_R: 125, foot_R: -80, thigh_L: -55, shin_L: 130, foot_L: -80, rootX: 6, rootY: -52, yaw: 20,
+    }],
+    [12, DROPKICK],
+    [17, { ...DROPKICK, torso: -164, rootY: -62 }],
+    [25, {
+      ...GUARD, torso: -122, neck: 22, head: 12, upper_arm_R: 215, forearm_R: -10, upper_arm_L: 230, forearm_L: -10,
+      thigh_R: 12, shin_R: 30, foot_R: -100, thigh_L: 0, shin_L: 45, foot_L: -100, rootX: 4, rootY: 0, yaw: 25,
+    }],
+    [34, { ...CROUCH, yaw: 0 }],
+    [44, GUARD],
+  ]),
+  /**
+   * 撑地回旋：后手撑住地面，屁股几乎贴地，一条腿收着、一条腿贴地伸直，整个人绕着撑地的手转两圈（yaw 0 → 720）。
+   * 伸直的腿随着转身扫过身前身后
+   */
+  sp_handspin: clip(38, false, [
+    [0, CROUCH],
+    [5, { ...HANDSPIN, yaw: 0 }],
+    [12, { ...HANDSPIN, torso: -126, thigh_R: 5, yaw: 336 }],
+    [20, { ...HANDSPIN, yaw: 720 }],
+    [29, { ...CROUCH, torso: -70, yaw: 720 }],
+    [38, { ...CROUCH, yaw: 720 }],
+  ]),
   /** 防反：从防御姿势猛地前冲，竖起的前臂连肩一起撞出去 */
   gc_repel: clip(31, false, [
     [0, { ...GUARD, torso: -88, neck: 5, upper_arm_R: 115, forearm_R: -125, upper_arm_L: 120, forearm_L: -120, rootX: -2 }],
@@ -911,6 +953,7 @@ export interface ClipMeta {
 const ARMS = ['upper_arm_R', 'forearm_R', 'hand_R', 'upper_arm_L', 'forearm_L', 'hand_L'] as const;
 const LEG_R = ['thigh_R', 'shin_R', 'foot_R'] as const;
 const LEG_L = ['thigh_L', 'shin_L', 'foot_L'] as const;
+const WHOLE = [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'] as const;
 
 export const CLIP_META: Record<string, ClipMeta> = {
   crouch: { ref: 'crouch' },
@@ -951,6 +994,10 @@ export const CLIP_META: Record<string, ClipMeta> = {
   // 腾空旋转的姿势和站姿无关：整身直接取值，起跳和落地时淡入淡出
   sp_spinkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'], overrideIn: [0, 5, 29, 35] },
   fu_wheelspin: { ref: 'stand', strike: 'leg_R' },
+  // 身体半转向镜头、或者一直在转：不写 strike（IK 在转身时不生效），整身直接取值，
+  // 判定框对不对得上由 tests/facing.test.ts 单独检查
+  sp_dropkick: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 34, 44] },
+  sp_handspin: { ref: 'crouch', override: WHOLE, overrideIn: [0, 5, 29, 38] },
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
   gc_repel: { ref: 'stand', strike: 'arm_R' },
