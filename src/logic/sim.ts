@@ -141,6 +141,7 @@ function regenerate(s: GameState): void {
 // ---------------------------------------------------------------- 角色状态机
 
 function enter(f: Fighter, st: StateKind): void {
+  if (st !== 'air') f.jetDash = 0;
   f.state = st;
   f.stateFrame = 0;
   if (st === 'crouch') f.crouching = true;
@@ -181,10 +182,15 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     case 'air': {
       const dm = f.move ? moveOf(b, f.move.id) : null;
       if (dm?.dive && f.move!.frame >= dm.startup - 1) {
+        f.jetDash = 0;
         f.vx = dm.dive.vx * f.facing;
         f.vy = -dm.dive.vy;
       }
-      airPhysics(f, b);
+      if (f.jetDash) {
+        // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
+        f.x += f.vx;
+        if (--f.jetDash === 0) f.vx = Math.trunc(f.vx / 3);
+      } else airPhysics(f, b);
       if (f.y <= 0) land(f);
       else if (f.move && f.move.frame >= moveDuration(moveOf(b, f.move.id), b)) f.move = null;
       break;
@@ -265,7 +271,22 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
 function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
   const jet = b.passives.includes('jet_jump');
   if (f.airJumped || (!jet && !b.passives.includes('double_jump'))) return false;
+  // 喷射冲刺：空中「前前」/「后后」，和地面奔跑/后跳同样的按法。和向上的喷射跳共用一次
+  if (jet && f.stateFrame >= 2) {
+    const d = doubleTap(f, 6) ? 1 : doubleTap(f, 4) ? -1 : 0;
+    if (d) {
+      const speed = Math.trunc((b.runSpeed * CHAR.jetDashPct) / 100);
+      f.vx = d * f.facing * (d > 0 ? speed : Math.trunc((speed * CHAR.jetBackPct) / 100));
+      f.vy = 0;
+      f.jetDash = CHAR.jetDashFrames;
+      f.jetDir = d;
+      f.airJumped = true;
+      f.stateFrame = 0;
+      return true;
+    }
+  }
   if (!(f.inputs[0] & IN.UP) || f.inputs[1] & IN.UP) return false;
+  f.jetDir = 0;
   const held = f.inputs[0];
   const dir = held & forwardBit(f.facing) ? 1 : held & backBit(f.facing) ? -1 : 0;
   f.vy = Math.trunc((b.jumpVy * (jet ? 95 : 85)) / 100);

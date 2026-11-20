@@ -40,6 +40,63 @@ describe('钢誓动力甲', () => {
     expect(s.fighters[0].vy).toBe(Math.trunc((b.jumpVy * 95) / 100));
   });
 
+  describe('喷射冲刺', () => {
+    const pack = () => itemsBuild([getAllItems().find((it) => it.id === 'pa_jumppack')!], []);
+    const wings = () => itemsBuild([getAllItems().find((it) => it.id === 'wings')!], []);
+    /** 原地起跳，第 t0 帧起在空中按 inputs（面朝右）。返回每帧的 [x, y]（像素） */
+    function airborne(b: ReturnType<typeof pack>, inputs: number[], t0 = 10, frames = 40) {
+      const s = createGame([b, itemsBuild([], [])]);
+      s.phase = 'fight';
+      s.phaseFrame = 100;
+      s.fighters[1].x = s.fighters[0].x + 400 * SUB;
+      const x0 = s.fighters[0].x;
+      const track: [number, number][] = [];
+      for (let t = 0; t < frames; t++) {
+        step(s, [t < 2 ? IN.UP : (inputs[t - t0] ?? 0), 0]);
+        track.push([(s.fighters[0].x - x0) / SUB, s.fighters[0].y / SUB]);
+      }
+      return { s, track };
+    }
+    const FWD2 = [IN.RIGHT, 0, IN.RIGHT];
+    const BACK2 = [IN.LEFT, 0, IN.LEFT];
+
+    it('空中前前：悬空向前平飞一段', () => {
+      const { s, track } = airborne(pack(), FWD2);
+      expect(s.fighters[0].jetDir).toBe(1);
+      // 冲刺那几帧高度不变、x 一直往前
+      const start = 13;
+      const ys = track.slice(start, start + 10).map(([, y]) => y);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(1);
+      expect(track[start + 10][0] - track[start][0]).toBeGreaterThan(60);
+    });
+
+    it('空中后后：向后冲，比前冲短', () => {
+      const fwd = airborne(pack(), FWD2);
+      const back = airborne(pack(), BACK2);
+      expect(back.s.fighters[0].jetDir).toBe(-1);
+      const dist = (r: typeof fwd) => r.track[25][0] - r.track[12][0];
+      expect(dist(back)).toBeLessThan(0);
+      expect(-dist(back)).toBeLessThan(dist(fwd));
+    });
+
+    it('冲刺和向上喷射共用一次：冲过之后再按上没用', () => {
+      const { s } = airborne(pack(), [...FWD2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, IN.UP]);
+      expect(s.fighters[0].jetDir).toBe(1);
+      expect(s.fighters[0].vy).toBeLessThan(0);
+    });
+
+    it('冲刺途中可以出空中攻击', () => {
+      const { s } = airborne(pack(), [...FWD2, 0, IN.HP], 10, 16);
+      expect(s.fighters[0].move?.id).toBe('j_hp');
+      expect(s.fighters[0].jetDash).toBeGreaterThan(0);
+    });
+
+    it('羽翼的二段跳不会冲刺', () => {
+      const { s } = airborne(wings(), FWD2);
+      expect(s.fighters[0].airJumped).toBe(false);
+    });
+  });
+
   it('起跳是推进器的声音', () => {
     const items = loadoutItems(kit.loadout).map((it) => ({ slot: it.slot, tags: it.tags, name: it.name }));
     expect(resolveSound('jump', items).id).toBe('jump_jet');

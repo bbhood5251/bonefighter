@@ -109,7 +109,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 ## 四、被动（只有新被动需要）
 
 1. `src/data/skills.ts` 的 `PassiveId` 加 id。
-2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`））。
+2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`））。
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
 

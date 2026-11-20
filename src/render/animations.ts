@@ -342,6 +342,36 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [16, JUMP],
   ]),
+  /** 喷射前冲：上身前倾、双腿拖在后面、双臂往后收（推进器朝斜后方喷） */
+  jet_dash: clip(18, false, [
+    [0, JUMP],
+    [3, {
+      ...JUMP, torso: -45, neck: -35, head: -5,
+      upper_arm_R: 175, forearm_R: -60, upper_arm_L: 190, forearm_L: -50,
+      thigh_R: 120, shin_R: 25, foot_R: -60, thigh_L: 135, shin_L: 35, foot_L: -70, rootY: -4,
+    }],
+    [14, {
+      ...JUMP, torso: -48, neck: -32, head: -5,
+      upper_arm_R: 172, forearm_R: -65, upper_arm_L: 188, forearm_L: -55,
+      thigh_R: 116, shin_R: 30, foot_R: -62, thigh_L: 130, shin_L: 40, foot_L: -72, rootY: -4,
+    }],
+    [18, JUMP],
+  ]),
+  /** 喷射后撤：上身后仰、双腿往前收、双臂护在身前 */
+  jet_back: clip(18, false, [
+    [0, JUMP],
+    [3, {
+      ...JUMP, torso: -112, neck: 18, head: 5,
+      upper_arm_R: 110, forearm_R: -100, upper_arm_L: 125, forearm_L: -110,
+      thigh_R: 30, shin_R: 60, foot_R: -95, thigh_L: 45, shin_L: 55, foot_L: -105, rootY: -4,
+    }],
+    [14, {
+      ...JUMP, torso: -110, neck: 16, head: 5,
+      upper_arm_R: 112, forearm_R: -102, upper_arm_L: 127, forearm_L: -112,
+      thigh_R: 33, shin_R: 58, foot_R: -95, thigh_L: 48, shin_L: 52, foot_L: -105, rootY: -4,
+    }],
+    [18, JUMP],
+  ]),
   /** 二段跳前空翻：骨盆转一整圈，每段 120° 保证插值方向一致 */
   jump2: clip(16, false, [
     [0, { ...JUMP, pelvis: 0 }],

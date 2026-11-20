@@ -48,7 +48,10 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild): A
       return g('squat', 0);
     case 'air':
       if (f.move) return mv(false);
-      if (f.airJumped && f.stateFrame < 16) return a(build.passives.includes('jet_jump') ? 'jump_jet' : 'jump2', f.stateFrame);
+      if (f.airJumped && build.passives.includes('jet_jump')) {
+        if (f.jetDir && f.stateFrame < 18) return a(f.jetDir > 0 ? 'jet_dash' : 'jet_back', f.stateFrame);
+        if (!f.jetDir && f.stateFrame < 16) return a('jump_jet', f.stateFrame);
+      } else if (f.airJumped && f.stateFrame < 16) return a('jump2', f.stateFrame);
       return a('jump', 0);
     case 'attack':
       return mv(true);

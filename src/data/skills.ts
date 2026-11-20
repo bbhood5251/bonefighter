@@ -156,8 +156,8 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { back: ['wings'] } },
   },
   {
-    id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑',
-    desc: '空中再按一次上，背包推进器点火往上冲（比二段跳略高，不翻身）',
+    id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑ / →→ / ←←',
+    desc: '空中推进器点火（每次跳跃一次）：↑ 往上冲（比二段跳略高）；→→ 向前平飞冲刺；←← 向后冲刺。冲刺途中可以出空中攻击',
     requires: { slotTags: { back: ['jet'] } },
   },
   {

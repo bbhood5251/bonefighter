@@ -69,7 +69,7 @@ description: 给 Bone Fighter 设计/新增内置装备（EquipItem）：属性�
 现有标签（`TAG_NAMES`）：`metal 金属, heavy 重型, wind 风, cloth 布, fire 火, leather 皮革, wings 羽翼, blade 利刃, fist 拳套, claw 爪, kick 踢, blood 血, shield 盾, tech 科技`。
 
 `tech` 目前用来开一键技能槽（1 件 +1、2 件再 +1），现有战术目镜（头）、神经臂环（手臂）。
-`jet` 是后背的形态标签：解锁「喷射跳」（和二段跳一样空中再跳一次，但动作是挺身喷火往上冲，不翻跟头），起跳声音 `jump_jet`。
+`jet` 是后背的形态标签：解锁「喷射跳」（每次跳跃一次：空中 ↑ 挺身喷火往上冲；→→ / ←← 悬空向前 / 向后冲刺），起跳声音 `jump_jet`。
 带喷口的装备在部件上写 `thrusters: [[x, y], ...]`（图片像素坐标），喷射跳时 rig 会从这些点沿图片 +y 方向喷火（见动力背包）。
 
 全罩头盔：`head(name, pivot, true)`（部件带 `hidesHair: true`），角色的莫西干就不画了，免得从头盔里戳出来。

@@ -58,6 +58,10 @@ export interface Fighter {
   airActionUsed: boolean;
   /** 本次跳跃是否已用过二段跳 */
   airJumped: boolean;
+  /** 喷射冲刺剩余帧（期间悬空平飞，不受重力） */
+  jetDash?: number;
+  /** 喷射跳的方向：1 = 向前冲，-1 = 向后冲，0 = 向上 */
+  jetDir?: 0 | 1 | -1;
   /** 被击退的水平速度（世界方向），每帧衰减 */
   slide: number;
   hitstop: number;

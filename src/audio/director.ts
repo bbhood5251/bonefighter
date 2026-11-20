@@ -107,7 +107,7 @@ export class SoundDirector {
       // 状态刚切换（看 stateFrame，帧号去重；联机一次画面可能推进多帧，所以留几帧余量）
       const entered = s.frame - f.stateFrame;
       if (f.stateFrame <= 3) {
-        if (f.state === 'air' && f.vy > 0 && this.once(`jump:${i}:${entered}`)) this.cue(i, 'jump', {}, { pan, volume: 0.6 });
+        if (f.state === 'air' && (f.vy > 0 || f.jetDash) && this.once(`jump:${i}:${entered}`)) this.cue(i, 'jump', {}, { pan, volume: 0.6 });
         if (f.state === 'land' && this.once(`land:${i}:${entered}`)) this.cue(i, 'land', {}, { pan, volume: 0.6 });
         if (f.state === 'knockdown' && this.once(`down:${i}:${entered}`)) this.player.play('knockdown', { pan });
       }

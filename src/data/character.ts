@@ -26,6 +26,10 @@ export const CHAR = {
   backdashInvuln: 6,
   /** 两次点按方向的最大间隔（帧） */
   dashWindow: 14,
+  /** 喷射冲刺（空中前前 / 后后）：悬空平飞的帧数、速度（奔跑速度的 %）、后冲相对前冲的 % */
+  jetDashFrames: 14,
+  jetDashPct: 160,
+  jetBackPct: 75,
   landing: 3,
   pushHalfWidth: 24,
   pushHeight: 140,

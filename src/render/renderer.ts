@@ -212,7 +212,7 @@ export class Renderer {
     const equip = equipFor(f, s.builds[idx], look);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
-    const thrust = jet ? Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18) : 0;
+    const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
       // 一帧几十次，霸体期间会卡一秒左右
