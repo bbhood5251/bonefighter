@@ -73,6 +73,8 @@ description: 给 Bone Fighter 设计/新增内置装备（EquipItem）：属性�
 
 全罩头盔：`head(name, pivot, true)`（部件带 `hidesHair: true`），角色的莫西干就不画了，免得从头盔里戳出来。
 
+`cyborg`（义体）是铁舞竞速义体的主题标签（6 件）；`wheel`（轮，足部）和 `palm`（掌，手部）是形态标签，分别解锁疾轮突系列和见势掌。
+
 一件装备可以贴好几张图：例如动力甲·肩甲 = 上臂的肩甲 `pair('upper_arm_R', ...)` + 前臂的护臂 `pair('forearm_R', ...)`。成套装备参考「钢誓动力甲」（`pa_*`）。
 
 标签有两种用途，要分清：

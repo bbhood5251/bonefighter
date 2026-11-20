@@ -350,6 +350,76 @@ const list: MoveData[] = [
     damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1600, anim: 'cmd_shoulder',
     sound: { hit: 'hit_metal' },
   },
+  // ---------------- 铁舞术：高速义体格斗。快、远、靠读招和穿身，伤害中等
+  {
+    // 疾轮突：脚下的轮子一蹬，贴地滑出很远的一脚。单发打中也不占便宜，要接回旋刃踢
+    id: 'sp_wheelrush', name: '疾轮突', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '41236', button: 'K', window: 18 },
+    startup: 7, active: 8, recovery: 18,
+    advance: { from: 1, to: 14, vx: 1300 },
+    hitboxes: [{ x: 30, y: 24, w: 58, h: 40 }],
+    hurtExtend: { x: 20, y: 24, w: 52, h: 36 },
+    damage: 70, hitstun: 20, blockstun: 12, level: 'mid', anim: 's_lk',
+    sound: { swing: 'whoosh_light' },
+  },
+  {
+    id: 'fu_wheelspin', name: '回旋刃踢', stance: 'stand', ...HEAVY, hitstop: 12,
+    followUp: { after: ['sp_wheelrush'], button: 'K' },
+    startup: 5, active: 6, recovery: 20,
+    // 疾轮突在最远处打中时对手会被推开，旋身时顺着轮子往前滑一段追上去
+    advance: { from: 0, to: 9, vx: 1000 },
+    hitboxes: [{ x: 16, y: 60, w: 72, h: 76 }],
+    hurtExtend: { x: 10, y: 60, w: 60, h: 60 },
+    damage: 85, hitstun: 0, blockstun: 12, level: 'mid', launch: true, anim: 'sp_spinkick',
+    sound: { hit: 'hit_slash' },
+  },
+  {
+    // 落雷踵：空中几乎垂直地砸下一记脚跟，中段（必须站防）
+    id: 'sp_heeldrop', name: '落雷踵', stance: 'air', ...HEAVY, special: true,
+    motion: { input: '214', button: 'K', window: 12 },
+    startup: 5, active: 40, recovery: 4,
+    dive: { vx: 350, vy: 1500 },
+    hitboxes: [{ x: 6, y: -12, w: 50, h: 40 }],
+    damage: 80, hitstun: 18, blockstun: 12, level: 'high', hitstop: 12, knockdown: true, anim: 'j_lk',
+  },
+  {
+    // 见势掌：读招。架势里被打中（任何段位）就卸开，立刻还一记震掌
+    id: 'pr_readpalm', name: '见势掌', stance: 'stand', hitstop: 0, push: 0, special: true,
+    command: { dir: 4, button: 'HP' },
+    startup: 2, active: 10, recovery: 18,
+    parry: [1, 10], parryCounter: 'pr_shockpalm',
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'pr_deflect',
+  },
+  {
+    id: 'pr_shockpalm', name: '震掌', stance: 'stand', ...HEAVY, special: true, hitstop: 14,
+    startup: 3, active: 3, recovery: 16,
+    hitboxes: [{ x: 34, y: 84, w: 54, h: 40 }],
+    hurtExtend: { x: 24, y: 88, w: 46, h: 30 },
+    damage: 95, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1500, anim: 's_hp',
+  },
+  {
+    // 残影步：压低身子高速滑过对手身边（闪避 + 穿身），比翻滚快、收招短
+    id: 'dg_afterimage', name: '残影步', stance: 'crouch', hitstop: 0, push: 0,
+    command: { dir: 3, button: 'LK' },
+    startup: 1, active: 14, recovery: 8,
+    evade: { frames: [1, 13], through: true },
+    advance: { from: 1, to: 12, vx: 1300 },
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'c_hk',
+  },
+  {
+    // 千刃舞：一格能量。滑步贴身，旋身连斩把对手挑上天
+    id: 'su_thousand', name: '千刃舞', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
+    motion: { input: '236236', button: 'K', window: 28 },
+    startup: 4, active: 14, recovery: 30,
+    invuln: [0, 10],
+    advance: { from: 0, to: 16, vx: 1200 },
+    hitboxes: [{ x: 16, y: 30, w: 92, h: 110 }],
+    hurtExtend: { x: 10, y: 40, w: 70, h: 80 },
+    damage: 260, hitstun: 0, blockstun: 20, level: 'mid', launch: true, anim: 'sp_spinkick',
+    sound: { hit: 'hit_slash' },
+  },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {
     id: 'su_burst', name: '爆裂拳', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,

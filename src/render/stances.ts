@@ -83,6 +83,15 @@ export const STANCES: readonly Stance[] = [
     },
     idleRate: 0.6, idleAmp: 1.4,
   }),
+  stance({
+    id: 'ironwaltz', name: '铁舞', desc: '轻身前倾、膝盖微曲像在滑行，前手张掌探出读招，后手护颌',
+    guard: {
+      ...G, torso: -72, neck: -14,
+      upper_arm_R: 108, forearm_R: -48, hand_R: -25, upper_arm_L: 158, forearm_L: -142,
+      ...legs(45, 55, 115, 15),
+    },
+    idleRate: 1.5, idleAmp: 0.8,
+  }),
 ];
 
 export const DEFAULT_STANCE = 'karate';

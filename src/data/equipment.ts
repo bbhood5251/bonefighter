@@ -72,4 +72,14 @@ export const BUILTIN_ITEMS: EquipItem[] = [
     id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 5 }, tags: ['metal', 'jet'],
     parts: [back('pa_jumppack', [38, 18])],
   },
+  // ---------------- 铁舞竞速义体：高速轮滑格斗用的轻型义体（义体 ×6，敏捷很高）。配合「铁舞术」系列技能
+  { id: 'mb_visor', name: '竞速护目盔', slot: 'head', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cyborg'], parts: [head('mb_visor', [20, 36], true)] },
+  { id: 'mb_suit', name: '竞速义体', slot: 'torso', stats: { str: 1, agi: 3, end: 3, wgt: 3 }, tags: ['cyborg'], parts: [torso('mb_suit', [25, 58])] },
+  { id: 'mb_blades', name: '腕刃', slot: 'arms', stats: { str: 2, agi: 2, end: 0, wgt: 2 }, tags: ['cyborg', 'blade'], parts: [pair('forearm_R', 'mb_blades', [1, 11])] },
+  { id: 'mb_knuckles', name: '铁舞掌甲', slot: 'hands', stats: { str: 3, agi: 2, end: 0, wgt: 1 }, tags: ['cyborg', 'palm'], parts: [pair('hand_R', 'mb_knuckles', [4, 10])] },
+  { id: 'mb_greaves', name: '轮滑护胫', slot: 'legs', stats: { str: 0, agi: 3, end: 2, wgt: 2 }, tags: ['cyborg'], parts: [pair('shin_R', 'mb_greaves', [4, 10])] },
+  {
+    id: 'mb_skates', name: '高速轮刃靴', slot: 'feet', stats: { str: 1, agi: 5, end: 0, wgt: 2 }, tags: ['cyborg', 'wheel', 'kick'],
+    parts: [pair('foot_R', 'mb_skates', [6, 12])],
+  },
 ];

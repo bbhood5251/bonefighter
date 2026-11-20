@@ -221,6 +221,37 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '攻击打到前 6 帧内才按后防住：防御硬直减半、不被推开、多攒能量，更容易反打',
     requires: { stats: { end: 18, agi: 12 } },
   },
+  // ---------------- 铁舞术：义体（cyborg）主题。快、靠读招、能穿身。敏捷越高能用的越多
+  {
+    id: 'wheelrush', name: '疾轮突', kind: 'move', grants: 'sp_wheelrush', notation: '41236K',
+    desc: '脚下轮子一蹬贴地滑出很远的一脚。单发打中也不占便宜，要接回旋刃踢',
+    requires: { slotTags: { feet: ['wheel'] }, stats: { agi: 16 } },
+  },
+  {
+    id: 'wheelspin', name: '回旋刃踢', kind: 'move', grants: 'fu_wheelspin', notation: '疾轮突命中后 K',
+    desc: '衍生技：疾轮突打中后原地旋身一踢，把对手挑上天',
+    requires: { slotTags: { feet: ['wheel'] }, tags: { cyborg: 2 }, stats: { agi: 20 } },
+  },
+  {
+    id: 'heeldrop', name: '落雷踵', kind: 'move', grants: 'sp_heeldrop', notation: '空中 214K',
+    desc: '空中几乎垂直地砸下脚跟，中段（必须站防），命中击倒',
+    requires: { tags: { cyborg: 3 }, stats: { agi: 20 } },
+  },
+  {
+    id: 'readpalm', name: '见势掌', kind: 'move', grants: 'pr_readpalm', notation: '4HP',
+    desc: '读招：架势里被打中（任何段位）就卸开，立刻还一记震掌击倒。猜错了破绽很大，也挡不住投',
+    requires: { slotTags: { hands: ['palm'] }, tags: { cyborg: 2 } },
+  },
+  {
+    id: 'afterimage', name: '残影步', kind: 'move', grants: 'dg_afterimage', notation: '3LK',
+    desc: '闪避：压低身子高速滑过对手身边，闪避 + 穿身，比翻滚快、收招短',
+    requires: { tags: { cyborg: 2 }, stats: { agi: 22 } },
+  },
+  {
+    id: 'thousand', name: '千刃舞', kind: 'move', grants: 'su_thousand', notation: '236236K',
+    desc: '一格能量：滑步贴身旋身连斩，起手无敌，命中击飞',
+    requires: { tags: { cyborg: 4 }, stats: { agi: 24 } },
+  },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
   {
     id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',

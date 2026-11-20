@@ -414,6 +414,72 @@ items.pa_jumppack = svg(44, 62,
   `<ellipse cx="10" cy="59" rx="5" ry="3" fill="url(#j)"/><ellipse cx="26" cy="59" rx="5" ry="3" fill="url(#j)"/>` +
   rivet(6, 16) + rivet(6, 37) + rivet(36, 37) + rust(33, 28, 2.4, 1.4));
 
+
+// ================= 铁舞竞速义体（高速轮滑格斗用的轻型义体）=================
+// 珍珠白陶瓷外壳 + 深色关节 + 深红霓虹。轻、窄、流线型
+const PEARL = [[0, '#ffffff'], [0.45, '#d5dbe4'], [1, '#808a98']];
+const JOINT = [[0, '#4a5060'], [1, '#191c24']];
+const CRIMSON = '#ff2a4a';
+
+// 竞速头盔：贴头的半盔 + 横贯双眼的长条护目镜
+items.mb_visor = svg(46, 44,
+  lg('p', PEARL) + lg('j', JOINT),
+  P('M4 30 Q2 12 14 5 Q26 0 35 6 Q40 10 40 16 L30 17 L28 30 Q18 36 6 34 Z', 'url(#p)') +
+  line('M12 9 Q22 4 32 8', '#ffffff', 1.4, 'opacity="0.9"') +
+  // 后脑的散热鳍
+  P('M3 18 L-1 22 L3 26 Z', 'url(#j)', 1) +
+  // 护目镜
+  P('M24 15 L45 17 Q45 23 41 24 L24 24 Z', '#1a0508', 1.4) +
+  neon('M26 19.5 L43 20', CRIMSON, '#ffd0d6', 1.2) +
+  line('M10 28 Q18 31 26 29', CRIMSON, 0.8, 'opacity="0.7"') +
+  rivet(9, 20) + dot(16, 13, 0.9, CRIMSON));
+
+// 竞速义体：窄腰的胸甲 + 腹部的分节 + 两道红线
+items.mb_suit = svg(50, 62,
+  lg('p', PEARL, 'h') + lg('j', JOINT),
+  P('M5 12 Q25 4 45 12 L40 34 Q35 40 34 52 Q25 57 16 52 Q15 40 10 34 Z', 'url(#p)') +
+  P('M16 37 Q25 41 34 37 L33 51 Q25 55 17 51 Z', 'url(#j)', 1.1) +
+  line('M17 42 Q25 45 33 42 M17 47 Q25 50 33 47', '#5a6070', 0.9) +
+  neon('M10 15 Q16 26 22 30', CRIMSON, '#ffd0d6', 0.9) + neon('M40 15 Q34 26 28 30', CRIMSON, '#ffd0d6', 0.9) +
+  line('M12 14 Q25 8 38 14', '#ffffff', 1.3, 'opacity="0.9"') +
+  `<circle cx="25" cy="24" r="3" fill="#1a0508" stroke="${O}" stroke-width="0.9"/>` + dot(25, 24, 1.3, CRIMSON) +
+  rivet(9, 18) + rivet(41, 18));
+
+// 腕刃：前臂护甲上折叠的一片长刃（刃尖越过手腕）
+items.mb_blades = svg(40, 20,
+  lg('p', PEARL) + lg('c', CHROME),
+  P('M6 2 L38 7 L40 9 L26 9 L6 7 Z', 'url(#c)', 1.1) +
+  line('M9 3.6 L36 7.6', '#ffffff', 0.7, 'opacity="0.9"') +
+  P('M2 6 L27 5.5 L27 17 L2 16 Z', 'url(#p)', 1.4) +
+  line('M14 6 V16.5', O, 0.9) +
+  neon('M5 13 L24 13', CRIMSON, '#ffd0d6', 0.7) + rivet(8, 9.5) + rivet(20, 9.5));
+
+// 铁舞掌甲：贴手的薄甲手套，掌心一点红光
+items.mb_knuckles = svg(24, 20,
+  lg('p', PEARL) + lg('j', JOINT),
+  P('M1 4 L9 3 L9 17 L1 16 Z', 'url(#j)', 1.2) +
+  P('M8 2 L20 3 Q23 4 23 7 L23 14 Q23 17 20 17 L8 18 Z', 'url(#p)', 1.4) +
+  line('M18 3.5 V17', O, 0.8) +
+  line('M19 6.5 L22.5 6.5 M19 10 L22.5 10 M19 13.5 L22.5 13.5', '#5a6070', 0.7) +
+  dot(13, 10, 1.2, CRIMSON));
+
+// 轮滑护胫：流线型的长护胫
+items.mb_greaves = svg(44, 20,
+  lg('p', PEARL) + lg('j', JOINT),
+  P('M2 4 Q22 1 42 4 L42 16 Q22 19 2 16 Z', 'url(#p)') +
+  P('M1 2 Q7 0 10 4 L10 16 Q7 20 1 18 Z', 'url(#j)', 1.1) +
+  line('M14 5 Q26 3 40 5.5', '#ffffff', 1, 'opacity="0.9"') +
+  neon('M14 12 L38 12', CRIMSON, '#ffd0d6', 0.8));
+
+// 高速轮刃靴：靴底一排四个直排轮
+items.mb_skates = svg(36, 26,
+  lg('p', PEARL) + lg('j', JOINT),
+  P('M1 1 L12 1 L13 8 L27 9 Q32 10 32 14 L32 16 L1 16 Z', 'url(#p)') +
+  P('M1 15 L33 15 L33 18 L1 18 Z', 'url(#j)', 1.2) +
+  [5, 13, 21, 29].map((x) => `<circle cx="${x}" cy="21.5" r="3.6" fill="#1d2129" stroke="${O}" stroke-width="1"/><circle cx="${x}" cy="21.5" r="1.4" fill="#9aa3b0"/>`).join('') +
+  neon('M14 12 L30 12.5', CRIMSON, '#ffd0d6', 0.8) +
+  line('M3 3 L3 13', '#ffffff', 1, 'opacity="0.9"') + rivet(7, 8));
+
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
   fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);
