@@ -504,8 +504,13 @@ function tryCancel(s: GameState, i: 0 | 1): void {
     if (q) return beginMove(s, i, q, true);
   }
   // 普通技按按键位置判断能否接续，所以被装备替换过的位置照样能连
-  const allow = (id: string, slot?: NormalSlot) =>
-    moveOf(b, id).special ? !!cur.specialCancel : !!slot && !!cur.cancelInto?.includes(slot);
+  // 连携小技（chain）：接在能取消的普通技后面；小技、必杀技后面不能再接小技
+  const allow = (id: string, slot?: NormalSlot) => {
+    const m = moveOf(b, id);
+    if (m.special) return !!cur.specialCancel;
+    if (m.chain && !slot) return !cur.chain && !cur.special && !cur.command && !cur.followUp;
+    return !!slot && !!cur.cancelInto?.includes(slot);
+  };
   const id = takePress(s, f, (b, k) => chooseGroundMove(s, i, b, k, allow));
   if (id) beginMove(s, i, id);
 }

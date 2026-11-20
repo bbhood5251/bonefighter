@@ -21,6 +21,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 | 当身 / 招架 | `move` | 无判定框 + `parry: [from, to]`，可加 `parryLevels`、`parryCounter` | 铁壁 `sp_parry`、化劲 `pr_deflect` |
 | 防反（防御硬直里出招） | `move` | `command` 或 `motion` + `guardCancel: 能量点数` | 防反 `gc_repel` |
 | 特殊技（方向 + 键，6HP） | `move` | 新 `MoveData` + `command: { dir, button }` | 重锤 `cmd_overhead` |
+| 连携小技（夹在普通技和必杀技中间） | `move` | `command` + `chain: true` + `specialCancel: true` | 顶肘 `cmd_elbow` |
 | 衍生技（某招打中后再按键） | `move` | 新 `MoveData` + `followUp` | 追爪 `fu_claw_chase` |
 | 替换某个按键位置的普通技 | `normal` + `replaces: 'crouch.LP'` | 新 `MoveData`（无 motion/command） | 低爪撩 `c_lp_claw` |
 | 改现有招式的数值/距离/声音 | `modifier` + `modify: MoveMod` | 不需要新招式 | 大剑、炎龙拳 |
@@ -68,6 +69,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `cancelInto: NormalSlot[]`：命中/被防后可取消接的**按键位置**（不是招式 id，这样被替换后连段关系仍成立）。`specialCancel: true`：可取消接必杀技/超必杀。
 - `motion: { input: '236', button: 'P', window }`：`input` 必须在 `MOTIONS` 里；`window` 用 `motionWindow(input)` 的值（3 位 12，4~5 位 18，6 位 28）。新增指令要加进 `MOTIONS`（顺序 = 优先级）并检查 `logic/input.ts` 的输入历史长度。
 - `command: { dir: 6, button: 'HP' }`：特殊技。
+- `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）没有解锁条件、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
@@ -131,7 +133,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 ## 一键技能槽（技能键）
 
 - 槽数 = 解锁的 `grants: 'quick_slot'` 被动规则条数（`QUICK_MAX` = 4），所以「怎样多开一个槽」就是写一条规则，例如 `requires: { tags: { tech: 1 } }`。
-- 新招不需要做任何事就能放进槽：`quickCandidates(build)` 收录所有已解锁的必杀技和特殊技（衍生技 `followUp`、防反 `guardCancel` 除外）。
+- 新招不需要做任何事就能放进槽：`quickCandidates(build)` 收录所有已解锁的必杀技和特殊技（衍生技 `followUp`、防反 `guardCancel`、连携小技 `chain` 除外）。槽的内容在配装面板和暂停菜单里都能改（暂停菜单直接改 `state.builds[p].quick`，只限本地对局）。
 - 一键使出时 `MoveInstance.quick = true`，伤害 ×`QUICK_DMG_PCT`%（飞行道具带 `Projectile.quick`）。别的规则（能量、飞行道具限一发、取消条件）和搓招完全一样。
 - 测试见 `tests/quick.test.ts`：`itemsBuild(items, [], ['招式 id', ...])` 第三个参数是槽的指定，`IN.SP` 是技能键。
 

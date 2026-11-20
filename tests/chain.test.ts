@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import { MOVES, MOVE_TABLE } from '../src/data/moves';
+import { getAllItems, itemsBuild, loadoutBuild, DEFAULT_LOADOUTS } from '../src/equipment/registry';
+import { quickCandidates, type FighterBuild } from '../src/logic/build';
+import { SUB } from '../src/logic/fixed';
+import { IN } from '../src/logic/input';
+import { createGame, step } from '../src/logic/sim';
+import type { GameState } from '../src/logic/types';
+
+// 连携小技（前 + 按键）：普通技 → 小技 → 必杀技；以及空中四个键各有各的招。
+
+const R = IN.RIGHT;
+const D = IN.DOWN;
+const L = IN.LEFT;
+const item = (id: string) => getAllItems().find((it) => it.id === id)!;
+
+function fight(b0: FighterBuild, gap = 80): GameState {
+  const s = createGame([b0, itemsBuild([], [])]);
+  s.phase = 'fight';
+  s.phaseFrame = 100;
+  s.fighters[0].x = 500 * SUB;
+  s.fighters[1].x = (500 + gap) * SUB;
+  return s;
+}
+
+/**
+ * 按脚本出招：每一项是「等到上一招打中（contact）后按下的一串输入」。
+ * 返回依次打中对手的招式 id，以及对手期间有没有恢复过行动（恢复过 = 连不上）
+ */
+function combo(s: GameState, script: number[][]): { hits: string[]; dropped: boolean } {
+  const hits: string[] = [];
+  let dropped = false;
+  let queue: number[] = [...script[0]];
+  let next = 1;
+  for (let t = 0; t < 240; t++) {
+    const f = s.fighters[0];
+    if (!queue.length && next < script.length && f.move?.contact && f.hitstop > 0) queue = [...script[next++]];
+    step(s, [queue.shift() ?? 0, 0]);
+    for (const e of s.events) if (e.kind === 'hit' && e.attacker === 0) hits.push(e.move!);
+    const o = s.fighters[1];
+    if (hits.length && hits.length < script.length && (o.state === 'idle' || o.state === 'walkB' || o.state === 'crouch')) dropped = true;
+  }
+  return { hits, dropped };
+}
+
+describe('连携小技', () => {
+  const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
+
+  it('人人都有，但不进一键技能槽', () => {
+    const b = itemsBuild([], []);
+    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
+    expect(quickCandidates(b)).not.toContain('cmd_elbow');
+    expect(quickCandidates(fire())).toContain('sp_spinkick');
+  });
+
+  it('站重拳 → 顶肘 → 旋风腿：三下连上', () => {
+    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.LP], [D, D | L, L | IN.HK]]);
+    expect(hits).toEqual(['s_hp', 'cmd_elbow', 'sp_spinkick']);
+    expect(dropped).toBe(false);
+  });
+
+  it('站重拳 → 垫步踢 → 升龙', () => {
+    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [R, D, D | R | IN.HP]]);
+    expect(hits).toEqual(['s_hp', 'cmd_stepkick', 'sp_uppercut']);
+    expect(dropped).toBe(false);
+  });
+
+  it('站重拳 → 崩掌 → 旋风腿', () => {
+    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.HP], [D, D | L, L | IN.HK]]);
+    expect(hits).toEqual(['s_hp', 'cmd_palm', 'sp_spinkick']);
+    expect(dropped).toBe(false);
+  });
+
+  it('轻攻击也能起手：站轻拳 → 顶肘 → 旋风腿', () => {
+    const { hits, dropped } = combo(fight(fire(), 70), [[IN.LP], [R | IN.LP], [D, D | L, L | IN.HK]]);
+    expect(hits).toEqual(['s_lp', 'cmd_elbow', 'sp_spinkick']);
+    expect(dropped).toBe(false);
+  });
+
+  it('小技后面不能再接小技；不能取消的站重脚后面也接不了', () => {
+    const a = fight(fire());
+    combo(a, [[R | IN.LP], [R | IN.LK]]);
+    const twice = combo(fight(fire()), [[R | IN.LP], [R | IN.LK]]);
+    expect(twice.hits).toEqual(['cmd_elbow']);
+    const hk = combo(fight(fire()), [[IN.HK], [R | IN.LP]]);
+    expect(hk.hits).toEqual(['s_hk']);
+  });
+
+  it('没打中（挥空）不能取消', () => {
+    const s = fight(fire(), 400);
+    const out: string[] = [];
+    for (let t = 0; t < 40; t++) {
+      step(s, [t === 0 ? IN.HP : t === 9 ? R | IN.LP : 0, 0]);
+      if (s.fighters[0].move && out.at(-1) !== s.fighters[0].move.id) out.push(s.fighters[0].move.id);
+    }
+    expect(out).toEqual(['s_hp']);
+  });
+
+  it('装备解锁的同指令招式优先：重装的 → + 重拳还是重锤', () => {
+    const heavy = loadoutBuild(DEFAULT_LOADOUTS[1]);
+    expect(heavy.commands.indexOf('cmd_overhead')).toBeLessThan(heavy.commands.indexOf('cmd_palm'));
+    const s = fight(heavy, 300);
+    step(s, [R | IN.HP, 0]);
+    step(s, [0, 0]);
+    expect(s.fighters[0].move?.id).toBe('cmd_overhead');
+  });
+
+  it('被防住也能接（和普通取消一样），但小技本身被防是不利的', () => {
+    for (const id of ['cmd_elbow', 'cmd_stepkick', 'cmd_palm']) {
+      const m = MOVES[id];
+      expect(m.chain && m.specialCancel, id).toBe(true);
+      // 被防后的帧差 = 防御硬直 - （剩余持续 + 收招），应该是负的
+      expect(m.blockstun - (m.active - 1 + m.recovery), id).toBeLessThan(0);
+    }
+  });
+});
+
+describe('空中普通技', () => {
+  it('四个键各有各的招', () => {
+    expect(MOVE_TABLE.air).toEqual({ LP: 'j_lp', HP: 'j_hp', LK: 'j_lk', HK: 'j_hk' });
+    expect(new Set(Object.values(MOVE_TABLE.air)).size).toBe(4);
+  });
+
+  it('跳起来按不同的键出不同的招', () => {
+    const b = itemsBuild([item('claws')], []);
+    for (const [btn, id] of [[IN.LP, 'j_lp'], [IN.HP, 'j_hp'], [IN.LK, 'j_lk'], [IN.HK, 'j_hk']] as const) {
+      const s = fight(b, 300);
+      let got = '';
+      for (let t = 0; t < 40 && !got; t++) {
+        step(s, [t < 3 ? IN.UP : t === 14 ? btn : 0, 0]);
+        got = s.fighters[0].move?.id ?? '';
+      }
+      expect(got).toBe(id);
+    }
+  });
+
+  it('轻的快、重的疼', () => {
+    expect(MOVES.j_lp.startup).toBeLessThan(MOVES.j_lk.startup);
+    expect(MOVES.j_hk.damage).toBeGreaterThan(MOVES.j_hp.damage);
+    expect(MOVES.j_lp.damage).toBeLessThan(MOVES.j_lk.damage);
+  });
+});

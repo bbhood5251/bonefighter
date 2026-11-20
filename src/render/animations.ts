@@ -102,6 +102,51 @@ const GLIDE: Pose = {
   thigh_R: 20, shin_R: 95, foot_R: -115, thigh_L: 140, shin_L: 35, foot_L: -25, rootX: 4,
 };
 
+const AIRKICK: Pose = {
+  ...JUMP, torso: -105, neck: 12, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 200, forearm_L: -40,
+  thigh_R: 16, shin_R: 0, foot_R: -20, thigh_L: 100, shin_L: 80, foot_L: -150,
+};
+const ELBOW: Pose = {
+  ...GUARD, torso: -62, neck: -18, upper_arm_R: 100, forearm_R: -120, upper_arm_L: 160, forearm_L: -140,
+  ...legs(45, 50, 120, 8), rootX: 12,
+};
+const STEPKICK: Pose = {
+  ...GUARD, torso: -102, neck: 10, upper_arm_R: 140, forearm_R: -90, upper_arm_L: 185, forearm_L: -70,
+  thigh_R: 2, shin_R: 0, foot_R: -30, ...legsBack(104, 8), rootX: 10,
+};
+const PALM: Pose = {
+  ...GUARD, torso: -58, neck: -22, upper_arm_L: 62, forearm_L: -4, hand_L: -50, upper_arm_R: 160, forearm_R: -130,
+  ...legs(38, 55, 125, 5), rootX: 16,
+};
+const JAB: Pose = { ...GUARD, torso: -74, neck: -10, upper_arm_R: 76, forearm_R: 0, upper_arm_L: 152, forearm_L: -145, rootX: 6 };
+const PUSHKICK: Pose = {
+  ...GUARD, torso: -92, neck: 4, thigh_R: 32, shin_R: 0, foot_R: -50, ...legsBack(102, 8), rootX: 2,
+};
+const THRUSTP: Pose = {
+  ...GUARD, torso: -62, neck: -18, upper_arm_R: 64, forearm_R: 0, hand_R: 0, upper_arm_L: 185, forearm_L: -50,
+  ...legs(35, 55, 128, 5), rootX: 12,
+};
+const SLIDEKICK: Pose = {
+  ...GUARD, torso: -100, neck: 10, upper_arm_R: 120, forearm_R: -60, thigh_R: 42, shin_R: 0, foot_R: -30,
+  ...legsBack(118, 30), rootX: 4,
+};
+const CHOP: Pose = {
+  ...GUARD, torso: -72, neck: -12, upper_arm_R: 78, forearm_R: -6, hand_R: -30, upper_arm_L: 200, forearm_L: -30, rootX: 6,
+};
+const HAMMER: Pose = {
+  ...GUARD, torso: -70, neck: -14, upper_arm_R: 90, forearm_R: -20, hand_R: 20, upper_arm_L: 165, forearm_L: -100,
+  ...legs(50, 45, 116, 8), rootX: 8,
+};
+const STAMP: Pose = {
+  ...GUARD, torso: -84, thigh_R: 36, shin_R: 0, foot_R: -60, ...legsBack(110, 6), rootX: 6,
+};
+const OPENPALM: Pose = {
+  ...GUARD, torso: -70, neck: -12, upper_arm_R: 74, forearm_R: -4, hand_R: -70, upper_arm_L: 160, forearm_L: -142, rootX: 6,
+};
+const FLICK: Pose = {
+  ...GUARD, torso: -112, neck: 16, upper_arm_R: 140, forearm_R: -70, upper_arm_L: 200, forearm_L: -60,
+  thigh_R: 28, shin_R: 0, foot_R: 0, ...legsBack(110, 20), rootX: 8,
+};
 const HOOK: Pose = {
   ...GUARD, torso: -68, neck: -15, upper_arm_L: 95, forearm_L: -100, upper_arm_R: 150, forearm_R: -140,
   ...legs(48, 48, 118, 10), rootX: 12,
@@ -283,6 +328,128 @@ export const CLIPS: Record<string, Clip> = {
     [7, { ...JUMP, torso: -62, upper_arm_R: 118, forearm_R: -8, upper_arm_L: 150, forearm_L: -130 }],
     [11, { ...JUMP, torso: -62, upper_arm_R: 118, forearm_R: -8, upper_arm_L: 150, forearm_L: -130 }],
     [18, JUMP],
+  ]),
+  /** 跳轻拳：前手斜着往下戳 */
+  j_lp: clip(15, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -70, neck: -15, upper_arm_R: 95, forearm_R: -10, upper_arm_L: 160, forearm_L: -140 }],
+    [10, { ...JUMP, torso: -70, neck: -15, upper_arm_R: 97, forearm_R: -8, upper_arm_L: 160, forearm_L: -140 }],
+    [15, JUMP],
+  ]),
+  /** 跳重脚：收膝蓄力，整条腿横着蹬出去（飞踢），另一条腿折在身后 */
+  j_hk: clip(19, false, [
+    [0, JUMP],
+    [4, { ...JUMP, torso: -95, thigh_R: -20, shin_R: 110, foot_R: -60, thigh_L: 60, shin_L: 90, foot_L: -140 }],
+    [8, AIRKICK],
+    [12, AIRKICK],
+    [19, JUMP],
+  ]),
+
+  // ---------------- 连携小技
+  /** 顶肘：踏半步，折着的前臂用肘尖顶出去 */
+  cmd_elbow: clip(21, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -84, upper_arm_R: 170, forearm_R: -150, rootX: 2 }],
+    [5, ELBOW],
+    [8, ELBOW],
+    [21, GUARD],
+  ]),
+  /** 垫步踢：后脚垫一步跟上，前脚平着蹬出去 */
+  cmd_stepkick: clip(27, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -80, thigh_R: 20, shin_R: 95, foot_R: -60, ...legsBack(100, 20), rootX: 4, rootY: -6 }],
+    [8, STEPKICK],
+    [11, STEPKICK],
+    [18, { ...GUARD, torso: -90, thigh_R: 15, shin_R: 85, foot_R: -60, ...legsBack(102, 10), rootX: 6 }],
+    [27, GUARD],
+  ]),
+  /** 崩掌：后手拉到腰后，蹬地整个人送出去，掌根打在胸口 */
+  cmd_palm: clip(31, false, [
+    [0, GUARD],
+    [6, { ...GUARD, torso: -92, upper_arm_L: 190, forearm_L: -120, upper_arm_R: 120, forearm_R: -100, ...legs(60, 40, 108, 15), rootX: -4 }],
+    [10, PALM],
+    [13, PALM],
+    [20, { ...GUARD, torso: -70, neck: -10, upper_arm_L: 100, forearm_L: -60, ...legs(45, 50, 120, 8), rootX: 10 }],
+    [31, GUARD],
+  ]),
+
+  // ---------------- 各站姿的轻拳 / 轻脚（帧号照着 s_lp 4/3/7、s_lk 5/3/10 写）
+  /** 拳击 · 刺拳：前手直直弹出去马上收回，后手一直贴着下巴，肩膀送一下 */
+  s_lp_jab: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -80, upper_arm_R: 110, forearm_R: -60, rootX: 2 }],
+    [3, JAB],
+    [5, JAB],
+    [8, { ...GUARD, torso: -82, upper_arm_R: 120, forearm_R: -90, rootX: 2 }],
+    [13, GUARD],
+  ]),
+  /** 拳击 · 蹬腿：拳手不怎么踢，架子不动，前脚短促地往前一蹬 */
+  s_lk_push: clip(17, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -86, thigh_R: 25, shin_R: 85, foot_R: -70, ...legsBack(104, 10) }],
+    [4, PUSHKICK],
+    [6, PUSHKICK],
+    [10, { ...GUARD, torso: -86, thigh_R: 30, shin_R: 70, foot_R: -70, ...legsBack(104, 10) }],
+    [17, GUARD],
+  ]),
+  /** 剑客 · 突刺：弓步往前一送，前手像握着短刃一样平刺 */
+  s_lp_thrust: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -74, upper_arm_R: 140, forearm_R: -90, ...legs(55, 40, 114, 10) }],
+    [3, THRUSTP],
+    [5, THRUSTP],
+    [13, GUARD],
+  ]),
+  /** 剑客 · 踏足踢：重心压在后腿，前脚贴着地面滑出去踢小腿 */
+  s_lk_slide: clip(17, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -92, thigh_R: 55, shin_R: 40, foot_R: -80, ...legsBack(112, 25) }],
+    [4, SLIDEKICK],
+    [6, SLIDEKICK],
+    [10, { ...GUARD, torso: -90, thigh_R: 50, shin_R: 45, foot_R: -85, ...legsBack(110, 20) }],
+    [17, GUARD],
+  ]),
+  /** 忍者 · 手刀：手从身后甩上来，反手横着切出去 */
+  s_lp_chop: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -84, upper_arm_R: 200, forearm_R: -100, hand_R: 20 }],
+    [3, CHOP],
+    [5, { ...CHOP, upper_arm_R: 84, hand_R: -25 }],
+    [13, GUARD],
+  ]),
+  /** 重装 · 砸拳：前臂举起来像锤子一样往下砸，整个上身压过去 */
+  s_lp_hammer: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -88, upper_arm_R: 30, forearm_R: -80, rootX: 0 }],
+    [3, HAMMER],
+    [5, { ...HAMMER, torso: -66, upper_arm_R: 96 }],
+    [13, GUARD],
+  ]),
+  /** 重装 · 踩踏踢：腿抬得不高，直挺挺地往前下方踩出去，上身几乎不动 */
+  s_lk_stamp: clip(17, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -82, thigh_R: 10, shin_R: 100, foot_R: -80, ...legsBack(112, 8) }],
+    [4, STAMP],
+    [6, STAMP],
+    [10, { ...GUARD, torso: -80, thigh_R: 40, shin_R: 60, foot_R: -90, ...legsBack(112, 8), rootX: 4 }],
+    [17, GUARD],
+  ]),
+  /** 铁舞 · 探掌：本来就探在前面的手掌往前一推，手腕立起来 */
+  s_lp_palm: clip(13, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -80, upper_arm_R: 125, forearm_R: -95, hand_R: -40 }],
+    [3, OPENPALM],
+    [5, OPENPALM],
+    [13, GUARD],
+  ]),
+  /** 铁舞 · 滑踢：上身往后一仰，支撑脚滑着，前脚弹出去马上收回 */
+  s_lk_flick: clip(17, false, [
+    [0, GUARD],
+    [2, { ...GUARD, torso: -100, thigh_R: 20, shin_R: 100, foot_R: -50, ...legsBack(108, 18), rootX: 2 }],
+    [4, FLICK],
+    [6, FLICK],
+    [9, { ...GUARD, torso: -100, thigh_R: 20, shin_R: 100, foot_R: -50, ...legsBack(108, 18), rootX: 4 }],
+    [17, GUARD],
   ]),
 
   // ---------------- 特殊技 / 必杀技
@@ -762,6 +929,20 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lk_low: { ref: 'stand', strike: 'leg_R' },
   j_lk: { ref: 'stand', strike: 'leg_R' },
   j_hp: { ref: 'stand', strike: 'arm_R' },
+  j_lp: { ref: 'stand', strike: 'arm_R' },
+  j_hk: { ref: 'stand', strike: 'leg_R' },
+  cmd_elbow: { ref: 'stand', strike: 'arm_R' },
+  cmd_stepkick: { ref: 'stand', strike: 'leg_R' },
+  cmd_palm: { ref: 'stand', strike: 'arm_L' },
+  s_lp_jab: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
+  s_lk_push: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
+  s_lp_thrust: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
+  s_lk_slide: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
+  s_lp_chop: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
+  s_lp_hammer: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
+  s_lk_stamp: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
+  s_lp_palm: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
+  s_lk_flick: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
   throw_f: { ref: 'stand', override: ARMS },
   thrown: { ref: 'stand', override: ARMS },

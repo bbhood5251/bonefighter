@@ -328,4 +328,20 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '一格能量：人人都会的超必杀，冲上去一拳打倒',
     requires: {},
   },
+  // ---------------- 连携小技：人人都有（没有解锁条件）。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
+  {
+    id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
+    desc: '连携小技：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
+    requires: {},
+  },
+  {
+    id: 'stepkick', name: '垫步踢', kind: 'move', grants: 'cmd_stepkick', notation: '6LK',
+    desc: '连携小技：垫一步踢出去，比顶肘远、伤害高一点，同样可以接必杀技',
+    requires: {},
+  },
+  {
+    id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6HP',
+    desc: '连携小技：最慢最疼，接在重攻击后面，再接必杀技',
+    requires: {},
+  },
 ];

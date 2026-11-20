@@ -89,7 +89,8 @@ describe('超必杀', () => {
   it('能量不够时同样的指令出普通招；够了出超必杀，扣一格，全场定格', () => {
     const none = fight();
     run(none, qcf2(IN.HP), 10);
-    expect(none.fighters[0].move?.id).toBe('s_hp');
+    // 指令最后一下是 → + 重拳：能量不够时落到同样按法的连携小技「崩掌」上（没有小技的话是站重拳）
+    expect(none.fighters[0].move?.id).toBe('cmd_palm');
 
     const s = fight();
     s.fighters[0].meter = BAR + 300;

@@ -11,7 +11,7 @@ import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
 import { dataKey, noteLocalChange } from './account/session';
-import { moveOf, type FighterBuild } from './logic/build';
+import { moveOf, quickCandidates, resolveQuick, type FighterBuild } from './logic/build';
 import { createGame, hashState, resetMatch, step } from './logic/sim';
 import type { GameState } from './logic/types';
 import { Netplay, cleanQuick, type NetplayEvents } from './net/netplay';
@@ -549,6 +549,72 @@ function menuBox(title: string, note: string, buttons: [string, () => void, bool
 
 const toMenu = () => (location.href = './index.html');
 
+/**
+ * 暂停菜单里的一键技能配置：每个槽放哪招。改了立刻对这一局生效（不用重开），并和配装面板里的设置存在一起。
+ * 只在本地对局里有（联机时双方的构成开局就定了，不能中途改）
+ */
+function quickSection(players: readonly (0 | 1)[]): HTMLElement {
+  const wrap = document.createElement('div');
+  wrap.className = 'menu-quick';
+  const render = (): void => {
+    wrap.replaceChildren();
+    for (const p of players) {
+      const b = state.builds[p];
+      const cands = quickCandidates(b);
+      const head = document.createElement('div');
+      head.className = 'menu-quick-head';
+      head.textContent = `${players.length > 1 ? `P${p + 1} ` : ''}一键技能 · ${b.quickSlots} 槽`;
+      wrap.append(head);
+      if (!b.quickSlots || !cands.length) {
+        const none = document.createElement('em');
+        none.textContent = b.quickSlots ? '还没有解锁可以放进槽里的必杀技' : '没有一键技能槽';
+        wrap.append(none);
+        continue;
+      }
+      const name = (id: string) => moveOf(b, id)?.name ?? id;
+      b.quick.forEach((cur, i) => {
+        const want = quicks[p][i] ?? '';
+        const row = document.createElement('label');
+        const key = document.createElement('span');
+        key.textContent = QUICK_KEYS[i];
+        const sel = document.createElement('select');
+        const opt = (value: string, text: string) => sel.add(new Option(text, value, false, want === value));
+        opt('', `自动${want === '' && cur ? `（${name(cur)}）` : ''}`);
+        opt('-', '— 空 —');
+        for (const id of cands) opt(id, name(id));
+        sel.addEventListener('change', () => {
+          const q = quicks[p];
+          for (let j = 0; j <= i; j++) q[j] ??= '';
+          q[i] = sel.value;
+          // 同一招只能放一个槽：别的槽手动选了同一招就改回自动
+          q.forEach((v, j) => {
+            if (j !== i && v === sel.value && v && v !== '-') q[j] = '';
+          });
+          b.quick = resolveQuick(b.quickSlots, cands, q);
+          try {
+            localStorage.setItem(QUICK_KEY, JSON.stringify(quicks));
+            noteLocalChange();
+          } catch {
+            /* 存不了就算了，这一局照样生效 */
+          }
+          renderMoveList(curItems());
+          render();
+        });
+        row.append(key, sel);
+        wrap.append(row);
+      });
+    }
+  };
+  render();
+  return wrap;
+}
+
+/** 把一键技能配置插到暂停菜单的按钮前面 */
+function withQuick(box: HTMLElement, players: readonly (0 | 1)[]): HTMLElement {
+  box.insertBefore(quickSection(players), box.querySelector('button'));
+  return box;
+}
+
 function togglePause(): void {
   if (!resultEl.hidden) return;
   if (panel.isOpen) {
@@ -565,7 +631,10 @@ function togglePause(): void {
   if (tower) {
     buttons.push([`认输（扣 1 颗心，剩 ${tower.run.hearts - 1}）`, () => towerResult(false, true)]);
     pauseEl.replaceChildren(
-      menuBox('暂停', `爬塔 · 第 ${tower.node.floor} 层　对手：${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　中途离开也算认输`, buttons),
+      withQuick(
+        menuBox('暂停', `爬塔 · 第 ${tower.node.floor} 层　对手：${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　中途离开也算认输`, buttons),
+        [0],
+      ),
     );
     pauseEl.hidden = false;
     return;
@@ -577,7 +646,11 @@ function togglePause(): void {
     if (vsCpu) buttons.push(['换个对手', () => newMatch(true)]);
   }
   buttons.push(['返回主菜单', toMenu]);
-  pauseEl.replaceChildren(menuBox('暂停', MODE === 'cpu' ? `对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}` : '', buttons));
+  const box = menuBox('暂停', MODE === 'cpu' ? `对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}` : '', buttons);
+  // 一键技能：对战电脑只配自己的，双人对战两边都能配；观战和联机不能改
+  if (MODE === 'cpu') withQuick(box, [0]);
+  else if (MODE === 'versus') withQuick(box, [0, 1]);
+  pauseEl.replaceChildren(box);
   pauseEl.hidden = false;
 }
 

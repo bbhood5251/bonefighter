@@ -103,12 +103,12 @@ export function addStats(...list: Stats[]): Stats {
   return out;
 }
 
-/** 能放进一键技能槽的招式：必杀技（含超必杀，普通的排前面）、特殊技。衍生技、防反不行 */
+/** 能放进一键技能槽的招式：必杀技（含超必杀，普通的排前面）、特殊技。衍生技、防反、连携小技（本来就一个方向一个键）不行 */
 export function quickCandidates(b: Pick<FighterBuild, 'specials' | 'commands' | 'moveData'>): string[] {
   const mv = (id: string) => b.moveData[id] ?? MOVES[id];
   const specials = b.specials.filter((id) => !mv(id).super);
   const supers = b.specials.filter((id) => mv(id).super);
-  return [...specials, ...b.commands, ...supers];
+  return [...specials, ...b.commands.filter((id) => !mv(id).chain), ...supers];
 }
 
 /**

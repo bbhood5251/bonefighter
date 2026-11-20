@@ -103,6 +103,11 @@ export interface MoveData {
   guardCancel?: number;
   /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
   sound?: Partial<Record<'swing' | 'hit' | 'projectile', string>>;
+  /**
+   * 连携小技：可以从「能取消的普通技」（有 cancelInto 或 specialCancel 的）命中/被防后取消接上，
+   * 自己再写 specialCancel 就能接必杀技，组成「普通技 → 小技 → 必杀技」。小技之间不能互相接
+   */
+  chain?: boolean;
   /** 播放的动画片段，默认与招式同名。自定义招式借用内置招式的动画（按帧数据自动拉伸对齐） */
   anim?: string;
 }
@@ -205,6 +210,18 @@ const list: MoveData[] = [
     hitboxes: [{ x: 34, y: 36, w: 40, h: 36 }],
     damage: 85, hitstun: 18, blockstun: 14, level: 'high',
   },
+  {
+    id: 'j_lp', name: '跳轻拳', stance: 'air', ...LIGHT,
+    startup: 4, active: 8, recovery: 4,
+    hitboxes: [{ x: 28, y: 56, w: 40, h: 34 }],
+    damage: 40, hitstun: 14, blockstun: 10, level: 'high',
+  },
+  {
+    id: 'j_hk', name: '跳重脚', stance: 'air', ...HEAVY,
+    startup: 9, active: 5, recovery: 6,
+    hitboxes: [{ x: 40, y: 36, w: 48, h: 34 }],
+    damage: 95, hitstun: 19, blockstun: 14, level: 'high',
+  },
 
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {
@@ -236,6 +253,38 @@ const list: MoveData[] = [
     startup: 5, active: 3, recovery: 22,
     hitboxes: [], grab: { range: 72, back: true },
     damage: 120, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+  },
+
+  // ---------------- 连携小技（前 + 按键，人人都有）：伤害不高，价值在于夹在普通技和必杀技中间
+  {
+    // 顶肘：最快的一个，踏半步顶出去。站重拳 → 顶肘 → 旋风腿
+    id: 'cmd_elbow', name: '顶肘', stance: 'stand', hitstop: 9, push: 400,
+    command: { dir: 6, button: 'LP' },
+    startup: 6, active: 3, recovery: 13,
+    advance: { from: 1, to: 6, vx: 700 },
+    hitboxes: [{ x: 26, y: 96, w: 50, h: 30 }],
+    hurtExtend: { x: 16, y: 96, w: 46, h: 28 },
+    damage: 40, hitstun: 18, blockstun: 11, level: 'mid', chain: true, specialCancel: true,
+  },
+  {
+    // 垫步踢：垫一步踢出去，走得远一些，够得着被重拳推开的对手
+    id: 'cmd_stepkick', name: '垫步踢', stance: 'stand', hitstop: 10, push: 500,
+    command: { dir: 6, button: 'LK' },
+    startup: 9, active: 3, recovery: 16,
+    advance: { from: 1, to: 9, vx: 800 },
+    hitboxes: [{ x: 36, y: 60, w: 56, h: 34 }],
+    hurtExtend: { x: 20, y: 60, w: 56, h: 32 },
+    damage: 55, hitstun: 20, blockstun: 13, level: 'mid', chain: true, specialCancel: true,
+  },
+  {
+    // 崩掌：最慢最疼，只接得上轻攻击之外的重攻击硬直
+    id: 'cmd_palm', name: '崩掌', stance: 'stand', ...HEAVY,
+    command: { dir: 6, button: 'HP' },
+    startup: 11, active: 3, recovery: 18,
+    advance: { from: 2, to: 11, vx: 800 },
+    hitboxes: [{ x: 34, y: 84, w: 54, h: 36 }],
+    hurtExtend: { x: 20, y: 86, w: 54, h: 32 },
+    damage: 65, hitstun: 22, blockstun: 15, level: 'mid', chain: true, specialCancel: true,
   },
 
   // ---------------- 特殊技 / 必杀技（M2 全员可用，M3 起由装备组合解锁）
@@ -557,7 +606,7 @@ export function motionWindow(input: string): number {
 export const MOVE_TABLE: NormalTable = {
   stand: { LP: 's_lp', HP: 's_hp', LK: 's_lk', HK: 's_hk' },
   crouch: { LP: 'c_lp', HP: 'c_hp', LK: 'c_lk', HK: 'c_hk' },
-  air: { LP: 'j_lk', HP: 'j_hp', LK: 'j_lk', HK: 'j_hp' },
+  air: { LP: 'j_lp', HP: 'j_hp', LK: 'j_lk', HK: 'j_hk' },
 };
 
 export function moveTotal(m: MoveData): number {
@@ -590,7 +639,7 @@ export function normalTable(overrides: Partial<Record<NormalSlot, string>> = {},
 
 /**
  * 依次应用修正，返回被改过的招式（招式 id → 新数据）。修正作用在替换之后的按键表上，
- * 多条修正命中同一招式时叠加。注意空中轻拳/轻脚共用 j_lk，修正其一会同时影响另一个。
+ * 多条修正命中同一招式时叠加。
  */
 export function modifyMoves(
   table: NormalTable,
