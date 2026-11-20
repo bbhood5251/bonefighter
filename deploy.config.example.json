@@ -1,0 +1,13 @@
+{
+  "host": "your.server.ip",
+  "user": "ubuntu",
+  "sshPort": 22,
+  "identityFile": "~/.ssh/id_ed25519",
+  "remoteDir": "/home/ubuntu/bone-fighter",
+  "port": 5173,
+  "dataFile": "",
+  "process": "auto",
+  "freePort": false,
+  "keepReleases": 3,
+  "publicUrl": ""
+}

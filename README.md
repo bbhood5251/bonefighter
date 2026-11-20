@@ -15,7 +15,46 @@ npm run dev        # 主菜单 http://localhost:5173 ，对战 /play.html?mode=�
 npm test           # 确定性 / 回滚重放 / 帧数据 / 属性 / 搓招测试
 npm run build      # 类型检查 + 打包（主菜单、对战页、两个编辑器）
 npm run server     # 账户 / 分享服务器 + 联机中继（端口 8787）；打包后也直接提供游戏页面
+npm run deploy     # 发布到服务器（见下）
 ```
+
+## 发布（`scripts/deploy.mjs`、`scripts/remote-deploy.sh`）
+
+一条命令把当前代码发布到自己的服务器，用 `server/server.mjs` 在一个端口（默认 **5173**）上同时提供游戏页面、账户接口和联机中继。
+
+**一次性准备**
+
+1. 服务器：Linux + Node 18 以上（`node -v`）。有 pm2 就用 pm2 管进程，没有就用 nohup。
+2. 本机能用 SSH 密钥免密登录服务器（`ssh 用户@服务器` 不问密码）。还没配的话：`ssh-keygen -t ed25519`，再把 `~/.ssh/id_ed25519.pub` 的内容加到服务器的 `~/.ssh/authorized_keys`。发布工具不会输入密码，需要密码时直接报错。
+3. 云服务器的安全组 / 防火墙放行端口（默认 5173）。
+4. 复制 `deploy.config.example.json` 为 `deploy.config.json`（已在 .gitignore 里，不会提交）并填写：
+
+| 字段 | 说明 |
+|---|---|
+| `host` / `user` / `sshPort` | 服务器地址、登录用户、SSH 端口 |
+| `identityFile` | 私钥路径，例如 `~/.ssh/id_ed25519`；留空用 ssh 默认的 |
+| `remoteDir` | 服务器上的安装目录（绝对路径），例如 `/home/ubuntu/bone-fighter` |
+| `port` | 对外端口，默认 5173 |
+| `dataFile` | 账户数据文件；留空 = `remoteDir/shared/db.json`。以前在服务器上用 `npm run server` 跑过、已经有账户的，填原来的 `server/data/db.json` 的绝对路径 |
+| `process` | `auto`（有 pm2 用 pm2）/ `pm2` / `nohup` |
+| `freePort` | 端口被别的进程占着（例如以前手动开的 `npm run dev`）时是否直接结束它，默认 `false`（报错让你自己处理） |
+| `keepReleases` | 服务器上保留几个旧版本，默认 3 |
+| `publicUrl` | 发布后从本机做健康检查的地址，留空 = `http://host:port/` |
+
+**用法**
+
+```bash
+npm run deploy                   # 测试 → 打包 → 上传 → 服务器装依赖、切换版本、重启 → 健康检查
+npm run deploy -- --skip-tests   # 跳过测试（仍会类型检查 + 打包）
+npm run deploy -- --dry-run      # 只在本地打包，打印远程命令，不连服务器
+npm run deploy -- --status       # 服务器上当前版本、端口、数据文件、最近日志
+npm run deploy -- --rollback     # 切回上一个版本
+```
+
+- 发布的是**当前工作区**（所见即所发，包括未提交的改动，会提示），加上本地打好的 `dist/`；`node_modules` 在服务器上装，`package-lock.json` 没变时直接复用上一版的。
+- 服务器目录：`releases/<时间>/` 每版一份，`current` 指向正在运行的版本，`shared/` 放账户数据和日志，发布永远不动它。每个版本里有 `VERSION.json`（提交号、是否含未提交改动、打包时间）。
+- 新版本启动后在服务器本机做健康检查，失败会打印日志并**自动回退**到上一版。
+- 发布后的页面由 server.mjs 提供，联机中继在同一个端口：联机面板的中继地址默认就是 `ws://<服务器>:<端口>`（开发时仍是 8787）。
 
 ## 账户与分享（`src/account/`、`server/api.mjs`）
 

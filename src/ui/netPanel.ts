@@ -112,7 +112,8 @@ function clampNum(v: string, lo: number, hi: number): number {
 function loadPrefs(): NetConnectOptions {
   const fallback: NetConnectOptions = {
     kind: 'tabs',
-    url: `ws://${location.hostname || 'localhost'}:8787`,
+    // 开发时（vite）中继在 npm run server 的 8787；发布后页面和中继由 server.mjs 在同一个端口提供
+    url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:${import.meta.env.DEV ? 8787 : location.port || (location.protocol === 'https:' ? 443 : 80)}`,
     room: String(1000 + Math.floor(Math.random() * 9000)),
     inputDelay: 2,
     lag: { latencyMs: 0, jitterMs: 0, loss: 0 },
