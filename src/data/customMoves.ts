@@ -70,6 +70,7 @@ export const MAX_HITBOXES = 3;
 export const MAX_REMOTE_MOVES = 8;
 const ID_RE = /^cm_[a-z0-9_]{1,24}$/;
 const ANIM_RE = /^[a-z0-9_]{1,32}$/;
+const STANCE_RE = /^[a-z][a-z0-9_]{0,23}$/;
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -137,6 +138,11 @@ function sanitizeRequires(v: unknown): Requirement {
     );
     if (stats.length) out.stats = Object.fromEntries(stats);
   }
+  // 站姿：只收形如站姿 id 的短字符串（不认识的 id 等于永远不满足）
+  if (Array.isArray(r.stance)) {
+    const stance = [...new Set(r.stance.filter((x): x is string => typeof x === 'string' && STANCE_RE.test(x)))].slice(0, 8);
+    if (stance.length) out.stance = stance;
+  }
   return out;
 }
 
@@ -191,7 +197,11 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
     const sup = int(src.super, [0, 2], 0);
     if (sup) m.super = sup;
   } else {
-    if (bind.kind === 'command') m.command = { dir: bind.dir, button: bind.button };
+    if (bind.kind === 'command') {
+      m.command = { dir: bind.dir, button: bind.button };
+      // 连携小技：只有「方向 + 按键」的特殊技可以（闪避、当身不算）
+      if (src.chain && !isObj(src.evade) && !Array.isArray(src.parry)) m.chain = true;
+    }
     if (bind.kind === 'followup') m.followUp = { after: [bind.after], button: bind.button, on: bind.on };
     // 必杀技本身不能再取消；普通技/特殊技可以按按键位置取消接普通技，或取消接必杀技
     const cancel = (Array.isArray(src.cancelInto) ? src.cancelInto : []).filter(

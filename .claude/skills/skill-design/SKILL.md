@@ -144,6 +144,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 出招表、配装面板的技能列表、「还差什么」提示：读 `SKILL_RULES` 自动生成（`src/ui/skillText.ts`，超必杀自动标「N 格能量」）。
 - 电脑 AI（`src/ai/cpu.ts`）：从 build 的 `specials / commands / followUps / guards` 取招，按帧数据判断用途；超必杀只在能量够时、在反打和连段收尾里用；当身按威胁的段位挑（`parries()`），闪避招（`dodges()`）在反应层用，闪避成功后反打，防御硬直里能量够会防反（`guards()`）。新招表现奇怪时再看 `cpu.ts`。
 - 爬塔敌人用 `KITS` 和随机装备，自动带上新技能。
+- 招式编辑器现在能编辑：`chain`（只有 `command` 绑定、且不带闪避 / 当身）、`anim` 借任意招式片段或带 `timing` 的片段、`requires.stance`。清洗都在 `sanitizeCustomMove` / `sanitizeRequires`。
 - 新机制字段（MoveData 加新属性）如果要让招式编辑器可编辑，需同时改 `src/data/customMoves.ts` 的 `sanitizeCustomMove`（所有外部数据都过这里，要夹取范围）和 `src/editor/moveEditor.ts`。
 
 ## 六、测试与验证

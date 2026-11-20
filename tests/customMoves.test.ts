@@ -191,3 +191,62 @@ describe('动画借用', () => {
     expect(moveAnim(custom({ bind: { kind: 'slot', slot: 'crouch.HK' }, move: { anim: 'zzz' } }).move, 0).clip).toBe('c_lp');
   });
 });
+
+describe('编辑器新支持的字段', () => {
+  /** 一个自制的连携小技：→ + 重脚，照着顶肘的数据 */
+  const chainMove = (over: Partial<CustomMove['move']> = {}) =>
+    custom({
+      bind: { kind: 'command', dir: 6, button: 'HK' },
+      move: { ...MOVES.cmd_elbow, id: 'cm_test', name: '自制小技', chain: true, specialCancel: true, ...over },
+    });
+
+  it('连携小技：只有「方向 + 按键」的特殊技能勾，结果幂等', () => {
+    const c = chainMove();
+    expect(c.move.chain).toBe(true);
+    expect(sanitizeCustomMove(c)).toEqual(c);
+    // 替换普通技、搓招、带闪避或当身的都不行
+    expect(custom({ move: { chain: true } }).move.chain).toBeUndefined();
+    expect(custom({ bind: { kind: 'motion', input: '236', button: 'P' }, move: { chain: true } }).move.chain).toBeUndefined();
+    expect(chainMove({ evade: { frames: [1, 5] } }).move.chain).toBeUndefined();
+    expect(chainMove({ parry: [1, 5] }).move.chain).toBeUndefined();
+  });
+
+  it('自制的连携小技在对局里真的接得上：站重拳 → 自制小技', () => {
+    const s = fightAt(80, build(chainMove()));
+    const hits: string[] = [];
+    for (let t = 0; t < 60; t++) {
+      const f = s.fighters[0];
+      const press = t === 0 ? IN.HP : f.move?.id === 's_hp' && f.move.contact && f.hitstop > 0 && !hits.includes('cm_test') ? IN.RIGHT | IN.HK : 0;
+      step(s, [press, 0]);
+      for (const e of s.events) if (e.kind === 'hit' && e.attacker === 0) hits.push(e.move!);
+    }
+    expect(hits).toEqual(['s_hp', 'cm_test']);
+    // 没勾的话同样的输入接不上
+    const plain = fightAt(80, build(chainMove({ chain: undefined })));
+    const got: string[] = [];
+    for (let t = 0; t < 60; t++) {
+      const f = plain.fighters[0];
+      step(plain, [t === 0 ? IN.HP : f.move?.id === 's_hp' && f.move.contact && f.hitstop > 0 ? IN.RIGHT | IN.HK : 0, 0]);
+      for (const e of plain.events) if (e.kind === 'hit' && e.attacker === 0) got.push(e.move!);
+    }
+    expect(got).toEqual(['s_hp']);
+  });
+
+  it('站姿当解锁条件：清洗后保留，只在那个站姿下解锁', () => {
+    const c = custom({ requires: { stance: ['boxing', 'ninja', 'boxing', 'BAD ID', 42 as never] } });
+    expect(c.requires.stance).toEqual(['boxing', 'ninja']);
+    expect(sanitizeCustomMove(c)).toEqual(c);
+    expect(itemsBuild(NO_ITEMS, [c]).normals.stand.HP).toBe('s_hp');
+    expect(itemsBuild(NO_ITEMS, [c], undefined, 'karate').normals.stand.HP).toBe('s_hp');
+    expect(itemsBuild(NO_ITEMS, [c], undefined, 'boxing').normals.stand.HP).toBe('cm_test');
+    expect(itemsBuild(NO_ITEMS, [c], undefined, 'ninja').normals.stand.HP).toBe('cm_test');
+    // 空数组 = 不限站姿
+    expect(custom({ requires: { stance: [] } }).requires.stance).toBeUndefined();
+  });
+
+  it('可以借站姿专属的动作片段，帧数不同时照样对齐到判定帧', () => {
+    const c = custom({ move: { anim: 's_hp_hook', startup: MOVES.s_hp.startup + 4 } });
+    expect(c.move.anim).toBe('s_hp_hook');
+    expect(moveAnim(c.move, c.move.startup - 1)).toEqual({ clip: 's_hp_hook', frame: MOVES.s_hp.startup - 1 });
+  });
+});

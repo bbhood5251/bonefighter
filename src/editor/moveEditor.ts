@@ -26,7 +26,7 @@ import { createGame, hurtboxes, projectileBox, step, worldBox } from '../logic/s
 import type { GameState } from '../logic/types';
 import { resolveSound } from '../audio/resolve';
 import { Synth } from '../audio/synth';
-import { CLIPS } from '../render/animations';
+import { CLIPS, CLIP_META } from '../render/animations';
 import { renderSoundPicker } from '../ui/soundPicker';
 import { Fx } from '../render/fx';
 import { GROUND_Y, Renderer, VIEW_W } from '../render/renderer';
@@ -43,7 +43,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 let cur: CustomMove;
 /** 解锁条件的可编辑形式（标签改名时不至于丢键） */
-let req: { tags: [string, number][]; slots: [string, string][]; stats: Partial<Record<keyof Stats, number>> };
+let req: { tags: [string, number][]; slots: [string, string][]; stats: Partial<Record<keyof Stats, number>>; stances: string[] };
 type Sel = { kind: 'hit'; i: number } | { kind: 'hurt' } | { kind: 'proj' };
 let sel: Sel = { kind: 'hit', i: 0 };
 
@@ -62,6 +62,7 @@ function toRequirement(): Requirement {
   if (slots.length) r.slotTags = Object.fromEntries(slots);
   const stats = Object.entries(req.stats).filter(([, v]) => v !== undefined && Number.isFinite(v));
   if (stats.length) r.stats = Object.fromEntries(stats);
+  if (req.stances.length) r.stance = STANCES.map((x) => x.id).filter((id) => req.stances.includes(id));
   return r;
 }
 
@@ -70,6 +71,7 @@ function fromRequirement(r: Requirement): typeof req {
     tags: Object.entries(r.tags ?? {}),
     slots: Object.entries(r.slotTags ?? {}).map(([s, ts]) => [s, ts.join(', ')]),
     stats: { ...r.stats },
+    stances: [...(r.stance ?? [])],
   };
 }
 
@@ -501,7 +503,20 @@ const BUTTON_NAMES: Record<ButtonName, string> = { LP: '轻拳', HP: '重拳', L
 const LEVEL_NAMES = { high: '中段（必须站防）', mid: '普通（站蹲都能防）', low: '下段（必须蹲防）' };
 const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重' };
 const SLOT_NAMES: Record<string, string> = { head: '头', torso: '躯干', back: '背', arms: '手臂', hands: '手', legs: '腿', feet: '脚' };
-const ANIMS = Object.keys(MOVES).filter((id) => CLIPS[id]);
+/**
+ * 「动画」下拉里能借的动作：和招式同名的片段，加上站姿专属 / 装备换的动作（片段名不是招式 id，CLIP_META 里有 timing）。
+ * 后一类标出是哪个站姿的哪一招
+ */
+const ANIMS: [string, string][] = [
+  ...Object.keys(MOVES).filter((id) => CLIPS[id]).map((id): [string, string] => [id, MOVES[id].name]),
+  ...Object.keys(CLIP_META)
+    .filter((c) => CLIP_META[c].timing && CLIPS[c])
+    .map((c): [string, string] => {
+      const base = MOVES[CLIP_META[c].timing!]?.name ?? CLIP_META[c].timing!;
+      const st = STANCES.find((x) => Object.values(x.clips ?? {}).includes(c));
+      return [c, st ? `${st.name}站姿 · ${base}` : `${base}（${c}）`];
+    }),
+];
 
 function num(path: string, label: string, lim: readonly [number, number], value: number | undefined, title = '', scale = 1): string {
   const v = value === undefined ? '' : value / scale;
@@ -609,7 +624,7 @@ function renderForm(): void {
       ${b.kind !== 'slot' ? `<label>姿势 <select data-path="move.stance" data-struct>${options([['stand', '站'], ['crouch', '蹲']], m.stance)}</select></label>` : ''}
     </div>
     <div class="row">
-      <label>动画 <select data-path="move.anim">${options(ANIMS.map((id) => [id, MOVES[id].name]), m.anim ?? '')}</select></label>
+      <label>动画 <select data-path="move.anim">${options(ANIMS, m.anim ?? '')}</select></label>
       <span class="hint">借用内置招式的动作，按帧数据自动拉伸；出招的手脚会自动伸向判定框</span>
     </div>
 
@@ -633,7 +648,11 @@ function renderForm(): void {
     ${
       isSpecial
         ? '<p class="hint">必杀技不受敏捷收招修正，也不能再取消。</p>'
-        : `<div class="row">${check('data-path="move.specialCancel"', '命中/被防后可取消接必杀技', !!m.specialCancel)}</div>
+        : `<div class="row">${check('data-path="move.specialCancel"', '命中/被防后可取消接必杀技', !!m.specialCancel)}${
+            b.kind === 'command'
+              ? check('data-path="move.chain"', '连携小技', !!m.chain, '能取消的普通技（轻攻击、站重拳、蹲重拳）打中或被防后可以接这一招；再勾上左边那项，它后面还能接必杀技。连按重拳的一键连招也会用到发生最快的小技')
+              : ''
+          }</div>
           <div class="hint">可取消接的普通技（按键位置）：</div>
           <div class="slots">${NORMAL_SLOTS.filter((s) => slotStance(s) !== 'air')
             .map((s) => check(`data-cancel="${s}"`, formatSlot(s), !!m.cancelInto?.includes(s)))
@@ -738,6 +757,8 @@ function renderForm(): void {
       )
       .join('')}
     <button data-act="addSlot">＋部位</button>
+    <div style="margin-top:8px"><b>站姿</b>（勾了就只有这些站姿能用，都不勾 = 不限）</div>
+    <div class="slots">${STANCES.map((x) => check(`data-reqstance="${x.id}"`, x.name, req.stances.includes(x.id), x.desc)).join('')}</div>
     <div style="margin-top:8px"><b>属性下限</b>（总属性，空着 = 不要求）</div>
     <div class="grid">${(Object.keys(STAT_NAMES) as (keyof Stats)[])
       .map((k) => `<label><span>${STAT_NAMES[k]} ≥</span><input type="number" data-req="stat:${k}" min="0" max="99" value="${req.stats[k] ?? ''}" /></label>`)
@@ -808,6 +829,11 @@ form.addEventListener('input', (e) => {
     if (k === 'slott') req.slots[i][1] = el.value;
     if (k === 'stat') req.stats[a as keyof Stats] = el.value === '' ? undefined : Number(el.value);
     simulate();
+  } else if (el.dataset.reqstance) {
+    const id = el.dataset.reqstance;
+    req.stances = req.stances.filter((x) => x !== id);
+    if ((el as HTMLInputElement).checked) req.stances.push(id);
+    changed(true);
   } else if (el.dataset.cancel) {
     const slot = el.dataset.cancel as NormalSlot;
     const list = (cur.move.cancelInto ?? []).filter((s) => s !== slot);

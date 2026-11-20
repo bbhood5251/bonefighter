@@ -23,7 +23,7 @@ import { CLIPS } from '../render/animations';
 import { STANCES, stanceById, stancePose } from '../render/stances';
 import { getImage } from '../render/images';
 import { PALETTES, drawRig } from '../render/rig';
-import { BONES, lowestPoint, solvePose } from '../render/skeleton';
+import { BONES, lowestPoint, solvePose, yawView } from '../render/skeleton';
 
 // 装备编辑器：把任意图片贴到骨骼插槽上，调锚点/偏移/旋转/缩放，在动画中预览，保存为自定义装备。
 
@@ -106,6 +106,8 @@ function drawPreview(): void {
   pctx.stroke();
 
   const { pose, sk } = currentPose();
+  // 转身：动作自己带的（旋风腿这类）加上滑块手动拧的
+  const yaw = (pose.yaw ?? 0) + turnYaw();
   pctx.save();
   pctx.translate(PREVIEW / 2, GROUND);
   pctx.scale(ZOOM * facing, ZOOM);
@@ -114,8 +116,14 @@ function drawPreview(): void {
   drawRig(pctx, sk, PALETTES[0], buildEquipView([item]), {
     highlight: $<HTMLInputElement>('show-bone').checked && part ? part.slot : undefined,
     hideBody: $<HTMLInputElement>('hide-body').checked,
+    yaw,
   });
   pctx.restore();
+}
+
+/** 预览里手动转身的角度（度） */
+function turnYaw(): number {
+  return Number($<HTMLInputElement>('yaw').value) || 0;
 }
 
 /** 屏幕位移（CSS 像素）→ 当前部件所在骨骼的局部位移 */
@@ -177,6 +185,10 @@ $<HTMLInputElement>('frame').addEventListener('input', (e) => {
 $('play').addEventListener('click', () => {
   playing = !playing;
   $('play').classList.toggle('on', playing);
+});
+$<HTMLInputElement>('yaw').addEventListener('input', () => {
+  const v = turnYaw();
+  $('yaw-label').textContent = `${v}°${v === 0 ? '（侧面）' : v === 90 ? '（正面）' : v === 180 ? '（另一侧）' : v === 270 ? '（背面）' : ''}`;
 });
 $('flip').addEventListener('click', () => {
   facing = facing === 1 ? -1 : 1;
@@ -319,12 +331,21 @@ function selectPart(i: number): void {
             .map((src) => `<option value="${src}">${src.split('/').pop()}</option>`)
             .join('')}</select>
         </div>
+        <span title="角色转身、斜对着镜头时用这张图代替上面那张。画的是这件装备从斜前方看的样子">45 度图</span>
+        <div class="row" style="margin:0">
+          <button id="p-upload45">上传 45 度图…</button>
+          <input id="p-file45" type="file" accept="image/*" hidden />
+          <button id="p-clear45" class="danger">去掉</button>
+          <span id="p-state45" class="muted"></span>
+        </div>
         <span>锚点</span><div class="row" style="margin:0"><input id="p-px" type="number" step="0.5" /><input id="p-py" type="number" step="0.5" /></div>
         <span>偏移</span><div class="row" style="margin:0"><input id="p-ox" type="number" step="0.5" /><input id="p-oy" type="number" step="0.5" /></div>
         <span>旋转</span><div class="row" style="margin:0"><input id="p-rot" type="number" step="1" /><span class="muted">度（头/身体通常 90，后背 -90）</span></div>
         <span>缩放</span><input id="p-scale" type="number" step="0.05" min="0.05" />
         <span>层级</span><select id="p-layer">${EQUIP_LAYERS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('')}</select>
         <span>对称</span><label><input id="p-sym" type="checkbox" /> 同时贴到另一侧（_R ↔ _L）</label>
+        <span></span>
+        <p class="hint" style="margin:0">45 度图要和上面那张<b>一样大、朝向一样</b>（共用锚点、旋转和缩放）。把预览下面的「转身」拖到 45° 左右就能看到它，这时左边的锚点图也会换成 45 度图。不传的话转身时一直用侧面图。</p>
         <span></span>
         <div class="row" style="margin:0">
           <button id="p-fit">自动适配</button>
@@ -368,10 +389,34 @@ function selectPart(i: number): void {
       toast('无法读取这张图片', true);
     }
   });
+  $('p-upload45').addEventListener('click', () => $('p-file45').click());
+  $<HTMLInputElement>('p-file45').addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    try {
+      p.image45 = await readImageFile(file);
+      delete p.pivot45;
+      syncPartFields();
+      const [a, b] = await Promise.all([loadImage(p.image45), p.image ? loadImage(p.image) : null]);
+      if (b && (a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight)) {
+        toast(`45 度图是 ${a.naturalWidth}×${a.naturalHeight}，侧面图是 ${b.naturalWidth}×${b.naturalHeight}：大小不一样，转身时位置会对不上`, true);
+      }
+    } catch {
+      toast('无法读取这张图片', true);
+    }
+  });
+  $('p-clear45').addEventListener('click', () => {
+    delete p.image45;
+    delete p.pivot45;
+    syncPartFields();
+  });
   $<HTMLSelectElement>('p-builtin').addEventListener('change', async (e) => {
     const src = (e.target as HTMLSelectElement).value;
     if (!src) return;
     p.image = src;
+    // 内置图片都配了 45 度图，一起带上
+    p.image45 = src.replace(/\.svg$/, '_q.svg');
+    delete p.pivot45;
     await autoFit(p);
     syncPartFields();
   });
@@ -413,6 +458,8 @@ function syncPartFields(): void {
   set('p-scale', p.scale);
   set('p-layer', p.layer);
   $<HTMLInputElement>('p-sym').checked = !!p.symmetric;
+  $('p-state45').textContent = p.image45 ? (p.image45.startsWith('data:') ? '已上传' : p.image45.split('/').pop()!) : '没有（转身时用侧面图）';
+  $<HTMLButtonElement>('p-clear45').disabled = !p.image45;
 }
 
 function pivotLayout(img: HTMLImageElement, c: HTMLCanvasElement) {
@@ -427,7 +474,9 @@ function drawPivot(): void {
   if (!c || !p) return;
   const g = c.getContext('2d')!;
   g.clearRect(0, 0, c.width, c.height);
-  const img = p.image ? getImage(p.image) : null;
+  // 预览转到斜向时，锚点图跟着换成 45 度图，方便核对两张图的锚点是不是同一个位置
+  const q = p.image45 && yawView(turnYaw()).quarter ? getImage(p.image45) : null;
+  const img = q ?? (p.image ? getImage(p.image) : null);
   if (!img) {
     g.fillStyle = '#6b6f80';
     g.font = '24px sans-serif';
@@ -437,6 +486,12 @@ function drawPivot(): void {
   }
   const { fit, ox, oy } = pivotLayout(img, c);
   g.drawImage(img, ox, oy, img.naturalWidth * fit, img.naturalHeight * fit);
+  if (q) {
+    g.fillStyle = '#ffd166';
+    g.font = '22px sans-serif';
+    g.textAlign = 'left';
+    g.fillText('45 度图', 10, 26);
+  }
   g.strokeStyle = 'rgba(255,255,255,0.25)';
   g.strokeRect(ox, oy, img.naturalWidth * fit, img.naturalHeight * fit);
   const px = ox + p.pivot[0] * fit;
