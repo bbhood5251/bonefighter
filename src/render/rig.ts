@@ -67,11 +67,14 @@ export function drawRig(
     for (const slot of SLOTS) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, sk[slot.bone], p, slot.far);
   };
   whole('behind');
+  // 戴着罩住整个头的头盔时不画头发
+  const head = equip?.head;
+  const noHair = !!head && (['behind', 'under', 'over', 'front'] as const).some((l) => head[l].some((p) => p.hidesHair));
   for (const slot of SLOTS) {
     const b = sk[slot.bone];
     const eq = equip?.[slot.name];
     if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far);
-    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far);
+    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair);
     if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far);
   }
   whole('front');
@@ -251,7 +254,7 @@ function isCyberLeg(slot: string, pal: Palette): boolean {
 
 // ---------------------------------------------------------------- 身体部件
 
-function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneWorld, slot: string, a: Attachment, pal: Palette, far: boolean): void {
+function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneWorld, slot: string, a: Attachment, pal: Palette, far: boolean, noHair = false): void {
   const p: Pen = { ctx, pal, far, tint: (c: string) => (far ? shade(c, FAR_SHADE) : c) };
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -271,7 +274,7 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneWorld, slot: strin
       drawHips(p, a.width, a.height);
       break;
     case 'head':
-      drawHead(p, len, a.radius);
+      drawHead(p, len, a.radius, noHair);
       break;
     case 'hand':
       drawHand(p, slot, len, a.radius);
@@ -555,7 +558,7 @@ function drawHips(p: Pen, width: number, height: number): void {
   ctx.stroke();
 }
 
-function drawHead(p: Pen, len: number, r: number): void {
+function drawHead(p: Pen, len: number, r: number, noHair = false): void {
   const { ctx, pal } = p;
   const cx = len * 0.5;
   // 局部坐标：+x = 头顶，+y = 脸朝的方向，-x = 下巴
@@ -583,9 +586,9 @@ function drawHead(p: Pen, len: number, r: number): void {
   ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  // 莫西干：沿头顶一排尖刺（从后脑到前额）
+  // 莫西干：沿头顶一排尖刺（从后脑到前额）。戴全罩头盔时不画
   ctx.beginPath();
-  const spikes = 6;
+  const spikes = noHair ? -1 : 6;
   for (let i = 0; i <= spikes; i++) {
     const t = (-115 + (i / spikes) * 135) * RAD;
     const tip = r + 7 + (i % 2 ? 2 : 5) - (i === spikes ? 4 : 0);

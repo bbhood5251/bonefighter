@@ -33,6 +33,7 @@ const MATERIALS: readonly [string, Partial<Record<SoundCue, SoundId>>][] = [
   ['blade', { swing: 'whoosh_blade', hit: 'hit_slash' }],
   ['fire', { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' }],
   ['metal', { hit: 'hit_metal', block: 'block_metal', hurt: 'hurt_metal', land: 'land_metal' }],
+  ['jet', { jump: 'jump_jet' }],
   ['wings', { jump: 'jump_wings' }],
   ['wind', { swing: 'whoosh_light', jump: 'jump_wind' }],
   ['heavy', { land: 'land_heavy', swing: 'whoosh_heavy' }],

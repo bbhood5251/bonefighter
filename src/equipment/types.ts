@@ -50,6 +50,8 @@ export interface EquipPart {
   layer: EquipLayer;
   /** 同时贴到另一侧的对称插槽（_R ↔ _L） */
   symmetric?: boolean;
+  /** 头部装备：整个罩住头（头盔、头巾），不画角色的莫西干，免得头发从头盔里戳出来 */
+  hidesHair?: boolean;
 }
 
 export interface EquipItem {

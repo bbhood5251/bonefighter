@@ -42,6 +42,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     scale: num(p.scale, 1),
     layer: (['behind', 'under', 'front'] as const).find((l) => l === p.layer) ?? 'over',
     symmetric: !!p.symmetric,
+    ...(p.hidesHair ? { hidesHair: true } : {}),
   });
   return {
     id: String(raw.id),

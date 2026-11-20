@@ -34,6 +34,7 @@ export const SOUND_PRESETS = {
   jump: '起跳',
   jump_wind: '起跳·风',
   jump_wings: '振翅',
+  jump_jet: '推进器点火',
   land: '落地',
   land_heavy: '重落地',
   land_metal: '铁靴落地',

@@ -28,6 +28,10 @@ export const KITS: readonly Kit[] = [
     loadout: { arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {
+    id: 'power', name: '钢誓动力甲', blurb: '二段跳、升龙、抱摔、铁山靠、重锤、霸体、再生、防反、化劲',
+    loadout: { head: 'pa_helm', torso: 'pa_chest', arms: 'pa_pauldron', hands: 'pa_gauntlet', legs: 'pa_greaves', feet: 'pa_boots', back: 'pa_jumppack' },
+  },
+  {
     id: 'blood', name: '血爪', blurb: '吸血、裂爪突·追爪·裂空爪、低爪撩、二段跳',
     loadout: { head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
   },

@@ -292,6 +292,128 @@ items.sword_back = svg(22, 100,
   line('M8 7 L14 9 M8 11 L14 13 M8 15 L14 17', '#4a4f5c', 0.9) +
   `<circle cx="11" cy="4" r="3.5" fill="url(#g)" stroke="${O}" stroke-width="1.3"/>` + rivet(11, 4, 1.1));
 
+
+// ================= 钢誓动力甲（一整套重甲）=================
+// 厚重的板甲：深石板灰陶钢 + 黄铜包边 + 红色目镜 + 琥珀色能量灯。全套 7 件，背包能二段跳
+const PLATE = [[0, '#8593a3'], [0.4, '#4f5b6a'], [1, '#232a33']];
+const PLATE_D = [[0, '#4f5b6a'], [1, '#1b2028']];
+const BRASS = [[0, '#f6dc8c'], [0.5, '#b8862e'], [1, '#5e400f']];
+const brassLine = (d, w = 1.2) => line(d, '#d9a640', w) + line(d, '#fff0b8', w * 0.35, 'opacity="0.8"');
+
+// 头盔：圆顶 + 前凸的格栅面甲 + 一只红色目镜
+items.pa_helm = svg(46, 46,
+  lg('m', PLATE) + lg('d', PLATE_D) + lg('b', BRASS),
+  P('M5 36 Q1 14 13 6 Q23 0 33 4 Q41 8 42 18 L42 30 Q38 39 28 41 L12 41 Z', 'url(#m)') +
+  line('M12 10 Q21 4 31 7', '#c9d3de', 1.4, 'opacity="0.7"') +
+  // 头顶的加固脊
+  P('M15 5 Q24 1 33 5 L32 8 Q24 5 16 8 Z', 'url(#b)', 1) +
+  // 面甲
+  P('M29 15 L45 18 L45 32 L36 39 L28 37 Z', 'url(#d)', 1.4) +
+  line('M37 30 V37 M40 29.5 V35.5 M43 29 V33.5', '#0b0a10', 1.3) +
+  line('M36.5 29 L44 28', '#9aa6b5', 0.7) +
+  // 目镜
+  `<ellipse cx="38" cy="22.5" rx="5" ry="3" fill="#1a0508" stroke="${O}" stroke-width="1"/>` +
+  neon('M34.5 22.5 L41.5 22.5', BLOOD, '#ffd0d6', 1.1) +
+  // 颈环
+  P('M8 37 L30 38 L29 43 L9 43 Z', 'url(#b)', 1.2) +
+  rivet(14, 40.3) + rivet(22, 40.5) + rivet(10, 24) + dot(20, 15, 1, AMBER));
+
+// 胸甲：宽厚的板甲 + 护颈 + 胸口能源核 + 腹甲分段
+items.pa_chest = svg(54, 64,
+  lg('m', PLATE, 'h') + lg('d', PLATE_D) + lg('b', BRASS),
+  P('M2 13 Q27 2 52 13 L48 51 Q27 60 6 51 Z', 'url(#m)') +
+  // 护颈
+  P('M13 6 Q27 -1 41 6 L39 14 Q27 9 15 14 Z', 'url(#d)', 1.3) +
+  brassLine('M4 15 Q27 5 50 15') +
+  // 胸口能源核：一圈黄铜 + 琥珀色的芯 + 左右两道 V 形饰条
+  `<circle cx="29" cy="27" r="7.5" fill="url(#b)" stroke="${O}" stroke-width="1.3"/>` +
+  `<circle cx="29" cy="27" r="4.6" fill="#1a1206" stroke="${O}" stroke-width="0.9"/>` +
+  dot(29, 27, 2.4, AMBER) +
+  brassLine('M8 22 L19 27 L8 32', 1.4) + brassLine('M50 22 L39 27 L50 32', 1.4) +
+  // 腹甲分段
+  P('M10 40 Q27 45 44 40 L43 46 Q27 51 11 46 Z', 'url(#d)', 1.1) +
+  P('M12 47 Q27 52 42 47 L41 52 Q27 57 13 52 Z', 'url(#d)', 1.1) +
+  line('M8 20 Q6 32 9 44', '#c9d3de', 1, 'opacity="0.5"') +
+  rust(44, 36, 2.4, 1.3) +
+  rivet(9, 17) + rivet(45, 17) + rivet(17, 43) + rivet(37, 43));
+
+// 动力肩甲：罩住肩关节的巨大圆壳（贴在上臂，左端 = 肩）
+items.pa_pauldron = svg(38, 32,
+  lg('m', PLATE) + lg('b', BRASS),
+  P('M1 16 Q1 2 16 2 Q34 2 37 14 Q37 26 26 30 L6 30 Q1 27 1 16 Z', 'url(#m)') +
+  P('M3 25 Q20 31 35 23 L35 27 Q22 33 4 29 Z', 'url(#b)', 1.1) +
+  line('M6 7 Q16 3 28 5', '#d6dee8', 1.4, 'opacity="0.75"') +
+  // 肩甲上的徽记：一个原创的方形能源纹
+  `<rect x="14" y="10" width="10" height="10" rx="1.5" transform="rotate(45 19 15)" fill="#1d2129" stroke="${O}" stroke-width="1"/>` +
+  dot(19, 15, 1.6, AMBER) +
+  rivet(6, 15) + rivet(32, 13) + rust(30, 20, 2, 1.2));
+
+// 动力护臂（前臂）
+items.pa_vambrace = svg(28, 20,
+  lg('m', PLATE) + lg('b', BRASS),
+  P('M2 2.5 L26 1.5 L27 18.5 L2 17.5 Z', 'url(#m)') +
+  P('M2 2.5 L6 2.3 L6 17.7 L2 17.5 Z', 'url(#b)', 1) +
+  line('M14 2 V18', O, 1.1) +
+  line('M7 4.5 L25 4', '#d6dee8', 0.9, 'opacity="0.7"') +
+  `<rect x="16.5" y="8" width="7" height="4.4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
+  neon('M17.5 10.2 L22.5 10.2', AMBER, '#fff3c4', 0.8) + rivet(10, 10));
+
+// 动力拳套：比手大一圈的方头拳 + 指节上的能量线圈
+items.pa_gauntlet = svg(30, 28,
+  lg('m', PLATE) + lg('d', PLATE_D) + lg('b', BRASS),
+  P('M1 7 L12 4 L12 24 L1 21 Z', 'url(#d)', 1.3) +
+  P('M10 2 L26 3 Q29 4 29 8 L29 21 Q29 25 25 25 L10 26 Z', 'url(#m)', 1.6) +
+  line('M24 4 V25', O, 1) +
+  [7.5, 12.5, 17.5, 22].map((y) => line(`M24.5 ${y} L28.5 ${y}`, '#0b0a10', 0.8)).join('') +
+  neon('M14 8 L14 21', AMBER, '#fff3c4', 0.9) + neon('M19 7.5 L19 21.5', AMBER, '#fff3c4', 0.9) +
+  P('M10 2 L13 2 L13 26 L10 26 Z', 'url(#b)', 1) +
+  rivet(5, 10) + rivet(5, 18));
+
+// 大腿甲
+items.pa_cuisse = svg(40, 22,
+  lg('m', PLATE) + lg('b', BRASS),
+  P('M2 3 Q20 0 38 3 L37 19 Q20 22 3 19 Z', 'url(#m)') +
+  brassLine('M5 4.5 Q20 2 35 4.5') +
+  line('M20 2 V20.5', O, 1) + line('M6 8 L18 7', '#d6dee8', 0.9, 'opacity="0.7"') +
+  rivet(10, 14) + rivet(30, 14) + rust(26, 9, 2, 1.1));
+
+// 护胫：前面一块厚护膝
+items.pa_greaves = svg(44, 22,
+  lg('m', PLATE) + lg('d', PLATE_D) + lg('b', BRASS),
+  P('M3 3 L42 4 L42 18 L3 19 Z', 'url(#m)') +
+  P('M1 1 Q9 -1 12 4 L12 18 Q9 23 1 21 Z', 'url(#b)', 1.2) +
+  line('M16 6 L40 6.5', '#d6dee8', 0.9, 'opacity="0.7"') +
+  line('M27 4 V18.5', O, 1) +
+  `<rect x="30" y="10" width="9" height="4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
+  neon('M31 12 L38 12', AMBER, '#fff3c4', 0.8) + rivet(6.5, 11, 1.1));
+
+// 战靴：厚底、方头、脚背一块甲片
+items.pa_boots = svg(32, 22,
+  lg('m', PLATE) + lg('s', [[0, '#2a2c33'], [1, '#121216']]) + lg('b', BRASS),
+  P('M1 1 L13 1 L14 8 L27 9 Q31 10 31 15 L31 16 L1 16 Z', 'url(#m)') +
+  P('M15 8.5 L27 9 Q31 10 31 15 L16 15 Z', 'url(#b)', 1.1) +
+  P('M0.5 15 L31.5 15 L31.5 21 L0.5 21 Z', 'url(#s)', 1.4) +
+  line('M4 21 V18 M9 21 V18 M14 21 V18 M19 21 V18 M24 21 V18', '#3c3f48', 1) +
+  line('M3 3 L3 12', '#c9d3de', 1.1, 'opacity="0.6"') +
+  rivet(7, 5) + rivet(7, 11));
+
+// 动力背包：方箱 + 两根朝下的推进器喷口（喷口里一圈琥珀色），上面两根排气管
+items.pa_jumppack = svg(44, 62,
+  lg('m', PLATE, 'h') + lg('d', PLATE_D) + lg('b', BRASS) + rg('j', [[0, '#fff3c4'], [0.4, AMBER, 0.9], [1, AMBER, 0]]),
+  // 排气管
+  P('M8 2 L13 2 L13 14 L8 14 Z', 'url(#d)', 1.1) + P('M17 0 L22 0 L22 12 L17 12 Z', 'url(#d)', 1.1) +
+  // 主体
+  P('M3 10 L38 8 Q42 9 42 14 L41 40 Q40 44 36 44 L6 45 Q2 44 2 40 Z', 'url(#m)') +
+  brassLine('M4 13 L38 11') + brassLine('M4 41 L38 40') +
+  `<rect x="12" y="19" width="16" height="13" rx="1.5" fill="#1d2129" stroke="${O}" stroke-width="1.1"/>` +
+  [22.5, 26, 29.5].map((y) => line(`M14 ${y} L26 ${y}`, '#3b4250', 1)).join('') +
+  dot(34, 18, 1.3, AMBER) +
+  // 两个推进器
+  P('M5 44 L15 44 L17 54 L3 54 Z', 'url(#d)', 1.2) + P('M21 44 L31 44 L33 54 L19 54 Z', 'url(#d)', 1.2) +
+  P('M3 53 L17 53 L16 57 L4 57 Z', 'url(#b)', 1) + P('M19 53 L33 53 L32 57 L20 57 Z', 'url(#b)', 1) +
+  `<ellipse cx="10" cy="59" rx="5" ry="3" fill="url(#j)"/><ellipse cx="26" cy="59" rx="5" ry="3" fill="url(#j)"/>` +
+  rivet(6, 16) + rivet(6, 37) + rivet(36, 37) + rust(33, 28, 2.4, 1.4));
+
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
   fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);

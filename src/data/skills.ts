@@ -151,8 +151,8 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'double_jump', name: '二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
-    desc: '空中再按一次上可再跳一次（带前翻）',
-    requires: { slotTags: { back: ['wings'] } },
+    desc: '空中再按一次上可再跳一次（带前翻）。背上要有羽翼或推进背包',
+    requires: { slotTags: { back: ['wings', 'jet'] } },
   },
   {
     id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',

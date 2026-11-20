@@ -216,6 +216,12 @@ const RECIPES: Record<SoundId, (k: Kit, heavy: boolean) => void> = {
     k.ring(0.5, [1568, 2349, 3136], 0.22);
     k.noise(0.06, 'highpass', 5000, 5000, 1, 0.2);
   },
+  jump_jet: (k) => {
+    // 推进器点火：低沉的轰鸣 + 一阵往上冲的气流
+    k.noise(0.35, 'lowpass', 900, 300, 1, 0.7);
+    k.noise(0.25, 'bandpass', 600, 2400, 2, 0.35);
+    k.tone(0.25, 70, 140, 'sawtooth', 0.15);
+  },
   super: (k) => {
     // 往上冲的扫频 + 一声亮的和弦 + 一阵气流
     k.tone(0.45, 180, 1400, 'sawtooth', 0.22);
