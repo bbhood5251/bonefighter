@@ -1,4 +1,5 @@
 import { CHAR } from '../data/character';
+import { hitboxesAt } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import type { Fighter } from '../logic/types';
@@ -45,7 +46,7 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?:
   const strike = clipMeta(a.clip).strike;
   if (strike && f.move && a.move) {
     const m = moveOf(build, f.move.id);
-    const box = m.hitboxes[0];
+    const box = hitboxesAt(m, f.move.frame)[0];
     // IK 在没转身的姿势上算。转开 45° 以内照常对准判定框（站姿平时就斜着），再往后逐渐减弱，背对时不硬拉
     const w = strikeWeight(f.move.frame, m.startup, m.active) * Math.min(1, Math.max(0, Math.cos((yaw * Math.PI) / 180) * 1.42));
     if (box && w > 0) {

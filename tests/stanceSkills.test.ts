@@ -18,9 +18,9 @@ describe('站姿解锁', () => {
     const ids = STANCES.map((s) => s.id);
     for (const r of stanceRules) for (const id of r.requires.stance!) expect(ids, r.id).toContain(id);
     expect(stanceRules.some((r) => r.requires.stance!.includes('karate'))).toBe(false);
-    // 其余每个站姿正好一条
+    // 其余每个站姿至少一条（站姿流派修正，部分站姿还有专属的下重脚）
     for (const id of ids.filter((x) => x !== 'karate')) {
-      expect(stanceRules.filter((r) => r.requires.stance!.includes(id)).length, id).toBe(1);
+      expect(stanceRules.filter((r) => r.requires.stance!.includes(id)).length, id).toBeGreaterThanOrEqual(1);
     }
   });
 

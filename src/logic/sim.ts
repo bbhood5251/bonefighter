@@ -3,8 +3,7 @@ import {
   isActiveFrame,
   moveTotal,
   type MoveData,
-  type NormalSlot,
-} from '../data/moves';
+  type NormalSlot, hitboxesAt } from '../data/moves';
 import { BASE_BUILD, QUICK_DMG_PCT, moveOf, type FighterBuild } from './build';
 import { FPS, SUB } from './fixed';
 import {
@@ -948,7 +947,7 @@ export function activeHitboxes(f: Fighter, b: FighterBuild): Box[] {
   const m = moveOf(b, mv.id);
   // 每招只判定一次；多段招式打完一段后隔 gap 帧再出下一段，直到打满 count 段
   if (mv.contact && !(m.multi && (mv.hitN ?? 0) < m.multi.count && mv.frame >= (mv.nextHit ?? 0))) return [];
-  return isActiveFrame(m, mv.frame) ? m.hitboxes : [];
+  return isActiveFrame(m, mv.frame) ? hitboxesAt(m, mv.frame) : [];
 }
 
 export interface WorldBox {

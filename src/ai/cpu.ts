@@ -636,7 +636,7 @@ export class CpuController implements Controller {
 export function reach(m: MoveData): number {
   if (m.grab) return m.grab.range - BODY;
   let r = 0;
-  for (const h of m.hitboxes) r = Math.max(r, h.x + h.w);
+  for (const h of [...m.hitboxes, ...(m.boxSteps ?? []).flatMap((st) => st.boxes)]) r = Math.max(r, h.x + h.w);
   if (m.projectile) r = Math.max(r, 1000);
   if (m.advance && m.advance.vx > 0) {
     const frames = Math.max(0, Math.min(m.advance.to, m.startup - 1 + m.active) - m.advance.from);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOVES, moveTotal } from '../src/data/moves';
+import { MOVES, hitboxesAt, moveTotal } from '../src/data/moves';
 import { BASE_BUILD, BASE_STATS, addStats, computeBuild, moveOf, type FighterBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { createGame } from '../src/logic/sim';
@@ -111,9 +111,9 @@ describe('出招对准判定框', () => {
         const played = moveAnim(m, 0, st.clips).clip;
         const limb = clipMeta(played).strike;
         expect(limb, `${st.id} ${clip} → ${played}`).toBeDefined();
-        const box = m.hitboxes[0];
         const air = m.stance === 'air';
         for (const frame of [m.startup - 1, m.startup - 1 + Math.floor((m.active - 1) / 2)]) {
+          const box = hitboxesAt(m, frame)[0];
           const f = fighter({
             state: air ? 'air' : 'attack',
             y: air ? 100 * SUB : 0,

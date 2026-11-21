@@ -112,6 +112,26 @@ const HANDSPIN: Pose = {
   ...GUARD, torso: -120, neck: 22, head: 15, upper_arm_R: 80, forearm_R: -30, upper_arm_L: 215, forearm_L: 0, hand_L: 0,
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
+/** 站姿专属下重脚用到的姿势 */
+const NINJA_NEAR: Pose = {
+  ...CROUCH, torso: -48, neck: -30, thigh_R: 35, shin_R: 25, foot_R: -30, thigh_L: 145, shin_L: 35, foot_L: 0,
+  upper_arm_R: 120, forearm_R: -30, upper_arm_L: 135, forearm_L: -40, rootX: 2,
+};
+const NINJA_FAR: Pose = {
+  ...CROUCH, torso: -32, neck: -40, thigh_R: 18, shin_R: 0, foot_R: -15, thigh_L: 155, shin_L: 25, foot_L: 5,
+  upper_arm_R: 115, forearm_R: -20, upper_arm_L: 125, forearm_L: -30, rootX: 10, yaw: 12,
+};
+const BOX_SWING: Pose = {
+  ...CROUCH, torso: -16, neck: -55, head: -10, upper_arm_R: 40, forearm_R: -15, hand_R: 0,
+  upper_arm_L: 150, forearm_L: -130, rootX: 8, yaw: 10,
+};
+/** 重装撑地横踢：身体几乎横平，后手撑在身后的地上，前手收在胸前护着，前腿直直踹出去 */
+const HEAVY_PLANT: Pose = { ...HANDSPIN, upper_arm_L: 240, forearm_L: -20, upper_arm_R: 220, forearm_R: -110 };
+const HEAVY_KICK: Pose = { ...HEAVY_PLANT, torso: -160, neck: 30, thigh_R: 0, shin_R: 0, foot_R: -10 };
+const WALTZ_SWEEP: Pose = {
+  ...CROUCH, torso: -42, neck: -30, thigh_R: 20, shin_R: 0, foot_R: -15, thigh_L: 150, shin_L: 30, foot_L: 0,
+  upper_arm_R: 130, forearm_R: -40, upper_arm_L: 140, forearm_L: -40, rootX: 4,
+};
 /** 胜利动作的基础站姿：并步站直，身体放松 */
 const WIN_STAND: Pose = { ...GUARD, torso: -90, neck: -4, head: 0, ...legs(80, 12, 98, 8), rootX: 0 };
 /** 爆裂拳的连打：前手打出去 / 后手打出去 */
@@ -337,6 +357,42 @@ export const CLIPS: Record<string, Clip> = {
     [34, CROUCH],
   ]),
 
+  /** 忍者 · 双段扫：先屈腿近踢一下，收半步再伸直往远处扫（第二下带一点拧身） */
+  c_hk_ninja: clip(36, false, [
+    [0, CROUCH],
+    [5, NINJA_NEAR],
+    [9, NINJA_NEAR],
+    [11, { ...NINJA_NEAR, thigh_R: 45, shin_R: 70, foot_R: -60 }],
+    [12, NINJA_FAR],
+    [17, NINJA_FAR],
+    [36, CROUCH],
+  ]),
+  /** 拳击 · 下潜扫拳：拧身蓄力，整个上身压下去，前手贴着地面往对手脚下抡 */
+  c_hk_boxing: clip(27, false, [
+    [0, CROUCH],
+    [4, { ...CROUCH, torso: -44, neck: -28, upper_arm_R: 150, forearm_R: -95, rootX: -2, yaw: -15 }],
+    [6, BOX_SWING],
+    [9, BOX_SWING],
+    [27, CROUCH],
+  ]),
+  /** 重装 · 撑地横踢：后手撑地、身体往后仰到快躺平，前腿蜷起再直直踹出去 */
+  c_hk_heavy: clip(46, false, [
+    [0, CROUCH],
+    [6, { ...HEAVY_PLANT, torso: -140, thigh_R: 50, shin_R: 100, foot_R: -60 }],
+    [11, HEAVY_KICK],
+    [15, HEAVY_KICK],
+    [34, { ...HEAVY_PLANT, torso: -136, thigh_R: 45, shin_R: 95, foot_R: -60 }],
+    [46, CROUCH],
+  ]),
+  /** 铁舞 · 回旋扫腿：贴地转一圈，转回正面时腿正好伸直扫出去 */
+  c_hk_waltz: clip(27, false, [
+    [0, CROUCH],
+    [3, { ...CROUCH, torso: -58, thigh_R: 60, shin_R: 60, foot_R: -40, yaw: 180 }],
+    [6, { ...WALTZ_SWEEP, yaw: 330 }],
+    [7, { ...WALTZ_SWEEP, yaw: 360 }],
+    [11, { ...WALTZ_SWEEP, yaw: 360 }],
+    [27, { ...CROUCH, yaw: 360 }],
+  ]),
   j_lk: clip(18, false, [
     [0, JUMP],
     [4, { ...JUMP, torso: -88, thigh_R: 35, shin_R: 0, foot_R: -10, thigh_L: 30, shin_L: 110, foot_L: -140 }],
@@ -1034,6 +1090,11 @@ export const CLIP_META: Record<string, ClipMeta> = {
   c_hp: { ref: 'crouch', strike: 'arm_R' },
   c_lk: { ref: 'crouch', strike: 'leg_R' },
   c_hk: { ref: 'crouch', strike: 'leg_R' },
+  c_hk_ninja: { ref: 'crouch', strike: 'leg_R' },
+  c_hk_boxing: { ref: 'crouch', strike: 'arm_R' },
+  // 身体横过来、手撑地：整身直接取值（所有站姿一样），首尾过渡回各自的蹲姿
+  c_hk_heavy: { ref: 'crouch', strike: 'leg_R', override: WHOLE, overrideIn: [0, 6, 34, 46] },
+  c_hk_waltz: { ref: 'crouch', strike: 'leg_R', trail: true },
   c_lp_claw: { ref: 'crouch', strike: 'arm_R' },
   s_lk_low: { ref: 'stand', strike: 'leg_R' },
   j_lk: { ref: 'stand', strike: 'leg_R' },

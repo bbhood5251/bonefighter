@@ -48,6 +48,8 @@ describe('多段命中', () => {
       const { count, gap, damage } = m.multi!;
       expect(m.active, m.id).toBeGreaterThanOrEqual((count - 1) * gap + 1);
       const sum = (count - 1) * damage + m.damage;
+      // 普通技也可以多段（例如忍者的双段扫），伤害范围只约束超必杀
+      if (!m.super) continue;
       expect(sum, m.id).toBeGreaterThanOrEqual(200);
       expect(sum, m.id).toBeLessThanOrEqual(m.super === 2 ? 440 : 300);
     }

@@ -140,6 +140,27 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '铁舞站姿：站重脚收招更快，伤害略低',
     requires: { stance: ['ironwaltz'] },
   },
+  // 下重脚按站姿换成不同的招（不只是动作，帧数据、距离、段数都不同）。空手道、剑客用原来的扫堂腿
+  {
+    id: 'st_sweep_ninja', name: '双段扫', kind: 'normal', grants: 'c_hk_ninja', replaces: 'crouch.HK',
+    desc: '忍者站姿：下重脚变成两段，先近后远，第二下踢倒',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_sweep_boxing', name: '下潜扫拳', kind: 'normal', grants: 'c_hk_boxing', replaces: 'crouch.HK',
+    desc: '拳击站姿：下重脚变成压低身子往脚下抡的一拳，距离近、出手快',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_sweep_heavy', name: '撑地横踢', kind: 'normal', grants: 'c_hk_heavy', replaces: 'crouch.HK',
+    desc: '重装站姿：一只手撑地、身体横过来踹出去，距离最远、伤害高，收招很慢',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_sweep_waltz', name: '回旋扫腿', kind: 'normal', grants: 'c_hk_waltz', replaces: 'crouch.HK',
+    desc: '铁舞站姿：贴地转一圈扫出去，距离适中、收招快',
+    requires: { stance: ['ironwaltz'] },
+  },
   {
     id: 'claw_swipe', name: '爪挥', kind: 'modifier',
     modify: { targets: ['stand.LP'], anim: 's_lp_claw' },

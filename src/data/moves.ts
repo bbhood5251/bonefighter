@@ -91,6 +91,11 @@ export interface MoveData {
    * 最后一段才用招式本身的 damage / hitstop / 击倒 / 击飞。连击伤害修正整招只算一次（按第一段打中时的）
    */
   multi?: { count: number; gap: number; damage: number; hitstop?: number };
+  /**
+   * 判定框随招式帧变化：从第 from 帧起换成 boxes（之前用 hitboxes）。例如忍者的双段扫「先近再远」。
+   * 读判定框一律用 hitboxesAt(m, frame)
+   */
+  boxSteps?: { from: number; boxes: Box[] }[];
   /** 衍生技：见 FollowUp */
   followUp?: FollowUp;
   /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
@@ -138,6 +143,13 @@ export interface MoveMod {
   wield?: boolean;
   /** 只换动画：改用这个片段（render/animations.ts），帧数据和判定框不动。片段要在 CLIP_META 里写 timing */
   anim?: string;
+}
+
+/** 这一帧实际生效的判定框（考虑 boxSteps） */
+export function hitboxesAt(m: MoveData, frame: number): Box[] {
+  let boxes = m.hitboxes;
+  for (const st of m.boxSteps ?? []) if (frame >= st.from) boxes = st.boxes;
+  return boxes;
 }
 
 const LIGHT = { hitstop: 7, push: 500 };
@@ -229,6 +241,43 @@ const list: MoveData[] = [
     damage: 95, hitstun: 19, blockstun: 14, level: 'high',
   },
 
+  // ---------------- 站姿专属的下重脚（data/skills.ts 里按站姿替换 crouch.HK；空手道、剑客用原来的扫堂腿）
+  {
+    // 忍者 · 双段扫：先一脚近的钉住，再往前蹿一步扫远的踢倒
+    id: 'c_hk_ninja', name: '双段扫', stance: 'crouch', ...HEAVY,
+    startup: 7, active: 12, recovery: 18,
+    hitboxes: [{ x: 30, y: 0, w: 46, h: 24 }],
+    boxSteps: [{ from: 12, boxes: [{ x: 56, y: 0, w: 60, h: 22 }] }],
+    multi: { count: 2, gap: 6, damage: 35 },
+    advance: { from: 9, to: 14, vx: 350 },
+    hurtExtend: { x: 20, y: 0, w: 70, h: 24 },
+    damage: 60, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
+  },
+  {
+    // 拳击 · 下潜扫拳：压低身子往对手脚下抡一拳，距离近、出手快
+    id: 'c_hk_boxing', name: '下潜扫拳', stance: 'crouch', ...HEAVY,
+    startup: 7, active: 4, recovery: 17,
+    hitboxes: [{ x: 26, y: 0, w: 46, h: 30 }],
+    hurtExtend: { x: 16, y: 0, w: 52, h: 34 },
+    damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
+  },
+  {
+    // 重装 · 撑地横踢：一只手撑地，整个身体横过来把腿踹出去。距离最远，收招很慢，伸出去的腿也能被打
+    id: 'c_hk_heavy', name: '撑地横踢', stance: 'crouch', ...HEAVY, hitstop: 12, push: 1000,
+    startup: 12, active: 5, recovery: 30,
+    hitboxes: [{ x: 60, y: 6, w: 76, h: 26 }],
+    hurtExtend: { x: 24, y: 0, w: 100, h: 36 },
+    damage: 105, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
+  },
+  {
+    // 铁舞 · 回旋扫腿：贴地转一圈扫出去，距离适中、收招快
+    id: 'c_hk_waltz', name: '回旋扫腿', stance: 'crouch', ...HEAVY,
+    startup: 8, active: 5, recovery: 15,
+    hitboxes: [{ x: 36, y: 0, w: 72, h: 22 }],
+    hurtExtend: { x: 20, y: 0, w: 70, h: 24 },
+    damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
+    sound: { swing: 'whoosh_light' },
+  },
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {
     id: 'c_lp_claw', name: '低爪撩', stance: 'crouch', ...LIGHT,
