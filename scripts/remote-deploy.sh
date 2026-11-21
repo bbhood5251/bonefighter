@@ -20,6 +20,13 @@ SHARED="$REMOTE_DIR/shared"
 PIDFILE="$SHARED/server.pid"
 LOG="$SHARED/server.log"
 
+# ssh 执行的是非交互 shell，不会读 .bashrc：把常见的用户级工具目录（pnpm / npm -g 自定义前缀 / ~/.local/bin）
+# 补进 PATH，这样用 pnpm 或 npm 装在用户目录的 pm2 也能找到
+for d in "${PNPM_HOME:-$HOME/.local/share/pnpm}" "$HOME/.npm-global/bin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.yarn/bin"; do
+  [ -d "$d" ] && case ":$PATH:" in *":$d:"*) ;; *) PATH="$d:$PATH" ;; esac
+done
+export PATH
+
 say() { printf '[server] %s\n' "$*"; }
 fail() { printf '[server] ✗ %s\n' "$*" >&2; exit 1; }
 
@@ -115,7 +122,7 @@ case "$MODE" in
   status)
     cur=$(readlink -f "$REMOTE_DIR/current" 2>/dev/null || echo '（还没发布过）')
     say "当前版本：$cur"
-    [ -f "$cur/VERSION.json" ] && cat "$cur/VERSION.json"
+    [ -f "$cur/VERSION.json" ] && { cat "$cur/VERSION.json"; echo; }
     say "所有版本："; ls -1 "$REMOTE_DIR/releases" 2>/dev/null || true
     say "数据文件：$DATA_FILE $( [ -f "$DATA_FILE" ] && echo "($(du -h "$DATA_FILE" | cut -f1))" || echo '(还没有)')"
     if port_busy; then say "端口 $PORT：在监听"; else say "端口 $PORT：没有在监听"; fi
