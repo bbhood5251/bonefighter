@@ -112,6 +112,8 @@ const HANDSPIN: Pose = {
   ...GUARD, torso: -120, neck: 22, head: 15, upper_arm_R: 80, forearm_R: -30, upper_arm_L: 215, forearm_L: 0, hand_L: 0,
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
+/** 胜利动作的基础站姿：并步站直，身体放松 */
+const WIN_STAND: Pose = { ...GUARD, torso: -90, neck: -4, head: 0, ...legs(80, 12, 98, 8), rootX: 0 };
 /** 爆裂拳的连打：前手打出去 / 后手打出去 */
 const FLURRY_R: Pose = {
   ...GUARD, torso: -66, neck: -16, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 165, forearm_L: -150,
@@ -233,20 +235,20 @@ export const CLIPS: Record<string, Clip> = {
 
   s_lp: clip(13, false, [
     [0, GUARD],
-    [3, { ...GUARD, torso: -76, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 155, rootX: 4 }],
-    [5, { ...GUARD, torso: -76, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 155, rootX: 4 }],
+    [3, { ...GUARD, torso: -76, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 155, rootX: 4, yaw: -8 }],
+    [5, { ...GUARD, torso: -76, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 155, rootX: 4, yaw: -8 }],
     [13, GUARD],
   ]),
   s_hp: clip(27, false, [
     [0, GUARD],
-    [4, { ...GUARD, torso: -88, upper_arm_L: 175, forearm_L: -150, upper_arm_R: 140, forearm_R: -110, rootX: -4 }],
+    [4, { ...GUARD, torso: -88, upper_arm_L: 175, forearm_L: -150, upper_arm_R: 140, forearm_R: -110, rootX: -4, yaw: 14 }],
     [7, {
       ...GUARD, torso: -62, neck: -20, upper_arm_L: 58, forearm_L: 0,
-      upper_arm_R: 150, forearm_R: -140, ...legs(45, 50, 118, 10), rootX: 14,
+      upper_arm_R: 150, forearm_R: -140, ...legs(45, 50, 118, 10), rootX: 14, yaw: -12,
     }],
     [10, {
       ...GUARD, torso: -62, neck: -20, upper_arm_L: 58, forearm_L: 0,
-      upper_arm_R: 150, forearm_R: -140, ...legs(45, 50, 118, 10), rootX: 14,
+      upper_arm_R: 150, forearm_R: -140, ...legs(45, 50, 118, 10), rootX: 14, yaw: -12,
     }],
     [27, GUARD],
   ]),
@@ -269,11 +271,11 @@ export const CLIPS: Record<string, Clip> = {
     [5, { ...GUARD, torso: -95, thigh_R: -30, shin_R: 100, foot_R: -60, ...legsBack(100, 5) }],
     [9, {
       ...GUARD, torso: -118, neck: 15, thigh_R: -40, shin_R: 0, foot_R: 10,
-      upper_arm_R: 150, forearm_R: -60, upper_arm_L: 190, forearm_L: -40, ...legsBack(95, 5),
+      upper_arm_R: 150, forearm_R: -60, upper_arm_L: 190, forearm_L: -40, ...legsBack(95, 5), yaw: 12,
     }],
     [12, {
       ...GUARD, torso: -118, neck: 15, thigh_R: -40, shin_R: 0, foot_R: 10,
-      upper_arm_R: 150, forearm_R: -60, upper_arm_L: 190, forearm_L: -40, ...legsBack(95, 5),
+      upper_arm_R: 150, forearm_R: -60, upper_arm_L: 190, forearm_L: -40, ...legsBack(95, 5), yaw: 12,
     }],
     [20, { ...GUARD, torso: -95, thigh_R: -30, shin_R: 100, foot_R: -60, ...legsBack(100, 5) }],
     [31, GUARD],
@@ -833,6 +835,48 @@ export const CLIPS: Record<string, Clip> = {
     [16, { ...JUMP, pelvis: 360 }],
   ]),
 
+  // ---------------- 胜利动作（render/victory.ts）：播到最后一帧停住。都从站姿开始，转向镜头或者背过去
+  /** 举拳：转向镜头，前手一拳举过头顶，另一只手叉腰 */
+  win_fist: clip(40, false, [
+    [0, GUARD],
+    [8, { ...GUARD, torso: -86, neck: 0, upper_arm_R: 150, forearm_R: -120, upper_arm_L: 165, forearm_L: -100, ...legs(70, 22, 108, 6), yaw: 30 }],
+    [16, { ...WIN_STAND, upper_arm_R: 352, forearm_R: -18, hand_R: 0, upper_arm_L: 200, forearm_L: -95, yaw: 50 }],
+    [22, { ...WIN_STAND, upper_arm_R: 358, forearm_R: -8, hand_R: 0, upper_arm_L: 200, forearm_L: -95, rootY: -4, yaw: 50 }],
+    [40, { ...WIN_STAND, upper_arm_R: 355, forearm_R: -12, hand_R: 0, upper_arm_L: 200, forearm_L: -95, yaw: 50 }],
+  ]),
+  /** 抱臂：背过身去（转到斜后方），双臂抱在胸前，头扭回来看一眼 */
+  win_cross: clip(44, false, [
+    [0, GUARD],
+    [14, { ...WIN_STAND, upper_arm_R: 150, forearm_R: -110, upper_arm_L: 160, forearm_L: -120, yaw: 110 }],
+    [26, { ...WIN_STAND, torso: -92, neck: 6, head: 0, upper_arm_R: 128, forearm_R: -128, upper_arm_L: 138, forearm_L: -132, yaw: 190 }],
+    [44, { ...WIN_STAND, torso: -93, neck: -10, head: -12, upper_arm_R: 128, forearm_R: -128, upper_arm_L: 138, forearm_L: -132, yaw: 190 }],
+  ]),
+  /** 抱拳：收势并步站直，双手在胸前一拳一掌合上，躬身一礼再直起来 */
+  win_bow: clip(54, false, [
+    [0, GUARD],
+    [10, { ...WIN_STAND, upper_arm_R: 110, forearm_R: -95, upper_arm_L: 118, forearm_L: -105, yaw: 20 }],
+    [18, { ...WIN_STAND, torso: -88, upper_arm_R: 96, forearm_R: -84, hand_R: -20, upper_arm_L: 104, forearm_L: -96, hand_L: -20, yaw: 20 }],
+    [30, { ...WIN_STAND, torso: -62, neck: -20, head: -8, upper_arm_R: 84, forearm_R: -80, hand_R: -20, upper_arm_L: 92, forearm_L: -92, hand_L: -20, yaw: 20 }],
+    [40, { ...WIN_STAND, torso: -62, neck: -20, head: -8, upper_arm_R: 84, forearm_R: -80, hand_R: -20, upper_arm_L: 92, forearm_L: -92, hand_L: -20, yaw: 20 }],
+    [54, { ...WIN_STAND, torso: -88, upper_arm_R: 96, forearm_R: -84, hand_R: -20, upper_arm_L: 104, forearm_L: -96, hand_L: -20, yaw: 20 }],
+  ]),
+  /** 振臂：转向镜头，双臂高高举成 V 字，跳一小下再站定 */
+  win_flex: clip(40, false, [
+    [0, GUARD],
+    [8, { ...WIN_STAND, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 170, forearm_L: -90, ...legs(70, 30, 104, 20), rootY: 4, yaw: 30 }],
+    [16, { ...WIN_STAND, torso: -92, neck: 8, upper_arm_R: 22, forearm_R: -6, upper_arm_L: -24, forearm_L: -6, ...legs(84, 6, 96, 6), rootY: -14, yaw: 48 }],
+    [24, { ...WIN_STAND, torso: -91, neck: 8, upper_arm_R: 26, forearm_R: -10, upper_arm_L: -20, forearm_L: -10, yaw: 48 }],
+    [40, { ...WIN_STAND, torso: -91, neck: 6, upper_arm_R: 24, forearm_R: -8, upper_arm_L: -22, forearm_L: -8, yaw: 48 }],
+  ]),
+  /** 转身指天：原地转一整圈（yaw 0 → 360 再停在斜对镜头），前手一指指向天上 */
+  win_spin: clip(46, false, [
+    [0, GUARD],
+    [6, { ...GUARD, torso: -84, upper_arm_R: 160, forearm_R: -110, upper_arm_L: 175, forearm_L: -110, ...legs(72, 30, 104, 16), yaw: 30 }],
+    [20, { ...WIN_STAND, upper_arm_R: 170, forearm_R: -90, upper_arm_L: 185, forearm_L: -90, rootY: -5, yaw: 360 }],
+    [28, { ...WIN_STAND, torso: -96, neck: 12, head: 6, upper_arm_R: 350, forearm_R: -4, hand_R: 0, upper_arm_L: 205, forearm_L: -70, yaw: 395 }],
+    [46, { ...WIN_STAND, torso: -95, neck: 12, head: 6, upper_arm_R: 352, forearm_R: -2, hand_R: 0, upper_arm_L: 205, forearm_L: -70, yaw: 395 }],
+  ]),
+
   /** 投技：双手前伸抓 → 抓住（拆投窗口里定在这一帧）→ 拧身甩出 → 收回。打空时同样播完，破绽一目了然 */
   throw_f: clip(29, false, [
     [0, GUARD],
@@ -854,7 +898,7 @@ export const CLIPS: Record<string, Clip> = {
     [0, GUARD],
     [3, {
       ...GUARD, torso: -112, neck: 25, head: 10, upper_arm_R: 200, forearm_R: -40,
-      upper_arm_L: 215, forearm_L: -20, ...legs(48, 35, 110, 10), rootX: -6,
+      upper_arm_L: 215, forearm_L: -20, ...legs(48, 35, 110, 10), rootX: -6, yaw: 18,
     }],
     [16, GUARD],
   ]),
@@ -1023,6 +1067,12 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
   gc_repel: { ref: 'stand', strike: 'arm_R' },
+  // 胜利动作：整身直接取值（所有站姿摆出来一样），开头几帧从各自的站姿过渡过去
+  win_fist: { ref: 'stand', override: WHOLE, overrideIn: [0, 8, 9999, 10000] },
+  win_cross: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 9999, 10000] },
+  win_bow: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 9999, 10000] },
+  win_flex: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 9999, 10000] },
+  win_spin: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 9999, 10000] },
   // 连打时两只手轮流出，不能只让一只手对准判定框：双臂直接取值，不写 strike
   su_burst: { ref: 'stand', override: ARMS },
   // 肩撞：蓄力时侧身（yaw），判定帧转回正面，所以折在胸前的前手照常用 IK 对准判定框

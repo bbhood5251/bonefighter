@@ -6,7 +6,7 @@ import { CLIPS, angleDiff, clipMeta } from './animations';
 import { animate, type AnimRates } from './animator';
 import { LIMB_CHAINS, limbTip, reachTip, type Point } from './ik';
 import { lowestPoint, solvePose, type Pose, type SolvedSkeleton } from './skeleton';
-import { stancePose, type Stance } from './stances';
+import { stancePose, stanceTurn, type Stance } from './stances';
 
 // 角色最终姿势 = 站姿 + 动作增量 → 贴地 → 出招肢体 IK 对准判定框。
 // 坐标约定：骨盆坐标系 x 向前、y 向下；「局部坐标」x 向前、y 为离脚底的高度（与判定框一致）。
@@ -27,12 +27,15 @@ export interface FighterPose {
   yaw: number;
 }
 
-export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): FighterPose {
-  const a = animate(f, walkRates(st, build), build, st.clips);
+/** force：不看逻辑状态，直接播这个片段（胜利动作用） */
+export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?: { clip: string; frame: number }): FighterPose {
+  const a = force && CLIPS[force.clip] ? { ...force, grounded: true, move: false } : animate(f, walkRates(st, build), build, st.clips);
   let pose = stancePose(st, a.clip, a.frame);
   let sk = solvePose(pose);
   const px = pose.rootX ?? 0;
   const py = (a.grounded ? lowestPoint(sk) : AIR_HIP) - (pose.rootY ?? 0);
+  // 实际的转身角度：站姿平时就朝镜头转开一点，再加上片段自己的
+  const yaw = stanceTurn(st, a.clip, a.frame, pose.yaw ?? 0);
 
   if (a.clip === 'walk' && (f.state === 'walkF' || f.state === 'walkB')) {
     pose = plantFoot(f, build, st, pose, sk);
@@ -43,8 +46,8 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): Fighte
   if (strike && f.move && a.move) {
     const m = moveOf(build, f.move.id);
     const box = m.hitboxes[0];
-    // IK 在没转身的姿势上算；转过去的帧按 cos(yaw) 减弱，背对时不硬拉手脚去对判定框
-    const w = strikeWeight(f.move.frame, m.startup, m.active) * Math.max(0, Math.cos(((pose.yaw ?? 0) * Math.PI) / 180));
+    // IK 在没转身的姿势上算。转开 45° 以内照常对准判定框（站姿平时就斜着），再往后逐渐减弱，背对时不硬拉
+    const w = strikeWeight(f.move.frame, m.startup, m.active) * Math.min(1, Math.max(0, Math.cos((yaw * Math.PI) / 180) * 1.42));
     if (box && w > 0) {
       const tip = limbTip(sk, strike);
       // 转到局部坐标，夹进判定框，再转回骨盆坐标。
@@ -69,7 +72,7 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance): Fighte
       }
     }
   }
-  return { pose, sk, px, py, yaw: pose.yaw ?? 0 };
+  return { pose, sk, px, py, yaw };
 }
 
 /** 判定生效前 3 帧逐渐对准，生效期间完全对准，收招后 4 帧内放开 */

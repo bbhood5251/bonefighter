@@ -706,8 +706,8 @@ function drawMohawk(p: Pen, cx: number, r: number, noHair: boolean): void {
  */
 function drawTorsoQuarter(p: Pen, len: number, bottom: number, top: number, back: boolean): void {
   const { ctx, pal } = p;
-  const hb = bottom / 2 + 3;
-  const ht = top / 2 + 5;
+  const hb = bottom / 2 + 1;
+  const ht = top / 2 + 1;
   const shape = () => {
     ctx.beginPath();
     ctx.moveTo(-4, -hb);
@@ -820,7 +820,7 @@ function drawHeadQuarter(p: Pen, len: number, r: number, noHair: boolean, back: 
   const { ctx, pal } = p;
   const cx = len * 0.5;
   ctx.beginPath();
-  ctx.ellipse(cx, 0, r + 1, r + 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, 0, r + 1, r, 0, 0, Math.PI * 2);
   ctx.fillStyle = p.tint(pal.skin);
   ctx.fill();
   ctx.save();
@@ -829,7 +829,7 @@ function drawHeadQuarter(p: Pen, len: number, r: number, noHair: boolean, back: 
   ctx.fillRect(cx - r, -r - 2, r * 2 + 2, back ? r * 1.3 : r * 0.6);
   ctx.restore();
   ctx.beginPath();
-  ctx.ellipse(cx, 0, r + 1, r + 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, 0, r + 1, r, 0, 0, Math.PI * 2);
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 2.5;
   ctx.stroke();

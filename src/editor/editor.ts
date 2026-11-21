@@ -20,7 +20,7 @@ import {
   type EquipSlot,
 } from '../equipment/types';
 import { CLIPS } from '../render/animations';
-import { STANCES, stanceById, stancePose } from '../render/stances';
+import { STANCES, stanceById, stancePose, stanceTurn } from '../render/stances';
 import { getImage } from '../render/images';
 import { PALETTES, drawRig } from '../render/rig';
 import { BONES, lowestPoint, solvePose, yawView } from '../render/skeleton';
@@ -107,7 +107,8 @@ function drawPreview(): void {
 
   const { pose, sk } = currentPose();
   // 转身：动作自己带的（旋风腿这类）加上滑块手动拧的
-  const yaw = (pose.yaw ?? 0) + turnYaw();
+  const clipName = CLIPS[animSel.value] ? animSel.value : 'idle';
+  const yaw = stanceTurn(stanceById(stanceSel.value), clipName, frame, pose.yaw ?? 0) + turnYaw();
   pctx.save();
   pctx.translate(PREVIEW / 2, GROUND);
   pctx.scale(ZOOM * facing, ZOOM);
@@ -475,7 +476,7 @@ function drawPivot(): void {
   const g = c.getContext('2d')!;
   g.clearRect(0, 0, c.width, c.height);
   // 预览转到斜向时，锚点图跟着换成 45 度图，方便核对两张图的锚点是不是同一个位置
-  const q = p.image45 && yawView(turnYaw()).quarter ? getImage(p.image45) : null;
+  const q = p.image45 && yawView(stanceById(stanceSel.value).yaw + turnYaw()).quarter ? getImage(p.image45) : null;
   const img = q ?? (p.image ? getImage(p.image) : null);
   if (!img) {
     g.fillStyle = '#6b6f80';

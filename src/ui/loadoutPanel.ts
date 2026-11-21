@@ -8,6 +8,7 @@ import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../l
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
+import { VICTORIES, victoryById } from '../render/victory';
 import { formatCheck, ruleHow, tagName } from './skillText';
 
 // 配装面板（DOM）。改动立即反映到画面上的外观；属性在「应用并重开」后进入对局。
@@ -19,12 +20,15 @@ export interface LoadoutPanelHandlers {
   onPreview(loadouts: [Loadout, Loadout], stances: [string, string]): void;
   onApply(loadouts: [Loadout, Loadout], stances: [string, string], quick: [string[], string[]]): void;
   onClose(): void;
+  /** 换了胜利动作（纯外观，立刻生效并保存，不用重开） */
+  onVictory?(victories: [string, string]): void;
 }
 
 export class LoadoutPanel {
   private loadouts: [Loadout, Loadout];
   private stances: [string, string];
   private quick: [string[], string[]];
+  private victories: [string, string];
 
   constructor(
     private root: HTMLElement,
@@ -32,7 +36,9 @@ export class LoadoutPanel {
     initialStances: [string, string],
     initialQuick: [string[], string[]],
     private handlers: LoadoutPanelHandlers,
+    initialVictories: [string, string] = ['', ''],
   ) {
+    this.victories = [victoryById(initialVictories[0]).id, victoryById(initialVictories[1]).id];
     this.loadouts = structuredClone(initial);
     this.stances = [...initialStances];
     this.quick = [[...initialQuick[0]], [...initialQuick[1]]];
@@ -98,6 +104,12 @@ export class LoadoutPanel {
         this.render();
       });
     });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-victory]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        this.victories[Number(sel.dataset.victory)] = sel.value;
+        this.handlers.onVictory?.([...this.victories]);
+      });
+    });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-quick]').forEach((sel) => {
       sel.addEventListener('change', () => {
         const [p, i] = sel.dataset.quick!.split(':').map(Number);
@@ -144,6 +156,11 @@ export class LoadoutPanel {
     const kitRow = `<label><span>套装</span><select data-kit="${p}"><option value="">一键套用…</option>${kitOpts}</select></label>`;
     const stanceRow = `<label title="${esc(cur?.desc ?? '')}"><span>站姿</span><select data-stance="${p}">${stanceOpts}</select></label>`;
 
+    const winOpts = VICTORIES.map(
+      (v) => `<option value="${v.id}" title="${esc(v.desc)}"${v.id === this.victories[p] ? ' selected' : ''}>${esc(v.name)}</option>`,
+    ).join('');
+    const winRow = `<label title="赢下一回合后摆的姿势（只是好看，换了立刻生效）"><span>胜利动作</span><select data-victory="${p}">${winOpts}</select></label>`;
+
     const st = loadoutStats(l);
     const b = computeBuild(st);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
@@ -152,7 +169,7 @@ export class LoadoutPanel {
     return `
       <section class="lp-col">
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
-        <div class="lp-slots">${rows}${stanceRow}${kitRow}</div>
+        <div class="lp-slots">${rows}${stanceRow}${winRow}${kitRow}</div>
         <div class="lp-stats">
           <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>

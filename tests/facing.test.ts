@@ -142,7 +142,7 @@ describe('动作和判定框对得上', () => {
         }
         // 身体半转向镜头
         expect(fp.yaw, `${st.id} f${frame}`).toBeGreaterThan(20);
-        expect(fp.yaw, `${st.id} f${frame}`).toBeLessThan(60);
+        expect(fp.yaw, `${st.id} f${frame}`).toBeLessThan(75);
       }
     }
   });

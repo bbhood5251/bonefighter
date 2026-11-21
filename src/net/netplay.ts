@@ -16,6 +16,8 @@ export interface NetStart {
   moves: [CustomMove[], CustomMove[]];
   /** 双方站姿 id：参与技能解锁（构建数据的一部分）。未知 id 不解锁任何站姿技能，显示端回退为默认站姿 */
   stances: [string, string];
+  /** 双方的胜利动作 id（纯外观） */
+  wins: [string, string];
 }
 
 const cleanStance = (s: unknown): string => (typeof s === 'string' ? s.slice(0, 24) : '');
@@ -42,12 +44,13 @@ export class Netplay {
     private ev: NetplayEvents,
     private localStance = '',
     private localQuick: string[] = [],
+    private localWin = '',
   ) {
     this.localMoves = usedCustomMoves(localItems);
     transport.onPeer = (role) => {
       this.role = role;
       ev.onStatus(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`);
-      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick });
+      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
@@ -76,12 +79,13 @@ export class Netplay {
       const moves: [CustomMove[], CustomMove[]] = [sanitizeRemoteMoves(this.localMoves), sanitizeRemoteMoves(m.moves)];
       const stances: [string, string] = [cleanStance(this.localStance), cleanStance(m.stance)];
       const quick: [string[], string[]] = [cleanQuick(this.localQuick), cleanQuick(m.quick)];
-      this.transport.send({ t: 'start', items, moves, stances, quick });
-      this.begin(items, moves, stances, 0, quick);
+      const wins: [string, string] = [cleanStance(this.localWin), cleanStance(m.win)];
+      this.transport.send({ t: 'start', items, moves, stances, quick, wins });
+      this.begin(items, moves, stances, 0, quick, wins);
     } else if (m.t === 'start' && this.role === 'guest') {
       const items: [EquipItem[], EquipItem[]] = [sanitizeRemoteItems(m.items[0]), sanitizeRemoteItems(m.items[1])];
       const moves: [CustomMove[], CustomMove[]] = [sanitizeRemoteMoves(m.moves?.[0]), sanitizeRemoteMoves(m.moves?.[1])];
-      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])]);
+      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])]);
     }
   }
 
@@ -91,6 +95,7 @@ export class Netplay {
     stances: [string, string],
     localPlayer: 0 | 1,
     quick: [string[], string[]] = [[], []],
+    wins: [string, string] = ['', ''],
   ): void {
     const state = createGame([itemsBuild(items[0], moves[0], quick[0], stances[0]), itemsBuild(items[1], moves[1], quick[1], stances[1])]);
     this.session = new RollbackSession(state, {
@@ -99,7 +104,7 @@ export class Netplay {
       send: (m) => this.transport.send(m),
     });
     this.ev.onStatus('对战中');
-    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances });
+    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins });
   }
 
   private end(reason: string): void {

@@ -72,6 +72,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 一键连招（连按重拳，`sim.ts` 的 `autoNext` / `autoEnder`）会自动挑招：中间用发生最快的连携小技，收尾从 `build.specials` 里挑（超必杀优先，其次够得着、发生 ≤ 小技命中硬直、伤害高）。新的必杀技不用做任何事就会被考虑；空中技、当身、闪避、投技不会被选。
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）没有解锁条件、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
+- `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
+- 投技超必杀 = `grab` + `super`（参考 `su_grave`，`noTech`）；空中超必杀 = `stance: 'air'` + `super`，一般配 `dive`（参考 `su_meteor`）。空中普通技碰到对手后可以取消接空中必杀技，不用另外声明。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
 - `parry: [from, to]`：当身。`parryLevels` 只接某些段位（`['low']` = 截下段）；`parryCounter: '<招式 id>'` 接住后直接开始这招（不需要解锁，不能是当身/超必杀）。对手吃 `CHAR.parryStun`(26) 帧硬直，反击发生 + 顿帧要在这之内。
@@ -122,6 +124,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
   - 站姿专属动作：`src/render/stances.ts` 里 `clips: { s_hp: 's_hp_hook' }`（默认片段名 → 替换片段名）。装备的 `anim` 优先于站姿替换。
   - 这类片段照着原招式的帧数据写（帧数、判定帧位置一致），并在 `CLIP_META` 里写 `timing: '<原招式 id>'` 和 `strike`。判定框是原招式的，动作要能让出招肢体够到它（例如站重脚的判定框在胸口高度，就不能做成往下跺）。
   - 出招肢体最好和原招式一样（声音、拔武器都按片段的 `strike` 选手）。
+- 每个站姿平时就朝镜头转开一个角度（`Stance.yaw`），片段里的 `yaw` 是在它上面再叠加的，所以写 0 就是「保持站姿平时的角度」。想让出拳有拧身，在蓄力帧写正的、打出去的帧写负的小角度（±8~14）即可；小幅拧身不会转回纯侧面（至少保持 10°）。
+- 命中特效按招式的 `sound.hit` 自动选（`hit_slash` / `hit_claw` 斩痕、`hit_fire` 火苗），贴地滑行的招要带尘土就把 id 加进 `render/fx.ts` 的 `DUSTY`。
 - 翻面过场（对手跳过头顶后的转身）是渲染器自动做的（`renderer.ts` 的 `turnFlip`），不用在片段里写。
 - `tests/stance.test.ts` 会对所有带 `strike` 的片段，检查每种站姿下生效帧手/脚尖都落在 `hitboxes[0]` 里。判定框和动画对不上时这里会报错，调整判定框或关键帧。
 

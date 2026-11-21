@@ -183,15 +183,15 @@ export interface YawView {
   flat: boolean;
   /** 朝向反了（90°~270°）：左右肢体对调前后层 */
   turned: boolean;
-  /** 明显偏离侧面（超过约 20°）：躯干、头和装备换成 45 度的画法 / 图片 */
+  /** 偏离侧面超过约 9°：躯干、头和装备换成 45 度的画法 / 图片（各站姿平时就斜对着镜头，所以门槛很低） */
   quarter: boolean;
   /** 背朝镜头的那半圈（180°~360°）：斜向画法里不画脸和胸口 */
   back: boolean;
-  /** 有厚度的部位的横向宽度倍率（相对 45 度图）：身体侧面厚 3、正面宽 5，转到哪算哪 */
+  /** 有厚度的部位的横向宽度倍率：侧面是 1，越转向正面越宽（正面比侧面宽 15%），中间平滑过渡 */
   wide: number;
 }
 
-const QUARTER_SIN = 0.34;
+const QUARTER_SIN = 0.15;
 
 export function yawView(yaw = 0): YawView {
   const r = yaw * RAD;
@@ -204,7 +204,7 @@ export function yawView(yaw = 0): YawView {
     turned: cos < 0,
     quarter,
     back: sin < -QUARTER_SIN,
-    wide: quarter ? (3 * Math.abs(cos) + 5 * Math.abs(sin)) / 5.66 : 1,
+    wide: quarter ? Math.hypot(cos, 1.15 * sin) : 1,
   };
 }
 

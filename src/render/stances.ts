@@ -17,6 +17,11 @@ export interface Stance {
   /** 待机起伏幅度倍率 */
   idleAmp: number;
   /**
+   * 平时身体朝镜头转开多少度（0 = 纯侧身）。格斗架势本来就不是纯侧面：拳击手几乎正对对手所以侧得多，
+   * 重装敞着胸口，剑客最侧。所有站着 / 蹲着的动作都在这个角度上再叠加自己的转身
+   */
+  yaw: number;
+  /**
    * 专属动作：这个站姿下用哪个片段代替默认片段（默认片段名 → 替换片段名）。纯外观，判定框和帧数据不变；
    * 替换片段照着原招式的帧数据写，并在 CLIP_META 里用 timing 注明是哪一招
    */
@@ -45,7 +50,7 @@ const G = REF_POSES.stand;
 export const STANCES: readonly Stance[] = [
   stance({
     id: 'karate', name: '空手道', desc: '中架，前手护脸（默认）',
-    guard: G, crouch: REF_POSES.crouch, idleRate: 1, idleAmp: 1,
+    guard: G, crouch: REF_POSES.crouch, idleRate: 1, idleAmp: 1, yaw: 22,
   }),
   stance({
     id: 'boxing', name: '拳击', desc: '高架双拳护头，小碎步弹跳',
@@ -54,7 +59,7 @@ export const STANCES: readonly Stance[] = [
       upper_arm_R: 150, forearm_R: -150, upper_arm_L: 160, forearm_L: -160,
       ...legs(75, 25, 105, 15),
     },
-    idleRate: 1.7, idleAmp: 1.8,
+    idleRate: 1.7, idleAmp: 1.8, yaw: 28,
     clips: { s_lp: 's_lp_jab', s_lk: 's_lk_push', s_hp: 's_hp_hook', c_hp: 'c_hp_upper' },
   }),
   stance({
@@ -64,7 +69,7 @@ export const STANCES: readonly Stance[] = [
       upper_arm_R: 95, forearm_R: -25, upper_arm_L: 175, forearm_L: -70,
       ...legs(40, 50, 110, 30),
     },
-    idleRate: 0.7, idleAmp: 0.6,
+    idleRate: 0.7, idleAmp: 0.6, yaw: 14,
     clips: { s_lp: 's_lp_thrust', s_lk: 's_lk_slide', s_hp: 's_hp_draw' },
   }),
   stance({
@@ -79,7 +84,7 @@ export const STANCES: readonly Stance[] = [
       ...REF_POSES.crouch, torso: -38, neck: -42,
       upper_arm_R: 190, forearm_R: -20, upper_arm_L: 200, forearm_L: -10,
     },
-    idleRate: 1.2, idleAmp: 1,
+    idleRate: 1.2, idleAmp: 1, yaw: 18,
     clips: { s_lp: 's_lp_chop', s_lk: 's_lk_spin' },
   }),
   stance({
@@ -89,7 +94,7 @@ export const STANCES: readonly Stance[] = [
       upper_arm_R: 155, forearm_R: -100, upper_arm_L: 165, forearm_L: -110,
       ...legs(50, 30, 115, 10),
     },
-    idleRate: 0.6, idleAmp: 1.4,
+    idleRate: 0.6, idleAmp: 1.4, yaw: 32,
     clips: { s_lp: 's_lp_hammer', s_lk: 's_lk_stamp', s_hk: 's_hk_stomp' },
   }),
   stance({
@@ -99,7 +104,7 @@ export const STANCES: readonly Stance[] = [
       upper_arm_R: 108, forearm_R: -48, hand_R: -25, upper_arm_L: 158, forearm_L: -142,
       ...legs(45, 55, 115, 15),
     },
-    idleRate: 1.5, idleAmp: 0.8,
+    idleRate: 1.5, idleAmp: 0.8, yaw: 24,
     clips: { s_lp: 's_lp_palm', s_lk: 's_lk_flick', s_hk: 's_hk_glide' },
   }),
 ];
@@ -108,6 +113,24 @@ export const DEFAULT_STANCE = 'karate';
 
 export function stanceById(id: unknown): Stance {
   return STANCES.find((s) => s.id === id) ?? STANCES[0];
+}
+
+/** 小幅拧身时至少保持的角度：不让它转回纯侧面，免得画法在侧面和斜向之间来回跳 */
+const MIN_STANCE_YAW = 10;
+
+/**
+ * 画的时候实际用的转身角度 = 站姿平时的角度 + 片段自己的 yaw。
+ * 整身绝对姿势的片段（倒地、翻滚）不加站姿角度；起身片段在接回站姿的那几帧里逐渐转过去。
+ */
+export function stanceTurn(st: Stance, clipName: string, frame: number, clipYaw = 0): number {
+  const meta = clipMeta(clipName);
+  if (meta.ref === 'absolute') {
+    if (!meta.stanceIn) return clipYaw;
+    const [a, b] = meta.stanceIn;
+    return clipYaw + st.yaw * Math.min(1, Math.max(0, (frame - a) / (b - a)));
+  }
+  const total = st.yaw + clipYaw;
+  return Math.abs(clipYaw) < 60 ? Math.max(MIN_STANCE_YAW, total) : total;
 }
 
 /** 某个站姿下，动画片段在某一帧的姿势 */

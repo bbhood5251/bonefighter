@@ -1,4 +1,6 @@
-import type { GameState, HitEvent } from '../logic/types';
+import { MOVES } from '../data/moves';
+import { SUB } from '../logic/fixed';
+import type { Fighter, GameState, HitEvent } from '../logic/types';
 
 // 纯表现层效果（粒子、震屏、连击提示、血条残影）。
 // 这里可以随意用浮点和随机数，因为它不参与逻辑，也不需要回滚。
@@ -12,7 +14,18 @@ interface Particle {
   max: number;
   size: number;
   color: string;
+  /**
+   * dot（默认）= 往上飘的亮点；dust = 贴地散开、越来越大越来越淡的尘土；flame = 往上窜的火苗；
+   * slash = 一道斩痕（ang 弧度、len 长度）；ring = 往外扩的圆环（size 是半径，grow 每帧扩多少）
+   */
+  kind?: 'dot' | 'dust' | 'flame' | 'slash' | 'ring';
+  ang?: number;
+  len?: number;
+  grow?: number;
 }
+
+/** 贴地滑行 / 转动时脚下一路带起尘土的招式 */
+const DUSTY = new Set(['sp_handspin', 'cmd_slide', 'sp_wheelrush', 'dg_afterimage', 'dg_roll', 'fu_wheelspin', 'su_thousand', 'cmd_shoulder', 'su_quake']);
 
 export interface ComboPopup {
   attacker: 0 | 1;
@@ -49,6 +62,9 @@ export class Fx {
   /** 刚放出的超必杀：招名横幅 */
   superFlash: { attacker: 0 | 1; move: string; t: number } | null = null;
   private trailDelay: [number, number] = [0, 0];
+  /** 上一拍两名角色的状态，用来发现「刚落地 / 刚倒地 / 刚起跑」 */
+  private lastState: [string, string] = ['', ''];
+  private tick = 0;
   private lastRound = -1;
   /** 已经播放过的事件（帧号 → 事件键），回滚重算时同一事件不重复播放 */
   private seen = new Map<number, Set<string>>();
@@ -80,11 +96,24 @@ export class Fx {
       this.hpTrail = [s.fighters[0].hp, s.fighters[1].hp];
     }
 
+    this.observe(s);
     for (const p of this.particles) {
       p.x += p.vx;
       p.y += p.vy;
-      p.vy += 0.25;
-      p.vx *= 0.92;
+      if (p.kind === 'dust') {
+        p.vx *= 0.88;
+        p.vy *= 0.9;
+        p.size += p.grow ?? 0.5;
+      } else if (p.kind === 'flame') {
+        p.vy += 0.35;
+        p.vx *= 0.9;
+        p.size *= 0.95;
+      } else if (p.kind === 'ring') {
+        p.size += p.grow ?? 6;
+      } else if (p.kind !== 'slash') {
+        p.vy += 0.25;
+        p.vx *= 0.92;
+      }
       p.life--;
     }
     this.particles = this.particles.filter((p) => p.life > 0);
@@ -106,6 +135,114 @@ export class Fx {
       if (this.trailDelay[i] > 0) this.trailDelay[i]--;
       else if (this.hpTrail[i] > hp) this.hpTrail[i] = Math.max(hp, this.hpTrail[i] - 6);
     }
+  }
+
+  /** 脚下扬起的尘土：n 团，往两边散；dir 不为 0 时偏向那一边 */
+  private dust(x: number, n: number, dir = 0, power = 1): void {
+    for (let i = 0; i < n; i++) {
+      const side = dir || (i % 2 ? 1 : -1);
+      this.particles.push({
+        kind: 'dust', x: x + (Math.random() - 0.5) * 16, y: 3 + Math.random() * 6,
+        vx: side * (1.2 + Math.random() * 3) * power, vy: 0.3 + Math.random() * 0.9,
+        life: 16 + Math.floor(Math.random() * 10), max: 26, size: 4 + Math.random() * 4, grow: 0.5 + Math.random() * 0.4,
+        color: i % 3 ? '#b9a48c' : '#8d7f73',
+      });
+    }
+  }
+
+  /** 不靠命中事件、只看角色状态的效果：落地 / 倒地 / 起跑的尘土，贴地招式的拖尾，超必杀蓄力和空中超必杀的火尾 */
+  private observe(s: GameState): void {
+    this.tick++;
+    s.fighters.forEach((f: Fighter, i) => {
+      const x = f.x / SUB;
+      const prev = this.lastState[i];
+      if (f.state !== prev) {
+        if (f.state === 'land') this.dust(x, 6);
+        else if (f.state === 'knockdown') this.dust(x, 10, 0, 1.3);
+        else if (f.state === 'run' || f.state === 'backdash') this.dust(x, 4, f.state === 'run' ? -f.facing : f.facing);
+        else if (f.state === 'jumpSquat') this.dust(x, 3, 0, 0.6);
+        this.lastState[i] = f.state;
+      }
+      if (f.state === 'run' && this.tick % 5 === 0) this.dust(x - f.facing * 14, 1, -f.facing, 0.7);
+      const mv = f.move;
+      if (!mv) return;
+      const m = MOVES[mv.id];
+      if (!m) return;
+      // 贴地的招式：出招到判定结束，一路带尘
+      if (f.y === 0 && DUSTY.has(mv.id) && mv.frame < m.startup + m.active && this.tick % 2 === 0) this.dust(x - f.facing * 10, 1, -f.facing, 0.8);
+      // 飞身蹬摔回地面的那一下
+      if (mv.id === 'sp_dropkick' && mv.frame === m.startup + m.active + 5 && f.hitstop === 0) this.dust(x, 8, 0, 1.2);
+      // 超必杀起手（全场定格的那一会儿）：一圈光点往身上聚
+      if (m.super && s.freeze > 0) {
+        for (let k = 0; k < 2; k++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = 70 + Math.random() * 40;
+          const cy = f.y / SUB + 105;
+          this.particles.push({
+            x: x + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, vx: (-Math.cos(ang) * r) / 11, vy: (-Math.sin(ang) * r) / 11 - 0.25 * 5,
+            life: 11, max: 11, size: 2 + Math.random() * 2, color: k ? '#ffe27a' : '#ffffff',
+          });
+        }
+      }
+      // 空中超必杀 / 空中下劈：往下砸的时候身后拖一条火尾
+      if (f.state === 'air' && m.dive && mv.frame >= m.startup - 1) {
+        const hot = !!m.super;
+        for (let k = 0; k < (hot ? 3 : 1); k++) {
+          this.particles.push({
+            kind: 'flame', x: x - f.facing * (8 + Math.random() * 14), y: f.y / SUB + 50 + Math.random() * 60,
+            vx: -f.facing * Math.random() * 2, vy: 2 + Math.random() * 2, life: 10 + Math.floor(Math.random() * 6), max: 16,
+            size: hot ? 5 + Math.random() * 4 : 3 + Math.random() * 2, color: hot ? ['#fff3a8', '#ffb347', '#ff5a1f'][k % 3] : '#cfe9ff',
+          });
+        }
+      }
+    });
+  }
+
+  /** 命中时按招式的类型加的花样：斩痕、火焰、冲击环 */
+  private flair(e: HitEvent): void {
+    const m = e.move ? MOVES[e.move] : undefined;
+    const dir = e.attacker === 0 ? 1 : -1;
+    const snd = m?.sound?.hit;
+    if (snd === 'hit_slash' || snd === 'hit_claw') {
+      const n = snd === 'hit_claw' ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        this.particles.push({
+          kind: 'slash', x: e.x + (i - (n - 1) / 2) * 9 * dir, y: e.y + (i - (n - 1) / 2) * 7, vx: 0, vy: 0,
+          life: 9, max: 9, size: e.heavy ? 5 : 3.5, ang: -dir * (0.75 + (Math.random() - 0.5) * 0.3), len: (e.heavy ? 96 : 70) + Math.random() * 16,
+          color: snd === 'hit_claw' ? '#ff8a9a' : '#e9fffb',
+        });
+      }
+    }
+    if (snd === 'hit_fire') {
+      for (let i = 0; i < (e.heavy ? 18 : 10); i++) {
+        this.particles.push({
+          kind: 'flame', x: e.x + (Math.random() - 0.5) * 34, y: e.y + (Math.random() - 0.5) * 30,
+          vx: (Math.random() - 0.3) * 4 * dir, vy: 1 + Math.random() * 3, life: 14 + Math.floor(Math.random() * 10), max: 24,
+          size: 4 + Math.random() * 5, color: ['#fff3a8', '#ffb347', '#ff5a1f', '#b3180f'][i % 4],
+        });
+      }
+    }
+    if (m?.super && e.heavy) {
+      // 超必杀的最后一下：两道冲击环 + 一大把火星
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 14, max: 14, size: 12, grow: 11, color: '#ffe27a' });
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 10, max: 10, size: 4, grow: 8, color: '#ffffff' });
+      for (let i = 0; i < 24; i++) {
+        const ang = (i / 24) * Math.PI * 2;
+        const sp = 6 + Math.random() * 7;
+        this.particles.push({
+          x: e.x, y: e.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 18 + Math.floor(Math.random() * 10), max: 28,
+          size: 3 + Math.random() * 3, color: ['#ffffff', '#ffe27a', '#ff9a3d'][i % 3],
+        });
+      }
+      this.shake = Math.max(this.shake, 15);
+    } else if (m?.multi) {
+      // 连打中间的每一下：一个小冲击环
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 6, max: 6, size: 5, grow: 5, color: '#fff3b0' });
+    } else if (e.heavy) {
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 8, max: 8, size: 8, grow: 6, color: '#ffd9a0' });
+    }
+    // 击倒 / 击飞的重击：对手脚下也炸起一圈土
+    if (m && (m.knockdown || m.launch) && e.heavy && e.y < 150) this.dust(e.x + dir * 20, 5, dir, 1.2);
   }
 
   private spawn(e: HitEvent): void {
@@ -179,7 +316,15 @@ export class Fx {
       });
     }
     this.shake = Math.max(this.shake, e.kind === 'hit' ? (e.heavy ? 9 : 4) : 2);
+    if (e.kind === 'block' || e.kind === 'justguard') {
+      // 防住：身前一道蓝色的弧光
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 7, max: 7, size: 10, grow: 4, color: '#7cc8ff' });
+    }
+    if (e.kind === 'grab') {
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 9, max: 9, size: 6, grow: 5, color: '#ffffff' });
+    }
     if (e.kind === 'hit') {
+      this.flair(e);
       const defender = 1 - e.attacker;
       this.trailDelay[defender] = 30;
       // 第 1 下也记录（不显示），以便连击总伤害包含它

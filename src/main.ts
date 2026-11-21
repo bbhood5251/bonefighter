@@ -20,6 +20,7 @@ import { BroadcastTransport, LaggyTransport, WebSocketTransport, type Transport 
 import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
+import { loadVictories, saveVictories } from './render/victory';
 import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
 import { ruleHow } from './ui/skillText';
@@ -178,6 +179,10 @@ function loadQuicks(): [string[], string[]] {
 let quicks = loadQuicks();
 /** 当前画面使用的站姿（配装面板预览 / 联机时可能与本地保存的不同） */
 let shownStances: [string, string] = [...stances];
+// 胜利动作（纯外观）：本地配置存浏览器，联机时用双方交换来的
+const VICTORY_KEY = dataKey('bf.victory');
+let victories = loadVictories(VICTORY_KEY);
+let shownVictories: [string, string] = [...victories];
 
 // ---------------------------------------------------------------- 音效
 
@@ -282,7 +287,13 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     shownStances = [...stances];
     closePanel();
   },
-});
+  onVictory(v) {
+    victories = v;
+    if (!net) shownVictories = [...v];
+    saveVictories(v, VICTORY_KEY);
+    noteLocalChange();
+  },
+}, victories);
 
 function openPanel(): void {
   if (net) return showNotice('联机中不能更换配装');
@@ -381,7 +392,7 @@ function connect(opts: NetConnectOptions): void {
   netPanel.setStatus('连接中…', true);
   const events: NetplayEvents = {
     onStatus: (text) => netPanel.setStatus(text, true),
-    onStart({ session, localPlayer, items, moves, stances: netStances }) {
+    onStart({ session, localPlayer, items, moves, stances: netStances, wins }) {
       entry.session = session;
       entry.local = localPlayer;
       state = session.state;
@@ -389,6 +400,7 @@ function connect(opts: NetConnectOptions): void {
       sound.setItems(items);
       sound.reset();
       shownStances = netStances;
+      shownVictories = wins;
       renderMoveList(items, moves);
       fx = new Fx();
       ui.paused = false;
@@ -402,7 +414,7 @@ function connect(opts: NetConnectOptions): void {
       if (wasPlaying) backToLocal(`联机结束：${reason}`);
     },
   };
-  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0]);
+  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0], victories[0]);
 }
 
 function backToLocal(msg: string): void {
@@ -411,6 +423,7 @@ function backToLocal(msg: string): void {
   sound.setItems(curItems());
   sound.reset();
   shownStances = [...stances];
+  shownVictories = [...victories];
   renderMoveList(curItems());
   fx = new Fx();
   showNotice(msg, 4000);
@@ -522,8 +535,8 @@ function uiState(): UiState {
 
 function draw(): void {
   renderer.draw(state, fx, uiState(), [
-    { ...equipViews[0], stance: stanceById(shownStances[0]) },
-    { ...equipViews[1], stance: stanceById(shownStances[1]) },
+    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0] },
+    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1] },
   ]);
 }
 

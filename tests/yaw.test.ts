@@ -66,14 +66,15 @@ describe('骨架投影', () => {
     }
   });
 
-  it('偏离侧面超过约 20° 才换 45 度画法；背朝镜头的半圈标成 back', () => {
-    expect(yawView(15).quarter).toBe(false);
+  it('偏离侧面超过约 9° 就换 45 度画法；背朝镜头的半圈标成 back', () => {
+    expect(yawView(6).quarter).toBe(false);
+    expect(yawView(15).quarter).toBe(true);
     expect(yawView(45).quarter).toBe(true);
     expect(yawView(45).back).toBe(false);
     expect(yawView(135).back).toBe(false);
     expect(yawView(225).back).toBe(true);
     expect(yawView(315).back).toBe(true);
-    expect(yawView(165).quarter).toBe(false);
+    expect(yawView(175).quarter).toBe(false);
   });
 });
 

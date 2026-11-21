@@ -5,8 +5,9 @@ import { KITS, type Kit } from './data/kits';
 import { buildEquipViews, loadoutBuild, loadoutItems } from './equipment/registry';
 import { createGame, resetMatch, step } from './logic/sim';
 import { Fx } from './render/fx';
-import { Renderer } from './render/renderer';
+import { Renderer, type FighterLook } from './render/renderer';
 import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
+import { VICTORIES } from './render/victory';
 import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
 import { loadTower } from './tower/store';
@@ -88,6 +89,7 @@ interface Side {
   kit: Kit;
   cpu: Controller;
   stance: string;
+  victory: string;
 }
 
 function side(): Side {
@@ -97,6 +99,7 @@ function side(): Side {
     kit: KITS[rng.int(0, KITS.length - 1)],
     cpu: createController('cpu', { seed, difficulty: 'hard' }),
     stance: STANCES[rng.int(0, STANCES.length - 1)]?.id ?? DEFAULT_STANCE,
+    victory: VICTORIES[rng.int(0, VICTORIES.length - 1)].id,
   };
 }
 
@@ -104,11 +107,9 @@ let sides: [Side, Side] = [side(), side()];
 const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance)]);
 let looks = makeLooks();
 
-function makeLooks() {
-  return sides.map((sd) => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance) })) as [
-    ReturnType<typeof buildEquipViews> & { stance: ReturnType<typeof stanceById> },
-    ReturnType<typeof buildEquipViews> & { stance: ReturnType<typeof stanceById> },
-  ];
+function makeLooks(): [FighterLook, FighterLook] {
+  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory });
+  return [look(sides[0]), look(sides[1])];
 }
 
 function caption(): void {

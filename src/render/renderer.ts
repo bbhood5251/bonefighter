@@ -20,6 +20,7 @@ import type { Fx } from './fx';
 import { PALETTES, drawRig } from './rig';
 import { Stage } from './stage';
 import type { Stance } from './stances';
+import { victoryClip } from './victory';
 
 export const VIEW_W = STAGE_WIDTH;
 export const VIEW_H = 720;
@@ -29,6 +30,8 @@ const FONT = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 /** 画面用的外观：装备贴图 + 站姿。站姿对数值的影响已经算在 builds 里，这里只管怎么画 */
 export interface FighterLook extends EquipViews {
   stance: Stance;
+  /** 胜利动作的 id（render/victory.ts），不写 = 默认的举拳 */
+  victory?: string;
 }
 
 export interface UiState {
@@ -208,7 +211,10 @@ export class Renderer {
 
   private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean): void {
     const ctx = this.ctx;
-    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance);
+    // 赢了这一回合、站稳之后摆胜利动作（纯表现：只看回合阶段和赢家是谁）
+    const won = (s.phase === 'roundEnd' || s.phase === 'matchEnd') && s.winner === idx && f.state === 'idle';
+    const pose = won ? { clip: victoryClip(look.victory), frame: Math.min(f.stateFrame, s.phaseFrame) } : undefined;
+    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance, pose);
     // 受击方顿帧时抖动
     const stunned = f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'airHit' || f.state === 'ko';
     const jitter = f.hitstop > 0 && stunned ? (s.frame % 2 ? 3 : -3) : 0;
@@ -242,17 +248,17 @@ export class Renderer {
     ctx.translate(x, y - turn.hop);
     ctx.scale(f.facing * turn.flip, 1);
     ctx.translate(px, -py);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + turn.yaw });
+    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k });
     ctx.restore();
   }
 
   /**
    * 翻面过场：对手跳过头顶或穿身之后，逻辑层是瞬间翻面的；这里只看每个角色 facing 的变化，
-   * 翻面后 TURN_FRAMES 帧内真的转过来：前一半还按原来的朝向画，从侧面转到正对镜头（yaw 0 → 90），
-   * 后一半换成新朝向，从正对镜头转回侧面（90 → 0），顺带一个小垫步。左右手脚在正对镜头的那一瞬间交换，看不出跳变。
+   * 翻面后 TURN_FRAMES 帧内真的转过来：前一半还按原来的朝向画，从站姿平时的角度转到正对镜头（→ 90°），
+   * 后一半换成新朝向，从正对镜头转回站姿的角度，顺带一个小垫步。左右手脚在正对镜头的那一瞬间交换，看不出跳变。
    * 不进逻辑状态。
    */
-  private turnFlip(s: GameState, f: Fighter, idx: number): { flip: 1 | -1; yaw: number; hop: number } {
+  private turnFlip(s: GameState, f: Fighter, idx: number): { flip: 1 | -1; k: number; hop: number } {
     const t = (this.turns[idx] ??= { facing: f.facing, start: -TURN_FRAMES });
     const canTurn = TURN_STATES.has(f.state);
     if (t.facing !== f.facing) {
@@ -260,9 +266,10 @@ export class Renderer {
       t.start = canTurn ? s.frame : -TURN_FRAMES;
     }
     const k = s.frame - t.start;
-    if (k < 0 || k >= TURN_FRAMES || !canTurn) return { flip: 1, yaw: 0, hop: 0 };
+    if (k < 0 || k >= TURN_FRAMES || !canTurn) return { flip: 1, k: 0, hop: 0 };
     const u = (k + 1) / (TURN_FRAMES + 1);
-    return { flip: u < 0.5 ? -1 : 1, yaw: 180 * Math.min(u, 1 - u), hop: Math.sin(Math.PI * u) * 5 };
+    // k：从站姿平时的角度转到正对镜头的进度（0 → 1 → 0）
+    return { flip: u < 0.5 ? -1 : 1, k: 2 * Math.min(u, 1 - u), hop: Math.sin(Math.PI * u) * 5 };
   }
 
   /** 残影：片段标了 trail 的招式，按前几帧的姿势在身后淡淡地再画两遍（位置按招式的前冲往回推） */
@@ -412,10 +419,38 @@ export class Renderer {
   private drawParticles(fx: Fx): void {
     const ctx = this.ctx;
     for (const p of fx.particles) {
-      ctx.globalAlpha = Math.min(1, p.life / 10);
+      const y = GROUND_Y - p.y;
+      const k = p.life / p.max;
+      if (p.kind === 'slash') {
+        // 斩痕：从中间往两头收细，宽的半透明光晕 + 细亮芯（不用 shadowBlur）
+        const half = ((p.len ?? 60) / 2) * (0.55 + 0.45 * (1 - k));
+        const dx = Math.cos(p.ang ?? 0) * half;
+        const dy = Math.sin(p.ang ?? 0) * half;
+        ctx.lineCap = 'round';
+        for (const [w, a, c] of [[p.size * 3, 0.25 * k, p.color], [p.size, 0.9 * k, p.color], [Math.max(1, p.size * 0.4), k, '#ffffff']] as const) {
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = c;
+          ctx.lineWidth = w * (0.4 + 0.6 * k);
+          ctx.beginPath();
+          ctx.moveTo(p.x - dx, y - dy);
+          ctx.lineTo(p.x + dx, y + dy);
+          ctx.stroke();
+        }
+        continue;
+      }
+      if (p.kind === 'ring') {
+        ctx.globalAlpha = Math.min(1, k * 1.2);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 1 + 4 * k;
+        ctx.beginPath();
+        ctx.arc(p.x, y, p.size, 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
+      ctx.globalAlpha = p.kind === 'dust' ? 0.42 * Math.min(1, k * 1.6) : Math.min(1, p.life / 10);
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(p.x, GROUND_Y - p.y, p.size, 0, Math.PI * 2);
+      ctx.arc(p.x, y, p.size, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;
