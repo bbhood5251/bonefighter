@@ -91,7 +91,9 @@ describe('铁舞术', () => {
     s.fighters[0].meter = CHAR.meterBar;
     const ev = run(s, 80, seq(D, D | R, R, D, D | R, R | IN.LK));
     expect(ev.some((e) => e.kind === 'super')).toBe(true);
-    const hit = ev.find((e) => e.kind === 'hit' && e.move === 'su_thousand');
-    expect(hit?.damage).toBeGreaterThanOrEqual(200);
+    // 四段：转一圈斩一下，加起来两百多
+    const hits = ev.filter((e) => e.kind === 'hit' && e.move === 'su_thousand');
+    expect(hits).toHaveLength(4);
+    expect(hits.reduce((t, e) => t + e.damage, 0)).toBeGreaterThanOrEqual(200);
   });
 });

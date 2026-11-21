@@ -112,6 +112,15 @@ const HANDSPIN: Pose = {
   ...GUARD, torso: -120, neck: 22, head: 15, upper_arm_R: 80, forearm_R: -30, upper_arm_L: 215, forearm_L: 0, hand_L: 0,
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
+/** 爆裂拳的连打：前手打出去 / 后手打出去 */
+const FLURRY_R: Pose = {
+  ...GUARD, torso: -66, neck: -16, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 165, forearm_L: -150,
+  ...legs(42, 52, 122, 8), rootX: 10,
+};
+const FLURRY_L: Pose = {
+  ...GUARD, torso: -70, neck: -14, upper_arm_R: 160, forearm_R: -150, upper_arm_L: 62, forearm_L: -2,
+  ...legs(42, 52, 122, 8), rootX: 10,
+};
 const AIRKICK: Pose = {
   ...JUMP, torso: -105, neck: 12, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 200, forearm_L: -40,
   thigh_R: 16, shin_R: 0, foot_R: -20, thigh_L: 100, shin_L: 80, foot_L: -150,
@@ -533,6 +542,19 @@ export const CLIPS: Record<string, Clip> = {
     [30, { ...GUARD, yaw: 360 }],
   ]),
   su_thousand: clip(47, false, thousandKeys()),
+  /** 爆裂拳：冲上去左右手轮流连打四拳（每 3 帧一拳，肩膀跟着拧），第五拳整个人送出去 */
+  su_burst: clip(44, false, [
+    [0, GUARD],
+    [3, { ...FLURRY_R, torso: -76, rootX: 4, yaw: 0 }],
+    [4, { ...FLURRY_R, yaw: -12 }],
+    [7, { ...FLURRY_L, yaw: 14 }],
+    [10, { ...FLURRY_R, rootX: 12, yaw: -12 }],
+    [13, { ...FLURRY_L, rootX: 14, yaw: 14 }],
+    [15, { ...FLURRY_L, torso: -84, upper_arm_R: 175, forearm_R: -140, rootX: 12, yaw: 22 }],
+    [16, { ...FLURRY_R, torso: -54, neck: -24, upper_arm_R: 74, ...legs(34, 56, 130, 4), rootX: 20, yaw: -18 }],
+    [22, { ...FLURRY_R, torso: -56, neck: -22, upper_arm_R: 78, ...legs(34, 56, 130, 4), rootX: 20, yaw: -14 }],
+    [44, GUARD],
+  ]),
   /**
    * 飞身蹬：助跑下蹲 → 腾空收腿 → 整个人横过来、双脚并拢蹬出去（身体半转向镜头，yaw 35，能看到胸口和两条腿）
    * → 摔坐在地上 → 爬起来。整身姿势和站姿无关（override + overrideIn）
@@ -1001,6 +1023,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
   gc_repel: { ref: 'stand', strike: 'arm_R' },
+  // 连打时两只手轮流出，不能只让一只手对准判定框：双臂直接取值，不写 strike
+  su_burst: { ref: 'stand', override: ARMS },
   // 肩撞：蓄力时侧身（yaw），判定帧转回正面，所以折在胸前的前手照常用 IK 对准判定框
   cmd_shoulder: { ref: 'stand', strike: 'arm_R' },
   su_quake: { ref: 'stand', strike: 'arm_R' },

@@ -39,6 +39,10 @@ export interface MoveInstance {
   quick?: boolean;
   /** 一键连招（连按重拳）接出来的：1 = 中间的小技，2 = 收尾（后面不再自动接） */
   auto?: number;
+  /** 多段招式（MoveData.multi）：已经打出了几段、下一段最早在招式的第几帧出、这一招锁定的连击伤害修正 % */
+  hitN?: number;
+  nextHit?: number;
+  scale?: number;
 }
 
 export interface Fighter {

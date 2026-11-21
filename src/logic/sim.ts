@@ -163,6 +163,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     f.hitstop--;
     // 顿帧期间允许输入取消（等价于把取消输入缓冲到顿帧结束）
     if (canAct && f.state === 'attack') tryCancel(s, i);
+    else if (canAct && f.state === 'air') tryAirCancel(s, i);
     return;
   }
   if (f.slide !== 0) {
@@ -264,6 +265,8 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     if (!lightToThrow(s, i)) tryCancel(s, i);
   } else if (canAct && f.state === 'air' && !f.move) {
     if (!tryDoubleJump(f, b) && !f.airActionUsed) tryAirAttack(s, f, b);
+  } else if (canAct && f.state === 'air') {
+    tryAirCancel(s, i);
   }
 }
 
@@ -700,27 +703,54 @@ function checkEvade(s: GameState, ai: 0 | 1): void {
   }
 }
 
+/** 这个键（输入历史下标 k）搓出来的空中必杀技：已解锁、指令对得上、能量和飞行道具条件满足 */
+function airSpecial(s: GameState, i: 0 | 1, b: ButtonName, k: number): string | null {
+  const f = s.fighters[i];
+  const build = s.builds[i];
+  for (const sid of build.specials) {
+    const m = moveOf(build, sid);
+    if (
+      m.stance === 'air' &&
+      buttonMatches(m.motion!.button, b) &&
+      matchMotion(f.inputs, f.facing, m.motion!.input, k, m.motion!.window) &&
+      canUseMove(s, i, sid)
+    ) {
+      return sid;
+    }
+  }
+  return null;
+}
+
+/** 空中出招（超必杀另外扣能量、定格） */
+function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void {
+  const f = s.fighters[i];
+  f.move = { id, frame: 0, contact: false, hit: false, armored: false, ...(quick ? { quick: true } : {}) };
+  f.airActionUsed = true;
+  const m = moveOf(s.builds[i], id);
+  if (m.super) startSuper(s, i, m);
+}
+
 function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
   const i = s.fighters[0] === f ? 0 : 1;
   const q = takeQuick(s, i, () => true);
-  if (q) {
-    f.move = { id: q, frame: 0, contact: false, hit: false, armored: false, quick: true };
-    f.airActionUsed = true;
-    return;
-  }
-  const id = takePress(s, f, (b, k) => {
-    for (const sid of build.specials) {
-      const m = moveOf(build, sid);
-      if (m.stance === 'air' && buttonMatches(m.motion!.button, b) && matchMotion(f.inputs, f.facing, m.motion!.input, k, m.motion!.window)) {
-        return sid;
-      }
-    }
-    return build.normals.air[b];
-  });
-  if (id) {
-    f.move = { id, frame: 0, contact: false, hit: false, armored: false };
-    f.airActionUsed = true;
-  }
+  if (q) return beginAirMove(s, i, q, true);
+  const id = takePress(s, f, (b, k) => airSpecial(s, i, b, k) ?? build.normals.air[b]);
+  if (id) beginAirMove(s, i, id, false);
+}
+
+/**
+ * 空中取消：空中普通技碰到对手（打中或被防）之后，可以取消接空中必杀技 / 空中超必杀，
+ * 搓招或者技能键都行。空中必杀技本身不能再取消
+ */
+function tryAirCancel(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  const mv = f.move;
+  if (!mv || !mv.contact || moveOf(b, mv.id).special) return;
+  const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
+  if (q) return beginAirMove(s, i, q, true);
+  const id = takePress(s, f, (btn, k) => airSpecial(s, i, btn, k));
+  if (id) beginAirMove(s, i, id, false);
 }
 
 function airPhysics(f: Fighter, b: FighterBuild): void {
@@ -913,9 +943,12 @@ export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
 
 /** 当前生效的攻击判定（未出判定或已命中时为空） */
 export function activeHitboxes(f: Fighter, b: FighterBuild): Box[] {
-  if (!f.move || f.move.contact || f.move.dodged) return [];
-  const m = moveOf(b, f.move.id);
-  return isActiveFrame(m, f.move.frame) ? m.hitboxes : [];
+  const mv = f.move;
+  if (!mv || mv.dodged) return [];
+  const m = moveOf(b, mv.id);
+  // 每招只判定一次；多段招式打完一段后隔 gap 帧再出下一段，直到打满 count 段
+  if (mv.contact && !(m.multi && (mv.hitN ?? 0) < m.multi.count && mv.frame >= (mv.nextHit ?? 0))) return [];
+  return isActiveFrame(m, mv.frame) ? m.hitboxes : [];
 }
 
 export interface WorldBox {
@@ -1150,12 +1183,22 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   const a = s.fighters[ai];
   const d = s.fighters[di];
   const m = h.m;
+  // 多段招式：more = 这一下后面还有（中间的一段：伤害、顿帧用 multi 的，不击退不击倒）
+  let more = false;
+  if (!projectile && a.move && m.multi && !m.grab) {
+    const n = (a.move.hitN ?? 0) + 1;
+    a.move.hitN = n;
+    a.move.nextHit = a.move.frame + m.multi.gap;
+    more = n < m.multi.count;
+  }
+  const stop = more ? (m.multi!.hitstop ?? 5) : m.hitstop;
+  const base = more ? m.multi!.damage : m.damage;
   if (!projectile) {
     if (a.move) a.move.contact = true;
-    a.hitstop = m.hitstop;
+    a.hitstop = stop;
   }
-  d.hitstop = m.hitstop;
-  const heavy = m.hitstop >= 10;
+  d.hitstop = stop;
+  const heavy = stop >= 10;
 
   // 当身：架势中被打中 → 化解，打过来的一方陷入硬直（飞行道具只是被弹掉）
   const pm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
@@ -1192,7 +1235,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     s.builds[di].passives.includes('armor')
   ) {
     d.move!.armored = true;
-    const dmg = Math.max(1, Math.trunc((m.damage * s.builds[ai].dmgPct) / 100));
+    const dmg = Math.max(1, Math.trunc((base * s.builds[ai].dmgPct) / 100));
     d.hp = Math.max(0, d.hp - dmg);
     d.calm = 0;
     drain(s, ai, dmg);
@@ -1215,10 +1258,10 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     // 被动「精准格挡」：刚按下后就挡住 → 防御硬直减半、不被推开、多攒能量
     const just = !auto && s.builds[di].passives.includes('just_guard') && justGuard(d);
     if (just) d.stun = Math.max(1, Math.trunc(m.blockstun / 2));
-    else applyPush(s, ai, h, projectile);
+    else if (!more) applyPush(s, ai, h, projectile);
     // 能量：被防住也攒一点；防住的一方也攒一点
-    if (!m.super && !m.guardCancel) gainMeter(s, ai, (m.damage * 6 * s.builds[ai].meterPct) / 1000);
-    gainMeter(s, di, (m.damage * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
+    if (!m.super && !m.guardCancel) gainMeter(s, ai, (base * 6 * s.builds[ai].meterPct) / 1000);
+    gainMeter(s, di, (base * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
     s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
     startAdv(s, ai, 'block');
     return;
@@ -1228,8 +1271,13 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   const airborne = d.y > 0;
   d.combo++;
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
-  const scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
-  let raw = Math.trunc((m.damage * s.builds[ai].dmgPct) / 100);
+  let scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
+  // 多段招式整招只按第一段打中时的修正算，不然段数越多越亏
+  if (m.multi && !projectile && a.move) {
+    scale = a.move.scale ?? scale;
+    a.move.scale = scale;
+  }
+  let raw = Math.trunc((base * s.builds[ai].dmgPct) / 100);
   if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = Math.max(1, Math.trunc((raw * scale) / 100));
   d.hp = Math.max(0, d.hp - dmg);
@@ -1245,6 +1293,18 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     launch(s, di, h.dir, CHAR.airHitVy);
     enter(d, 'ko');
     endRound(s, ai);
+  } else if (more) {
+    // 多段招式中间的一段：把对手钉在原地等下一段（空中的对手小小地托一下）
+    if (airborne) {
+      launch(s, di, h.dir, CHAR.sweepVy);
+      d.vx = 0;
+      enter(d, 'airHit');
+    } else {
+      enter(d, 'hitstun');
+      d.crouching = wasCrouching;
+      d.stun = Math.max(m.hitstun, m.multi!.gap + 8);
+      d.slide = 0;
+    }
   } else if (airborne || m.knockdown || m.launch) {
     launch(s, di, h.dir, airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy);
     enter(d, 'airHit');

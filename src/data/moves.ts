@@ -85,6 +85,12 @@ export interface MoveData {
   dive?: { vx: number; vy: number };
   /** 超必杀：消耗几格能量（1 或 2）。出招时全场定格一下 */
   super?: number;
+  /**
+   * 多段命中：判定持续期间一共打 count 下，每隔 gap 帧一下（持续帧数要 ≥ (count-1)*gap+1）。
+   * 前面的每一段伤害是 multi.damage、顿帧 multi.hitstop（默认 5）、不击退不击倒，只把对手钉在原地；
+   * 最后一段才用招式本身的 damage / hitstop / 击倒 / 击飞。连击伤害修正整招只算一次（按第一段打中时的）
+   */
+  multi?: { count: number; gap: number; damage: number; hitstop?: number };
   /** 衍生技：见 FollowUp */
   followUp?: FollowUp;
   /** 当身：[from, to] 帧内被打中（打击或飞行道具）就化解，打过来的一方陷入硬直（CHAR.parryStun） */
@@ -489,19 +495,23 @@ const list: MoveData[] = [
     advance: { from: 0, to: 16, vx: 1200 },
     hitboxes: [{ x: 16, y: 30, w: 92, h: 110 }],
     hurtExtend: { x: 10, y: 40, w: 70, h: 80 },
-    damage: 260, hitstun: 0, blockstun: 20, level: 'mid', launch: true,
+    // 每转一圈斩一下，最后一下挑飞（3×45 + 125 = 260）
+    multi: { count: 4, gap: 4, damage: 45 },
+    damage: 125, hitstun: 0, blockstun: 20, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {
     id: 'su_burst', name: '爆裂拳', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
     motion: { input: '236236', button: 'P', window: 28 },
-    startup: 5, active: 6, recovery: 30,
+    startup: 5, active: 14, recovery: 26,
     invuln: [0, 8],
     advance: { from: 0, to: 8, vx: 900 },
-    hitboxes: [{ x: 40, y: 80, w: 80, h: 60 }],
+    hitboxes: [{ x: 30, y: 76, w: 90, h: 66 }],
     hurtExtend: { x: 20, y: 80, w: 70, h: 56 },
-    damage: 220, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, push: 1400, anim: 's_hp',
+    // 左右连打四拳，第五拳打倒（4×28 + 110 = 222）
+    multi: { count: 5, gap: 3, damage: 28 },
+    damage: 110, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, push: 1400,
   },
   {
     id: 'su_inferno', name: '炎龙·灭世', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 18,
@@ -511,18 +521,22 @@ const list: MoveData[] = [
     advance: { from: 0, to: 8, vx: 600 },
     hitboxes: [{ x: 0, y: 80, w: 76, h: 180 }],
     hurtExtend: { x: 0, y: 100, w: 50, h: 140 },
-    damage: 270, hitstun: 0, blockstun: 22, level: 'mid', launch: true, anim: 'sp_uppercut',
+    // 升起来的途中连烧两下，最后一下击飞（2×50 + 170 = 270）
+    multi: { count: 3, gap: 5, damage: 50 },
+    damage: 170, hitstun: 0, blockstun: 22, level: 'mid', launch: true, anim: 'sp_uppercut',
     sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
   },
   {
     id: 'su_ultimate', name: '灭杀·极', stance: 'stand', ...HEAVY, special: true, super: 2, hitstop: 20,
     motion: { input: '236236', button: 'P', window: 28 },
-    startup: 3, active: 10, recovery: 40,
+    startup: 3, active: 16, recovery: 36,
     invuln: [0, 14],
     advance: { from: 0, to: 12, vx: 1300 },
     hitboxes: [{ x: 20, y: 60, w: 100, h: 160 }],
     hurtExtend: { x: 0, y: 80, w: 70, h: 120 },
-    damage: 420, hitstun: 0, blockstun: 26, level: 'mid', launch: true, anim: 'sp_uppercut',
+    // 六段：冲到身前连打五下，最后一下上挑（5×45 + 195 = 420）
+    multi: { count: 6, gap: 3, damage: 45 },
+    damage: 195, hitstun: 0, blockstun: 26, level: 'mid', launch: true, anim: 'sp_uppercut',
   },
   {
     id: 'su_clawstorm', name: '千刃裂空', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
@@ -532,7 +546,9 @@ const list: MoveData[] = [
     advance: { from: 2, to: 15, vx: 1400 },
     hitboxes: [{ x: 30, y: 50, w: 96, h: 70 }],
     hurtExtend: { x: 20, y: 56, w: 70, h: 50 },
-    damage: 250, hitstun: 0, blockstun: 18, level: 'mid', knockdown: true, anim: 'sp_clawrush',
+    // 突进中连斩两下，第三下打倒（2×50 + 150 = 250）
+    multi: { count: 3, gap: 4, damage: 50 },
+    damage: 150, hitstun: 0, blockstun: 18, level: 'mid', knockdown: true, anim: 'sp_clawrush',
     sound: { hit: 'hit_claw' },
   },
   {
@@ -544,6 +560,27 @@ const list: MoveData[] = [
     projectile: { frame: 9, x: 70, y: 70, w: 60, h: 110, vx: 1300, life: 70, look: 'blade' },
     damage: 210, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
     sound: { projectile: 'projectile_wind' },
+  },
+  {
+    // 流星坠：空中超必杀。在空中定格一下，然后几乎笔直地砸下来，起手无敌。跳起来或者空中普通技打中后都能放
+    id: 'su_meteor', name: '流星坠', stance: 'air', ...HEAVY, special: true, super: 1, hitstop: 16,
+    motion: { input: '236236', button: 'K', window: 28 },
+    startup: 6, active: 40, recovery: 6,
+    invuln: [0, 10],
+    dive: { vx: 600, vy: 1900 },
+    hitboxes: [{ x: 0, y: -16, w: 66, h: 60 }],
+    damage: 230, hitstun: 0, blockstun: 20, level: 'high', knockdown: true, push: 1200, anim: 'sp_heeldrop',
+    sound: { swing: 'whoosh_fire', hit: 'hit_heavy' },
+  },
+  {
+    // 碎岳投：投技超必杀。抓得比抱摔还远、起手无敌、不能拆、防不住；抓空收招很长，能量照扣
+    id: 'su_grave', name: '碎岳投', stance: 'stand', hitstop: 18, push: 0, special: true, super: 1,
+    motion: { input: '214214', button: 'P', window: 28 },
+    startup: 4, active: 4, recovery: 40,
+    invuln: [0, 6],
+    hitboxes: [], grab: { range: 92, noTech: true },
+    damage: 330, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+    sound: { hit: 'hit_metal' },
   },
   {
     id: 'su_quake', name: '铁山崩', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 18,

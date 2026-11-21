@@ -305,13 +305,13 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'thousand', name: '千刃舞', kind: 'move', grants: 'su_thousand', notation: '236236K',
-    desc: '一格能量：滑步贴身旋身连斩，起手无敌，命中击飞',
+    desc: '一格能量：滑步贴身旋身连斩四段，起手无敌，最后一下击飞',
     requires: { tags: { cyborg: 4 }, stats: { agi: 24 } },
   },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
   {
     id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',
-    desc: '两格能量的超必杀：瞬间冲到身前上挑，伤害极高。能量只有一格时同样的指令放一格的版本',
+    desc: '两格能量的超必杀：瞬间冲到身前连打六段、最后上挑，伤害极高。能量只有一格时同样的指令放一格的版本',
     requires: { stats: { str: 20 } },
   },
   {
@@ -325,6 +325,16 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { hands: ['claw'] }, stats: { agi: 16 } },
   },
   {
+    id: 'grave', name: '碎岳投', kind: 'move', grants: 'su_grave', notation: '214214P',
+    desc: '一格能量的投技超必杀：抓得远、起手无敌、不能拆也防不住，伤害最高；抓空破绽极大',
+    requires: { tags: { heavy: 2 }, stats: { str: 18 } },
+  },
+  {
+    id: 'meteor', name: '流星坠', kind: 'move', grants: 'su_meteor', notation: '空中 236236K',
+    desc: '一格能量的空中超必杀：空中定格后笔直砸下，起手无敌，击倒。空中普通技打中后可以直接接',
+    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 14 } },
+  },
+  {
     id: 'tempest', name: '风神斩', kind: 'move', grants: 'su_tempest', notation: '214214P',
     desc: '一格能量：放出巨大的风刃，飞得快，命中击倒',
     requires: { tags: { wind: 3 } },
@@ -336,7 +346,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'burst', name: '爆裂拳', kind: 'move', grants: 'su_burst', notation: '236236P',
-    desc: '一格能量：人人都会的超必杀，冲上去一拳打倒',
+    desc: '一格能量：人人都会的超必杀，冲上去连打四拳、第五拳打倒',
     requires: {},
   },
   // ---------------- 连携小技：人人都有（没有解锁条件）。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们

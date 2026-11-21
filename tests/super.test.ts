@@ -108,8 +108,10 @@ describe('超必杀', () => {
     expect(s.fighters[0].move!.frame).toBe(frame);
     // 定格结束后打中，伤害很高，超必杀本身不攒能量
     const hits = run(s, [], 60);
-    const hit = hits.find((e) => e.kind === 'hit' && e.move === 'su_burst');
-    expect(hit?.damage).toBeGreaterThanOrEqual(200);
+    // 爆裂拳是五段：四下连打 + 最后一拳，加起来两百多
+    const burst = hits.filter((e) => e.kind === 'hit' && e.move === 'su_burst');
+    expect(burst).toHaveLength(5);
+    expect(burst.reduce((t, e) => t + e.damage, 0)).toBeGreaterThanOrEqual(200);
     expect(s.fighters[0].meter).toBe(300);
   });
 
@@ -160,7 +162,7 @@ describe('超必杀', () => {
     s.fighters[0].meter = BAR;
     const ev = run(s, [IN.LP, 0, ...qcf2(IN.HP)], 90);
     const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0).map((e) => e.move);
-    expect(hits).toEqual(['s_lp', 'su_burst']);
+    expect(hits).toEqual(['s_lp', ...Array<string>(5).fill('su_burst')]);
   });
 
   it('训练场：能量一直满', () => {
