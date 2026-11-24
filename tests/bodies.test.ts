@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { BODIES, bodyById, bodyStats } from '../src/data/bodies';
+import { DEFAULT_LOADOUTS, getAllItems, itemsBuild, itemsSkills, itemsStats, loadoutBuild, loadoutStats } from '../src/equipment/registry';
+import { BASE_STATS } from '../src/logic/build';
+import { SUB } from '../src/logic/fixed';
+import { IN } from '../src/logic/input';
+import { createGame, hashState, step } from '../src/logic/sim';
+
+// 体型：身体的样子 + 一组属性修正。修正加在角色本身的属性上，进构成（联机双方必须一致）。
+
+const item = (id: string) => getAllItems().find((it) => it.id === id)!;
+
+describe('体型数据', () => {
+  it('标准体型不加不减；女性体型都是力低、敏高、更轻', () => {
+    expect(bodyStats('standard')).toEqual({ str: 0, agi: 0, end: 0, wgt: 0 });
+    const female = BODIES.filter((b) => b.shape.female);
+    expect(female.length).toBeGreaterThanOrEqual(2);
+    for (const b of female) {
+      expect(b.stats.str, b.id).toBeLessThan(0);
+      expect(b.stats.agi, b.id).toBeGreaterThan(0);
+      expect(b.stats.wgt, b.id).toBeLessThan(0);
+      // 有得有失：力敏耐加起来不赚
+      expect(b.stats.str + b.stats.agi + b.stats.end, b.id).toBeLessThanOrEqual(1);
+      expect(b.shape.limb, b.id).toBeLessThan(1);
+    }
+  });
+
+  it('不认识的 id 当标准体型', () => {
+    expect(bodyById('nope').id).toBe('standard');
+    expect(bodyById(undefined).id).toBe('standard');
+    expect(itemsBuild([], [], undefined, undefined, 'nope')).toEqual(itemsBuild([], []));
+  });
+});
+
+describe('体型进构成', () => {
+  it('不传体型和传标准体型，结果和以前一样', () => {
+    expect(itemsStats([])).toEqual(BASE_STATS);
+    expect(itemsStats([], 'standard')).toEqual(BASE_STATS);
+    expect(itemsBuild([], [], undefined, undefined, 'standard')).toEqual(itemsBuild([], []));
+  });
+
+  it('轻灵：属性按修正变，跑得快、打得轻、血少、更容易被打飞', () => {
+    const base = itemsBuild([], []);
+    const lithe = itemsBuild([], [], undefined, undefined, 'lithe');
+    expect(itemsStats([], 'lithe')).toEqual({ str: 6, agi: 15, end: 9, wgt: 8 });
+    expect(lithe.speedPct).toBeGreaterThan(base.speedPct);
+    expect(lithe.runSpeed).toBeGreaterThan(base.runSpeed);
+    expect(lithe.dmgPct).toBeLessThan(base.dmgPct);
+    expect(lithe.maxHp).toBeLessThan(base.maxHp);
+    expect(lithe.pushTakenPct).toBeGreaterThan(base.pushTakenPct);
+  });
+
+  it('和装备相加；loadoutStats / loadoutBuild 也认体型', () => {
+    const boots = item('boots_wind');
+    expect(itemsStats([boots], 'lithe').agi).toBe(10 + 5 + boots.stats.agi);
+    const l = DEFAULT_LOADOUTS[0];
+    expect(loadoutStats(l, 'agile').str).toBe(loadoutStats(l).str - 2);
+    expect(loadoutBuild(l, undefined, undefined, 'agile').stats).toEqual(loadoutStats(l, 'agile'));
+  });
+
+  it('体型的属性参与技能门槛：敏捷够了就解锁，力量不够了就没了', () => {
+    const names = (items: ReturnType<typeof item>[], body?: string) =>
+      itemsSkills(items, [], undefined, body).report.filter((r) => r.ok).map((r) => r.rule.id);
+    // 疾风靴：标准体型敏 15 正好有旋风腿；轻灵敏 20 还多出鹰落踢（敏 ≥ 18）
+    expect(names([item('boots_wind')])).toContain('spinkick');
+    expect(names([item('boots_wind')])).not.toContain('divekick');
+    expect(names([item('boots_wind')], 'lithe')).toContain('divekick');
+    // 炎拳套：标准体型力 14 不够升龙（16）；默认配装力 17 有升龙，换成轻灵（力 13）就没了
+    const fire = [item('gauntlet_flame'), item('crown_flame'), item('boots_wind')];
+    expect(names(fire)).toContain('uppercut');
+    expect(names(fire, 'lithe')).not.toContain('uppercut');
+  });
+
+  it('对局里真的不一样：轻灵往前走得更远，同一拳打得更轻', () => {
+    const run = (body?: string) => {
+      const s = createGame([itemsBuild([], [], undefined, undefined, body), itemsBuild([], [])]);
+      s.phase = 'fight';
+      s.fighters[0].x = 300 * SUB;
+      s.fighters[1].x = 900 * SUB;
+      for (let t = 0; t < 30; t++) step(s, [IN.RIGHT, 0]);
+      const walked = s.fighters[0].x;
+      s.fighters[0].x = 500 * SUB;
+      s.fighters[1].x = 580 * SUB;
+      for (let t = 0; t < 4; t++) step(s, [0, 0]);
+      for (let t = 0; t < 40; t++) step(s, [t === 0 ? IN.HP : 0, 0]);
+      return { walked, hp: s.fighters[1].hp, hash: hashState(s) };
+    };
+    const a = run();
+    const b = run('lithe');
+    expect(b.walked).toBeGreaterThan(a.walked);
+    expect(b.hp).toBeGreaterThan(a.hp);
+    // 确定性：同样的体型跑两遍结果一样
+    expect(run('lithe').hash).toBe(b.hash);
+  });
+});

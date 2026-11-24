@@ -4,6 +4,7 @@ import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customM
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
+import { bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
 import type { EquipItem, EquipPart, EquipSlot, EquipView, EquipViews, Loadout, WieldHand } from './types';
 
@@ -91,12 +92,13 @@ export function loadoutItems(l: Loadout): EquipItem[] {
     .filter((it): it is EquipItem => !!it);
 }
 
-export function loadoutStats(l: Loadout): Stats {
-  return addStats(BASE_STATS, ...loadoutItems(l).map((it) => it.stats));
+export function loadoutStats(l: Loadout, body?: string): Stats {
+  return itemsStats(loadoutItems(l), body);
 }
 
-export function itemsStats(items: readonly EquipItem[]): Stats {
-  return addStats(BASE_STATS, ...items.map((it) => it.stats));
+/** 总属性 = 角色本身 + 体型的修正 + 全身装备。body 不传 = 标准体型 */
+export function itemsStats(items: readonly EquipItem[], body?: string): Stats {
+  return addStats(BASE_STATS, bodyStats(body), ...items.map((it) => it.stats));
 }
 
 /**
@@ -108,16 +110,23 @@ export function itemsSkills(
   items: readonly EquipItem[],
   customs: readonly CustomMove[] = activeCustomMoves(),
   stance?: string,
+  body?: string,
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
-    { stats: itemsStats(items), items: items.map((it) => ({ slot: it.slot, tags: it.tags })), stance },
+    { stats: itemsStats(items, body), items: items.map((it) => ({ slot: it.slot, tags: it.tags })), stance },
     [...customs.map(customRule), ...SKILL_RULES],
   );
 }
 
 /** 由装备列表算出战斗参数（联机时双方都用这个函数，从同一份装备与招式数据得到相同结果） */
-export function itemsBuild(items: readonly EquipItem[], customs?: readonly CustomMove[], quick?: readonly string[], stance?: string): FighterBuild {
-  return computeBuild(itemsStats(items), itemsSkills(items, customs, stance).skills, quick);
+export function itemsBuild(
+  items: readonly EquipItem[],
+  customs?: readonly CustomMove[],
+  quick?: readonly string[],
+  stance?: string,
+  body?: string,
+): FighterBuild {
+  return computeBuild(itemsStats(items, body), itemsSkills(items, customs, stance, body).skills, quick);
 }
 
 /** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */
@@ -152,12 +161,12 @@ export function deleteCustomMove(id: string): void {
   writeJson(MOVES_KEY, getCustomMoves().filter((c) => c.id !== id));
 }
 
-export function loadoutSkills(l: Loadout, stance?: string): ReturnType<typeof evaluateSkills> {
-  return itemsSkills(loadoutItems(l), undefined, stance);
+export function loadoutSkills(l: Loadout, stance?: string, body?: string): ReturnType<typeof evaluateSkills> {
+  return itemsSkills(loadoutItems(l), undefined, stance, body);
 }
 
-export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: string): FighterBuild {
-  return itemsBuild(loadoutItems(l), undefined, quick, stance);
+export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: string, body?: string): FighterBuild {
+  return itemsBuild(loadoutItems(l), undefined, quick, stance, body);
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg)$/;

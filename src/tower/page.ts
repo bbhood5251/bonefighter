@@ -1,5 +1,6 @@
 import { DIFFICULTY_NAMES, randomSeed } from '../ai/personality';
-import { getSession } from '../account/session';
+import { dataKey, getSession } from '../account/session';
+import { loadBodies } from '../data/bodies';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { itemsSkills, itemsStats, saveCustomItem } from '../equipment/registry';
 import { EQUIP_SLOTS, type EquipItem, type EquipSlot } from '../equipment/types';
@@ -181,7 +182,9 @@ function legendHtml(): string {
 
 function sideHtml(run: TowerRun): string {
   const items = equippedItems(run);
-  const st = itemsStats(items);
+  // 爬塔里玩家用的是配装面板里 P1 的体型（带属性修正）
+  const body = loadBodies(dataKey('bf.bodies'))[0];
+  const st = itemsStats(items, body);
   const b = computeBuild(st);
   const slots = EQUIP_SLOTS.map((slot) => {
     const own = run.inventory.filter((t) => toEquip(t)?.slot === slot.id);
@@ -195,7 +198,7 @@ function sideHtml(run: TowerRun): string {
     return `<label><span>${slot.name}</span><select data-slot="${slot.id}" ${own.length ? '' : 'disabled'}><option value="">${own.length ? '— 不穿 —' : '— 还没有 —'}</option>${opts}</select></label>`;
   }).join('');
   const over = st.wgt > WEIGHT_LIMIT;
-  const { report } = itemsSkills(items, []);
+  const { report } = itemsSkills(items, [], undefined, body);
   const got = report.filter((r) => r.ok && !r.shadowedBy);
   const near = report
     .filter((r) => !r.ok && r.checks.filter((c) => !c.ok).length === 1 && r.checks.some((c) => c.ok))

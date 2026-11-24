@@ -1,4 +1,6 @@
 import type { EquipPart, EquipView } from '../equipment/types';
+import type { BodyShape } from '../data/bodies';
+import { drawFemalePart } from './bodyFemale';
 import { getImage, getShadedImage } from './images';
 import { SLOTS, SLOTS_TURNED, projectSkeleton, yawView, type Attachment, type BoneView, type BoneWorld, type Paint, type SolvedSkeleton, type YawView } from './skeleton';
 
@@ -59,6 +61,8 @@ export interface RigOptions {
    * 偏离侧面较多时躯干、头和装备换成 45 度 / 背面的画法
    */
   yaw?: number;
+  /** 体型的身体画法（data/bodies.ts），不写 = 标准体型 */
+  body?: BodyShape;
 }
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
@@ -86,7 +90,7 @@ export function drawRig(
     const b = bones[slot.bone];
     const eq = equip?.[slot.name];
     if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
-    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view);
+    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
     if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
   }
   whole(turned ? 'behind' : 'front');
@@ -171,7 +175,7 @@ function drawBoneHighlight(ctx: CanvasRenderingContext2D, b: BoneWorld): void {
 // ---------------------------------------------------------------- 画笔
 
 /** 一个部件的画笔：远侧肢体整体压暗 */
-interface Pen {
+export interface Pen {
   ctx: CanvasRenderingContext2D;
   pal: Palette;
   tint(c: string): string;
@@ -190,7 +194,7 @@ function segPath(ctx: CanvasRenderingContext2D, len: number, w0: number, w1: num
 }
 
 /** 带明暗的实心段：底色 + 背光一侧（-y）压暗 + 受光一侧（+y）一道高光 */
-function shadedSeg(p: Pen, len: number, w0: number, w1: number, color: string): void {
+export function shadedSeg(p: Pen, len: number, w0: number, w1: number, color: string): void {
   const { ctx } = p;
   segPath(ctx, len, w0, w1);
   ctx.fillStyle = p.tint(color);
@@ -213,7 +217,7 @@ function shadedSeg(p: Pen, len: number, w0: number, w1: number, color: string): 
 }
 
 /** 霓虹线：先画宽而透明的光晕，再画细而亮的芯 */
-function neonLine(p: Pen, draw: () => void, width = 2): void {
+export function neonLine(p: Pen, draw: () => void, width = 2): void {
   const { ctx } = p;
   const c = p.far ? shade(p.pal.neon, 0.8) : p.pal.neon;
   ctx.save();
@@ -236,7 +240,7 @@ function neonLine(p: Pen, draw: () => void, width = 2): void {
   ctx.restore();
 }
 
-function neonDot(p: Pen, x: number, y: number, r: number): void {
+export function neonDot(p: Pen, x: number, y: number, r: number): void {
   const { ctx } = p;
   ctx.fillStyle = alpha(p.pal.neon, p.far ? 0.15 : 0.3);
   ctx.beginPath();
@@ -304,7 +308,7 @@ function isCyberLeg(slot: string, pal: Palette): boolean {
 
 // ---------------------------------------------------------------- 身体部件
 
-function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string, a: Attachment, pal: Palette, far: boolean, noHair: boolean, view: YawView): void {
+function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string, a: Attachment, pal: Palette, far: boolean, noHair: boolean, view: YawView, body?: BodyShape): void {
   const p: Pen = { ctx, pal, far, tint: (c: string) => (far ? shade(c, FAR_SHADE) : c) };
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -314,6 +318,12 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const len = b.length;
+  // 女性体型：整套身体换一种画法
+  if (body?.female) {
+    drawFemalePart(p, slot, a, len, view, noHair, body);
+    ctx.restore();
+    return;
+  }
 
   switch (a.kind) {
     case 'limb':

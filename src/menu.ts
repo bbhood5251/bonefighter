@@ -8,6 +8,7 @@ import { Fx } from './render/fx';
 import { Renderer, type FighterLook } from './render/renderer';
 import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
 import { VICTORIES } from './render/victory';
+import { BODIES, bodyById } from './data/bodies';
 import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
 import { loadTower } from './tower/store';
@@ -90,6 +91,7 @@ interface Side {
   cpu: Controller;
   stance: string;
   victory: string;
+  body: string;
 }
 
 function side(): Side {
@@ -100,15 +102,16 @@ function side(): Side {
     cpu: createController('cpu', { seed, difficulty: 'hard' }),
     stance: STANCES[rng.int(0, STANCES.length - 1)]?.id ?? DEFAULT_STANCE,
     victory: VICTORIES[rng.int(0, VICTORIES.length - 1)].id,
+    body: BODIES[rng.int(0, BODIES.length - 1)].id,
   };
 }
 
 let sides: [Side, Side] = [side(), side()];
-const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance)]);
+const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance, sides[0].body), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance, sides[1].body)]);
 let looks = makeLooks();
 
 function makeLooks(): [FighterLook, FighterLook] {
-  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory });
+  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory, body: bodyById(sd.body).shape });
   return [look(sides[0]), look(sides[1])];
 }
 
@@ -119,7 +122,7 @@ caption();
 
 function nextMatch(): void {
   sides = [side(), side()];
-  resetMatch(state, [loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance)]);
+  resetMatch(state, [loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance, sides[0].body), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance, sides[1].body)]);
   looks = makeLooks();
   fx = new Fx();
   caption();

@@ -21,6 +21,7 @@ import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
 import { loadVictories, saveVictories } from './render/victory';
+import { bodyById, loadBodies, saveBodies } from './data/bodies';
 import { mountInfoToggles } from './ui/infoToggles';
 import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
@@ -101,9 +102,9 @@ function curItems(): [EquipItem[], EquipItem[]] {
 }
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();
-  if (!tower) return buildsOf(active(), q, stances);
+  if (!tower) return buildsOf(active(), q, stances, bodies);
   const [a, b] = curItems();
-  return [itemsBuild(a, [], q[0], stances[0]), itemsBuild(b, [], q[1], stances[1])];
+  return [itemsBuild(a, [], q[0], stances[0], bodies[0]), itemsBuild(b, [], q[1], stances[1], bodies[1])];
 }
 /** 这一局双方的一键技能配置：电脑 / 爬塔敌人 / 观战用自动 */
 function activeQuick(): [string[], string[]] {
@@ -142,10 +143,14 @@ touch.onMenu = () => togglePause();
 let fx = new Fx();
 
 let loadouts = loadLoadouts();
-const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]], st: [string, string]): [FighterBuild, FighterBuild] => [
-  loadoutBuild(l[0], q[0], st[0]),
-  loadoutBuild(l[1], q[1], st[1]),
+const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]], st: [string, string], bd: [string, string]): [FighterBuild, FighterBuild] => [
+  loadoutBuild(l[0], q[0], st[0], bd[0]),
+  loadoutBuild(l[1], q[1], st[1], bd[1]),
 ];
+// 体型：身体的样子 + 一组属性修正。和站姿一样本地保存、联机时交换；shownBodies 是当前画面用的
+const BODY_KEY = dataKey('bf.bodies');
+let bodies = loadBodies(BODY_KEY);
+let shownBodies: [string, string] = [...bodies];
 const itemsOf = (l: [Loadout, Loadout]): [EquipItem[], EquipItem[]] => [loadoutItems(l[0]), loadoutItems(l[1])];
 const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] => [
   buildEquipViews(items[0]),
@@ -238,7 +243,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = [0, 1]
     .map((i) => {
-      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
       const list = got.length
         ? got
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
@@ -270,11 +275,14 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     equipViews = viewsOf(itemsOf(l));
     shownStances = st;
   },
-  onApply(l, st, q) {
+  onApply(l, st, q, bd) {
     loadouts = l;
     saveLoadouts(l);
     stances = st;
     quicks = q;
+    bodies = bd;
+    shownBodies = [...bd];
+    saveBodies(bd, BODY_KEY);
     shownStances = [...st];
     try {
       localStorage.setItem(STANCE_KEY, JSON.stringify(st));
@@ -293,7 +301,11 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   onClose() {
     equipViews = viewsOf(curItems());
     shownStances = [...stances];
+    shownBodies = [...bodies];
     closePanel();
+  },
+  onBody(bd) {
+    shownBodies = bd;
   },
   onVictory(v) {
     victories = v;
@@ -301,7 +313,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     saveVictories(v, VICTORY_KEY);
     noteLocalChange();
   },
-}, victories);
+}, victories, bodies);
 
 function openPanel(): void {
   if (net) return showNotice('联机中不能更换配装');
@@ -400,7 +412,7 @@ function connect(opts: NetConnectOptions): void {
   netPanel.setStatus('连接中…', true);
   const events: NetplayEvents = {
     onStatus: (text) => netPanel.setStatus(text, true),
-    onStart({ session, localPlayer, items, moves, stances: netStances, wins }) {
+    onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies }) {
       entry.session = session;
       entry.local = localPlayer;
       state = session.state;
@@ -409,6 +421,7 @@ function connect(opts: NetConnectOptions): void {
       sound.reset();
       shownStances = netStances;
       shownVictories = wins;
+      shownBodies = netBodies;
       renderMoveList(items, moves);
       fx = new Fx();
       ui.paused = false;
@@ -422,7 +435,7 @@ function connect(opts: NetConnectOptions): void {
       if (wasPlaying) backToLocal(`联机结束：${reason}`);
     },
   };
-  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0], victories[0]);
+  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0], victories[0], bodies[0]);
 }
 
 function backToLocal(msg: string): void {
@@ -432,6 +445,7 @@ function backToLocal(msg: string): void {
   sound.reset();
   shownStances = [...stances];
   shownVictories = [...victories];
+  shownBodies = [...bodies];
   renderMoveList(curItems());
   fx = new Fx();
   showNotice(msg, 4000);
@@ -543,8 +557,8 @@ function uiState(): UiState {
 
 function draw(): void {
   renderer.draw(state, fx, uiState(), [
-    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0] },
-    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1] },
+    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape },
+    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape },
   ]);
 }
 

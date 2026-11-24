@@ -23,6 +23,7 @@ import { CLIPS } from '../render/animations';
 import { STANCES, stanceById, stancePose, stanceTurn } from '../render/stances';
 import { getImage } from '../render/images';
 import { PALETTES, drawRig } from '../render/rig';
+import { BODIES, bodyById } from '../data/bodies';
 import { BONES, lowestPoint, solvePose, yawView } from '../render/skeleton';
 
 // 装备编辑器：把任意图片贴到骨骼插槽上，调锚点/偏移/旋转/缩放，在动画中预览，保存为自定义装备。
@@ -83,6 +84,7 @@ function resizePreview(): void {
   pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+$<HTMLSelectElement>('body').innerHTML = BODIES.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
 const stanceSel = $<HTMLSelectElement>('stance');
 stanceSel.innerHTML = STANCES.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
 
@@ -118,6 +120,7 @@ function drawPreview(): void {
     highlight: $<HTMLInputElement>('show-bone').checked && part ? part.slot : undefined,
     hideBody: $<HTMLInputElement>('hide-body').checked,
     yaw,
+    body: bodyById($<HTMLSelectElement>('body').value).shape,
   });
   pctx.restore();
 }

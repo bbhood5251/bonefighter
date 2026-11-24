@@ -21,6 +21,7 @@ import { PALETTES, drawRig } from './rig';
 import { Stage } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
+import type { BodyShape } from '../data/bodies';
 
 export const VIEW_W = STAGE_WIDTH;
 export const VIEW_H = 720;
@@ -32,6 +33,8 @@ export interface FighterLook extends EquipViews {
   stance: Stance;
   /** 胜利动作的 id（render/victory.ts），不写 = 默认的举拳 */
   victory?: string;
+  /** 体型的身体画法（data/bodies.ts 的 shape），不写 = 标准体型 */
+  body?: BodyShape;
 }
 
 export interface UiState {
@@ -235,7 +238,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing, 1);
       g.translate(px, -py);
-      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw });
+      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw, body: look.body });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -248,7 +251,7 @@ export class Renderer {
     ctx.translate(x, y - turn.hop);
     ctx.scale(f.facing * turn.flip, 1);
     ctx.translate(px, -py);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k });
+    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body });
     ctx.restore();
   }
 
@@ -291,7 +294,7 @@ export class Renderer {
       ctx.translate(x - (f.facing * adv) / SUB, y);
       ctx.scale(f.facing, 1);
       ctx.translate(g.px, -g.py);
-      drawRig(ctx, g.sk, PALETTES[idx], equip, { yaw: g.yaw });
+      drawRig(ctx, g.sk, PALETTES[idx], equip, { yaw: g.yaw, body: look.body });
       ctx.restore();
     }
   }

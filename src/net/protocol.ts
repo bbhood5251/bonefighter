@@ -2,13 +2,13 @@ import type { CustomMove } from '../data/customMoves';
 import type { EquipItem } from '../equipment/types';
 
 /** 协议版本：双方不一致时拒绝连接（逻辑或数据有改动时递增） */
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 export type NetMessage =
   /** 握手：各自的配装（装备定义含图片，供对方显示外观）、配装用到的自定义招式与站姿 */
-  | { t: 'hello'; v: number; items: EquipItem[]; moves?: CustomMove[]; stance?: string; quick?: string[]; win?: string }
+  | { t: 'hello'; v: number; items: EquipItem[]; moves?: CustomMove[]; stance?: string; quick?: string[]; win?: string; body?: string }
   /** 房主确定双方配装后开局，双方据此创建完全相同的初始状态 */
-  | { t: 'start'; items: [EquipItem[], EquipItem[]]; moves?: [CustomMove[], CustomMove[]]; stances?: [string, string]; quick?: [string[], string[]]; wins?: [string, string] }
+  | { t: 'start'; items: [EquipItem[], EquipItem[]]; moves?: [CustomMove[], CustomMove[]]; stances?: [string, string]; quick?: [string[], string[]]; wins?: [string, string]; bodies?: [string, string] }
   /** 输入：从帧 s 开始的连续输入（含未确认部分的重发），f = 发送方当前帧，a = 已收到对方的最后连续帧 */
   | { t: 'in'; s: number; i: number[]; f: number; a: number }
   /** 校验：帧 f 开始时的状态哈希 */
