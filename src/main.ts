@@ -21,6 +21,7 @@ import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
 import { loadVictories, saveVictories } from './render/victory';
+import { mountInfoToggles } from './ui/infoToggles';
 import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
 import { ruleHow } from './ui/skillText';
@@ -248,12 +249,19 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
       const quick = b.quick
         .map((id, k) => (id ? `<span class="sk">${esc(moveOf(b, id).name)} <kbd>${esc(QUICK_KEYS[k])}</kbd></span>` : ''))
         .join('');
-      return `<b>P${i + 1} 技能</b>　${list}${quick ? `　<b>一键</b>　${quick}` : ''}`;
+      // 每位玩家一行；技能和一键分开标记，下方信息栏可以分别隐藏（src/ui/infoToggles.ts）
+      const p = i + 1;
+      return (
+        `<div data-p="${p}"><span data-info="skills" data-p="${p}"><b>P${p} 技能</b>　${list}</span>` +
+        (quick ? `<span data-info="quick" data-p="${p}">　<b>P${p} 一键</b>　${quick}</span>` : '') +
+        `</div>`
+      );
     })
-    .join('　｜　');
-  document.getElementById('movelist')!.innerHTML = `${html}　<span class="none">（方向以面朝右为准）</span>`;
+    .join('');
+  document.getElementById('movelist')!.innerHTML = `${html}<div data-info="tips"><span class="none">（指令方向以面朝右为准）</span></div>`;
 }
 renderMoveList(curItems());
+mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
 
 // ---------------------------------------------------------------- 配装面板
 

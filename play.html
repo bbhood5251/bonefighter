@@ -125,6 +125,24 @@
       .np-status { margin-right: auto; color: #9ecbff; }
       button:disabled { opacity: 0.45; cursor: default; }
       #movelist .sk { margin-right: 10px; white-space: nowrap; }
+      #movelist > div + div { margin-top: 2px; }
+      /* 下方信息栏：按 P1 / P2 隐藏（src/ui/infoToggles.ts 往 .help 上写 data-hide） */
+      .info-toggles { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; align-items: center; margin-bottom: 2px; font-size: 12px; }
+      .info-toggles .it-label { color: #8b8fa3; }
+      .info-toggles .it-group { display: inline-flex; gap: 4px; align-items: center; }
+      .info-toggles .it-group b { color: #9aa0b4; margin-right: 2px; }
+      .info-toggles button {
+        font: inherit; font-size: 12px; padding: 0 8px; border-radius: 10px; cursor: pointer;
+        background: rgba(124, 200, 255, 0.14); color: #cfe9ff; border: 1px solid rgba(124, 200, 255, 0.45);
+      }
+      .info-toggles button.off { background: transparent; color: #6b6f80; border-color: #3a3d4a; text-decoration: line-through; }
+      .help[data-hide~="keys-1"] [data-info="keys"][data-p="1"],
+      .help[data-hide~="keys-2"] [data-info="keys"][data-p="2"],
+      .help[data-hide~="skills-1"] [data-info="skills"][data-p="1"],
+      .help[data-hide~="skills-2"] [data-info="skills"][data-p="2"],
+      .help[data-hide~="quick-1"] [data-info="quick"][data-p="1"],
+      .help[data-hide~="quick-2"] [data-info="quick"][data-p="2"],
+      .help[data-hide~="tips"] [data-info="tips"] { display: none; }
       .cp-profile { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #2a2d3a; }
       .cp-title { font-size: 15px; color: #ffd166; font-weight: bold; }
       .cp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
@@ -258,12 +276,12 @@
     </div>
     <div class="rotate-hint">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
     <div class="help">
-      <div><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
-      <div><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
-      <div><b>一键连招</b>　连按 <kbd>重拳</kbd>：站重拳 → 顶肘 → 收尾。收尾有能量放超必杀，没有就放必杀技（收尾伤害 ×80%）</div>
-      <div><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
-      <div><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
-      <div><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
+      <div data-info="keys" data-p="1"><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
+      <div data-info="keys" data-p="2"><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
+      <div data-info="tips"><b>一键连招</b>　连按 <kbd>重拳</kbd>：站重拳 → 顶肘 → 收尾。收尾有能量放超必杀，没有就放必杀技（收尾伤害 ×80%）</div>
+      <div data-info="tips"><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
+      <div data-info="tips"><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
+      <div data-info="tips"><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
       <div id="movelist"></div>
       <div class="not-training"><b>其他</b>　<kbd>Esc</kbd> 暂停（继续 / 重开 / 配装 / 返回主菜单）　<kbd>9</kbd> 音效 <button id="toggle-sound-2" class="sound-btn">🔊 音效开</button></div>
       <div class="only-training"><b>训练</b>　<kbd>1</kbd> 判定框 <kbd>2</kbd> P2 模式 <kbd>3</kbd> 暂停 <kbd>4</kbd> 单步 <kbd>5</kbd> 重开 <kbd>6</kbd> 配装 <kbd>7</kbd> 联机 <kbd>8</kbd> 电脑 <kbd>9</kbd> 音效 <kbd>0</kbd> 满能量　<button id="open-loadout">配装</button> <button id="open-net">联机</button> <button id="open-cpu">电脑对手</button> <button id="toggle-sound">🔊 音效开</button>　<a href="./editor.html" target="_blank" style="color:#7cc8ff">装备编辑器 ↗</a> <a href="./moves.html" target="_blank" style="color:#7cc8ff">招式编辑器 ↗</a></div>
