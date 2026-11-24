@@ -923,6 +923,10 @@ items.pa_jumppack_q = svg(44, 62,
   `<ellipse cx="10" cy="59" rx="5" ry="3" fill="url(#j)"/><ellipse cx="26" cy="59" rx="5" ry="3" fill="url(#j)"/>` +
   rivet(11.5, 16) + rivet(11.5, 37) + rivet(37, 37) + rust(34.5, 28, 2.2, 1.4));
 
+// ================= 绯红法师（火系远程法师，cm_*）=================
+// 这套是照参考图用 gear-from-art skill 做的，图画在 gear-packs/crimson-mage.cjs 里（侧面图和 45 度图都有），这里直接拿来用
+Object.assign(items, require('../gear-packs/crimson-mage.cjs').art);
+
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
   fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);

@@ -172,6 +172,30 @@ export class Fx {
       if (f.y === 0 && DUSTY.has(mv.id) && mv.frame < m.startup + m.active && this.tick % 2 === 0) this.dust(x - f.facing * 10, 1, -f.facing, 0.8);
       // 飞身蹬摔回地面的那一下
       if (mv.id === 'sp_dropkick' && mv.frame === m.startup + m.active + 5 && f.hitstop === 0) this.dust(x, 8, 0, 1.2);
+      // 炎柱：火柱喷出来之前地上先冒火星（提前半秒多，对手看得到），喷发时一整根火往上窜
+      if (mv.id === 'sp_flamepillar' && m.hitboxes[0]) {
+        const box = m.hitboxes[0];
+        const cx = x + f.facing * (box.x + box.w / 2);
+        const hit0 = m.startup - 1;
+        if (mv.frame < hit0 && mv.frame >= 3 && this.tick % 2 === 0) {
+          this.particles.push({
+            kind: 'flame', x: cx + (Math.random() - 0.5) * box.w, y: 2 + Math.random() * 8, vx: (Math.random() - 0.5) * 1.5, vy: 0.5 + Math.random() * 1.5,
+            life: 10, max: 10, size: 2 + Math.random() * 2, color: this.tick % 4 ? '#ffb347' : '#ff5a1f',
+          });
+        } else if (mv.frame >= hit0 && mv.frame < hit0 + m.active + 3) {
+          for (let k = 0; k < 9; k++) {
+            this.particles.push({
+              kind: 'flame', x: cx + (Math.random() - 0.5) * (box.w - 10), y: Math.random() * box.h * 0.9,
+              vx: (Math.random() - 0.5) * 2, vy: 4 + Math.random() * 5, life: 10 + Math.floor(Math.random() * 8), max: 18,
+              size: 6 + Math.random() * 7, color: ['#fff3a8', '#ffb347', '#ff5a1f', '#b3180f'][k % 4],
+            });
+          }
+          if (mv.frame === hit0) {
+            this.dust(cx, 8, 0, 1.3);
+            this.shake = Math.max(this.shake, 6);
+          }
+        }
+      }
       // 超必杀起手（全场定格的那一会儿）：一圈光点往身上聚
       if (m.super && s.freeze > 0) {
         for (let k = 0; k < 2; k++) {

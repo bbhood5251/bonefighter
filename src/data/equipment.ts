@@ -83,4 +83,20 @@ export const BUILTIN_ITEMS: EquipItem[] = [
     id: 'mb_skates', name: '高速轮刃靴', slot: 'feet', stats: { str: 1, agi: 5, end: 0, wgt: 2 }, tags: ['cyborg', 'wheel', 'kick'],
     parts: [pair('foot_R', 'mb_skates', [6, 12])],
   },
+  // ---------------- 绯红法师：火系远程法师（火 ×5、布 ×3）。全套力 19、敏 22、耐 18、重 23。
+  // 五件带火：波动 → 爆炎波（火 ×4）→ 炎柱（火 ×4）→ 陨炎弹（火 ×5）。手是「掌」不是拳套，所以没有升龙，近身弱
+  { id: 'cm_hair', name: '绯红法师·炎发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['fire'], parts: [head('cm_hair', [25, 38], true)] },
+  {
+    id: 'cm_tunic', name: '绯红法师·短衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['fire', 'cloth'],
+    // 下摆单独一张贴在胯上，盖住默认的裤腰
+    parts: [torso('cm_tunic', [26, 56]), part('pelvis', 'cm_hips', [20, 13])],
+  },
+  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 2, end: 2, wgt: 2 }, tags: ['fire', 'cloth'], parts: [back('cm_cape', [40, 22])] },
+  { id: 'cm_pauldron', name: '绯红法师·黑曜肩甲', slot: 'arms', stats: { str: 2, agi: 0, end: 2, wgt: 3 }, tags: ['fire'], parts: [pair('upper_arm_R', 'cm_pauldron', [9, 16])] },
+  { id: 'cm_gloves', name: '绯红法师·咒文手套', slot: 'hands', stats: { str: 3, agi: 1, end: 0, wgt: 1 }, tags: ['fire', 'palm'], parts: [pair('hand_R', 'cm_gloves', [4, 10])] },
+  {
+    id: 'cm_legs', name: '绯红法师·长靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cloth'],
+    parts: [pair('thigh_R', 'cm_thigh', [3, 11]), pair('shin_R', 'cm_boottop', [4, 10])],
+  },
+  { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
 ];

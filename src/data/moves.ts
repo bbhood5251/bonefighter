@@ -632,6 +632,27 @@ const list: MoveData[] = [
     sound: { hit: 'hit_metal' },
   },
   {
+    // 炎柱：远处的地面喷出一根火柱（不是飞行道具，波动还在场上时也能放）。只打得到一个半身位以外的那一段，
+    // 贴身的对手打不到；出手慢，脚下会先冒火星，看到了可以走开或者冲进来
+    id: 'sp_flamepillar', name: '炎柱', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 19, active: 6, recovery: 22,
+    hitboxes: [{ x: 150, y: 0, w: 72, h: 160 }],
+    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', launch: true, anim: 'sp_fireball',
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
+  },
+  {
+    // 陨炎弹：一格能量的飞行道具超必杀。一人多高的大火球，飞得很快，起手无敌，命中击倒
+    id: 'su_flare', name: '陨炎弹', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
+    motion: { input: '214214', button: 'K', window: 28 },
+    startup: 9, active: 1, recovery: 28,
+    invuln: [0, 9],
+    hitboxes: [],
+    projectile: { frame: 8, x: 70, y: 50, w: 96, h: 130, vx: 1500, life: 80 },
+    damage: 250, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
+  },
+  {
     id: 'su_quake', name: '铁山崩', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 18,
     motion: { input: '214214', button: 'K', window: 28 },
     startup: 6, active: 6, recovery: 34,

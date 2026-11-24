@@ -161,16 +161,30 @@ const bootQ = svg(30, 22, lg('w', WHITE),
   P('M3.5 17 L26.5 17 Q27 19 26.2 20.5 L3.5 20.5 Z', '#8d98b3', 1.2) +
   line('M6 5 L6 14', '#ffffff', 1.1, 'opacity="0.9"'));
 
+// 属性和标签：火系远程法师。五件带「火」（凑齐波动、爆炎波、炎柱、陨炎弹），手是「掌」不是拳套（不走近身的升龙路线）
 module.exports = {
   id: 'crimson_mage',
   name: '绯红法师',
   items: [
     { slot: 'head', name: '绯红法师·炎发', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['fire'], parts: [part('head', hair, hairQ, { hidesHair: true })] },
     { slot: 'torso', name: '绯红法师·短衣', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['fire', 'cloth'], parts: [part('torso', tunic, tunicQ), part('pelvis', hips, hipsQ)] },
-    { slot: 'back', name: '绯红法师·夜幕披风', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [part('back', cape, capeQ)] },
+    { slot: 'back', name: '绯红法师·夜幕披风', stats: { str: 0, agi: 2, end: 2, wgt: 2 }, tags: ['fire', 'cloth'], parts: [part('back', cape, capeQ)] },
     { slot: 'arms', name: '绯红法师·黑曜肩甲', stats: { str: 2, agi: 0, end: 2, wgt: 3 }, tags: ['fire'], parts: [part('upper_arm_R', pauldron, pauldronQ)] },
-    { slot: 'hands', name: '绯红法师·白手套', stats: { str: 3, agi: 1, end: 0, wgt: 1 }, tags: ['fire', 'fist'], parts: [part('hand_R', glove, gloveQ)] },
+    { slot: 'hands', name: '绯红法师·咒文手套', stats: { str: 3, agi: 1, end: 0, wgt: 1 }, tags: ['fire', 'palm'], parts: [part('hand_R', glove, gloveQ)] },
     { slot: 'legs', name: '绯红法师·长靴筒', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cloth'], parts: [part('thigh_R', thigh, thighQ), part('shin_R', bootTop, bootTopQ)] },
     { slot: 'feet', name: '绯红法师·白靴', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['kick'], parts: [part('foot_R', boot, bootQ)] },
   ],
+};
+
+// 这套后来也做成了内置装备（src/data/equipment.ts 的 cm_*）：scripts/gen-gear.cjs 直接从这里拿图，画只有一份
+module.exports.art = {
+  cm_hair: hair, cm_hair_q: hairQ,
+  cm_tunic: tunic, cm_tunic_q: tunicQ,
+  cm_hips: hips, cm_hips_q: hipsQ,
+  cm_cape: cape, cm_cape_q: capeQ,
+  cm_pauldron: pauldron, cm_pauldron_q: pauldronQ,
+  cm_gloves: glove, cm_gloves_q: gloveQ,
+  cm_thigh: thigh, cm_thigh_q: thighQ,
+  cm_boottop: bootTop, cm_boottop_q: bootTopQ,
+  cm_boots: boot, cm_boots_q: bootQ,
 };

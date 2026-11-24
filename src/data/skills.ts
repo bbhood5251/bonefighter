@@ -179,6 +179,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
   },
   {
+    // 排在风刃后面：同一个指令，风和火都凑齐的配装出风刃
+    id: 'flamepillar', name: '炎柱', kind: 'move', grants: 'sp_flamepillar', notation: '214P',
+    desc: '远处的地面喷出火柱，命中击飞。不是飞行道具，波动还在场上时也能放；贴身打不到，出手慢',
+    requires: { tags: { fire: 4 } },
+  },
+  {
     id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',
     desc: '空中斜向下急坠踢，打乱对手的对空时机',
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 18 } },
@@ -364,6 +370,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',
     desc: '一格能量：全身撞过去，伤害最高的一格超必杀',
     requires: { tags: { heavy: 2 }, stats: { str: 16 } },
+  },
+  {
+    // 排在铁山崩后面：同一个指令
+    id: 'flare', name: '陨炎弹', kind: 'move', grants: 'su_flare', notation: '214214K',
+    desc: '一格能量的飞行道具超必杀：一人多高的大火球，飞得很快，起手无敌，命中击倒',
+    requires: { tags: { fire: 5 } },
   },
   {
     id: 'burst', name: '爆裂拳', kind: 'move', grants: 'su_burst', notation: '236236P',
