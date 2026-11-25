@@ -93,3 +93,22 @@ describe('体型进构成', () => {
     expect(run('lithe').hash).toBe(b.hash);
   });
 });
+
+describe('装备跟着体型变细', () => {
+  it('标准体型不变；女性体型四肢按 limb 收、手脚收一半、躯干收窄、头不变', async () => {
+    const { gearSlim } = await import('../src/render/rig');
+    const { bodyById } = await import('../src/data/bodies');
+    const std = bodyById('standard').shape;
+    const lithe = bodyById('lithe').shape;
+    for (const slot of ['thigh_R', 'hand_L', 'torso', 'head', 'back']) expect(gearSlim(slot, std), slot).toBe(1);
+    expect(gearSlim('thigh_R')).toBe(1);
+    expect(gearSlim('thigh_R', lithe)).toBe(lithe.limb);
+    expect(gearSlim('forearm_L', lithe)).toBe(lithe.limb);
+    expect(gearSlim('foot_R', lithe)).toBeGreaterThan(lithe.limb);
+    expect(gearSlim('foot_R', lithe)).toBeLessThan(1);
+    expect(gearSlim('torso', lithe)).toBeLessThan(1);
+    expect(gearSlim('head', lithe)).toBe(1);
+    // 越细的体型装备越细
+    expect(gearSlim('shin_R', lithe)).toBeLessThan(gearSlim('shin_R', bodyById('agile').shape));
+  });
+});

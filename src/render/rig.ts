@@ -80,7 +80,7 @@ export function drawRig(
   const slots = turned ? SLOTS_TURNED : SLOTS;
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter);
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter, gearSlim(slot.name, opts.body));
   };
   whole(turned ? 'front' : 'behind');
   // 戴着罩住整个头的头盔时不画头发
@@ -89,9 +89,10 @@ export function drawRig(
   for (const slot of slots) {
     const b = bones[slot.bone];
     const eq = equip?.[slot.name];
-    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
+    const slim = gearSlim(slot.name, opts.body);
+    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
     if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
-    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter);
+    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
   }
   whole(turned ? 'behind' : 'front');
   if (opts.highlight) {
@@ -100,8 +101,22 @@ export function drawRig(
   }
 }
 
-/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图） */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false): void {
+/**
+ * 细的体型穿装备也要跟着细：装备图在垂直于骨骼的方向按这个倍率压窄（长度不变，关节还是对得上）。
+ * 四肢跟着体型的 limb 走，手脚只收一半（不然拳套、靴子显得太小），躯干和胯按女性身体的宽度收，头不变（头一样大）
+ */
+export function gearSlim(slot: string, body?: BodyShape): number {
+  if (!body || (body.limb === 1 && !body.female)) return 1;
+  if (/^(upper_arm|forearm|thigh|shin)_/.test(slot)) return body.limb;
+  if (/^(hand|foot)_/.test(slot)) return (1 + body.limb) / 2;
+  if (!body.female) return 1;
+  if (slot === 'torso' || slot === 'pelvis') return 0.82;
+  if (slot === 'back') return 0.9;
+  return 1;
+}
+
+/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。slim：见 gearSlim */
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, slim = 1): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   const use45 = quarter && !!q;
@@ -115,6 +130,7 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
   if ('along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
+  if (slim !== 1) ctx.scale(1, slim);
   ctx.translate(p.offset[0], p.offset[1]);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
