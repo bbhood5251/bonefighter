@@ -18,7 +18,7 @@
         align-items: center;
       }
       .stage { position: relative; margin-top: 8px; }
-      canvas {
+      #game {
         width: min(100vw, calc((100vh - 130px) * 16 / 9), 1280px);
         aspect-ratio: 16 / 9;
         display: block;
@@ -247,7 +247,7 @@
       }
       body.touch .help, body.touch .topbar { display: none; }
       body.touch .stage { margin: 0; }
-      body.touch canvas {
+      body.touch #game {
         width: min(100vw, 100svh * 16 / 9);
         border-radius: 0;
         box-shadow: none;
