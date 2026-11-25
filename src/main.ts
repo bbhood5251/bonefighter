@@ -33,7 +33,8 @@ import { Synth } from './audio/synth';
 import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
 import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
 import { Rng } from './ai/rng';
-import { KITS, type Kit } from './data/kits';
+import { KITS, kitLook, type Kit, type KitLook } from './data/kits';
+import { CharSelect, type SelectSeat } from './ui/charSelect';
 import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
 import { loadTower, saveTower } from './tower/store';
 
@@ -71,6 +72,14 @@ function newOpponent(seed = randomSeed()): Opponent {
 }
 let opponents: [Opponent, Opponent] = [newOpponent(), newOpponent(params.get('seed') ?? undefined)];
 
+/** 选人界面选的套装（null = 我的配装，即配装面板里保存的那一套）。只用于这一局，不写进保存的配置 */
+let picks: [Kit | null, Kit | null] = [null, null];
+/** 这一局这一边用哪个套装：观战两边、对战电脑的对手用电脑抽到的；其他按选人结果（null = 自己的配装） */
+function pickedKit(i: 0 | 1): Kit | null {
+  const kit = MODE === 'watch' ? opponents[i].kit : MODE === 'cpu' && i === 1 ? opponents[1].kit : picks[i];
+  return kit && kit.id !== 'tower' ? kit : null;
+}
+
 // ---------------------------------------------------------------- 爬塔：这一场的对手由塔里的节点决定
 
 const toTower = () => (location.href = './tower.html');
@@ -102,9 +111,10 @@ function curItems(): [EquipItem[], EquipItem[]] {
 }
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();
-  if (!tower) return buildsOf(active(), q, stances, bodies);
+  const l = [look(0), look(1)] as const;
+  if (!tower) return buildsOf(active(), q, [l[0].stance, l[1].stance], [l[0].body, l[1].body]);
   const [a, b] = curItems();
-  return [itemsBuild(a, [], q[0], stances[0], bodies[0]), itemsBuild(b, [], q[1], stances[1], bodies[1])];
+  return [itemsBuild(a, [], q[0], l[0].stance, l[0].body), itemsBuild(b, [], q[1], l[1].stance, l[1].body)];
 }
 /** 这一局双方的一键技能配置：电脑 / 爬塔敌人 / 观战用自动 */
 function activeQuick(): [string[], string[]] {
@@ -118,9 +128,7 @@ const oppLabel = (o: Opponent) =>
 
 /** 这一局实际用的配装：对战电脑时 P2 穿对手的套装，观战时两边都是 */
 function active(): [Loadout, Loadout] {
-  if (MODE === 'cpu') return [loadouts[0], opponents[1].kit.loadout];
-  if (MODE === 'watch') return [opponents[0].kit.loadout, opponents[1].kit.loadout];
-  return loadouts;
+  return [pickedKit(0)?.loadout ?? loadouts[0], pickedKit(1)?.loadout ?? loadouts[1]];
 }
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -189,6 +197,27 @@ let shownStances: [string, string] = [...stances];
 const VICTORY_KEY = dataKey('bf.victory');
 let victories = loadVictories(VICTORY_KEY);
 let shownVictories: [string, string] = [...victories];
+
+/** 一位玩家这一局的完整样子：选了套装就用套装绑定的，否则用自己保存的配置 */
+function look(i: 0 | 1): KitLook {
+  const kit = pickedKit(i);
+  return kit ? kitLook(kit) : savedLook(i);
+}
+function savedLook(i: 0 | 1): KitLook {
+  return { loadout: loadouts[i], stance: stances[i], victory: victories[i], body: bodies[i] };
+}
+/** 画面用的站姿 / 胜利动作 / 体型跟这一局的样子对齐（联机时用双方交换来的，不动） */
+function syncShown(): void {
+  if (!net) showLooks();
+}
+function showLooks(): void {
+  const l = [look(0), look(1)] as const;
+  shownStances = [l[0].stance, l[1].stance];
+  shownVictories = [l[0].victory, l[1].victory];
+  shownBodies = [l[0].body, l[1].body];
+}
+// 页面刚打开时 net 还没声明，直接对齐（这时也不可能在联机）
+showLooks();
 
 // ---------------------------------------------------------------- 音效
 
@@ -276,6 +305,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     shownStances = st;
   },
   onApply(l, st, q, bd) {
+    picks = [null, null];
     loadouts = l;
     saveLoadouts(l);
     stances = st;
@@ -291,6 +321,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     } catch {
       /* 存不了就算了 */
     }
+    syncShown();
     equipViews = viewsOf(curItems());
     sound.setItems(curItems());
     resetMatch(state, curBuilds());
@@ -300,8 +331,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   },
   onClose() {
     equipViews = viewsOf(curItems());
-    shownStances = [...stances];
-    shownBodies = [...bodies];
+    syncShown();
     closePanel();
   },
   onBody(bd) {
@@ -309,7 +339,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   },
   onVictory(v) {
     victories = v;
-    if (!net) shownVictories = [...v];
+    syncShown();
     saveVictories(v, VICTORY_KEY);
     noteLocalChange();
   },
@@ -435,7 +465,8 @@ function connect(opts: NetConnectOptions): void {
       if (wasPlaying) backToLocal(`联机结束：${reason}`);
     },
   };
-  entry.play = new Netplay(transport, loadoutItems(loadouts[0]), opts.inputDelay, events, stances[0], quicks[0], victories[0], bodies[0]);
+  const me = look(0);
+  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body);
 }
 
 function backToLocal(msg: string): void {
@@ -443,9 +474,7 @@ function backToLocal(msg: string): void {
   equipViews = viewsOf(curItems());
   sound.setItems(curItems());
   sound.reset();
-  shownStances = [...stances];
-  shownVictories = [...victories];
-  shownBodies = [...bodies];
+  syncShown();
   renderMoveList(curItems());
   fx = new Fx();
   showNotice(msg, 4000);
@@ -491,7 +520,7 @@ devices.onHotkey = (code) => {
     case 'Digit6':
       if (panel.isOpen) {
         equipViews = viewsOf(curItems());
-        shownStances = [...stances];
+        syncShown();
         closePanel();
       } else {
         openPanel();
@@ -651,10 +680,10 @@ function withQuick(box: HTMLElement, players: readonly (0 | 1)[]): HTMLElement {
 }
 
 function togglePause(): void {
-  if (!resultEl.hidden) return;
+  if (selecting || !resultEl.hidden) return;
   if (panel.isOpen) {
     equipViews = viewsOf(curItems());
-    shownStances = [...stances];
+    syncShown();
     closePanel();
     return;
   }
@@ -677,6 +706,7 @@ function togglePause(): void {
   if (MODE === 'online') buttons.push(['联机面板', () => (closePause(), toggleNetPanel())]);
   else {
     buttons.push(['重开本局', () => newMatch(false)]);
+    if (HAS_SELECT) buttons.push(['重新选人', openSelect]);
     if (MODE !== 'watch') buttons.push(['配装', () => (closePause(), openPanel())]);
     if (vsCpu) buttons.push(['换个对手', () => newMatch(true)]);
   }
@@ -697,6 +727,7 @@ function closePause(): void {
 /** 重开；换对手时重新抽种子和套装 */
 function newMatch(newOpponents: boolean): void {
   if (newOpponents) opponents = [newOpponent(), newOpponent()];
+  syncShown();
   cpu = controllerOf(opponents[1].cfg);
   cpu0 = controllerOf(opponents[0].cfg);
   const items = curItems();
@@ -778,14 +809,48 @@ function matchOver(): boolean {
   const buttons: [string, () => void, boolean?][] = [];
   if (MODE === 'cpu') buttons.push(['下一个对手', () => newMatch(true), w === 0], ['再战一次', () => newMatch(false), w !== 0]);
   else buttons.push(['再来一局', () => newMatch(false), true]);
+  if (HAS_SELECT) buttons.push(['重新选人', openSelect]);
   buttons.push(['配装', () => (newMatch(false), openPanel())], ['返回主菜单', toMenu]);
   resultEl.replaceChildren(menuBox(title, note, buttons));
   resultEl.hidden = false;
   return true;
 }
 
-if (MODE === 'online') toggleNetPanel();
-if (MODE === 'cpu') showNotice(`对手：${oppLabel(opponents[1])}`, 4000);
+// ---------------------------------------------------------------- 选人
+
+/** 这些模式开打前先选人（训练场用配装面板，观战和爬塔的角色是定好的） */
+const HAS_SELECT = MODE === 'versus' || MODE === 'cpu' || MODE === 'online';
+let selecting: CharSelect | null = null;
+
+function openSelect(): void {
+  if (net || selecting) return;
+  pauseEl.hidden = true;
+  resultEl.hidden = true;
+  ui.paused = true;
+  const seats: [SelectSeat, SelectSeat] = MODE === 'versus' ? ['human', 'human'] : MODE === 'cpu' ? ['human', 'cpu'] : ['human', 'none'];
+  selecting = new CharSelect(document.getElementById('charselect')!, {
+    seats,
+    mine: [savedLook(0), savedLook(1)],
+    cpuKit: MODE === 'cpu' ? opponents[1].kit : undefined,
+    onReroll: () => {
+      opponents[1] = newOpponent();
+      return opponents[1].kit;
+    },
+    onDone: (p) => {
+      selecting = null;
+      picks = p;
+      newMatch(false);
+      if (MODE === 'online') {
+        ui.paused = true;
+        toggleNetPanel();
+      }
+      if (MODE === 'cpu') showNotice(`对手：${oppLabel(opponents[1])}`, 4000);
+    },
+    onBack: toMenu,
+  });
+}
+
+if (HAS_SELECT) openSelect();
 if (tower) showNotice(`第 ${tower.node.floor} 层 · ${oppLabel(opponents[1])}`, 4000);
 
 // 固定 60Hz 逻辑步进，渲染跟随显示器刷新
