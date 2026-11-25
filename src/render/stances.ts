@@ -63,10 +63,11 @@ export const STANCES: readonly Stance[] = [
     clips: { s_lp: 's_lp_jab', s_lk: 's_lk_push', s_hp: 's_hp_hook', c_hp: 'c_hp_upper' },
   }),
   stance({
-    id: 'sword', name: '剑客低架', desc: '宽步低重心，前手前伸，后手收于腰间',
+    // 居合架势：剑在腰间鞘里，不拿在手上。后手握住刀柄随时拔刀，前手攥拳压在鞘口、肘贴肋下，直接就能打出去
+    id: 'sword', name: '剑客低架', desc: '居合架势：宽步低重心，后手按住腰间刀柄，前手握拳护在鞘口随时出拳',
     guard: {
       ...G, torso: -70, neck: -15,
-      upper_arm_R: 95, forearm_R: -25, upper_arm_L: 175, forearm_L: -70,
+      upper_arm_R: 194, forearm_R: -112, hand_R: -10, upper_arm_L: 205, forearm_L: -88, hand_L: -20,
       ...legs(40, 50, 110, 30),
     },
     idleRate: 0.7, idleAmp: 0.6, yaw: 14,
