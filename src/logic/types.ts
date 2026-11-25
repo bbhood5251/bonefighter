@@ -37,6 +37,8 @@ export interface MoveInstance {
   dodged?: boolean;
   /** 用技能键一键使出的（伤害打折，见 QUICK_DMG_PCT） */
   quick?: boolean;
+  /** 蓄力招（MoveData.charge）已经蓄了多少帧 */
+  charge?: number;
   /** 一键连招（连按重拳）接出来的：1 = 中间的小技，2 = 收尾（后面不再自动接） */
   auto?: number;
   /** 多段招式（MoveData.multi）：已经打出了几段、下一段最早在招式的第几帧出、这一招锁定的连击伤害修正 % */

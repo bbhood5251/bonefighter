@@ -927,6 +927,10 @@ items.pa_jumppack_q = svg(44, 62,
 // 这套是照参考图用 gear-from-art skill 做的，图画在 gear-packs/crimson-mage.cjs 里（侧面图和 45 度图都有），这里直接拿来用
 Object.assign(items, require('../gear-packs/crimson-mage.cjs').art);
 
+// ================= 银誓驱魔士（高力高敏的大剑士，ex_*）=================
+// 同样是照参考图用 gear-from-art skill 做的，图在 gear-packs/silver-exorcist.cjs
+Object.assign(items, require('../gear-packs/silver-exorcist.cjs').art);
+
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
   fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);

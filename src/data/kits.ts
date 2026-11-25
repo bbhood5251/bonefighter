@@ -65,6 +65,11 @@ export const KITS: readonly Kit[] = [
     loadout: { head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
   },
   {
+    id: 'exorcist', name: '银誓驱魔士', blurb: '破魔升斩、圣痕突、大剑、抱摔、铁山靠、霸体、铁山崩',
+    stance: 'sword', victory: 'bow', body: 'agile', tagline: '背着驱魔大剑的剑士，力敏兼备，蓄满的突刺防不住',
+    loadout: { head: 'ex_hair', torso: 'ex_suit', back: 'ex_sword', arms: 'ex_pauldron', hands: 'ex_gloves', legs: 'ex_legs', feet: 'ex_boots' },
+  },
+  {
     id: 'crimson', name: '绯红法师', blurb: '波动·爆炎波、炎柱、火焰地雷、魔法护盾、瞬身、炎缚、陨炎弹',
     stance: 'sword', victory: 'bow', body: 'agile', tagline: '操纵火焰的远程法师',
     loadout: { head: 'cm_hair', torso: 'cm_tunic', back: 'cm_cape', arms: 'cm_pauldron', hands: 'cm_gloves', legs: 'cm_legs', feet: 'cm_boots' },

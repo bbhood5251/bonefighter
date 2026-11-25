@@ -47,6 +47,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { tags: { fire: 2 } },
   },
   {
+    // 排在升龙前面：同一个指令，背着大剑时 623P 出升斩
+    id: 'sword_rise', name: '破魔升斩', kind: 'move', grants: 'sp_sword_rise', notation: '623P',
+    desc: '拔出背上的大剑往上抡一个大半圆，身前到头顶全砍得到，命中击飞。起手无敌很短，收招非常慢，打空必挨一套',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 16 } },
+  },
+  {
     id: 'uppercut', name: '升龙', kind: 'move', grants: 'sp_uppercut', notation: '623P',
     desc: '起手无敌的对空技，命中击飞',
     requires: { slotTags: { hands: ['fist'] }, stats: { str: 16 } },
@@ -189,6 +195,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     id: 'flamepillar', name: '炎柱', kind: 'move', grants: 'sp_flamepillar', notation: '214P',
     desc: '远处的地面喷出火柱，命中击飞。不是飞行道具，波动还在场上时也能放；贴身打不到，出手慢',
     requires: { tags: { fire: 4 }, stats: { mag: 18 } },
+  },
+  {
+    // 排在风刃、炎柱后面：同一个指令
+    id: 'sword_thrust', name: '圣痕突', kind: 'move', grants: 'sp_sword_thrust', notation: '214P',
+    desc: '花一格能量，拔剑旋身突刺，冲得很远、命中击倒。拉剑时按住拳键可以蓄力，蓄满 2 秒剑身卷起旋风：这一突不能防御、伤害更高。蓄力时站着不动，会被打断',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
     id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',

@@ -127,6 +127,13 @@ export interface MoveData {
   evade?: { frames: [number, number]; through?: boolean };
   /** 防反：只能在防御硬直里使出，消耗这么多能量（一格 = CHAR.meterBar）。平时同样的输入出别的招 */
   guardCancel?: number;
+  /** 出招要花的能量（一格 = CHAR.meterBar），不够就当没这招。和超必杀不同：不定格、不算超必杀；打中/被防也不攒能量 */
+  cost?: number;
+  /**
+   * 蓄力：招式到第 at 帧时还按着出招的键（搓招按 P 就是任意拳，技能键使出的看技能键），就停在这一帧蓄力，
+   * 松开才接着往下放；蓄满 full 帧自动放出。蓄满的这一招不能防御，伤害多 damage
+   */
+  charge?: { at: number; full: number; damage: number };
   /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
   sound?: Partial<Record<'swing' | 'hit' | 'projectile', string>>;
   /**
@@ -563,6 +570,35 @@ const list: MoveData[] = [
     multi: { count: 4, gap: 4, damage: 45 },
     damage: 125, hitstun: 0, blockstun: 20, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
+  },
+  // ---------------- 大剑：背上背着大剑（后背装备带 blade）才解锁。出招时剑拔到手上（wield），剑的样子由背上那件装备决定
+  {
+    // 破魔升斩：剑从脚边往上抡一个大半圆，身前到头顶全砍得到，命中击飞。起手只有很短的无敌，
+    // 收招非常长：打空或被防必挨一整套
+    id: 'sp_sword_rise', name: '破魔升斩', stance: 'stand', ...HEAVY, special: true, hitstop: 14, wield: true,
+    motion: { input: '623', button: 'P', window: 14 },
+    startup: 7, active: 10, recovery: 34,
+    invuln: [0, 4],
+    advance: { from: 2, to: 8, vx: 300 },
+    hitboxes: [{ x: 10, y: 50, w: 112, h: 200 }],
+    hurtExtend: { x: 0, y: 90, w: 90, h: 150 },
+    damage: 130, hitstun: 0, blockstun: 14, level: 'mid', launch: true,
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 圣痕突：花一格能量。拉剑蓄势时按住拳键可以蓄力（最多 2 秒），松开就旋身突刺出去，距离很远、命中击倒。
+    // 蓄满 2 秒剑身卷起旋风：这一突不能防御，伤害更高。蓄力时站着不动，会被打断、会被投
+    id: 'sp_sword_thrust', name: '圣痕突', stance: 'stand', ...HEAVY, special: true, hitstop: 14, wield: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    cost: 1000,
+    charge: { at: 6, full: 120, damage: 70 },
+    startup: 14, active: 6, recovery: 24,
+    advance: { from: 8, to: 18, vx: 1300 },
+    weapon: 72,
+    hitboxes: [{ x: 30, y: 70, w: 128, h: 46 }],
+    hurtExtend: { x: 20, y: 90, w: 90, h: 24 },
+    damage: 120, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1400,
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {

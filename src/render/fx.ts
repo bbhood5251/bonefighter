@@ -57,6 +57,8 @@ export class Fx {
   combo: ComboPopup | null = null;
   /** 血条残影（红色缓降部分） */
   hpTrail: [number, number] = [1000, 1000];
+  /** 蓄力招上一帧是不是已经蓄满（蓄满的那一下炸一个圈） */
+  private chargeFull = [false, false];
   /** 霸体吃招后的发光剩余帧 */
   armorFlash: [number, number] = [0, 0];
   /** 刚放出的超必杀：招名横幅 */
@@ -205,6 +207,43 @@ export class Fx {
           }
         }
       }
+      // 蓄力招：停在蓄力帧时一圈光点绕着身子转，越蓄转得越快越紧；蓄满变成金色、炸开一个圈。
+      // 蓄满放出去的那一突，沿着剑的方向卷起一股螺旋
+      if (m.charge) {
+        const n = mv.charge ?? 0;
+        const full = n >= m.charge.full;
+        const cy = f.y / SUB + 96;
+        if (full && !this.chargeFull[i]) {
+          this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 14, max: 14, size: 14, grow: 9, color: '#ffe27a' });
+          this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 10, max: 10, size: 6, grow: 7, color: '#ffffff' });
+          this.callouts.push({ x, y: f.y / SUB + 190, text: '蓄满！', color: '#ffe27a', t: 40 });
+          this.shake = Math.max(this.shake, 4);
+        }
+        this.chargeFull[i] = full && !!f.move;
+        if (mv.frame === m.charge.at && n > 0 && f.hitstop === 0) {
+          const t = Math.min(1, n / m.charge.full);
+          const count = full ? 3 : t > 0.5 ? 2 : 1;
+          for (let k = 0; k < count; k++) {
+            const ang = this.tick * (0.22 + t * 0.3) + (k * Math.PI * 2) / count;
+            const r = 50 - t * 14;
+            this.particles.push({
+              x: x + Math.cos(ang) * r, y: cy + Math.sin(ang) * r * 0.55, vx: -Math.sin(ang) * 2.4, vy: Math.cos(ang) * 1.3 - 0.25,
+              life: 9, max: 9, size: full ? 3 : 2 + t, color: full ? (k % 2 ? '#ffe27a' : '#ffffff') : k % 2 ? '#9fd8ff' : '#e8f6ff',
+            });
+          }
+        }
+        const hit0 = m.startup - 1;
+        if (full && mv.frame >= hit0 - 3 && mv.frame < hit0 + m.active && f.hitstop === 0) {
+          for (let k = 0; k < 4; k++) {
+            const d = 24 + Math.random() * 130;
+            const ph = this.tick * 0.7 + d * 0.09;
+            this.particles.push({
+              x: x + f.facing * d, y: cy + 4 + Math.sin(ph) * 15, vx: f.facing * 1.5, vy: Math.cos(ph) * 2 - 0.25,
+              life: 8, max: 8, size: 2 + Math.random() * 2, color: k % 2 ? '#ffe27a' : '#ffffff',
+            });
+          }
+        }
+      } else this.chargeFull[i] = false;
       // 超必杀起手（全场定格的那一会儿）：一圈光点往身上聚
       if (m.super && s.freeze > 0) {
         for (let k = 0; k < 2; k++) {

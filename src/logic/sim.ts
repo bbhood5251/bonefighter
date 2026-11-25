@@ -171,7 +171,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     f.slide = Math.trunc((f.slide * 80) / 100);
   }
   f.stateFrame++;
-  if (f.move) f.move.frame++;
+  if (f.move && !holdCharge(s, i)) f.move.frame++;
 
   switch (f.state) {
     case 'jumpSquat':
@@ -377,6 +377,7 @@ function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   const m = moveOf(s.builds[i], id);
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
   if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
+  if (m.cost && s.fighters[i].meter < m.cost) return false;
   // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
   if (m.projectile && !m.projectile.trap) return !s.projectiles.some((p) => p.owner === i && !isTrap(s, p));
   return true;
@@ -568,7 +569,8 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
   for (const id of b.specials) {
     const m = moveOf(b, id);
     // 空中技、当身、闪避、投技（硬直里抓不到）不适合收尾；能量不够的超必杀、还在场上的飞行道具出不了
-    if (m.stance === 'air' || m.parry || m.evade || m.grab || !canUseMove(s, i, id)) continue;
+    // 花能量的必杀技（cost）也不选：一键连招不偷偷用掉能量，能量留给超必杀
+    if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || !canUseMove(s, i, id)) continue;
     // 超必杀永远优先于普通必杀技，越贵越优先；其次是接得上的（发生不超过上一招的命中硬直）；最后比伤害
     const links = m.startup <= cur.hitstun ? 1 : 0;
     // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）
@@ -590,6 +592,29 @@ function beginMove(s: GameState, i: 0 | 1, id: string, quick = false): void {
   if (quick) s.fighters[i].move!.quick = true;
   const m = moveOf(b, id);
   if (m.super) startSuper(s, i, m);
+  if (m.cost) s.fighters[i].meter -= m.cost;
+}
+
+/**
+ * 蓄力招（MoveData.charge）：到了蓄力帧还按着出招的键，就停在这一帧（返回 true，招式帧不前进），
+ * 蓄满 full 帧或松开键就接着放
+ */
+function holdCharge(s: GameState, i: 0 | 1): boolean {
+  const f = s.fighters[i];
+  if (f.state !== 'attack' || !f.move) return false;
+  const m = moveOf(s.builds[i], f.move.id);
+  if (!m.charge || f.move.frame !== m.charge.at) return false;
+  const n = f.move.charge ?? 0;
+  if (n >= m.charge.full) return false;
+  const bits = f.move.quick ? IN.SP : m.motion?.button === 'K' ? IN.LK | IN.HK : IN.LP | IN.HP;
+  if (!(f.inputs[0] & bits)) return false;
+  f.move.charge = n + 1;
+  return true;
+}
+
+/** 这一招是蓄满了的蓄力招（不能防御） */
+export function fullyCharged(f: Fighter, m: MoveData): boolean {
+  return !!m.charge && !!f.move && (f.move.charge ?? 0) >= m.charge.full;
 }
 
 /** 技能键：方向 → 第几个槽（按面朝方向）。不按方向 / 上 = 0，前 = 1，下 = 2，后 = 3 */
@@ -729,6 +754,7 @@ function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void 
   f.airActionUsed = true;
   const m = moveOf(s.builds[i], id);
   if (m.super) startSuper(s, i, m);
+  if (m.cost) f.meter -= m.cost;
 }
 
 function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
@@ -1203,7 +1229,9 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     more = n < m.multi.count;
   }
   const stop = more ? (m.multi!.hitstop ?? 5) : m.hitstop;
-  const base = more ? m.multi!.damage : m.damage;
+  // 蓄满的蓄力招：不能防御，伤害更高
+  const charged = !projectile && fullyCharged(a, m);
+  const base = (more ? m.multi!.damage : m.damage) + (charged ? m.charge!.damage : 0);
   if (!projectile) {
     if (a.move) a.move.contact = true;
     a.hitstop = stop;
@@ -1277,7 +1305,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     return;
   }
 
-  if (canBlock(s, di, m)) {
+  if (!charged && canBlock(s, di, m)) {
     const auto = di === 1 && s.training.p2AutoBlock;
     d.move = null;
     enter(d, 'blockstun');
@@ -1289,7 +1317,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     if (just) d.stun = Math.max(1, Math.trunc(m.blockstun / 2));
     else if (!more) applyPush(s, ai, h, projectile);
     // 能量：被防住也攒一点；防住的一方也攒一点
-    if (!m.super && !m.guardCancel) gainMeter(s, ai, (base * 6 * s.builds[ai].meterPct) / 1000);
+    if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (base * 6 * s.builds[ai].meterPct) / 1000);
     gainMeter(s, di, (base * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
     s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
     startAdv(s, ai, 'block');
@@ -1315,7 +1343,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   if (!projectile && a.move) a.move.hit = true;
   drain(s, ai, dmg);
   // 能量：打中攒得最多（力量越高越快）；挨打的一方也攒一些。超必杀本身不攒
-  if (!m.super && !m.guardCancel) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+  if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
 
   if (d.hp === 0) {

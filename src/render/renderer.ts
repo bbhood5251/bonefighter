@@ -11,6 +11,7 @@ import {
   projectileBox,
   worldBox,
   type WorldBox,
+  fullyCharged,
 } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta } from './animations';
@@ -157,7 +158,8 @@ export class Renderer {
     for (const i of order) {
       const f = s.fighters[i];
       // 超必杀出招期间全身发光（和霸体同一套发光）
-      const sup = !!f.move && f.state === 'attack' && !!moveOf(s.builds[i], f.move.id).super;
+      // 蓄力招蓄满之后也一样发光（提醒对手：这一下防不住）
+      const sup = !!f.move && f.state === 'attack' && (!!moveOf(s.builds[i], f.move.id).super || fullyCharged(f, moveOf(s.builds[i], f.move.id)));
       // 瞬身消失的那几帧不画人
       const van = f.move && f.state === 'attack' ? moveOf(s.builds[i], f.move.id).vanish : undefined;
       if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
@@ -284,6 +286,8 @@ export class Renderer {
     const build = s.builds[idx];
     const m = moveOf(build, f.move.id);
     if (!clipMeta(moveAnim(m, 0, look.stance.clips).clip).trail) return;
+    // 蓄力招停在蓄力帧的时候不画（人不动，残影只会多画一把剑）
+    if (m.charge && f.move.frame <= m.charge.at) return;
     const ctx = this.ctx;
     const frame = f.move.frame;
     const equip = equipFor(f, build, look);

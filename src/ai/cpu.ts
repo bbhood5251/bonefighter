@@ -431,7 +431,7 @@ export class CpuController implements Controller {
   private specials(b: FighterBuild, s: GameState, me: 0 | 1): Option[] {
     // 超必杀：能量不够的不算（同一个指令能量不够时游戏会放普通必杀技，这里干脆不考虑）
     const meter = s.fighters[me].meter;
-    return b.specials.filter((id) => (moveOf(b, id).super ?? 0) * CHAR.meterBar <= meter).map((id) => {
+    return b.specials.filter((id) => (moveOf(b, id).super ?? 0) * CHAR.meterBar + (moveOf(b, id).cost ?? 0) <= meter).map((id) => {
       const m = moveOf(b, id);
       const digits = [...m.motion!.input].map(Number);
       const btn = m.motion!.button === 'P' ? (m.damage > 80 ? IN.HP : IN.LP) : m.damage > 80 ? IN.HK : IN.LK;

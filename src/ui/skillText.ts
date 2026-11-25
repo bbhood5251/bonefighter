@@ -73,6 +73,7 @@ export function ruleHow(rule: SkillRule): string {
   if (rule.kind === 'passive') return rule.notation ? `被动 · ${formatNotation(rule.notation)}` : '被动';
   const m = rule.move ?? (rule.grants ? MOVES[rule.grants] : undefined);
   if (m?.super) return `${formatNotation(rule.notation)} · ${m.super} 格能量`;
+  if (m?.cost) return `${formatNotation(rule.notation)} · ${m.cost >= 1000 ? `${m.cost / 1000} 格` : '半格'}能量${m.charge ? ' · 可蓄力' : ''}`;
   if (m?.guardCancel) return `${formatNotation(rule.notation)} · ${m.guardCancel >= 1000 ? `${m.guardCancel / 1000} 格` : '半格'}能量`;
   return formatNotation(rule.notation);
 }

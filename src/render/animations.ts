@@ -204,6 +204,16 @@ const LOWSPIN: Pose = {
   ...GUARD, torso: -95, neck: 8, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 200, forearm_L: -50,
   thigh_R: 30, shin_R: 0, foot_R: -15, ...legsBack(108, 20), rootX: 4, yaw: 360,
 };
+/** 圣痕突：拉剑蓄势。右手收在腰后、剑横着剑尖朝前，左手往前探着瞄 */
+const SWORD_COIL: Pose = {
+  ...GUARD, torso: -68, neck: -15, upper_arm_R: 215, forearm_R: -150, hand_R: -4, upper_arm_L: 100, forearm_L: -20,
+  ...legs(55, 55, 128, 12), rootX: -6, rootY: 10, yaw: -20,
+};
+/** 圣痕突：弓步突刺，右手连剑笔直往前，左手甩到身后 */
+const SWORD_LUNGE: Pose = {
+  ...GUARD, torso: -70, neck: -20, upper_arm_R: 60, forearm_R: 0, hand_R: 0, upper_arm_L: 200, forearm_L: -20,
+  ...legs(20, 35, 145, 5), rootX: 14, yaw: 360,
+};
 const DRAW: Pose = {
   ...GUARD, torso: -72, neck: -12, upper_arm_L: 70, forearm_L: -5, upper_arm_R: 185, forearm_R: -30,
   ...legs(42, 52, 122, 8), rootX: 14,
@@ -807,6 +817,47 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [34, GUARD],
   ]),
+  /**
+   * 破魔升斩：沉身把剑拖在身后脚边 → 往前下方抡出 → 一路往上抡过头顶（人也跟着拔起来）→ 落回蹲姿，收招很长。
+   * 剑拿在右手（wield），手臂角度直接取片段的值（override），不同站姿抡出来的弧线一样
+   */
+  sp_sword_rise: clip(50, false, [
+    [0, GUARD],
+    [3, {
+      ...GUARD, torso: -55, neck: -25, upper_arm_R: 175, forearm_R: 0, hand_R: 25, upper_arm_L: 160, forearm_L: -120,
+      ...legs(55, 75, 125, 35), rootY: 8,
+    }],
+    [6, {
+      ...GUARD, torso: -78, neck: -5, upper_arm_R: 100, forearm_R: -10, hand_R: -10, upper_arm_L: 130, forearm_L: -110,
+      ...legs(25, 45, 115, 20), rootX: 6, rootY: -8,
+    }],
+    [10, {
+      ...GUARD, torso: -95, neck: 5, upper_arm_R: 40, forearm_R: -10, hand_R: -5, upper_arm_L: 150, forearm_L: -130,
+      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -38,
+    }],
+    [15, {
+      ...GUARD, torso: -105, neck: 10, upper_arm_R: 10, forearm_R: -5, hand_R: 0, upper_arm_L: 150, forearm_L: -130,
+      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -52,
+    }],
+    [24, { ...JUMP, torso: -95, upper_arm_R: -15, forearm_R: -15, hand_R: -10, upper_arm_L: 150, forearm_L: -130, rootY: -30 }],
+    [33, { ...SQUAT, upper_arm_R: 70, forearm_R: -20, hand_R: 0 }],
+    [50, GUARD],
+  ]),
+  /**
+   * 圣痕突：第 6 帧拉剑蓄势（剑横在腰边、剑尖朝前，蓄力时就停在这个姿势）→ 冲出去的途中整个人旋一圈 →
+   * 转回正面时右手把剑笔直刺出去。生效帧 yaw 是 360，IK 照常把剑尖对准判定框
+   */
+  sp_sword_thrust: clip(43, false, [
+    [0, GUARD],
+    [6, SWORD_COIL],
+    [8, SWORD_COIL],
+    [10, { ...SWORD_COIL, torso: -55, rootY: 4, yaw: 160 }],
+    [12, { ...SWORD_LUNGE, upper_arm_R: 80, rootX: 8, yaw: 310 }],
+    [13, SWORD_LUNGE],
+    [18, SWORD_LUNGE],
+    [28, { ...SWORD_LUNGE, torso: -70, neck: -15, upper_arm_R: 80, ...legs(35, 45, 135, 10), rootX: 6, rootY: 0 }],
+    [43, { ...GUARD, yaw: 360 }],
+  ]),
   /** 铁壁（当身）：前臂竖起架在身前，沉腰；架势帧（1~16）保持不动 */
   sp_parry: clip(35, false, [
     [0, GUARD],
@@ -1136,6 +1187,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_handspin: { ref: 'crouch', override: WHOLE, overrideIn: [0, 5, 29, 38] },
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
+  sp_sword_rise: { ref: 'stand', override: ARMS, trail: true },
+  // 手臂直接取片段的值：拉剑蓄势时剑要横平，不能被站姿的手臂角度带歪
+  sp_sword_thrust: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 4, 30, 42], trail: true },
   gc_repel: { ref: 'stand', strike: 'arm_R' },
   // 胜利动作：整身直接取值（所有站姿摆出来一样），开头几帧从各自的站姿过渡过去
   win_fist: { ref: 'stand', override: WHOLE, overrideIn: [0, 8, 9999, 10000] },
