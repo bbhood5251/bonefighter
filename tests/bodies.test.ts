@@ -108,6 +108,12 @@ describe('装备跟着体型变细', () => {
     expect(gearSlim('foot_R', lithe)).toBeLessThan(1);
     expect(gearSlim('torso', lithe)).toBeLessThan(1);
     expect(gearSlim('head', lithe)).toBe(1);
+    // 胯那根骨骼是横着的：收的是宽度（沿骨骼），不是高度；躯干按行收腰
+    const { gearFit } = await import('../src/render/rig');
+    expect(gearFit('pelvis', lithe)).toEqual({ along: 0.9, across: 1 });
+    expect(gearFit('torso', lithe).waist).toBe(true);
+    expect(gearFit('thigh_R', lithe)).toEqual({ along: 1, across: lithe.limb, waist: false });
+    expect(gearFit('torso', std)).toEqual({ along: 1, across: 1 });
     // 越细的体型装备越细
     expect(gearSlim('shin_R', lithe)).toBeLessThan(gearSlim('shin_R', bodyById('agile').shape));
   });

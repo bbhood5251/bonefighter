@@ -80,7 +80,7 @@ export function drawRig(
   const slots = turned ? SLOTS_TURNED : SLOTS;
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter, gearSlim(slot.name, opts.body));
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter, gearFit(slot.name, opts.body));
   };
   whole(turned ? 'front' : 'behind');
   // 戴着罩住整个头的头盔时不画头发
@@ -89,7 +89,7 @@ export function drawRig(
   for (const slot of slots) {
     const b = bones[slot.bone];
     const eq = equip?.[slot.name];
-    const slim = gearSlim(slot.name, opts.body);
+    const slim = gearFit(slot.name, opts.body);
     if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
     if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
     if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
@@ -110,13 +110,40 @@ export function gearSlim(slot: string, body?: BodyShape): number {
   if (/^(upper_arm|forearm|thigh|shin)_/.test(slot)) return body.limb;
   if (/^(hand|foot)_/.test(slot)) return (1 + body.limb) / 2;
   if (!body.female) return 1;
-  if (slot === 'torso' || slot === 'pelvis') return 0.82;
+  if (slot === 'torso') return 0.78;
+  if (slot === 'pelvis') return 0.9;
   if (slot === 'back') return 0.9;
   return 1;
 }
 
-/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。slim：见 gearSlim */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, slim = 1): void {
+/** 装备图怎么贴合体型：across = 垂直于骨骼方向的倍率，along = 沿骨骼方向的；waist = 躯干，按高度收出腰线（见 waistScale） */
+export interface GearFit {
+  along: number;
+  across: number;
+  waist?: boolean;
+}
+
+const NO_FIT: GearFit = { along: 1, across: 1 };
+
+export function gearFit(slot: string, body?: BodyShape): GearFit {
+  const k = gearSlim(slot, body);
+  if (k === 1) return NO_FIT;
+  // 胯这根骨骼是横着的（长度 0、朝前），宽度在「沿骨骼」方向
+  if (slot === 'pelvis') return { along: k, across: 1 };
+  return { along: 1, across: k, waist: slot === 'torso' };
+}
+
+/**
+ * 女性体型的躯干装备：不是整件等比收窄，而是腰最细、往上到胸口放宽一点、往下到下摆又放开（盖住胯）。
+ * d = 离腰（挂点）的距离，往肩膀为正，像素
+ */
+function waistScale(d: number): number {
+  if (d < 0) return 0.72 + Math.min(1, -d / 10) * 0.18;
+  return 0.72 + Math.min(1, d / 34) * 0.1;
+}
+
+/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit */
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   const use45 = quarter && !!q;
@@ -130,13 +157,25 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
   if ('along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
-  if (slim !== 1) ctx.scale(1, slim);
+  // 竖着画的躯干图（旋转 ±90°）按行收腰；别的摆法就整件等比收
+  const waist = !!fit.waist && Math.abs(Math.abs(p.rotation) - 90) < 1;
+  if (!waist && fit !== NO_FIT) ctx.scale(fit.along, fit.across);
   ctx.translate(p.offset[0], p.offset[1]);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
   // 火焰在装备后面（先画），从喷口沿图片的 +y（背包朝下）喷出
   if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - pivot[0], ty - pivot[1], thrust, far);
-  ctx.drawImage(src, -pivot[0], -pivot[1], img.naturalWidth, img.naturalHeight);
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (waist) {
+    // 图上 y 小的是肩、挂点那一行是腰。每 2 行一条，各自绕挂点的 x 收窄；多画半个像素盖住接缝
+    const up = p.rotation > 0 ? 1 : -1;
+    for (let y = 0; y < h; y += 2) {
+      const rows = Math.min(2, h - y);
+      const k = waistScale((pivot[1] - (y + rows / 2)) * up * p.scale);
+      ctx.drawImage(src, 0, y, w, rows, -pivot[0] * k, y - pivot[1], w * k, rows + 0.5);
+    }
+  } else ctx.drawImage(src, -pivot[0], -pivot[1], w, h);
   ctx.restore();
 }
 
