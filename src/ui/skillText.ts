@@ -10,7 +10,7 @@ export const TAG_NAMES: Record<string, string> = {
   wings: '羽翼', blade: '利刃', fist: '拳套', claw: '爪', kick: '踢', blood: '血', shield: '盾', tech: '科技', jet: '喷射', cyborg: '义体', wheel: '轮', palm: '掌',
 };
 
-const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重量' };
+const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重量', mag: '魔' };
 const ARROWS: Record<string, string> = { '1': '↙', '2': '↓', '3': '↘', '4': '←', '6': '→', '7': '↖', '8': '↑', '9': '↗' };
 const BUTTONS: Record<string, string> = { P: '拳', K: '脚', LP: '轻拳', HP: '重拳', LK: '轻脚', HK: '重脚' };
 

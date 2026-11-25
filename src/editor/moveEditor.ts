@@ -501,7 +501,7 @@ function tick(): void {
 
 const BUTTON_NAMES: Record<ButtonName, string> = { LP: '轻拳', HP: '重拳', LK: '轻脚', HK: '重脚' };
 const LEVEL_NAMES = { high: '中段（必须站防）', mid: '普通（站蹲都能防）', low: '下段（必须蹲防）' };
-const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重' };
+const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' };
 const SLOT_NAMES: Record<string, string> = { head: '头', torso: '躯干', back: '背', arms: '手臂', hands: '手', legs: '腿', feet: '脚' };
 /**
  * 「动画」下拉里能借的动作：和招式同名的片段，加上站姿专属 / 装备换的动作（片段名不是招式 id，CLIP_META 里有 timing）。

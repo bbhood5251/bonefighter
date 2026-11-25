@@ -40,7 +40,7 @@ export const NORMAL_SLOTS: readonly NormalSlot[] = (['stand', 'crouch', 'air'] a
 export const COMMAND_DIRS: readonly number[] = [6, 3, 4, 1];
 export const EQUIP_SLOTS = ['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet'] as const;
 const LEVELS: readonly HitLevel[] = ['high', 'mid', 'low'];
-const STAT_KEYS: readonly (keyof Stats)[] = ['str', 'agi', 'end', 'wgt'];
+const STAT_KEYS: readonly (keyof Stats)[] = ['str', 'agi', 'end', 'wgt', 'mag'];
 
 /** 每个数值字段的取值范围，编辑器的输入框也用这张表 */
 export const LIMITS = {

@@ -65,7 +65,22 @@ export interface MoveData {
   /** 特殊技：方向 + 按键（小键盘记法） */
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
-  projectile?: { frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' };
+  projectile?: {
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine';
+    /** 陷阱：留在原地不动的（vx 写 0）。不占「场上只能有一个自己的飞行道具」的名额，但同一时间也只能有一个，再放就换位置 */
+    trap?: boolean;
+    /** 陷阱放下后多少帧才生效（之前踩上去没事） */
+    arm?: number;
+  };
+  /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
+  magic?: boolean;
+  /** 击飞时用的上升速度 / 水平速度（不写用 CHAR.airHitVy / airHitVx）。往上炸得高、水平推得少 = 落下来之前能追打 */
+  launchVy?: number;
+  launchVx?: number;
+  /** 魔法护盾：招式的第 frame 帧给自己套上，持续 life 帧（见 Fighter.shield） */
+  shield?: { frame: number; life: number };
+  /** 这几帧角色不画出来（瞬移），纯表现 */
+  vanish?: [number, number];
   /** 无敌帧区间 [from, to]（含） */
   invuln?: [number, number];
   /** 在 [from, to) 帧内每帧前进 vx 子像素 */
@@ -352,7 +367,7 @@ const list: MoveData[] = [
     damage: 70, hitstun: 18, blockstun: 14, level: 'high', armor: true,
   },
   {
-    id: 'sp_fireball', name: '波动', stance: 'stand', ...HEAVY, special: true,
+    id: 'sp_fireball', name: '波动', stance: 'stand', ...HEAVY, special: true, magic: true,
     motion: { input: '236', button: 'P', window: 12 },
     startup: 12, active: 1, recovery: 30,
     hitboxes: [],
@@ -632,24 +647,76 @@ const list: MoveData[] = [
     sound: { hit: 'hit_metal' },
   },
   {
-    // 炎柱：远处的地面喷出一根火柱（不是飞行道具，波动还在场上时也能放）。只打得到一个半身位以外的那一段，
-    // 贴身的对手打不到；出手慢，脚下会先冒火星，看到了可以走开或者冲进来
-    id: 'sp_flamepillar', name: '炎柱', stance: 'stand', ...HEAVY, special: true,
+    // 炎柱：远处的地面喷出一根火柱（不是飞行道具，波动还在场上时也能放）。贴身的对手打不到；出手慢，
+    // 脚下会先冒火星，看到了可以走开或者冲进来。命中把对手炸得很高，还往自己这边带一点，落下来之前够补一发波动
+    id: 'sp_flamepillar', name: '炎柱', stance: 'stand', ...HEAVY, special: true, magic: true,
     motion: { input: '214', button: 'P', window: 12 },
-    startup: 19, active: 6, recovery: 22,
-    hitboxes: [{ x: 150, y: 0, w: 72, h: 160 }],
-    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', launch: true, anim: 'sp_fireball',
+    startup: 19, active: 7, recovery: 19,
+    hitboxes: [{ x: 124, y: 0, w: 124, h: 200 }],
+    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 1800, launchVx: -120, anim: 'sp_fireball',
     sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
   },
   {
+    // 火焰地雷：在身前一个半身位的地上埋一个，五秒内对手踩上去就被炸上天（下段，蹲防能挡；跳过去没事；
+    // 对手的飞行道具能把它引爆掉）。埋下后要过一会儿才生效。不占波动的名额，但一次只能有一个
+    id: 'sp_firemine', name: '火焰地雷', stance: 'stand', ...HEAVY, special: true, magic: true,
+    motion: { input: '214', button: 'K', window: 12 },
+    startup: 14, active: 1, recovery: 20,
+    hitboxes: [],
+    projectile: { frame: 13, x: 150, y: 0, w: 56, h: 44, vx: 0, life: 300, trap: true, arm: 24, look: 'mine' },
+    damage: 70, hitstun: 0, blockstun: 16, level: 'low', launch: true, launchVy: 1350, launchVx: 60, anim: 'sp_fireball',
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
+  },
+  {
+    // 魔法护盾：套上后四秒内挨的第一下打击被吃掉（只掉四分之一的血、不进硬直），可以顶着对手的招反打。
+    // 投技和超必杀不管护盾；多段招式只挡第一段。张开的动作本身有破绽
+    id: 'sp_shield', name: '魔法护盾', stance: 'stand', hitstop: 0, push: 0, special: true,
+    motion: { input: '421', button: 'P', window: 14 },
+    startup: 10, active: 1, recovery: 16,
+    hitboxes: [], shield: { frame: 9, life: 240 },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'sp_parry',
+    sound: { swing: 'whoosh_fire' },
+  },
+  {
+    // 瞬身：人消失，出现在前面三个身位处（能穿过对手）。消失的那几帧打不到，但投技抓得到起手和落点
+    id: 'dg_blink', name: '瞬身', stance: 'stand', hitstop: 0, push: 0,
+    command: { dir: 6, button: 'LK' },
+    startup: 1, active: 12, recovery: 12,
+    evade: { frames: [2, 10], through: true }, vanish: [3, 9],
+    advance: { from: 3, to: 9, vx: 3200 },
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'dg_sidestep',
+    sound: { swing: 'whoosh_fire' },
+  },
+  {
+    // 瞬身·退：往后闪三个身位，拉开距离接着放波动
+    id: 'dg_blink_back', name: '瞬身·退', stance: 'stand', hitstop: 0, push: 0,
+    command: { dir: 4, button: 'LK' },
+    startup: 1, active: 12, recovery: 14,
+    evade: { frames: [2, 10] }, vanish: [3, 9],
+    advance: { from: 3, to: 9, vx: -2800 },
+    hitboxes: [],
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'dg_sidestep',
+    sound: { swing: 'whoosh_fire' },
+  },
+  {
+    // 炎缚：指令投。抓住后在对手身上引爆，把人炸上天。不能拆、防不住；抓空破绽大
+    id: 'sp_flamegrab', name: '炎缚', stance: 'stand', hitstop: 12, push: 0, special: true, magic: true,
+    motion: { input: '63214', button: 'P', window: 18 },
+    startup: 7, active: 3, recovery: 34,
+    hitboxes: [], grab: { range: 84, noTech: true },
+    damage: 140, hitstun: 0, blockstun: 0, level: 'mid', launch: true, launchVy: 1250, launchVx: 220, anim: 'throw_f',
+    sound: { hit: 'hit_fire' },
+  },
+  {
     // 陨炎弹：一格能量的飞行道具超必杀。一人多高的大火球，飞得很快，起手无敌，命中击倒
-    id: 'su_flare', name: '陨炎弹', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16,
+    id: 'su_flare', name: '陨炎弹', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16, magic: true,
     motion: { input: '214214', button: 'K', window: 28 },
     startup: 9, active: 1, recovery: 28,
     invuln: [0, 9],
     hitboxes: [],
     projectile: { frame: 8, x: 70, y: 50, w: 96, h: 130, vx: 1500, life: 80 },
-    damage: 250, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    damage: 210, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
   {

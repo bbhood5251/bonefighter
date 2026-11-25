@@ -219,7 +219,7 @@ slotSel.innerHTML = EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</o
 function bindItemFields(): void {
   $<HTMLInputElement>('name').value = item.name;
   slotSel.value = item.slot;
-  for (const k of ['str', 'agi', 'end', 'wgt'] as const) $<HTMLInputElement>(`st-${k}`).value = String(item.stats[k]);
+  for (const k of ['str', 'agi', 'end', 'wgt', 'mag'] as const) $<HTMLInputElement>(`st-${k}`).value = String(item.stats[k] ?? 0);
   $<HTMLInputElement>('tags').value = item.tags.join(', ');
   $<HTMLButtonElement>('delete').disabled = !item.custom || !item.id;
   renderSounds();
@@ -273,7 +273,7 @@ slotSel.addEventListener('change', () => {
   item.slot = slotSel.value as EquipSlot;
   renderSounds();
 });
-for (const k of ['str', 'agi', 'end', 'wgt'] as const) {
+for (const k of ['str', 'agi', 'end', 'wgt', 'mag'] as const) {
   $(`st-${k}`).addEventListener('input', (e) => {
     item.stats[k] = Math.trunc(Number((e.target as HTMLInputElement).value) || 0);
   });

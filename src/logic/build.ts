@@ -15,6 +15,8 @@ export interface Stats {
   end: number;
   /** 重量：变慢、跳得低落得快，但更难被击退/击飞 */
   wgt: number;
+  /** 魔：魔法招式（MoveData.magic）的伤害；很多魔法技能的解锁门槛。装备不写就是 0 */
+  mag?: number;
 }
 
 /** 一键技能槽最多几个（技能键 / → / ↓ / ← + 技能键） */
@@ -23,15 +25,17 @@ export const QUICK_MAX = 4;
 export const QUICK_DMG_PCT = 80;
 
 /** 角色本身（无装备）的属性 */
-export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10 };
+export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 };
 /** 总重量超过此值后额外减速 */
 export const WEIGHT_LIMIT = 50;
 
 export interface FighterBuild {
-  stats: Stats;
+  stats: Required<Stats>;
   maxHp: number;
   /** 造成伤害倍率 % */
   dmgPct: number;
+  /** 魔法招式的伤害倍率 %（看魔，不看力） */
+  magPct: number;
   /** 移动速度倍率 % */
   speedPct: number;
   /** 跳跃初速倍率 % */
@@ -92,9 +96,10 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export function addStats(...list: Stats[]): Stats {
-  const out: Stats = { str: 0, agi: 0, end: 0, wgt: 0 };
+export function addStats(...list: Stats[]): Required<Stats> {
+  const out = { str: 0, agi: 0, end: 0, wgt: 0, mag: 0 };
   for (const s of list) {
+    out.mag += Math.trunc(s.mag ?? 0);
     out.str += Math.trunc(s.str);
     out.agi += Math.trunc(s.agi);
     out.end += Math.trunc(s.end);
@@ -142,6 +147,7 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
   const dA = s.agi - BASE_STATS.agi;
   const dE = s.end - BASE_STATS.end;
   const dW = s.wgt - BASE_STATS.wgt;
+  const dM = s.mag - BASE_STATS.mag!;
   const over = Math.max(0, s.wgt - WEIGHT_LIMIT);
 
   const speedPct = clamp(100 + Math.trunc((dA * 3) / 2) - Math.trunc((dW * 2) / 3) - 2 * over, 60, 150);
@@ -161,6 +167,7 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
     stats: s,
     maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
     dmgPct: clamp(100 + Math.trunc((dS * 3) / 2), 70, 170),
+    magPct: clamp(100 + 2 * dM, 70, 180),
     speedPct,
     jumpPct,
     walkFwd: Math.trunc((CHAR.walkFwd * speedPct) / 100),

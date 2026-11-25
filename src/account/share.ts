@@ -177,7 +177,7 @@ export function describeShare(s: Share): string {
   const p = s.payload as Partial<KitPayload & { item: EquipItem; move: CustomMove }>;
   if (s.kind === 'item' && p.item) {
     const st = p.item.stats ?? { str: 0, agi: 0, end: 0, wgt: 0 };
-    return `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`;
+    return `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt}${st.mag ? ` 魔 ${st.mag}` : ''} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`;
   }
   if (s.kind === 'move' && p.move) return `招式「${p.move.move?.name ?? ''}」`;
   const n = Object.keys(p.loadout ?? {}).length;

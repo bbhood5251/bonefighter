@@ -193,6 +193,7 @@ export function toEquip(t: TowerItem): EquipItem | null {
     id: t.uid,
     name: tierLabel(base.name, t.tier),
     stats: {
+      ...base.stats,
       str: base.stats.str + bonus.str,
       agi: base.stats.agi + bonus.agi,
       end: base.stats.end + bonus.end,

@@ -172,6 +172,15 @@ export class Fx {
       if (f.y === 0 && DUSTY.has(mv.id) && mv.frame < m.startup + m.active && this.tick % 2 === 0) this.dust(x - f.facing * 10, 1, -f.facing, 0.8);
       // 飞身蹬摔回地面的那一下
       if (mv.id === 'sp_dropkick' && mv.frame === m.startup + m.active + 5 && f.hitstop === 0) this.dust(x, 8, 0, 1.2);
+      // 瞬身：消失和出现的那一帧各炸一团火星
+      if (m.vanish && (mv.frame === m.vanish[0] || mv.frame === m.vanish[1]) && f.hitstop === 0) {
+        for (let k = 0; k < 14; k++) {
+          this.particles.push({
+            kind: 'flame', x: x + (Math.random() - 0.5) * 50, y: 20 + Math.random() * 150, vx: (Math.random() - 0.5) * 4, vy: 1 + Math.random() * 3,
+            life: 8 + Math.floor(Math.random() * 8), max: 16, size: 4 + Math.random() * 5, color: ['#fff3a8', '#ffb347', '#ff5a1f'][k % 3],
+          });
+        }
+      }
       // 炎柱：火柱喷出来之前地上先冒火星（提前半秒多，对手看得到），喷发时一整根火往上窜
       if (mv.id === 'sp_flamepillar' && m.hitboxes[0]) {
         const box = m.hitboxes[0];

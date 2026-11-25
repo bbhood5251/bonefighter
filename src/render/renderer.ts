@@ -158,7 +158,10 @@ export class Renderer {
       const f = s.fighters[i];
       // 超必杀出招期间全身发光（和霸体同一套发光）
       const sup = !!f.move && f.state === 'attack' && !!moveOf(s.builds[i], f.move.id).super;
-      this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
+      // 瞬身消失的那几帧不画人
+      const van = f.move && f.state === 'attack' ? moveOf(s.builds[i], f.move.id).vanish : undefined;
+      if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
+      if ((f.shield ?? 0) > 0) this.drawShield(s, f);
     }
     for (const p of s.projectiles) this.drawProjectile(s, p);
     if (ui.debug) {
@@ -309,9 +312,65 @@ export class Renderer {
     return this.glow;
   }
 
+  /** 魔法护盾：罩住全身的一层火色光罩，快到时间时闪烁 */
+  private drawShield(s: GameState, f: Fighter): void {
+    const ctx = this.ctx;
+    const left = f.shield ?? 0;
+    if (left < 45 && s.frame % 6 < 3) return;
+    const x = f.x / SUB;
+    const y = GROUND_Y - f.y / SUB - 92;
+    const pulse = 1 + Math.sin(s.frame * 0.25) * 0.03;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,150,60,0.10)';
+    ctx.strokeStyle = 'rgba(255,190,110,0.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 56 * pulse, 104 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // 绕着转的两道亮弧
+    ctx.strokeStyle = 'rgba(255,240,200,0.9)';
+    ctx.lineWidth = 2;
+    for (const k of [0, Math.PI]) {
+      const a = s.frame * 0.12 + k;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 56 * pulse, 104 * pulse, 0, a, a + 0.7);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private drawProjectile(s: GameState, p: Projectile): void {
     const ctx = this.ctx;
     const b = projectileBox(s, p);
+    const pd = moveOf(s.builds[p.owner], p.moveId).projectile;
+    if (pd?.look === 'mine') {
+      // 地雷：贴在地上的一圈符文，没生效时暗，生效后一明一暗；快消失时闪
+      const mx = (b.x0 + b.x1) / 2 / SUB;
+      const armed = pd.life - p.life >= (pd.arm ?? 0);
+      if (p.life < 40 && s.frame % 6 < 3) return;
+      const glow = armed ? 0.55 + Math.sin(s.frame * 0.3) * 0.3 : 0.25;
+      const c = p.owner === 0 ? '255,120,40' : '80,170,255';
+      ctx.save();
+      ctx.fillStyle = `rgba(${c},${glow * 0.35})`;
+      ctx.strokeStyle = `rgba(${c},${glow + 0.15})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(mx, GROUND_Y - 2, 30, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(mx, GROUND_Y - 2, 16, 3.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      if (armed) {
+        ctx.fillStyle = `rgba(255,240,200,${glow})`;
+        ctx.beginPath();
+        ctx.arc(mx, GROUND_Y - 5 - Math.abs(Math.sin(s.frame * 0.15)) * 5, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     const cx = (b.x0 + b.x1) / 2 / SUB;
     const cy = GROUND_Y - (b.y0 + b.y1) / 2 / SUB;
     const r = (b.y1 - b.y0) / SUB / 2;

@@ -81,4 +81,29 @@ describe('站姿专属的下重脚', () => {
     expect(MOVES.c_hk_waltz.recovery).toBeLessThan(MOVES.c_hk.recovery);
     expect(moveTotal(MOVES.c_hk_waltz)).toBeLessThan(moveTotal(MOVES.c_hk));
   });
+
+  it('忍者：第一下用左脚、第二下换右脚，两只脚各自都在当时的判定框里', async () => {
+    const { poseFighter } = await import('../src/render/fighterPose');
+    const { limbTip } = await import('../src/render/ik');
+    const { clipMeta, strikeLimb } = await import('../src/render/animations');
+    const { stanceById } = await import('../src/render/stances');
+    const { hitboxesAt } = await import('../src/data/moves');
+    const { BASE_BUILD } = await import('../src/logic/build');
+    const { createGame } = await import('../src/logic/sim');
+    const m = MOVES.c_hk_ninja;
+    const meta = clipMeta('c_hk_ninja');
+    expect(strikeLimb(meta, m.startup - 1)).toBe('leg_L');
+    expect(strikeLimb(meta, 13)).toBe('leg_R');
+    for (const frame of [m.startup - 1, 9, 13, 16]) {
+      const f = { ...createGame().fighters[0], state: 'attack' as const, crouching: true, move: { id: m.id, frame, contact: false, hit: false, armored: false } };
+      const fp = poseFighter(f, BASE_BUILD, stanceById('ninja'));
+      const tip = limbTip(fp.sk, strikeLimb(meta, frame)!);
+      const box = hitboxesAt(m, frame)[0];
+      const x = tip.x + fp.px;
+      const y = fp.py - tip.y;
+      expect(x, `f${frame} x=${x.toFixed(1)}`).toBeGreaterThanOrEqual(box.x - 1);
+      expect(x, `f${frame} x=${x.toFixed(1)}`).toBeLessThanOrEqual(box.x + box.w + 1);
+      expect(y, `f${frame} y=${y.toFixed(1)}`).toBeLessThanOrEqual(box.y + box.h + 1);
+    }
+  });
 });

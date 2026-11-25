@@ -113,13 +113,17 @@ const HANDSPIN: Pose = {
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
 /** 站姿专属下重脚用到的姿势 */
+/** 忍者下重脚换腿时的过渡：后腿（左）收起来贴着身子，免得从后往前摆的时候把人顶高 */
+const NINJA_TUCK: Pose = { ...CROUCH, thigh_L: 70, shin_L: 110, foot_L: -60 };
+/** 第一下：右腿折到底坐在脚跟上，后脚（左）贴着地往前踢 */
 const NINJA_NEAR: Pose = {
-  ...CROUCH, torso: -48, neck: -30, thigh_R: 35, shin_R: 25, foot_R: -30, thigh_L: 145, shin_L: 35, foot_L: 0,
-  upper_arm_R: 120, forearm_R: -30, upper_arm_L: 135, forearm_L: -40, rootX: 2,
+  ...CROUCH, torso: -62, neck: -18, thigh_R: 20, shin_R: 150, foot_R: -170, thigh_L: 12, shin_L: 8, foot_L: -25,
+  upper_arm_R: 100, forearm_R: -75, upper_arm_L: 150, forearm_L: -125, rootX: -14,
 };
+/** 第二下：左脚落在身前撑住，身子往前送，右脚伸直扫到更远的地方 */
 const NINJA_FAR: Pose = {
-  ...CROUCH, torso: -32, neck: -40, thigh_R: 18, shin_R: 0, foot_R: -15, thigh_L: 155, shin_L: 25, foot_L: 5,
-  upper_arm_R: 115, forearm_R: -20, upper_arm_L: 125, forearm_L: -30, rootX: 10, yaw: 12,
+  ...CROUCH, torso: -72, neck: -14, thigh_L: -10, shin_L: 100, foot_L: -90, thigh_R: 26, shin_R: 0, foot_R: -20,
+  upper_arm_R: 100, forearm_R: -75, upper_arm_L: 150, forearm_L: -125, rootX: 12, yaw: 12,
 };
 const BOX_SWING: Pose = {
   ...CROUCH, torso: -16, neck: -55, head: -10, upper_arm_R: 40, forearm_R: -15, hand_R: 0,
@@ -357,14 +361,16 @@ export const CLIPS: Record<string, Clip> = {
     [34, CROUCH],
   ]),
 
-  /** 忍者 · 双段扫：先屈腿近踢一下，收半步再伸直往远处扫（第二下带一点拧身） */
+  /** 忍者 · 双段扫：先用左脚贴地近踢一下，左脚落下撑住，再换右脚伸直扫到更远处（第二下带一点拧身） */
   c_hk_ninja: clip(36, false, [
     [0, CROUCH],
-    [5, NINJA_NEAR],
+    [3, NINJA_TUCK],
+    [6, NINJA_NEAR],
     [9, NINJA_NEAR],
-    [11, { ...NINJA_NEAR, thigh_R: 45, shin_R: 70, foot_R: -60 }],
+    [11, { ...NINJA_NEAR, thigh_L: 0, shin_L: 95, foot_L: -90, thigh_R: 12, shin_R: 120, foot_R: -120, rootX: 0 }],
     [12, NINJA_FAR],
-    [17, NINJA_FAR],
+    [18, NINJA_FAR],
+    [27, { ...NINJA_TUCK, thigh_R: 10, shin_R: 60 }],
     [36, CROUCH],
   ]),
   /** 拳击 · 下潜扫拳：拧身蓄力，整个上身压下去，前手贴着地面往对手脚下抡 */
@@ -1063,6 +1069,8 @@ export interface ClipMeta {
   overrideIn?: readonly [number, number, number, number];
   /** 出招的肢体：生效帧前后用 IK 把它的末端拉进攻击判定框 */
   strike?: Limb;
+  /** 中途换一只手 / 脚出招（多段招式）：从片段的第 from 帧起改用这个肢体 */
+  strikeSteps?: readonly { from: number; limb: Limb }[];
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
   trail?: boolean;
   /**
@@ -1090,7 +1098,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   c_hp: { ref: 'crouch', strike: 'arm_R' },
   c_lk: { ref: 'crouch', strike: 'leg_R' },
   c_hk: { ref: 'crouch', strike: 'leg_R' },
-  c_hk_ninja: { ref: 'crouch', strike: 'leg_R' },
+  // 第一下左脚，第 12 帧（判定框换成远的那个）起换右脚
+  c_hk_ninja: { ref: 'crouch', strike: 'leg_L', strikeSteps: [{ from: 12, limb: 'leg_R' }] },
   c_hk_boxing: { ref: 'crouch', strike: 'arm_R' },
   // 身体横过来、手撑地：整身直接取值（所有站姿一样），首尾过渡回各自的蹲姿
   c_hk_heavy: { ref: 'crouch', strike: 'leg_R', override: WHOLE, overrideIn: [0, 6, 34, 46] },
@@ -1157,6 +1166,13 @@ export const CLIP_META: Record<string, ClipMeta> = {
   down: { ref: 'absolute' },
   getup: { ref: 'absolute', stanceIn: [10, 24] },
 };
+
+/** 片段在这一帧用哪个肢体出招（考虑 strikeSteps） */
+export function strikeLimb(meta: ClipMeta, frame: number): Limb | undefined {
+  let limb = meta.strike;
+  for (const st of meta.strikeSteps ?? []) if (frame >= st.from) limb = st.limb;
+  return limb;
+}
 
 export function clipMeta(name: string): ClipMeta {
   return CLIP_META[name] ?? { ref: 'stand' };

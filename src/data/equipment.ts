@@ -25,12 +25,12 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
   { id: 'tac_visor', name: '战术目镜', slot: 'head', stats: { str: 0, agi: 2, end: 1, wgt: 1 }, tags: ['tech'], parts: [head('tac_visor', [20, 36])] },
-  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2 }, tags: ['fire'], parts: [head('crown_flame', [22, 40])] },
+  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['fire'], parts: [head('crown_flame', [22, 40])] },
 
   { id: 'chest_iron', name: '铁胸甲', slot: 'torso', stats: { str: 0, agi: -2, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('chest_iron', [24, 56])] },
   { id: 'vest_leather', name: '皮甲', slot: 'torso', stats: { str: 1, agi: 1, end: 4, wgt: 4 }, tags: ['leather'], parts: [torso('vest_leather', [24, 56])] },
   { id: 'robe_blood', name: '血纹战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['blood', 'cloth'], parts: [torso('robe_blood', [26, 56])] },
-  { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
+  { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3, mag: 1 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
 
   { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [back('cape_wind', [40, 22])] },
   { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [back('wings', [62, 44])] },
@@ -44,12 +44,12 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
   { id: 'shield_arm', name: '臂盾', slot: 'arms', stats: { str: 0, agi: -1, end: 6, wgt: 6 }, tags: ['metal', 'shield'], parts: [pair('forearm_R', 'shield_arm', [2, 18])] },
   { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
-  { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
+  { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2, mag: 1 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
 
   { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },
   { id: 'claws', name: '钢爪', slot: 'hands', stats: { str: 3, agi: 3, end: 0, wgt: 2 }, tags: ['blade', 'claw'], parts: [pair('hand_R', 'claws', [5, 11])] },
   { id: 'gloves_wind', name: '疾风手甲', slot: 'hands', stats: { str: 2, agi: 3, end: 0, wgt: 1 }, tags: ['wind', 'fist'], parts: [pair('hand_R', 'gloves_wind', [4, 10])] },
-  { id: 'gauntlet_flame', name: '炎拳套', slot: 'hands', stats: { str: 4, agi: 0, end: 0, wgt: 3 }, tags: ['fire', 'fist'], parts: [pair('hand_R', 'gauntlet_flame', [6, 15])] },
+  { id: 'gauntlet_flame', name: '炎拳套', slot: 'hands', stats: { str: 4, agi: 0, end: 0, wgt: 3, mag: 1 }, tags: ['fire', 'fist'], parts: [pair('hand_R', 'gauntlet_flame', [6, 15])] },
 
   { id: 'greaves_iron', name: '铁护胫', slot: 'legs', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [pair('shin_R', 'greaves_iron', [4, 10])] },
   { id: 'wraps_wind', name: '疾风绑腿', slot: 'legs', stats: { str: 0, agi: 4, end: 1, wgt: 1 }, tags: ['wind', 'cloth'], parts: [pair('shin_R', 'wraps_wind', [2, 9])] },
@@ -83,20 +83,21 @@ export const BUILTIN_ITEMS: EquipItem[] = [
     id: 'mb_skates', name: '高速轮刃靴', slot: 'feet', stats: { str: 1, agi: 5, end: 0, wgt: 2 }, tags: ['cyborg', 'wheel', 'kick'],
     parts: [pair('foot_R', 'mb_skates', [6, 12])],
   },
-  // ---------------- 绯红法师：火系远程法师（火 ×5、布 ×3）。全套力 19、敏 22、耐 18、重 23。
-  // 五件带火：波动 → 爆炎波（火 ×4）→ 炎柱（火 ×4）→ 陨炎弹（火 ×5）。手是「掌」不是拳套，所以没有升龙，近身弱
-  { id: 'cm_hair', name: '绯红法师·炎发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['fire'], parts: [head('cm_hair', [25, 38], true)] },
+  // ---------------- 绯红法师：火系远程法师（火 ×5、布 ×3）。全套力 8、敏 11、耐 18、重 23、魔 30。
+  // 高魔高火、低力低敏：魔法招式（波动、炎柱、地雷、炎缚、陨炎弹）的伤害看魔，拳脚很软、跑得也不快。
+  // 和炎拳（魔 14、力 23）的区别就在这：炎拳凑得齐火的件数但魔不够，拿不到炎柱、地雷、护盾、瞬身、炎缚
+  { id: 'cm_hair', name: '绯红法师·炎发', slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1, mag: 4 }, tags: ['fire'], parts: [head('cm_hair', [25, 38], true)] },
   {
-    id: 'cm_tunic', name: '绯红法师·短衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['fire', 'cloth'],
+    id: 'cm_tunic', name: '绯红法师·短衣', slot: 'torso', stats: { str: -1, agi: 0, end: 3, wgt: 3, mag: 3 }, tags: ['fire', 'cloth'],
     // 下摆单独一张贴在胯上，盖住默认的裤腰
     parts: [torso('cm_tunic', [26, 56]), part('pelvis', 'cm_hips', [20, 13])],
   },
-  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 2, end: 2, wgt: 2 }, tags: ['fire', 'cloth'], parts: [back('cm_cape', [40, 22])] },
-  { id: 'cm_pauldron', name: '绯红法师·黑曜肩甲', slot: 'arms', stats: { str: 2, agi: 0, end: 2, wgt: 3 }, tags: ['fire'], parts: [pair('upper_arm_R', 'cm_pauldron', [9, 16])] },
-  { id: 'cm_gloves', name: '绯红法师·咒文手套', slot: 'hands', stats: { str: 3, agi: 1, end: 0, wgt: 1 }, tags: ['fire', 'palm'], parts: [pair('hand_R', 'cm_gloves', [4, 10])] },
+  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 1, end: 2, wgt: 2, mag: 3 }, tags: ['fire', 'cloth'], parts: [back('cm_cape', [40, 22])] },
+  { id: 'cm_pauldron', name: '绯红法师·黑曜肩甲', slot: 'arms', stats: { str: 0, agi: -1, end: 2, wgt: 3, mag: 2 }, tags: ['fire'], parts: [pair('upper_arm_R', 'cm_pauldron', [9, 16])] },
+  { id: 'cm_gloves', name: '绯红法师·咒文手套', slot: 'hands', stats: { str: -1, agi: 0, end: 0, wgt: 1, mag: 5 }, tags: ['fire', 'palm'], parts: [pair('hand_R', 'cm_gloves', [4, 10])] },
   {
-    id: 'cm_legs', name: '绯红法师·长靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cloth'],
+    id: 'cm_legs', name: '绯红法师·长靴筒', slot: 'legs', stats: { str: 0, agi: 1, end: 1, wgt: 1, mag: 2 }, tags: ['cloth'],
     parts: [pair('thigh_R', 'cm_thigh', [3, 11]), pair('shin_R', 'cm_boottop', [4, 10])],
   },
-  { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
+  { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 0, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
 ];

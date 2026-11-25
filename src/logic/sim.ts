@@ -130,6 +130,7 @@ const REGEN_DELAY = 180;
 function regenerate(s: GameState): void {
   s.fighters.forEach((f, i) => {
     f.calm++;
+    if (f.shield) f.shield--;
     if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
     if (f.calm >= REGEN_DELAY && f.calm % 10 === 0 && s.builds[i].passives.includes('regen')) {
       f.hp = Math.min(s.builds[i].maxHp, f.hp + 2);
@@ -211,6 +212,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       const m = moveOf(b, mv.id);
       if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
       if (m.projectile && mv.frame === m.projectile.frame) spawnProjectile(s, i, m);
+      if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
       if (mv.frame >= moveDuration(m, b)) {
         f.move = null;
         enter(f, m.stance === 'crouch' ? 'crouch' : 'idle');
@@ -375,8 +377,8 @@ function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   const m = moveOf(s.builds[i], id);
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
   if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
-  // 自己的飞行道具还在场上时不能再发
-  if (m.projectile) return !s.projectiles.some((p) => p.owner === i);
+  // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
+  if (m.projectile && !m.projectile.trap) return !s.projectiles.some((p) => p.owner === i && !isTrap(s, p));
   return true;
 }
 
@@ -774,10 +776,15 @@ function land(f: Fighter): void {
 
 // ---------------------------------------------------------------- 飞行道具
 
+function isTrap(s: GameState, p: Projectile): boolean {
+  return !!moveOf(s.builds[p.owner], p.moveId).projectile?.trap;
+}
+
 function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
-  if (s.projectiles.some((p) => p.owner === i)) return;
-  const f = s.fighters[i];
   const pr = m.projectile!;
+  if (pr.trap) s.projectiles = s.projectiles.filter((p) => p.owner !== i || !isTrap(s, p));
+  else if (s.projectiles.some((p) => p.owner === i && !isTrap(s, p))) return;
+  const f = s.fighters[i];
   s.projectiles.push({
     owner: i,
     moveId: m.id,
@@ -832,6 +839,9 @@ function updateProjectiles(s: GameState): void {
       const di = p.owner === 0 ? 1 : 0;
       const d = s.fighters[di];
       if (p.dodged) continue;
+      const pm = moveOf(s.builds[p.owner], p.moveId);
+      // 陷阱刚放下的一小会儿还没生效
+      if (pm.projectile!.trap && pm.projectile!.life - p.life < (pm.projectile!.arm ?? 0)) continue;
       const box = projectileBox(s, p);
       if (evading(d, s.builds[di])) {
         for (const hu of bodyBoxes(d, s.builds[di])) {
@@ -848,7 +858,9 @@ function updateProjectiles(s: GameState): void {
       for (const hu of hurtboxes(d, s.builds[di])) {
         const o = overlap(box, worldBox(d, hu));
         if (o) {
-          applyHit(s, p.owner, { m: moveOf(s.builds[p.owner], p.moveId), ...center(o), dir: p.vx > 0 ? 1 : -1, quick: p.quick }, true);
+          // 不动的陷阱：把人往远离主人的方向炸
+          const dir = p.vx > 0 || (p.vx === 0 && d.x >= s.fighters[p.owner].x) ? 1 : -1;
+          applyHit(s, p.owner, { m: pm, ...center(o), dir, quick: p.quick }, true);
           p.life = 0;
           break;
         }
@@ -1170,10 +1182,10 @@ function applyPush(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): vo
   else d.slide = v;
 }
 
-function launch(s: GameState, di: 0 | 1, dir: 1 | -1, vy: number): void {
+function launch(s: GameState, di: 0 | 1, dir: 1 | -1, vy: number, vx: number = CHAR.airHitVx): void {
   const d = s.fighters[di];
   d.vy = Math.trunc((vy * s.builds[di].launchTakenPct) / 100);
-  d.vx = CHAR.airHitVx * dir;
+  d.vx = vx * dir;
   d.slide = 0;
 }
 
@@ -1225,6 +1237,24 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     return;
   }
 
+  // 魔法招式的伤害看魔，其余看力
+  const pct = m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct;
+
+  // 魔法护盾：吃掉一下打击（只掉四分之一的血、不进硬直），护盾碎掉。投技和超必杀不管它
+  if ((d.shield ?? 0) > 0 && !m.grab && !m.super) {
+    d.shield = 0;
+    const dmg = Math.max(1, Math.trunc((base * pct) / 400));
+    d.hp = Math.max(0, d.hp - dmg);
+    d.calm = 0;
+    s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
+    if (d.hp > 0) return;
+    d.move = null;
+    launch(s, di, h.dir, CHAR.airHitVy);
+    enter(d, 'ko');
+    endRound(s, ai);
+    return;
+  }
+
   // 被动「霸体」：带 armor 标记的招式在出判定前硬吃一击，照常扣血但不进入硬直
   const dm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
   if (
@@ -1234,7 +1264,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     s.builds[di].passives.includes('armor')
   ) {
     d.move!.armored = true;
-    const dmg = Math.max(1, Math.trunc((base * s.builds[ai].dmgPct) / 100));
+    const dmg = Math.max(1, Math.trunc((base * pct) / 100));
     d.hp = Math.max(0, d.hp - dmg);
     d.calm = 0;
     drain(s, ai, dmg);
@@ -1276,7 +1306,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     scale = a.move.scale ?? scale;
     a.move.scale = scale;
   }
-  let raw = Math.trunc((base * s.builds[ai].dmgPct) / 100);
+  let raw = Math.trunc((base * pct) / 100);
   if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = Math.max(1, Math.trunc((raw * scale) / 100));
   d.hp = Math.max(0, d.hp - dmg);
@@ -1305,7 +1335,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
       d.slide = 0;
     }
   } else if (airborne || m.knockdown || m.launch) {
-    launch(s, di, h.dir, airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy);
+    launch(s, di, h.dir, m.launchVy ?? (airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy), m.launchVx);
     enter(d, 'airHit');
   } else {
     enter(d, 'hitstun');

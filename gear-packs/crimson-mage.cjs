@@ -166,13 +166,13 @@ module.exports = {
   id: 'crimson_mage',
   name: '绯红法师',
   items: [
-    { slot: 'head', name: '绯红法师·炎发', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['fire'], parts: [part('head', hair, hairQ, { hidesHair: true })] },
-    { slot: 'torso', name: '绯红法师·短衣', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['fire', 'cloth'], parts: [part('torso', tunic, tunicQ), part('pelvis', hips, hipsQ)] },
-    { slot: 'back', name: '绯红法师·夜幕披风', stats: { str: 0, agi: 2, end: 2, wgt: 2 }, tags: ['fire', 'cloth'], parts: [part('back', cape, capeQ)] },
-    { slot: 'arms', name: '绯红法师·黑曜肩甲', stats: { str: 2, agi: 0, end: 2, wgt: 3 }, tags: ['fire'], parts: [part('upper_arm_R', pauldron, pauldronQ)] },
-    { slot: 'hands', name: '绯红法师·咒文手套', stats: { str: 3, agi: 1, end: 0, wgt: 1 }, tags: ['fire', 'palm'], parts: [part('hand_R', glove, gloveQ)] },
-    { slot: 'legs', name: '绯红法师·长靴筒', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cloth'], parts: [part('thigh_R', thigh, thighQ), part('shin_R', bootTop, bootTopQ)] },
-    { slot: 'feet', name: '绯红法师·白靴', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['kick'], parts: [part('foot_R', boot, bootQ)] },
+    { slot: 'head', name: '绯红法师·炎发', stats: { str: 0, agi: 0, end: 0, wgt: 1, mag: 4 }, tags: ['fire'], parts: [part('head', hair, hairQ, { hidesHair: true })] },
+    { slot: 'torso', name: '绯红法师·短衣', stats: { str: -1, agi: 0, end: 3, wgt: 3, mag: 3 }, tags: ['fire', 'cloth'], parts: [part('torso', tunic, tunicQ), part('pelvis', hips, hipsQ)] },
+    { slot: 'back', name: '绯红法师·夜幕披风', stats: { str: 0, agi: 1, end: 2, wgt: 2, mag: 3 }, tags: ['fire', 'cloth'], parts: [part('back', cape, capeQ)] },
+    { slot: 'arms', name: '绯红法师·黑曜肩甲', stats: { str: 0, agi: -1, end: 2, wgt: 3, mag: 2 }, tags: ['fire'], parts: [part('upper_arm_R', pauldron, pauldronQ)] },
+    { slot: 'hands', name: '绯红法师·咒文手套', stats: { str: -1, agi: 0, end: 0, wgt: 1, mag: 5 }, tags: ['fire', 'palm'], parts: [part('hand_R', glove, gloveQ)] },
+    { slot: 'legs', name: '绯红法师·长靴筒', stats: { str: 0, agi: 1, end: 1, wgt: 1, mag: 2 }, tags: ['cloth'], parts: [part('thigh_R', thigh, thighQ), part('shin_R', bootTop, bootTopQ)] },
+    { slot: 'feet', name: '绯红法师·白靴', stats: { str: 0, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['kick'], parts: [part('foot_R', boot, bootQ)] },
   ],
 };
 

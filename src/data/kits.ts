@@ -65,7 +65,7 @@ export const KITS: readonly Kit[] = [
     loadout: { head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
   },
   {
-    id: 'crimson', name: '绯红法师', blurb: '波动·爆炎波、炎柱、陨炎弹、流星坠、旋风腿、翻滚',
+    id: 'crimson', name: '绯红法师', blurb: '波动·爆炎波、炎柱、火焰地雷、魔法护盾、瞬身、炎缚、陨炎弹',
     stance: 'sword', victory: 'bow', body: 'agile', tagline: '操纵火焰的远程法师',
     loadout: { head: 'cm_hair', torso: 'cm_tunic', back: 'cm_cape', arms: 'cm_pauldron', hands: 'cm_gloves', legs: 'cm_legs', feet: 'cm_boots' },
   },

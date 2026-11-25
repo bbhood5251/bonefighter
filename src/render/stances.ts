@@ -73,18 +73,16 @@ export const STANCES: readonly Stance[] = [
     clips: { s_lp: 's_lp_thrust', s_lk: 's_lk_slide', s_hp: 's_hp_draw' },
   }),
   stance({
-    id: 'ninja', name: '忍者', desc: '深度前倾低伏，双手后摆',
+    // 低身侧立：重心压在后腿，前手立掌探在身前，后手收在腰后（原来那种趴着、双手甩在身后的姿势很别扭）
+    id: 'ninja', name: '忍者', desc: '低身侧立，前手立掌探出，后手收在腰后',
     guard: {
-      ...G, torso: -45, neck: -35,
-      upper_arm_R: 190, forearm_R: -20, upper_arm_L: 200, forearm_L: -10,
-      ...legs(25, 75, 120, 25),
+      ...G, torso: -68, neck: -16,
+      upper_arm_R: 104, forearm_R: -64, hand_R: -12, upper_arm_L: 184, forearm_L: -80,
+      ...legs(44, 52, 112, 18),
     },
-    // 站姿本身已经很前倾，再叠加空手道的下蹲增量会趴平，所以单独定义
-    crouch: {
-      ...REF_POSES.crouch, torso: -38, neck: -42,
-      upper_arm_R: 190, forearm_R: -20, upper_arm_L: 200, forearm_L: -10,
-    },
-    idleRate: 1.2, idleAmp: 1, yaw: 18,
+    // 蹲下：标准的蹲姿腿，上身压低，手的架势不变
+    crouch: { ...REF_POSES.crouch, torso: -58, neck: -22, upper_arm_R: 104, forearm_R: -64, hand_R: -12, upper_arm_L: 184, forearm_L: -80 },
+    idleRate: 1.2, idleAmp: 1, yaw: 24,
     clips: { s_lp: 's_lp_chop', s_lk: 's_lk_spin' },
   }),
   stance({

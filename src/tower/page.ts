@@ -223,7 +223,7 @@ function sideHtml(run: TowerRun): string {
     <div class="card"><h2>装备</h2>
       <div class="slots">${slots}</div>
       <div class="stats">
-        <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span>
+        <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span>魔 <b>${st.mag}</b></span>
         <span class="${over ? 'over' : ''}">重量 <b>${st.wgt}</b> / ${WEIGHT_LIMIT}</span><span>体力 <b>${b.maxHp}</b></span>
       </div>
     </div>
@@ -252,7 +252,7 @@ function sideHtml(run: TowerRun): string {
 
 function statLine(e: EquipItem): string {
   const s = e.stats;
-  return [s.str && `力${s.str > 0 ? '+' : ''}${s.str}`, s.agi && `敏${s.agi > 0 ? '+' : ''}${s.agi}`, s.end && `耐${s.end > 0 ? '+' : ''}${s.end}`, s.wgt && `重${s.wgt}`]
+  return [s.str && `力${s.str > 0 ? '+' : ''}${s.str}`, s.agi && `敏${s.agi > 0 ? '+' : ''}${s.agi}`, s.end && `耐${s.end > 0 ? '+' : ''}${s.end}`, s.wgt && `重${s.wgt}`, s.mag && `魔+${s.mag}`]
     .filter(Boolean)
     .join(' ');
 }
@@ -298,11 +298,11 @@ function itemCard(run: TowerRun, t: TowerItem): string {
   const cur = equippedItems(run).find((x) => x.slot === e.slot);
   const base = BUILTIN_ITEMS.find((b) => b.id === t.base)!;
   const img = base.parts[0]?.image ?? '';
-  const keys = ['str', 'agi', 'end', 'wgt'] as const;
-  const names = { str: '力', agi: '敏', end: '耐', wgt: '重' };
+  const keys = ['str', 'agi', 'end', 'wgt', 'mag'] as const;
+  const names = { str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' };
   const delta = keys
     .map((k) => {
-      const v = e.stats[k];
+      const v = e.stats[k] ?? 0;
       const d = v - (cur?.stats[k] ?? 0);
       if (!v && !d) return '';
       const good = k === 'wgt' ? d < 0 : d > 0;

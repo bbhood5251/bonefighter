@@ -52,6 +52,12 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { hands: ['fist'] }, stats: { str: 16 } },
   },
   {
+    // 排在旋风腿前面：同一个指令，两样都凑齐的配装（比如法师配轻灵体型）出地雷
+    id: 'firemine', name: '火焰地雷', kind: 'move', grants: 'sp_firemine', notation: '214K',
+    desc: '在身前的地上埋一个地雷，五秒内对手踩上去就被炸上天（下段；跳过去没事）。不占波动的名额，一次只能有一个',
+    requires: { tags: { fire: 3 }, stats: { mag: 20 } },
+  },
+  {
     id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
     desc: '边转边前进，命中击倒；蹲下可躲',
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
@@ -182,7 +188,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
     // 排在风刃后面：同一个指令，风和火都凑齐的配装出风刃
     id: 'flamepillar', name: '炎柱', kind: 'move', grants: 'sp_flamepillar', notation: '214P',
     desc: '远处的地面喷出火柱，命中击飞。不是飞行道具，波动还在场上时也能放；贴身打不到，出手慢',
-    requires: { tags: { fire: 4 } },
+    requires: { tags: { fire: 4 }, stats: { mag: 18 } },
   },
   {
     id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',
@@ -195,9 +201,21 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { slotTags: { arms: ['shield'] } },
   },
   {
+    // 排在铁壁后面：同一个指令
+    id: 'magic_shield', name: '魔法护盾', kind: 'move', grants: 'sp_shield', notation: '421P',
+    desc: '套上后四秒内挨的第一下打击被吃掉（只掉四分之一的血、不进硬直），可以顶着招反打。投技和超必杀不管护盾',
+    requires: { stats: { mag: 24 } },
+  },
+  {
     id: 'suplex', name: '抱摔', kind: 'move', grants: 'sp_suplex', notation: '63214P',
     desc: '指令投：比普通投更远、伤害极高、不能拆；打空收招很长',
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
+  },
+  {
+    // 排在抱摔后面：同一个指令
+    id: 'flamegrab', name: '炎缚', kind: 'move', grants: 'sp_flamegrab', notation: '63214P',
+    desc: '指令投：抓住后在对手身上引爆，把人炸上天。不能拆、防不住，专治蹲着不动等地雷的；抓空破绽大',
+    requires: { slotTags: { hands: ['palm'] }, tags: { fire: 3 }, stats: { mag: 22 } },
   },
   {
     id: 'slide', name: '滑铲', kind: 'move', grants: 'cmd_slide', notation: '3HK',
@@ -274,6 +292,17 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { tags: { tech: 2 } },
   },
   // ---------------- 闪避类 / 招架类
+  {
+    // 排在翻滚 / 闪身前面：同一个指令，魔够的配装出瞬身
+    id: 'blink', name: '瞬身', kind: 'move', grants: 'dg_blink', notation: '6LK',
+    desc: '人消失，出现在前面三个身位处，能穿过对手和飞行道具。消失的那几帧打不到',
+    requires: { stats: { mag: 22 } },
+  },
+  {
+    id: 'blink_back', name: '瞬身·退', kind: 'move', grants: 'dg_blink_back', notation: '4LK',
+    desc: '往后闪三个身位，拉开距离',
+    requires: { stats: { mag: 22 } },
+  },
   {
     id: 'sidestep', name: '闪身', kind: 'move', grants: 'dg_sidestep', notation: '4LK',
     desc: '闪避：往后一晃，打击和飞行道具都打不到（会被投）。躲开攻击后可以马上出招反击，还攒一点能量',
@@ -375,7 +404,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
     // 排在铁山崩后面：同一个指令
     id: 'flare', name: '陨炎弹', kind: 'move', grants: 'su_flare', notation: '214214K',
     desc: '一格能量的飞行道具超必杀：一人多高的大火球，飞得很快，起手无敌，命中击倒',
-    requires: { tags: { fire: 5 } },
+    requires: { tags: { fire: 5 }, stats: { mag: 22 } },
   },
   {
     id: 'burst', name: '爆裂拳', kind: 'move', grants: 'su_burst', notation: '236236P',

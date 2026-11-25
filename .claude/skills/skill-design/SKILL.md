@@ -60,6 +60,13 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 
 完整字段注释在 `MoveData` 接口里，重点：
 
+- **魔法招式** `magic: true`：伤害看「魔」（`build.magPct`）不看力。规则里用 `stats: { mag: N }` 设门槛。
+- **击飞高度** `launchVy` / `launchVx`：不写用默认的。往上炸得高、水平推得少（甚至负数 = 往自己这边带）= 落下来之前能追打（炎柱）。
+- **陷阱** `projectile: { ..., vx: 0, trap: true, arm: 24, look: 'mine' }`：留在原地的飞行道具，放下 `arm` 帧后才生效；不占「场上只能有一个自己的飞行道具」的名额，但同一时间只有一个。
+- **护盾** `shield: { frame, life }`：给自己套一层，期间挨的第一下打击只掉四分之一的血、不进硬直（投技和超必杀不管）。
+- **瞬移** `evade` + 很大的 `advance` + `vanish: [from, to]`（这几帧不画人）。
+- **同一个指令的两招**都解锁时，`SKILL_RULES` 里排在前面的那条生效。新招要抢指令就排到前面，并在注释里写明。
+
 - **帧数**：帧从 0 开始；`startup = N` 表示第 N 帧出判定。总帧数 = `startup - 1 + active + recovery`。
 - **判定框** `Box { x, y, w, h }`：像素，x 朝面朝方向为正，y 从脚底向上。参考受击框：站立身体 `x -24..24, y 0..118`，头 `y 118..156`；蹲 `y 0..104`。
 - `hurtExtend`：出招伸出去的肢体受击框，做「打空会被抓」的风险。
@@ -129,6 +136,10 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 命中特效按招式的 `sound.hit` 自动选（`hit_slash` / `hit_claw` 斩痕、`hit_fire` 火苗），贴地滑行的招要带尘土就把 id 加进 `render/fx.ts` 的 `DUSTY`。
 - 翻面过场（对手跳过头顶后的转身）是渲染器自动做的（`renderer.ts` 的 `turnFlip`），不用在片段里写。
 - `tests/stance.test.ts` 会对所有带 `strike` 的片段，检查每种站姿下生效帧手/脚尖都落在 `hitboxes[0]` 里。判定框和动画对不上时这里会报错，调整判定框或关键帧。
+
+**多段招式中途换手 / 脚**：`CLIP_META` 里写 `strike: 'leg_L', strikeSteps: [{ from: 12, limb: 'leg_R' }]`，从片段的第 12 帧起 IK 改拉右脚（忍者的双段扫）。读当前肢体用 `strikeLimb(meta, frame)`。
+
+**姿势别让手垂到脚下面**：角色离地多高是按整个骨架最低的那一点算的（`lowestPoint`），手比脚低人就悬空了。腿从身后摆到身前时中间加一个把腿收起来的关键帧，不然经过竖直方向时会把人顶高一下。
 
 ## 四、被动（只有新被动需要）
 

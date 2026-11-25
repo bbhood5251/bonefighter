@@ -178,7 +178,7 @@ export class LoadoutPanel {
     const body = bodyById(this.bodies[p]);
     const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
     const bodyOpts = BODIES.map((x) => {
-      const d = (['str', 'agi', 'end', 'wgt'] as const).filter((k) => x.stats[k]).map((k) => `${{ str: '力', agi: '敏', end: '耐', wgt: '重' }[k]}${sign(x.stats[k])}`);
+      const d = (['str', 'agi', 'end', 'wgt', 'mag'] as const).filter((k) => x.stats[k]).map((k) => `${{ str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' }[k]}${sign(x.stats[k] ?? 0)}`);
       return `<option value="${x.id}" title="${esc(x.desc)}"${x.id === body.id ? ' selected' : ''}>${esc(x.name)}${d.length ? `　${d.join(' ')}` : ''}</option>`;
     }).join('');
     const bodyRow = `<label title="${esc(body.desc)}"><span>体型</span><select data-body="${p}">${bodyOpts}</select></label>`;
@@ -193,12 +193,13 @@ export class LoadoutPanel {
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
         <div class="lp-slots">${rows}${bodyRow}${stanceRow}${winRow}${kitRow}</div>
         <div class="lp-stats">
-          <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span>
+          <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛">魔 <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
         </div>
         <div class="lp-derived">
           <span>体力 <b>${b.maxHp}</b></span>
           <span>伤害 ${pct(b.dmgPct)}</span>
+          <span title="魔法招式（波动、炎柱、地雷……）的伤害，看魔不看力">魔法 ${pct(b.magPct)}</span>
           <span>移速 ${pct(b.speedPct)}</span>
           <span>跳跃 ${pct(b.jumpPct)}</span>
           <span>奔跑 ${pct(b.runPct)}</span>
@@ -257,9 +258,9 @@ function skillRows(l: Loadout, stance: string, body: string): string {
     .join('');
 }
 
-function statLine(s: { str: number; agi: number; end: number; wgt: number }): string {
+function statLine(s: { str: number; agi: number; end: number; wgt: number; mag?: number }): string {
   const f = (k: string, v: number) => (v ? `${k}${v > 0 ? '+' : ''}${v}` : '');
-  return [f('力', s.str), f('敏', s.agi), f('耐', s.end), f('重', s.wgt)].filter(Boolean).join(' ');
+  return [f('力', s.str), f('敏', s.agi), f('耐', s.end), f('重', s.wgt), f('魔', s.mag ?? 0)].filter(Boolean).join(' ');
 }
 
 function esc(s: string): string {

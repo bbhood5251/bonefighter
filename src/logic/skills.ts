@@ -54,7 +54,7 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
       checks.push({ kind: 'slot', slot, tags, ok });
     }
     for (const [stat, need] of Object.entries(r.stats ?? {}) as [keyof Stats, number][]) {
-      const have = input.stats[stat];
+      const have = input.stats[stat] ?? 0;
       checks.push({ kind: 'stat', stat, have, need, ok: have >= need });
     }
     if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: !!input.stance && r.stance.includes(input.stance) });

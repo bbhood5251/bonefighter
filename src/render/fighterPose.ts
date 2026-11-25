@@ -3,7 +3,7 @@ import { hitboxesAt } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import type { Fighter } from '../logic/types';
-import { CLIPS, angleDiff, clipMeta } from './animations';
+import { CLIPS, angleDiff, clipMeta, strikeLimb } from './animations';
 import { animate, type AnimRates } from './animator';
 import { LIMB_CHAINS, limbTip, reachTip, type Point } from './ik';
 import { lowestPoint, solvePose, type Pose, type SolvedSkeleton } from './skeleton';
@@ -43,7 +43,7 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?:
     sk = solvePose(pose);
   }
 
-  const strike = clipMeta(a.clip).strike;
+  const strike = strikeLimb(clipMeta(a.clip), a.frame);
   if (strike && f.move && a.move) {
     const m = moveOf(build, f.move.id);
     const box = hitboxesAt(m, f.move.frame)[0];

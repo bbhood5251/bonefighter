@@ -93,12 +93,13 @@ function build(def, file) {
     if (seen.has(it.slot)) problems.push(`${where}：一个部位只能有一件`);
     seen.add(it.slot);
     const stats = {};
-    for (const k of ['str', 'agi', 'end', 'wgt']) {
+    for (const k of ['str', 'agi', 'end', 'wgt', 'mag']) {
       const v = it.stats?.[k] ?? 0;
       if (!Number.isInteger(v) || v < -5 || v > 14) problems.push(`${where}：属性 ${k}=${v} 要是 -5~14 的整数`);
       stats[k] = v;
     }
-    const plus = ['str', 'agi', 'end'].reduce((t, k) => t + Math.max(0, stats[k]), 0);
+    if (!stats.mag) delete stats.mag;
+    const plus = ['str', 'agi', 'end', 'mag'].reduce((t, k) => t + Math.max(0, stats[k]), 0);
     if (plus > 11) warn.push(`${where}：力敏耐的正值加起来是 ${plus}，内置装备一般在 6~10`);
     if (stats.wgt < 1) warn.push(`${where}：重量至少给 1`);
     for (const t of it.tags || []) if (!KNOWN_TAGS.includes(t)) warn.push(`${where}：标签 ${t} 游戏里没有对应的技能规则`);
@@ -146,10 +147,10 @@ function build(def, file) {
   }
   const out = file.replace(/\.cjs$/, '.json');
   fs.writeFileSync(out, JSON.stringify(items));
-  const total = items.reduce((t, it) => ({ str: t.str + it.stats.str, agi: t.agi + it.stats.agi, end: t.end + it.stats.end, wgt: t.wgt + it.stats.wgt }), { str: 10, agi: 10, end: 10, wgt: 10 });
+  const total = items.reduce((t, it) => ({ str: t.str + it.stats.str, agi: t.agi + it.stats.agi, end: t.end + it.stats.end, wgt: t.wgt + it.stats.wgt, mag: t.mag + (it.stats.mag || 0) }), { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 });
   const missing = Object.keys(SLOT_BONES).filter((s) => !seen.has(s));
   console.log(`✓ ${def.name}：${items.length} 件 → ${out}（${(fs.statSync(out).size / 1024).toFixed(1)} KB）`);
-  console.log(`  全套属性（含角色本身的 10）：力 ${total.str} / 敏 ${total.agi} / 耐 ${total.end} / 重量 ${total.wgt}${total.wgt > 50 ? '（超重！超过 50 会大幅减速）' : ''}`);
+  console.log(`  全套属性（含角色本身的 10）：力 ${total.str} / 敏 ${total.agi} / 耐 ${total.end} / 魔 ${total.mag} / 重量 ${total.wgt}${total.wgt > 50 ? '（超重！超过 50 会大幅减速）' : ''}`);
   if (missing.length) console.log(`  没做的部位：${missing.join(', ')}`);
 }
 

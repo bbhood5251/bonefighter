@@ -54,7 +54,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     id: String(raw.id),
     name: String(raw.name || '未命名装备'),
     slot: raw.slot,
-    stats: { str: int(raw.stats?.str), agi: int(raw.stats?.agi), end: int(raw.stats?.end), wgt: int(raw.stats?.wgt) },
+    stats: { str: int(raw.stats?.str), agi: int(raw.stats?.agi), end: int(raw.stats?.end), wgt: int(raw.stats?.wgt), ...(int(raw.stats?.mag) ? { mag: int(raw.stats?.mag) } : {}) },
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     parts: (raw.parts ?? []).map(part),
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
