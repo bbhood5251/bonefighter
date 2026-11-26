@@ -999,6 +999,58 @@ export const CLIPS: Record<string, Clip> = {
     [20, { ...GUARD, torso: -96, upper_arm_R: 165, upper_arm_L: 185 }],
     [29, GUARD],
   ]),
+  // ---------------- 指令投：出手 / 抓住期间（_hold，帧数 = grab.hold）/ 投出去之后。抓住期间投方顿帧，
+  // 招式帧停在抓到的那一帧，所以招式片段从「发生」那一帧往后画的是投出去之后的动作
+
+  /** 炎缚：侧身探出一只手（慢），抓到后引爆时手掌往前一推 */
+  sp_flamegrab: clip(45, false, [
+    [0, GUARD],
+    [6, { ...GUARD, torso: -92, upper_arm_R: 170, forearm_R: -60, rootX: -4, yaw: 20 }],
+    [12, { ...GUARD, torso: -70, neck: -12, upper_arm_R: 62, forearm_R: -6, hand_R: -30, upper_arm_L: 165, forearm_L: -90, ...legs(48, 30, 116, 12), rootX: 10 }],
+    [15, { ...GUARD, torso: -74, neck: -10, upper_arm_R: 40, forearm_R: -4, hand_R: -40, upper_arm_L: 165, forearm_L: -90, ...legs(48, 30, 116, 12), rootX: 10 }],
+    [19, { ...GUARD, torso: -62, neck: -18, upper_arm_R: 78, forearm_R: 0, hand_R: -60, upper_arm_L: 175, forearm_L: -60, ...legs(42, 30, 120, 14), rootX: 16 }],
+    [30, { ...GUARD, torso: -70, upper_arm_R: 95, forearm_R: -30, rootX: 8 }],
+    [45, GUARD],
+  ]),
+  /** 炎缚抓住的半秒：单手把人拎离地面，手臂绷直举高 */
+  sp_flamegrab_hold: clip(30, false, [
+    [0, { ...GUARD, torso: -70, neck: -12, upper_arm_R: 62, forearm_R: -6, hand_R: -30, upper_arm_L: 165, forearm_L: -90, ...legs(48, 30, 116, 12), rootX: 10 }],
+    [8, { ...GUARD, torso: -78, neck: -6, upper_arm_R: 36, forearm_R: -4, hand_R: -40, upper_arm_L: 170, forearm_L: -95, ...legs(52, 26, 114, 10), rootX: 10 }],
+    [30, { ...GUARD, torso: -76, neck: -8, upper_arm_R: 40, forearm_R: -4, hand_R: -40, upper_arm_L: 165, forearm_L: -90, ...legs(48, 30, 116, 12), rootX: 10 }],
+  ]),
+  /** 抱摔：压低扑上去拦腰抱住；摔完是向后弓着身子的桥，再翻起来 */
+  sp_suplex: clip(44, false, [
+    [0, GUARD],
+    [5, { ...GUARD, torso: -52, neck: -28, upper_arm_R: 96, forearm_R: -20, upper_arm_L: 104, forearm_L: -30, ...legs(38, 50, 122, 18), rootX: 14 }],
+    [8, { ...GUARD, torso: -150, neck: 30, upper_arm_R: 330, forearm_R: -20, upper_arm_L: 340, forearm_L: -20, ...legs(70, 60, 100, 50), rootX: -4 }],
+    [18, { ...GUARD, torso: -146, neck: 26, upper_arm_R: 320, forearm_R: -30, upper_arm_L: 330, forearm_L: -30, ...legs(70, 60, 100, 50), rootX: -4 }],
+    [30, { ...GUARD, torso: -96, neck: 0, upper_arm_R: 160, forearm_R: -70, upper_arm_L: 170, forearm_L: -80, ...legs(56, 50, 112, 20) }],
+    [44, GUARD],
+  ]),
+  /** 抱摔抓住期间：抱紧 → 挺腰把人拔起来 → 向后弓身 */
+  sp_suplex_hold: clip(20, false, [
+    [0, { ...GUARD, torso: -52, neck: -28, upper_arm_R: 96, forearm_R: -20, upper_arm_L: 104, forearm_L: -30, ...legs(38, 50, 122, 18), rootX: 14 }],
+    [5, { ...GUARD, torso: -58, neck: -24, upper_arm_R: 100, forearm_R: -70, upper_arm_L: 110, forearm_L: -80, ...legs(36, 60, 124, 26), rootX: 16 }],
+    [12, { ...GUARD, torso: -100, neck: 6, upper_arm_R: 60, forearm_R: -80, upper_arm_L: 70, forearm_L: -90, ...legs(60, 30, 108, 16), rootX: 6 }],
+    [20, { ...GUARD, torso: -150, neck: 30, upper_arm_R: 330, forearm_R: -20, upper_arm_L: 340, forearm_L: -20, ...legs(70, 60, 100, 50), rootX: -4 }],
+  ]),
+  /** 碎岳投：扑上去抓住；举过头顶之后跨步把人扔出去 */
+  su_grave: clip(47, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -60, neck: -22, upper_arm_R: 88, forearm_R: -10, upper_arm_L: 96, forearm_L: -14, ...legs(40, 44, 120, 16), rootX: 12 }],
+    [6, { ...GUARD, torso: -98, neck: 8, upper_arm_R: 6, forearm_R: -8, upper_arm_L: 14, forearm_L: -8, ...legs(56, 40, 116, 14), rootX: 0 }],
+    [11, { ...GUARD, torso: -58, neck: -24, upper_arm_R: 84, forearm_R: 0, upper_arm_L: 92, forearm_L: 0, ...legs(34, 40, 130, 8), rootX: 22 }],
+    [24, { ...GUARD, torso: -64, neck: -18, upper_arm_R: 110, forearm_R: -20, upper_arm_L: 118, forearm_L: -20, ...legs(36, 40, 128, 10), rootX: 20 }],
+    [47, GUARD],
+  ]),
+  /** 碎岳投抓住期间：蹲下抄住 → 蹬腿挺身 → 双臂伸直把人举过头顶，稍微往后蓄一下 */
+  su_grave_hold: clip(28, false, [
+    [0, { ...GUARD, torso: -60, neck: -22, upper_arm_R: 88, forearm_R: -10, upper_arm_L: 96, forearm_L: -14, ...legs(40, 44, 120, 16), rootX: 12 }],
+    [6, { ...GUARD, torso: -50, neck: -30, upper_arm_R: 110, forearm_R: -40, upper_arm_L: 118, forearm_L: -44, ...legs(30, 70, 128, 40), rootX: 14 }],
+    [14, { ...GUARD, torso: -84, neck: 0, upper_arm_R: 40, forearm_R: -50, upper_arm_L: 48, forearm_L: -54, ...legs(52, 40, 116, 16), rootX: 4 }],
+    [21, { ...GUARD, torso: -92, neck: 4, upper_arm_R: 2, forearm_R: -6, upper_arm_L: 10, forearm_L: -6, ...legs(58, 34, 114, 10), rootX: 0 }],
+    [28, { ...GUARD, torso: -98, neck: 8, upper_arm_R: 6, forearm_R: -8, upper_arm_L: 14, forearm_L: -8, ...legs(56, 40, 116, 14), rootX: 0 }],
+  ]),
   /** 被抓住：失去平衡、身体被拽向对方 */
   thrown: clip(8, false, [
     [0, GUARD],
@@ -1120,6 +1172,13 @@ export interface ClipMeta {
   overrideIn?: readonly [number, number, number, number];
   /** 出招的肢体：生效帧前后用 IK 把它的末端拉进攻击判定框 */
   strike?: Limb;
+  /**
+   * 投技抓住期间（投方顿帧的那一段，见 MoveData.grab.hold）怎么演：
+   * clip = 投方播的片段（帧数 = hold）；carry = 被投方的位置关键帧 [抓住后第几帧, x, y, 转多少度]，
+   * x / y 是被投方脚底相对投方的位置（像素，x 朝投方面朝方向为正，y 向上），角度是绕骨盆转（正 = 头朝投方背后那边倒，90 = 横过来）。
+   * 最后一个关键帧要和 grab.release 对上，投出去时才不跳。纯表现
+   */
+  grabHold?: { clip: string; carry: readonly (readonly [number, number, number, number])[]; burn?: boolean };
   /** 中途换一只手 / 脚出招（多段招式）：从片段的第 from 帧起改用这个肢体 */
   strikeSteps?: readonly { from: number; limb: Limb }[];
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
@@ -1175,6 +1234,21 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lk_flick: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
   throw_f: { ref: 'stand', override: ARMS },
+  sp_flamegrab: {
+    ref: 'stand', override: ARMS,
+    grabHold: { clip: 'sp_flamegrab_hold', carry: [[0, 52, 0, 0], [8, 76, 22, -10], [30, 76, 20, -8]], burn: true },
+  },
+  sp_flamegrab_hold: { ref: 'stand', override: ARMS },
+  sp_suplex: {
+    ref: 'stand', override: WHOLE, overrideIn: [0, 4, 34, 44],
+    grabHold: { clip: 'sp_suplex_hold', carry: [[0, 52, 0, 0], [5, 40, 6, 0], [12, 24, 56, 50], [16, -10, 96, 110], [20, -62, 60, 165]] },
+  },
+  sp_suplex_hold: { ref: 'absolute' },
+  su_grave: {
+    ref: 'stand', override: WHOLE, overrideIn: [0, 3, 38, 47],
+    grabHold: { clip: 'su_grave_hold', carry: [[0, 52, 0, 0], [6, 44, 4, 0], [14, 30, 70, 50], [21, 14, 146, 90], [28, 14, 150, 90]] },
+  },
+  su_grave_hold: { ref: 'absolute' },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_uppercut: { ref: 'stand', strike: 'arm_R' },

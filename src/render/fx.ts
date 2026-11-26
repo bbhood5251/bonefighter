@@ -1,3 +1,4 @@
+import { grabCarry } from './animator';
 import { MOVES } from '../data/moves';
 import { SUB } from '../logic/fixed';
 import type { Fighter, GameState, HitEvent } from '../logic/types';
@@ -155,6 +156,21 @@ export class Fx {
   /** 不靠命中事件、只看角色状态的效果：落地 / 倒地 / 起跑的尘土，贴地招式的拖尾，超必杀蓄力和空中超必杀的火尾 */
   private observe(s: GameState): void {
     this.tick++;
+    // 炎缚：被掐着的那半秒全身冒火
+    for (const i of [0, 1] as const) {
+      const v = s.fighters[i];
+      const o = s.fighters[1 - i];
+      const c = grabCarry(o, v, s.builds[1 - i]);
+      if (!c?.burn) continue;
+      const cx = o.x / SUB + o.facing * c.x;
+      for (let k = 0; k < 4; k++) {
+        this.particles.push({
+          kind: 'flame', x: cx + (Math.random() - 0.5) * 44, y: c.y + 20 + Math.random() * 130, vx: (Math.random() - 0.5) * 1.6, vy: 2 + Math.random() * 3,
+          life: 8 + Math.floor(Math.random() * 8), max: 16, size: 4 + Math.random() * 6, color: ['#fff3a8', '#ffb347', '#ff5a1f', '#b3180f'][(this.tick + k) % 4],
+        });
+      }
+      if (this.tick % 6 === 0) this.shake = Math.max(this.shake, 2);
+    }
     s.fighters.forEach((f: Fighter, i) => {
       const x = f.x / SUB;
       const prev = this.lastState[i];

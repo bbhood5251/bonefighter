@@ -220,13 +220,13 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'suplex', name: '抱摔', kind: 'move', grants: 'sp_suplex', notation: '63214P',
-    desc: '指令投：比普通投更远、伤害极高、不能拆；打空收招很长',
+    desc: '指令投：拦腰抱住，向后弓身把人从头顶甩到自己身后（换边）。比普通投更远、伤害极高、不能拆；打空收招很长',
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
   },
   {
     // 排在抱摔后面：同一个指令
     id: 'flamegrab', name: '炎缚', kind: 'move', grants: 'sp_flamegrab', notation: '63214P',
-    desc: '指令投：抓住后在对手身上引爆，把人炸上天。不能拆、防不住，专治蹲着不动等地雷的；抓空破绽大',
+    desc: '指令投：隔着一段距离掐住对手，拎起来烧半秒再引爆，把人炸上天。抓得比别的投都远，但出手慢（看到了能跳开）；不能拆、防不住，抓空破绽大',
     requires: { slotTags: { hands: ['palm'] }, tags: { fire: 3 }, stats: { mag: 22 } },
   },
   {
@@ -394,7 +394,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'grave', name: '碎岳投', kind: 'move', grants: 'su_grave', notation: '214214P',
-    desc: '一格能量的投技超必杀：抓得远、起手无敌、不能拆也防不住，伤害最高；抓空破绽极大',
+    desc: '一格能量的投技超必杀：把人举过头顶，扔到对面的版边去。抓得远、起手无敌、不能拆也防不住，伤害最高；抓空破绽极大',
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
   },
   {

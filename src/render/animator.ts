@@ -1,3 +1,4 @@
+import { CHAR } from '../data/character';
 import { MOVES, type MoveData } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import type { Fighter } from '../logic/types';
@@ -56,8 +57,15 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
         if (!f.jetDir && f.stateFrame < 16) return a('jump_jet', f.stateFrame);
       } else if (f.airJumped && f.stateFrame < 16) return a('jump2', f.stateFrame);
       return a('jump', 0);
-    case 'attack':
+    case 'attack': {
+      // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段
+      const m = moveOf(build, f.move!.id);
+      if (m.grab && f.move!.contact && f.hitstop > 0) {
+        const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
+        if (hold && CLIPS[hold.clip]) return g(hold.clip, (m.grab.hold ?? CHAR.throwTech) - f.hitstop);
+      }
       return mv(true);
+    }
     case 'hitstun':
       return g(f.crouching ? 'hit_crouch' : 'hit', f.stateFrame);
     case 'blockstun':
@@ -88,6 +96,29 @@ export function moveAnim(m: MoveData, frame: number, swaps?: ClipSwaps): { clip:
   const clip = swap && CLIPS[swap] ? swap : own;
   const ref = MOVES[clipMeta(clip).timing ?? clip];
   return { clip, frame: ref ? retime(frame, m, ref) : frame };
+}
+
+/**
+ * 被抓住的一方现在该画在哪：投方这一招有 grabHold 时，按抓住后经过的帧数在 carry 关键帧之间插值。
+ * 返回相对投方的位置（x 朝投方面朝方向为正）和绕骨盆转的角度；没有就是 null（照常站在身前）
+ */
+export function grabCarry(thrower: Fighter, victim: Fighter, build: FighterBuild, swaps?: ClipSwaps): { x: number; y: number; rot: number; burn: boolean } | null {
+  if (!thrower.move) return null;
+  // 刚投出去、命中顿帧还没过的那几帧也算：人还定在被举着的姿势上，顿帧结束才开始飞
+  const released = (victim.state === 'airHit' || victim.state === 'ko') && victim.hitstop > 0 && thrower.move.hit && thrower.hitstop > 0;
+  if (victim.state !== 'thrown' && !released) return null;
+  const m = moveOf(build, thrower.move.id);
+  if (!m.grab) return null;
+  const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
+  if (!hold) return null;
+  const t = released ? Infinity : (m.grab.hold ?? CHAR.throwTech) - victim.stun;
+  const ks = hold.carry;
+  let i = 0;
+  while (i < ks.length - 2 && t >= ks[i + 1][0]) i++;
+  const [a, b] = [ks[i], ks[Math.min(i + 1, ks.length - 1)]];
+  const k = b[0] === a[0] ? 1 : Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+  const e = k * k * (3 - 2 * k);
+  return { x: a[1] + (b[1] - a[1]) * e, y: a[2] + (b[2] - a[2]) * e, rot: a[3] + (b[3] - a[3]) * e, burn: !!hold.burn };
 }
 
 function retime(frame: number, m: MoveData, ref: MoveData): number {

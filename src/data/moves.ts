@@ -95,7 +95,13 @@ export interface MoveData {
    * 投技：判定生效期间，对手脚底中心在 range 像素以内、站在地上、处于可被投的状态（没在硬直/倒地/无敌）就抓住。
    * back = 后投，投完双方交换位置。投技不能被防御，只能拆（被抓后 CHAR.throwTech 帧内按投技）
    */
-  grab?: { range: number; back?: boolean; noTech?: boolean };
+  grab?: {
+    range: number; back?: boolean; noTech?: boolean;
+    /** 抓住后定住多少帧才投出去（不写用 CHAR.throwTech）。期间投方播「抓住」动作，被投方被举着 / 烧着 */
+    hold?: number;
+    /** 投出去的那一刻被投方在哪：相对投方的位置（像素，x 朝投方面朝方向为正，y 离地高度）。不写 = 身前地面上 */
+    release?: { x: number; y: number };
+  };
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
   /** 超必杀：消耗几格能量（1 或 2）。出招时全场定格一下 */
@@ -673,13 +679,14 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_fire', hit: 'hit_heavy' },
   },
   {
-    // 碎岳投：投技超必杀。抓得比抱摔还远、起手无敌、不能拆、防不住；抓空收招很长，能量照扣
+    // 碎岳投：投技超必杀。抓得比抱摔还远、起手无敌、不能拆、防不住；抓住后把人举过头顶，扔到对面的版边去。
+    // 抓空收招很长，能量照扣
     id: 'su_grave', name: '碎岳投', stance: 'stand', hitstop: 18, push: 0, special: true, super: 1,
     motion: { input: '214214', button: 'P', window: 28 },
     startup: 4, active: 4, recovery: 40,
     invuln: [0, 6],
-    hitboxes: [], grab: { range: 92, noTech: true },
-    damage: 330, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+    hitboxes: [], grab: { range: 92, noTech: true, hold: 28, release: { x: 14, y: 150 } },
+    damage: 330, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 800, launchVx: 2600,
     sound: { hit: 'hit_metal' },
   },
   {
@@ -736,13 +743,14 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_fire' },
   },
   {
-    // 炎缚：指令投。抓住后在对手身上引爆，把人炸上天。不能拆、防不住；抓空破绽大
+    // 炎缚：指令投。伸手隔着一段距离掐住对手，拎起来烧半秒再引爆，把人炸上天。不能拆、防不住；
+    // 抓得比别的投技都远，但出手也慢得多（看到了能跳开或者抢招），抓空破绽大
     id: 'sp_flamegrab', name: '炎缚', stance: 'stand', hitstop: 12, push: 0, special: true, magic: true,
     motion: { input: '63214', button: 'P', window: 18 },
-    startup: 7, active: 3, recovery: 34,
-    hitboxes: [], grab: { range: 84, noTech: true },
-    damage: 140, hitstun: 0, blockstun: 0, level: 'mid', launch: true, launchVy: 1250, launchVx: 220, anim: 'throw_f',
-    sound: { hit: 'hit_fire' },
+    startup: 13, active: 3, recovery: 30,
+    hitboxes: [], grab: { range: 112, noTech: true, hold: 30, release: { x: 76, y: 20 } },
+    damage: 140, hitstun: 0, blockstun: 0, level: 'mid', launch: true, launchVy: 1250, launchVx: 220,
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
   },
   {
     // 陨炎弹：一格能量的飞行道具超必杀。一人多高的大火球，飞得很快，起手无敌，命中击倒
@@ -793,11 +801,12 @@ const list: MoveData[] = [
     damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
   },
   {
+    // 抱摔：拦腰抱住，向后弓身把人从头顶甩过去，砸在自己身后（换边）
     id: 'sp_suplex', name: '抱摔', stance: 'stand', hitstop: 10, push: 0, special: true,
     motion: { input: '63214', button: 'P', window: 18 },
     startup: 6, active: 3, recovery: 36,
-    hitboxes: [], grab: { range: 86, noTech: true },
-    damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, anim: 'throw_f',
+    hitboxes: [], grab: { range: 86, noTech: true, back: true, hold: 20, release: { x: -62, y: 60 } },
+    damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: -700, launchVx: 150,
   },
   {
     id: 'cmd_slide', name: '滑铲', stance: 'crouch', ...HEAVY,

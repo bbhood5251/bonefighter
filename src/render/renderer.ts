@@ -15,7 +15,7 @@ import {
 } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta } from './animations';
-import { moveAnim } from './animator';
+import { grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { PALETTES, drawRig } from './rig';
@@ -136,7 +136,10 @@ export class Renderer {
     ctx.translate(-cam.x, -(GROUND_Y - cam.lift));
   }
 
+  private lastLooks?: readonly [FighterLook, FighterLook];
+
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
+    this.lastLooks = looks;
     const ctx = this.ctx;
     ctx.save();
     const sx = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
@@ -222,13 +225,22 @@ export class Renderer {
     // 赢了这一回合、站稳之后摆胜利动作（纯表现：只看回合阶段和赢家是谁）
     const won = (s.phase === 'roundEnd' || s.phase === 'matchEnd') && s.winner === idx && f.state === 'idle';
     const pose = won ? { clip: victoryClip(look.victory), frame: Math.min(f.stateFrame, s.phaseFrame) } : undefined;
-    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance, pose);
+    const other = s.fighters[1 - idx];
+    const carry = grabCarry(other, f, s.builds[1 - idx], this.lastLooks?.[1 - idx]?.stance.clips);
+    // 被举着（包括刚投出去还在顿帧的那几帧）：一直是被抓住的姿势
+    const held = carry && f.state !== 'thrown' ? { clip: 'thrown', frame: 8 } : undefined;
+    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance, pose ?? held);
     // 受击方顿帧时抖动
     const stunned = f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'airHit' || f.state === 'ko';
     const jitter = f.hitstop > 0 && stunned ? (s.frame % 2 ? 3 : -3) : 0;
 
-    const x = f.x / SUB + jitter;
-    const y = GROUND_Y - f.y / SUB;
+    let x = f.x / SUB + jitter;
+    let y = GROUND_Y - f.y / SUB;
+    // 被投技抓着：按投方那一招的 carry 画在被举着的位置上
+    if (carry) {
+      x = other.x / SUB + other.facing * carry.x;
+      y = GROUND_Y - other.y / SUB - carry.y;
+    }
     const equip = equipFor(f, s.builds[idx], look);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
@@ -256,6 +268,7 @@ export class Renderer {
     ctx.translate(x, y - turn.hop);
     ctx.scale(f.facing * turn.flip, 1);
     ctx.translate(px, -py);
+    if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
     drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body });
     ctx.restore();
   }

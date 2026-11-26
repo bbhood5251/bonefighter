@@ -1128,11 +1128,13 @@ function startGrab(s: GameState, ai: 0 | 1): void {
   const a = s.fighters[ai];
   const d = s.fighters[ai === 0 ? 1 : 0];
   a.move!.contact = true;
-  a.hitstop = CHAR.throwTech;
+  // 定住的时间：普通投是拆投窗口；有的指令投自己定（举起来、烧一会儿）
+  const hold = moveOf(s.builds[ai], a.move!.id).grab?.hold ?? CHAR.throwTech;
+  a.hitstop = hold;
   a.slide = 0;
   d.move = null;
   enter(d, 'thrown');
-  d.stun = CHAR.throwTech;
+  d.stun = hold;
   d.crouching = false;
   d.slide = 0;
   d.hitstop = 0;
@@ -1171,6 +1173,13 @@ function landThrow(s: GameState, ai: 0 | 1): void {
   if (m.grab?.back) {
     d.x = a.x - a.facing * CHAR.throwHold * SUB;
     dir = (-a.facing) as 1 | -1;
+  }
+  // 从被举着的位置扔出去（头顶、身后……），不然动画和落点对不上
+  const rel = m.grab?.release;
+  if (rel) {
+    d.x = a.x + a.facing * rel.x * SUB;
+    d.y = rel.y * SUB;
+    clampX(d);
   }
   a.hitstop = 0;
   applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir, quick: a.move.quick }, false);
