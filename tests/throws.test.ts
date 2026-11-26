@@ -82,6 +82,37 @@ describe('投技的抓住阶段', () => {
   });
 });
 
+describe('动作不重播', () => {
+  it('抓住片段只走一遍；投出去之后招式片段的帧号不回到出手那一段', () => {
+    for (const [id, inp, b] of [['sp_suplex', hcb(IN.HP), grappler], ['su_grave', qcb2(IN.HP), grappler], ['sp_flamegrab', hcb(IN.HP), mage()]] as const) {
+      const s = fight(b, 70);
+      s.fighters[0].meter = CHAR.meterBar;
+      const m = MOVES[id];
+      let lastHold = -1;
+      let released = false;
+      let seenHold = 0;
+      run(s, [...inp], 150, () => {
+        const f = s.fighters[0];
+        if (f.state !== 'attack' || f.move?.id !== id) return;
+        const a = animate(f, { fwd: 1, back: 1, run: 1, backdash: 1 }, s.builds[0]);
+        if (a.clip.endsWith('_hold')) {
+          // 抓住片段的帧号只增不减（投出去的顿帧里停在最后一帧）
+          expect(a.frame, `${id} hold`).toBeGreaterThanOrEqual(lastHold);
+          expect(released, `${id} 投出去之后又回到抓住片段`).toBe(false);
+          lastHold = a.frame;
+          seenHold++;
+        } else if (f.move.hit) {
+          released = true;
+          expect(a.frame, `${id} after`).toBeGreaterThanOrEqual(m.startup + m.active - 1);
+        }
+      });
+      expect(lastHold, id).toBe(m.grab!.hold);
+      expect(seenHold, id).toBeGreaterThanOrEqual(m.grab!.hold! + m.hitstop - 2);
+      expect(released, id).toBe(true);
+    }
+  });
+});
+
 describe('炎缚', () => {
   it('抓得比别的投都远，但出手也慢得多', () => {
     const m = MOVES.sp_flamegrab;

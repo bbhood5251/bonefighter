@@ -60,9 +60,19 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'attack': {
       // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段
       const m = moveOf(build, f.move!.id);
-      if (m.grab && f.move!.contact && f.hitstop > 0) {
+      if (m.grab && f.move!.contact) {
         const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
-        if (hold && CLIPS[hold.clip]) return g(hold.clip, (m.grab.hold ?? CHAR.throwTech) - f.hitstop);
+        if (hold && CLIPS[hold.clip]) {
+          const total = m.grab.hold ?? CHAR.throwTech;
+          // 还没投出去：抓住片段按定住的进度播
+          if (!f.move!.hit && f.hitstop > 0) return g(hold.clip, total - f.hitstop);
+          // 投出去那一下的命中顿帧：停在抓住片段的最后一帧（这里再按 hitstop 算进度就会把后半段重播一遍）
+          if (f.hitstop > 0) return g(hold.clip, total);
+          // 之后接招式片段「判定结束之后」的部分。招式帧停在抓到的那一帧（还在判定帧里），
+          // 直接照它播会先闪回扑上去的姿势、再把举 / 摔的动作做第二遍
+          const r = mv(true);
+          return { ...r, frame: Math.max(r.frame, m.startup + m.active - 1) };
+        }
       }
       return mv(true);
     }
