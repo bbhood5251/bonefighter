@@ -4,7 +4,7 @@ import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customM
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
-import { bodyStats } from '../data/bodies';
+import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
 import type { EquipItem, EquipPart, EquipSlot, EquipView, EquipViews, Loadout, WieldHand } from './types';
 
@@ -126,7 +126,8 @@ export function itemsBuild(
   stance?: string,
   body?: string,
 ): FighterBuild {
-  return computeBuild(itemsStats(items, body), itemsSkills(items, customs, stance, body).skills, quick);
+  const { size, girth } = bodyById(body);
+  return computeBuild(itemsStats(items, body), itemsSkills(items, customs, stance, body).skills, quick, { size, girth });
 }
 
 /** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */

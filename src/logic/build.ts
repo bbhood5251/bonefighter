@@ -1,4 +1,4 @@
-import { CHAR } from '../data/character';
+import { CHAR, HURT, type Box } from '../data/character';
 import { MOTIONS, MOVES, modifyMoves, normalTable, type MoveData, type NormalTable } from '../data/moves';
 import { SUB } from './fixed';
 import { NO_SKILLS, type Skills } from './skills';
@@ -65,6 +65,15 @@ export interface FighterBuild {
   pushTakenPct: number;
   /** 受到的击飞高度倍率 % */
   launchTakenPct: number;
+  /** 体格·大小 %：整个人等比缩放，攻击框、受击框、投技距离、飞行道具出手位置都按它算 */
+  sizePct: number;
+  /** 体格·胖瘦 %：只改受击框和推挤盒的宽度 */
+  girthPct: number;
+  /** 推挤盒的半宽 / 高（像素），已按体格算好 */
+  pushHalf: number;
+  pushHeight: number;
+  /** 站 / 蹲 / 空中的受击框，已按体格算好 */
+  hurt: Record<'stand' | 'crouch' | 'air', Box[]>;
   /** 由技能规则解锁的招式 id */
   moves: string[];
   /** 已解锁的必杀技（搓招），按指令优先级排序 */
@@ -135,7 +144,39 @@ export function resolveQuick(slots: number, candidates: readonly string[], assig
   return out;
 }
 
-export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssign?: readonly string[]): FighterBuild {
+/** 体格：大小 / 胖瘦，百分比整数（见 data/bodies.ts） */
+export interface Frame {
+  size: number;
+  girth: number;
+}
+
+/** 按百分比缩放一个长度（整数，向零取整）。100% 原样返回 */
+export function scalePx(v: number, pct: number): number {
+  return pct === 100 ? v : Math.trunc((v * pct) / 100);
+}
+
+/** 判定框按体格缩放：高度和位置按大小，宽度再乘胖瘦（wide = false 时宽度只按大小，攻击框用） */
+export function scaleBox(b: Box, sizePct: number, girthPct = 100): Box {
+  if (sizePct === 100 && girthPct === 100) return b;
+  const wPct = girthPct === 100 ? sizePct : Math.trunc((sizePct * girthPct) / 100);
+  return { x: scalePx(b.x, wPct), y: scalePx(b.y, sizePct), w: scalePx(b.w, wPct), h: scalePx(b.h, sizePct) };
+}
+
+/** 体格 → 推挤盒和受击框 */
+export function frameGeometry(frame?: Frame): Pick<FighterBuild, 'sizePct' | 'girthPct' | 'pushHalf' | 'pushHeight' | 'hurt'> {
+  const sizePct = clamp(Math.trunc(frame?.size ?? 100) || 100, 50, 200);
+  const girthPct = clamp(Math.trunc(frame?.girth ?? 100) || 100, 50, 200);
+  const boxes = (list: Box[]) => list.map((b) => scaleBox(b, sizePct, girthPct));
+  return {
+    sizePct,
+    girthPct,
+    pushHalf: scalePx(scalePx(CHAR.pushHalfWidth, sizePct), girthPct),
+    pushHeight: scalePx(CHAR.pushHeight, sizePct),
+    hurt: sizePct === 100 && girthPct === 100 ? HURT : { stand: boxes(HURT.stand), crouch: boxes(HURT.crouch), air: boxes(HURT.air) },
+  };
+}
+
+export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssign?: readonly string[], frame?: Frame): FighterBuild {
   // 自定义招式（招式编辑器做的）和内置招式放在一起，替换与修正对它们一视同仁
   const defs = skills.moveDefs ?? {};
   const base: Record<string, MoveData> = { ...MOVES, ...defs };
@@ -187,6 +228,7 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
     meterPct: clamp(100 + 4 * dS, 60, 200),
     pushTakenPct: clamp(100 - dW, 50, 130),
     launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
+    ...frameGeometry(frame),
     moves,
     specials,
     commands,

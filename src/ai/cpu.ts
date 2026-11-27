@@ -154,7 +154,7 @@ export class CpuController implements Controller {
     const ob = s.builds[me === 0 ? 1 : 0];
     const seen = this.history[Math.max(0, this.history.length - 1 - P.reactionFrames)];
     const so = seen.fighters[me === 0 ? 1 : 0];
-    const gap = Math.abs(o.x - f.x) / SUB;
+    const gap = effGap(Math.abs(o.x - f.x) / SUB, b, ob);
 
     // ---- 被抓住：拆投（像人一样靠预判，反应快的按得早）
     if (f.state === 'thrown') {
@@ -242,7 +242,7 @@ export class CpuController implements Controller {
         return this.out(f, { d: 5, b: 0 });
       }
     }
-    const threat = jump ? { key: jump.key, level: 'high' as const, until: this.lastFrame + 24 } : this.threat(seen, so, ob, f, me);
+    const threat = jump ? { key: jump.key, level: 'high' as const, until: this.lastFrame + 24 } : this.threat(seen, so, ob, f, me, b);
     if (threat?.arrives !== undefined) {
       const dodge = this.dodges(b, s, me);
       if (dodge && this.roll(`evade:${threat.key}`, this.parryRate())) {
@@ -325,8 +325,9 @@ export class CpuController implements Controller {
     ob: FighterBuild,
     f: Fighter,
     me: 0 | 1,
+    b: FighterBuild,
   ): { key: string; level: MoveData['level']; until: number; arrives?: number } | null {
-    const gap = Math.abs(so.x - f.x) / SUB;
+    const gap = effGap(Math.abs(so.x - f.x) / SUB, ob, b);
     if (so.move && (so.state === 'attack' || so.state === 'air')) {
       const m = moveOf(ob, so.move.id);
       const left = moveDuration(m, ob) - so.move.frame;
@@ -630,6 +631,17 @@ export class CpuController implements Controller {
     const i = this.rng.weighted(acts.map((a) => Math.exp((a.score - best) / P.temperature)));
     return i < 0 ? [] : acts[i].steps();
   }
+}
+
+/**
+ * 按体格折算的距离：招式数据里的距离都是按标准体格写的，这里把「两人实际隔多远」换算成
+ * 「对一个标准体格的出招方、标准体格的靶子来说相当于隔多远」——出招方个子大就等于离得近，靶子胖也等于离得近。
+ * 两边都是标准体格时原样返回
+ */
+export function effGap(px: number, attacker: FighterBuild, target: FighterBuild): number {
+  const extra = target.pushHalf - CHAR.pushHalfWidth;
+  if (attacker.sizePct === 100 && extra === 0) return px;
+  return ((px - extra) * 100) / attacker.sizePct;
 }
 
 /** 招式最远能打到哪（像素，相对脚底中心），算上出招前冲 */

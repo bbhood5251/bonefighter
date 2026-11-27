@@ -21,6 +21,8 @@ export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: 
 /** 游戏里参与技能解锁的标签（别的标签只是个名字） */
 export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather', 'wings', 'blade', 'fist', 'claw', 'kick', 'blood', 'shield', 'tech', 'jet', 'cyborg', 'wheel', 'palm'];
 export const BODY_IDS = ['standard', 'lithe', 'agile'];
+/** 体格（大小 / 胖瘦，百分比）能写的范围，和 src/data/bodies.ts 的 FRAME_RANGE 一致 */
+export const FRAME_LIMITS = { size: [80, 125], girth: [80, 130] };
 export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz'];
 export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag'];
 const LAYERS = ['behind', 'under', 'over', 'front'];
@@ -53,6 +55,10 @@ export function checkPack(raw, slots, sizeOf) {
   const name = text(p.name, 32);
   if (!name) problems.push('缺 name（这一套叫什么）');
   if (p.body !== undefined && !BODY_IDS.includes(p.body)) problems.push(`body（体型）只能是 ${BODY_IDS.join(' / ')}`);
+  for (const [key, label] of [['size', '大小'], ['girth', '胖瘦']]) {
+    const [lo, hi] = FRAME_LIMITS[key];
+    if (p[key] !== undefined && !(Number.isInteger(p[key]) && p[key] >= lo && p[key] <= hi)) problems.push(`${key}（体格·${label}，百分比）要是 ${lo}~${hi} 的整数，不写就是 100`);
+  }
   if (p.stance !== undefined && !STANCE_IDS.includes(p.stance)) problems.push(`stance（站姿）只能是 ${STANCE_IDS.join(' / ')}`);
 
   const seen = new Set();
@@ -170,6 +176,8 @@ export function checkPack(raw, slots, sizeOf) {
       style: text(p.style, 20),
       note: text(p.note, 400),
       ...(BODY_IDS.includes(p.body) ? { body: p.body } : {}),
+      ...(Number.isInteger(p.size) ? { size: p.size } : {}),
+      ...(Number.isInteger(p.girth) ? { girth: p.girth } : {}),
       ...(STANCE_IDS.includes(p.stance) ? { stance: p.stance } : {}),
       items,
       /** 全套属性（含角色本身的 10，不含体型的修正） */

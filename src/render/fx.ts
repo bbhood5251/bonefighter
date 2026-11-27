@@ -162,10 +162,11 @@ export class Fx {
       const o = s.fighters[1 - i];
       const c = grabCarry(o, v, s.builds[1 - i]);
       if (!c?.burn) continue;
-      const cx = o.x / SUB + o.facing * c.x;
+      const os = s.builds[1 - i].sizePct / 100;
+      const cx = o.x / SUB + o.facing * c.x * os;
       for (let k = 0; k < 4; k++) {
         this.particles.push({
-          kind: 'flame', x: cx + (Math.random() - 0.5) * 44, y: c.y + 20 + Math.random() * 130, vx: (Math.random() - 0.5) * 1.6, vy: 2 + Math.random() * 3,
+          kind: 'flame', x: cx + (Math.random() - 0.5) * 44, y: c.y * os + 20 + Math.random() * 130, vx: (Math.random() - 0.5) * 1.6, vy: 2 + Math.random() * 3,
           life: 8 + Math.floor(Math.random() * 8), max: 16, size: 4 + Math.random() * 6, color: ['#fff3a8', '#ffb347', '#ff5a1f', '#b3180f'][(this.tick + k) % 4],
         });
       }
@@ -228,7 +229,7 @@ export class Fx {
       if (m.charge) {
         const n = mv.charge ?? 0;
         const full = n >= m.charge.full;
-        const cy = f.y / SUB + 96;
+        const cy = f.y / SUB + (96 * s.builds[i].sizePct) / 100;
         if (full && !this.chargeFull[i]) {
           this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 14, max: 14, size: 14, grow: 9, color: '#ffe27a' });
           this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 10, max: 10, size: 6, grow: 7, color: '#ffffff' });
@@ -265,7 +266,7 @@ export class Fx {
         for (let k = 0; k < 2; k++) {
           const ang = Math.random() * Math.PI * 2;
           const r = 70 + Math.random() * 40;
-          const cy = f.y / SUB + 105;
+          const cy = f.y / SUB + (105 * s.builds[i].sizePct) / 100;
           this.particles.push({
             x: x + Math.cos(ang) * r, y: cy + Math.sin(ang) * r, vx: (-Math.cos(ang) * r) / 11, vy: (-Math.sin(ang) * r) / 11 - 0.25 * 5,
             life: 11, max: 11, size: 2 + Math.random() * 2, color: k ? '#ffe27a' : '#ffffff',

@@ -1,6 +1,6 @@
 import { normRef, type GearPack, type PackPart } from '../../scripts/gear-pack-spec.mjs';
 import { dataKey, noteLocalChange } from '../account/session';
-import { loadBodies, saveBodies } from '../data/bodies';
+import { bodyById, bodySpec, loadBodies, saveBodies } from '../data/bodies';
 import { assetPart, type GearAsset } from '../equipment/assets';
 import { loadLoadouts, saveCustomItem, saveLoadouts } from '../equipment/registry';
 import type { EquipItem, Loadout } from '../equipment/types';
@@ -115,9 +115,11 @@ export function equipPack(pack: GearPack): void {
   const loadout: Loadout = {};
   for (const it of pack.items) loadout[it.slot] = it.id;
   saveLoadouts([loadout, loadLoadouts()[1]]);
-  if (pack.body) {
+  if (pack.body || pack.size || pack.girth) {
+    // 方案没写体型就保留玩家现在的体型，只换体格；写了体型没写体格的，体格回到 100%
     const key = dataKey('bf.bodies');
-    saveBodies([pack.body, loadBodies(key)[1]], key);
+    const cur = loadBodies(key);
+    saveBodies([bodySpec(pack.body ?? bodyById(cur[0]).base, pack.size ?? 100, pack.girth ?? 100), cur[1]], key);
   }
   if (pack.stance) {
     try {

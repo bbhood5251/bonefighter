@@ -5,11 +5,11 @@ import zlib from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SLOTS } from '../scripts/gear-assets.mjs';
 import { KIT_DIR, bundleText, exampleFiles, kitStale, readPack, skeletonPack } from '../scripts/gear-pack.mjs';
-import { BODY_IDS, KNOWN_TAGS, PACK_FORMAT, SLOT_BONES, STANCE_IDS, checkPack, packAssetId } from '../scripts/gear-pack-spec.mjs';
+import { BODY_IDS, FRAME_LIMITS, KNOWN_TAGS, PACK_FORMAT, SLOT_BONES, STANCE_IDS, checkPack, packAssetId } from '../scripts/gear-pack-spec.mjs';
 import { createApi, listenApi } from '../server/api.mjs';
 import { equipPack, packFile, packItems, pngAlpha, readPackSource, savePackItems } from '../src/assets/pack';
 import { unzip } from '../src/assets/zip';
-import { BODIES } from '../src/data/bodies';
+import { BODIES, FRAME_RANGE } from '../src/data/bodies';
 import { BUILTIN_ITEMS } from '../src/data/equipment';
 import { getCustomItems, loadLoadouts, loadoutSkills, sanitizeRemoteItems } from '../src/equipment/registry';
 import { STANCES } from '../src/render/stances';
@@ -92,10 +92,22 @@ function makeZip(files, deflate = true) {
   return Buffer.concat([...local, cd, end]);
 }
 
+describe('体格', () => {
+  it('size / girth 可以不写；写了要是范围里的整数，检查过的方案里带着', () => {
+    expect(checkPack({ ...glovePack(), size: 120, girth: 85 }, SLOTS, sizes(GOOD))).toMatchObject({ problems: [], pack: { size: 120, girth: 85 } });
+    const plain = checkPack(glovePack(), SLOTS, sizes(GOOD)).pack;
+    expect('size' in plain || 'girth' in plain).toBe(false);
+    for (const extra of [{ size: 200 }, { size: 110.5 }, { girth: 10 }, { girth: '120' }]) {
+      expect(checkPack({ ...glovePack(), ...extra }, SLOTS, sizes(GOOD)).problems.join(), JSON.stringify(extra)).toMatch(/体格/);
+    }
+  });
+});
+
 describe('格式和游戏数据对得上', () => {
   it('标签、体型、站姿、骨骼都是游戏里有的', () => {
     expect([...KNOWN_TAGS].sort()).toEqual(Object.keys(TAG_NAMES).sort());
     expect(BODY_IDS).toEqual(BODIES.map((b) => b.id));
+    expect(FRAME_LIMITS).toEqual({ size: [...FRAME_RANGE.size], girth: [...FRAME_RANGE.girth] });
     expect(STANCE_IDS).toEqual(STANCES.map((s) => s.id));
     for (const bone of Object.values(SLOT_BONES).flat()) expect(SLOTS[bone], bone).toBeTruthy();
   });

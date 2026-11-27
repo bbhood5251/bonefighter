@@ -2,7 +2,14 @@ import type { Stats } from '../logic/build';
 
 // 体型：角色身体本身的样子和底子。和站姿一样在配装面板里选。
 // 体型带一组属性修正（加在角色本身的 10/10/10/10 上），所以是构成的一部分：联机时双方交换，各自按对方的体型算。
-// shape 是画身体时用的尺寸（render/rig.ts、render/bodyFemale.ts），骨骼长度不变，所以判定框和动作都一样。
+// shape 是画身体时用的尺寸（render/rig.ts、render/bodyFemale.ts），骨骼长度不变，动作都一样。
+//
+// 体格：在体型之上再调「大小」和「胖瘦」两个百分比，是真的会改判定的（logic/build.ts 的 frameGeometry）：
+//   大小 —— 整个人等比放大 / 缩小：受击框、攻击框、投技距离、推挤盒一起变。大个子手长脚长但靶子大，小个子反过来
+//   胖瘦 —— 只改身体的宽度：受击框和推挤盒变宽 / 变窄，攻击距离不变
+// 两个都带一点属性修正（frameStats），和体型的修正加在一起。
+// 存盘、联机交换的都是一个字符串「体型规格」：'lithe'，或者带体格的 'lithe:110:90'（大小 110%、胖瘦 90%）。
+// 所有收体型 id 的地方（bodyById / bodyStats / itemsBuild …）都认这个规格。
 
 export interface BodyShape {
   /** 女性体型：用另一套身体画法（发型、脸、收腰的躯干、细一些的四肢） */
@@ -11,10 +18,20 @@ export interface BodyShape {
   hair: 'ponytail' | 'bob';
   /** 四肢粗细倍率 */
   limb: number;
+  /** 体格·大小：整个人的缩放倍率（1 = 原样）。渲染器画角色时用 */
+  scale: number;
+  /** 体格·胖瘦：身体各段在垂直骨骼方向的倍率（1 = 原样） */
+  girth: number;
 }
 
 export interface Body {
+  /** 体型规格：内置体型就是它的 id，带体格的是 'id:大小:胖瘦' */
   id: string;
+  /** 内置体型的 id（不带体格） */
+  base: string;
+  /** 体格：大小 / 胖瘦，百分比整数 */
+  size: number;
+  girth: number;
   name: string;
   desc: string;
   /** 属性修正：加在角色本身的基础属性上 */
@@ -22,31 +39,96 @@ export interface Body {
   shape: BodyShape;
 }
 
+/** 体格能调的范围（百分比）和每一档的步长 */
+export const FRAME_RANGE = { size: [80, 125], girth: [80, 130], step: 5 } as const;
+
+const std = { size: 100, girth: 100 };
+
 export const BODIES: readonly Body[] = [
   {
-    id: 'standard', name: '标准', desc: '原来的体型：不加不减',
+    id: 'standard', base: 'standard', ...std, name: '标准', desc: '原来的体型：不加不减',
     stats: { str: 0, agi: 0, end: 0, wgt: 0 },
-    shape: { female: false, hair: 'ponytail', limb: 1 },
+    shape: { female: false, hair: 'ponytail', limb: 1, scale: 1, girth: 1 },
   },
   {
-    id: 'lithe', name: '轻灵（女）', desc: '纤细的女性体型，高马尾。力 -4、敏 +5、耐 -1、重量 -2：又快又远，但打得轻、不经打、容易被打飞',
+    id: 'lithe', base: 'lithe', ...std, name: '轻灵（女）', desc: '纤细的女性体型，高马尾。力 -4、敏 +5、耐 -1、重量 -2：又快又远，但打得轻、不经打、容易被打飞',
     stats: { str: -4, agi: 5, end: -1, wgt: -2 },
-    shape: { female: true, hair: 'ponytail', limb: 0.76 },
+    shape: { female: true, hair: 'ponytail', limb: 0.76, scale: 1, girth: 1 },
   },
   {
-    id: 'agile', name: '矫健（女）', desc: '结实一些的女性体型，短发。力 -2、敏 +3、重量 -1：比轻灵稳，比标准快',
+    id: 'agile', base: 'agile', ...std, name: '矫健（女）', desc: '结实一些的女性体型，短发。力 -2、敏 +3、重量 -1：比轻灵稳，比标准快',
     stats: { str: -2, agi: 3, end: 0, wgt: -1 },
-    shape: { female: true, hair: 'bob', limb: 0.84 },
+    shape: { female: true, hair: 'bob', limb: 0.84, scale: 1, girth: 1 },
   },
 ];
 
 export const DEFAULT_BODY = 'standard';
 
-export function bodyById(id: unknown): Body {
-  return BODIES.find((b) => b.id === id) ?? BODIES[0];
+const clampInt = (v: unknown, [lo, hi]: readonly [number, number]): number => {
+  const n = Math.trunc(Number(v));
+  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : 100;
+};
+
+/**
+ * 体格的属性修正（全是整数）：
+ * 大个子更重、力气大一点、慢一点；胖的更重更耐打、慢一点；瘦小的反过来
+ */
+export function frameStats(size: number, girth: number): Stats {
+  const ds = size - 100;
+  const dg = girth - 100;
+  return {
+    str: Math.trunc(ds / 10),
+    agi: 0 - Math.trunc(ds / 10) - Math.trunc(dg / 10) || 0,
+    end: Math.trunc(dg / 5),
+    wgt: Math.trunc(ds / 5) + Math.trunc(dg / 5),
+  };
 }
 
-/** 体型的属性修正（不认识的 id 当标准体型，不加不减） */
+/** 体型 id + 体格 → 体型规格 */
+export function bodySpec(base: string, size = 100, girth = 100): string {
+  const b = BODIES.find((x) => x.id === base) ?? BODIES[0];
+  const s = clampInt(size, FRAME_RANGE.size);
+  const g = clampInt(girth, FRAME_RANGE.girth);
+  return s === 100 && g === 100 ? b.id : `${b.id}:${s}:${g}`;
+}
+
+const derived = new Map<string, Body>();
+
+/** 体型规格 → 体型（带体格的是在内置体型上算出来的一份）。不认识的当标准体型，体格超范围的夹回范围里 */
+export function bodyById(id: unknown): Body {
+  if (typeof id !== 'string') return BODIES[0];
+  const plain = BODIES.find((b) => b.id === id);
+  if (plain) return plain;
+  const hit = derived.get(id);
+  if (hit) return hit;
+  const [baseId, size, girth] = id.split(':');
+  const base = BODIES.find((b) => b.id === baseId) ?? BODIES[0];
+  const spec = bodySpec(base.id, size === undefined ? 100 : Number(size), girth === undefined ? 100 : Number(girth));
+  if (spec === base.id) return base;
+  let body = derived.get(spec);
+  if (!body) {
+    const [, s, g] = spec.split(':').map(Number);
+    const fs = frameStats(s, g);
+    body = {
+      ...base,
+      id: spec,
+      size: s,
+      girth: g,
+      stats: { str: base.stats.str + fs.str, agi: base.stats.agi + fs.agi, end: base.stats.end + fs.end, wgt: base.stats.wgt + fs.wgt },
+      shape: { ...base.shape, scale: s / 100, girth: g / 100 },
+    };
+    derived.set(spec, body);
+  }
+  if (derived.size < 2000) derived.set(id, body);
+  return body;
+}
+
+/** 体格的说明文字，如「大小 110% · 胖瘦 90%」；都是 100% 返回空串 */
+export function frameLabel(b: Body): string {
+  return [b.size !== 100 && `大小 ${b.size}%`, b.girth !== 100 && `胖瘦 ${b.girth}%`].filter(Boolean).join(' · ');
+}
+
+/** 体型的属性修正，含体格的（不认识的 id 当标准体型，不加不减） */
 export function bodyStats(id: unknown): Stats {
   return bodyById(id).stats;
 }

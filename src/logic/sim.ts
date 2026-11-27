@@ -1,10 +1,10 @@
-import { CHAR, HURT, type Box } from '../data/character';
+import { CHAR, type Box } from '../data/character';
 import {
   isActiveFrame,
   moveTotal,
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
-import { BASE_BUILD, QUICK_DMG_PCT, moveOf, type FighterBuild } from './build';
+import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, type FighterBuild } from './build';
 import { FPS, SUB } from './fixed';
 import {
   BUFFER_FRAMES,
@@ -111,9 +111,9 @@ export function step(s: GameState, rawInputs: readonly [number, number]): void {
   updateFighter(s, 1, canAct);
 
   const [a, b] = s.fighters;
-  clampX(a);
-  clampX(b);
-  if (!passing(s, 0) && !passing(s, 1)) separate(a, b);
+  clampX(a, s.builds[0]);
+  clampX(b, s.builds[1]);
+  if (!passing(s, 0) && !passing(s, 1)) separate(a, b, s.builds[0], s.builds[1]);
   faceOpponent(a, b);
   faceOpponent(b, a);
 
@@ -563,7 +563,7 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
   const b = s.builds[i];
   // 对手身体最近的一侧离自己多远（像素）：前面几下会把对手推开，够不着的招不选
   // 再留 24 像素：对手挨了上一下还在往后滑，等收尾招出判定时会更远一点
-  const gap = Math.trunc(Math.abs(s.fighters[1 - i].x - s.fighters[i].x) / SUB) - CHAR.pushHalfWidth + 24;
+  const gap = Math.trunc(Math.abs(s.fighters[1 - i].x - s.fighters[i].x) / SUB) - s.builds[1 - i].pushHalf + 24;
   let best: string | null = null;
   let bestScore = -1;
   for (const id of b.specials) {
@@ -575,7 +575,7 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
     const links = m.startup <= cur.hitstun ? 1 : 0;
     // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）
     const adv = m.advance ? Math.trunc(((m.advance.to - m.advance.from) * m.advance.vx) / SUB) : 0;
-    const reach = m.projectile || m.hitboxes.some((h) => h.x + h.w + adv >= gap) ? 1 : 0;
+    const reach = m.projectile || m.hitboxes.some((h) => scalePx(h.x + h.w, b.sizePct) + adv >= gap) ? 1 : 0;
     const score = reach * 100_000_000 + (m.super ?? 0) * 1_000_000 + links * 100_000 + m.damage;
     if (score > bestScore) {
       best = id;
@@ -693,7 +693,7 @@ function passing(s: GameState, i: 0 | 1): boolean {
 /** 不算无敌/闪避时本来的受击框（用来判断闪避有没有「躲开」东西） */
 function bodyBoxes(f: Fighter, b: FighterBuild): Box[] {
   const stance = hurtStance(f, b);
-  return stance === 'none' ? [] : HURT[stance];
+  return stance === 'none' ? [] : b.hurt[stance];
 }
 
 /** 闪避成功：攒能量，招式剩下的帧可以取消；见切的后跳直接恢复行动 */
@@ -814,8 +814,8 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
   s.projectiles.push({
     owner: i,
     moveId: m.id,
-    x: f.x + pr.x * SUB * f.facing,
-    y: f.y + pr.y * SUB,
+    x: f.x + scalePx(pr.x, s.builds[i].sizePct) * SUB * f.facing,
+    y: f.y + scalePx(pr.y, s.builds[i].sizePct) * SUB,
     vx: pr.vx * f.facing,
     life: pr.life,
     ...(f.move?.quick ? { quick: true } : {}),
@@ -898,34 +898,34 @@ function updateProjectiles(s: GameState): void {
 
 // ---------------------------------------------------------------- 位置/朝向
 
-function clampX(f: Fighter): void {
-  const hw = CHAR.pushHalfWidth * SUB;
+function clampX(f: Fighter, b: FighterBuild): void {
+  const hw = b.pushHalf * SUB;
   if (f.x < STAGE_LEFT + hw) f.x = STAGE_LEFT + hw;
   if (f.x > STAGE_RIGHT - hw) f.x = STAGE_RIGHT - hw;
 }
 
-function atWall(f: Fighter): boolean {
-  const hw = CHAR.pushHalfWidth * SUB;
+function atWall(f: Fighter, b: FighterBuild): boolean {
+  const hw = b.pushHalf * SUB;
   return f.x <= STAGE_LEFT + hw || f.x >= STAGE_RIGHT - hw;
 }
 
 /** 推挤盒：两人不能重叠，贴墙时由另一方让开 */
-function separate(a: Fighter, b: Fighter): void {
-  const hw = CHAR.pushHalfWidth * SUB;
-  const h = CHAR.pushHeight * SUB;
-  if (!(a.y < b.y + h && b.y < a.y + h)) return;
+function separate(a: Fighter, b: Fighter, ba: FighterBuild, bb: FighterBuild): void {
+  // 两人的推挤盒各按自己的体格：半宽相加才是两人中心最近能靠多近
+  const both = (ba.pushHalf + bb.pushHalf) * SUB;
+  if (!(a.y < b.y + bb.pushHeight * SUB && b.y < a.y + ba.pushHeight * SUB)) return;
   const dx = b.x - a.x;
-  const ov = 2 * hw - Math.abs(dx);
+  const ov = both - Math.abs(dx);
   if (ov <= 0) return;
   const dir = dx > 0 ? 1 : dx < 0 ? -1 : a.facing;
   const half = Math.trunc(ov / 2);
   a.x -= dir * half;
   b.x += dir * (ov - half);
-  clampX(a);
-  clampX(b);
-  const rest = 2 * hw - Math.abs(b.x - a.x);
+  clampX(a, ba);
+  clampX(b, bb);
+  const rest = both - Math.abs(b.x - a.x);
   if (rest > 0) {
-    if (atWall(a)) b.x += dir * rest;
+    if (atWall(a, ba)) b.x += dir * rest;
     else a.x -= dir * rest;
   }
 }
@@ -967,25 +967,27 @@ export function hurtStance(f: Fighter, b: FighterBuild): HurtStance {
 export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
   const stance = hurtStance(f, b);
   if (stance === 'none') return [];
-  const boxes = HURT[stance];
+  const boxes = b.hurt[stance];
   if (f.state === 'backdash' && f.stateFrame <= b.backdashInvuln) return [];
   if (f.move) {
     const m = moveOf(b, f.move.id);
     if (m.invuln && f.move.frame >= m.invuln[0] && f.move.frame <= m.invuln[1]) return [];
     if (m.evade && f.move.frame >= m.evade.frames[0] && f.move.frame <= m.evade.frames[1]) return [];
-    if (m.hurtExtend && f.move.frame >= m.startup - 1) return [...boxes, m.hurtExtend];
+    if (m.hurtExtend && f.move.frame >= m.startup - 1) return [...boxes, scaleBox(m.hurtExtend, b.sizePct)];
   }
   return boxes;
 }
 
-/** 当前生效的攻击判定（未出判定或已命中时为空） */
+/** 当前生效的攻击判定（未出判定或已命中时为空）。已按体格的大小缩放，直接交给 worldBox */
 export function activeHitboxes(f: Fighter, b: FighterBuild): Box[] {
   const mv = f.move;
   if (!mv || mv.dodged) return [];
   const m = moveOf(b, mv.id);
   // 每招只判定一次；多段招式打完一段后隔 gap 帧再出下一段，直到打满 count 段
   if (mv.contact && !(m.multi && (mv.hitN ?? 0) < m.multi.count && mv.frame >= (mv.nextHit ?? 0))) return [];
-  return isActiveFrame(m, mv.frame) ? hitboxesAt(m, mv.frame) : [];
+  if (!isActiveFrame(m, mv.frame)) return [];
+  const boxes = hitboxesAt(m, mv.frame);
+  return b.sizePct === 100 ? boxes : boxes.map((x) => scaleBox(x, b.sizePct));
 }
 
 export interface WorldBox {
@@ -1107,7 +1109,20 @@ function canGrab(s: GameState, ai: 0 | 1): boolean {
   // 无敌中（后跳起手、升龙等）抓不到
   const bd = s.builds[di];
   if ((hurtboxes(d, bd).length === 0 && !(evading(d, bd) && d.state === 'attack')) || inInvuln(d, bd)) return false;
-  return Math.abs(d.x - a.x) <= m.grab.range * SUB;
+  return Math.abs(d.x - a.x) <= grabRange(m.grab.range, s.builds[ai], bd) * SUB;
+}
+
+/**
+ * 投技实际够得着多远（像素，两人脚底中心之间）：招式写的距离按投方的大小缩放，
+ * 再补上两人身体比标准体格宽出来的部分（不然胖子之间站得再近也抓不到）
+ */
+export function grabRange(range: number, a: FighterBuild, d: FighterBuild): number {
+  return scalePx(range, a.sizePct) + (a.pushHalf - scalePx(CHAR.pushHalfWidth, a.sizePct)) + (d.pushHalf - CHAR.pushHalfWidth);
+}
+
+/** 抓住时把被投方拉到离投方多远（像素）：不小于两人的推挤盒之和，免得抓住的一瞬间被挤开 */
+function holdDist(a: FighterBuild, d: FighterBuild): number {
+  return Math.max(scalePx(CHAR.throwHold, a.sizePct), a.pushHalf + d.pushHalf + 4);
 }
 
 /** ai 正在用的是不能拆的投（指令投）。pending = 还没抓住（判定中） */
@@ -1126,7 +1141,8 @@ function inInvuln(f: Fighter, b: FighterBuild): boolean {
 /** 抓住：被投方定住进入拆投窗口，投方也定住（用顿帧实现） */
 function startGrab(s: GameState, ai: 0 | 1): void {
   const a = s.fighters[ai];
-  const d = s.fighters[ai === 0 ? 1 : 0];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
   a.move!.contact = true;
   // 定住的时间：普通投是拆投窗口；有的指令投自己定（举起来、烧一会儿）
   const hold = moveOf(s.builds[ai], a.move!.id).grab?.hold ?? CHAR.throwTech;
@@ -1138,7 +1154,7 @@ function startGrab(s: GameState, ai: 0 | 1): void {
   d.crouching = false;
   d.slide = 0;
   d.hitstop = 0;
-  d.x = a.x + a.facing * CHAR.throwHold * SUB;
+  d.x = a.x + a.facing * holdDist(s.builds[ai], s.builds[di]) * SUB;
   s.events.push({ kind: 'grab', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 100, heavy: false, combo: 0, damage: 0 });
 }
 
@@ -1171,15 +1187,15 @@ function landThrow(s: GameState, ai: 0 | 1): void {
   const m = moveOf(s.builds[ai], a.move.id);
   let dir = a.facing;
   if (m.grab?.back) {
-    d.x = a.x - a.facing * CHAR.throwHold * SUB;
+    d.x = a.x - a.facing * holdDist(s.builds[ai], s.builds[di]) * SUB;
     dir = (-a.facing) as 1 | -1;
   }
   // 从被举着的位置扔出去（头顶、身后……），不然动画和落点对不上
   const rel = m.grab?.release;
   if (rel) {
-    d.x = a.x + a.facing * rel.x * SUB;
-    d.y = rel.y * SUB;
-    clampX(d);
+    d.x = a.x + a.facing * scalePx(rel.x, s.builds[ai].sizePct) * SUB;
+    d.y = scalePx(rel.y, s.builds[ai].sizePct) * SUB;
+    clampX(d, s.builds[di]);
   }
   a.hitstop = 0;
   applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir, quick: a.move.quick }, false);
@@ -1210,7 +1226,7 @@ function applyPush(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): vo
   const di = ai === 0 ? 1 : 0;
   const d = s.fighters[di];
   const v = Math.trunc((h.m.push * h.dir * s.builds[di].pushTakenPct) / 100);
-  const hw = CHAR.pushHalfWidth * SUB;
+  const hw = s.builds[di].pushHalf * SUB;
   const nearWall = v > 0 ? d.x >= STAGE_RIGHT - hw - 8 * SUB : d.x <= STAGE_LEFT + hw + 8 * SUB;
   // 防守方贴墙时由攻击方后退（飞行道具不推攻击方）
   if (nearWall && !projectile) a.slide = -v;

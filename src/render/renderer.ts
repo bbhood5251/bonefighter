@@ -155,7 +155,7 @@ export class Renderer {
       ctx.fillStyle = `rgba(6,2,14,${0.62 * k})`;
       ctx.fillRect(-200, -200, VIEW_W + 400, VIEW_H + 400);
     }
-    for (const f of s.fighters) this.drawShadow(f);
+    s.fighters.forEach((f, i) => this.drawShadow(f, s.builds[i]));
     // 正在出招的一方画在上层
     const order = s.fighters[0].move && !s.fighters[1].move ? [1, 0] : [0, 1];
     for (const i of order) {
@@ -208,13 +208,15 @@ export class Renderer {
     this.stage.draw(this.ctx, performance.now());
   }
 
-  private drawShadow(f: Fighter): void {
+  private drawShadow(f: Fighter, build: FighterBuild): void {
     const ctx = this.ctx;
     const h = f.y / SUB;
     const k = Math.max(0.35, 1 - h / 260);
+    // 影子跟着体格走：宽度按推挤盒，厚度按大小
+    const w = build.pushHalf / CHAR.pushHalfWidth;
     ctx.fillStyle = `rgba(0,0,0,${0.35 * k})`;
     ctx.beginPath();
-    ctx.ellipse(f.x / SUB, GROUND_Y + 3, 42 * k, 8 * k, 0, 0, Math.PI * 2);
+    ctx.ellipse(f.x / SUB, GROUND_Y + 3, 42 * k * w, (8 * k * build.sizePct) / 100, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -237,15 +239,20 @@ export class Renderer {
     let x = f.x / SUB + jitter;
     let y = GROUND_Y - f.y / SUB;
     // 被投技抓着：按投方那一招的 carry 画在被举着的位置上
+    // 体格的大小：整个人绕脚底等比缩放（判定框在逻辑层按同样的比例算，见 logic/build.ts 的 frameGeometry）
+    // 用外观里的体型（配装面板里改体格时马上看得到），没有就用构成里的
+    const size = look.body?.scale ?? s.builds[idx].sizePct / 100;
     if (carry) {
-      x = other.x / SUB + other.facing * carry.x;
-      y = GROUND_Y - other.y / SUB - carry.y;
+      // 举在多高多远是投方那一招定的，跟着投方的大小走
+      const os = this.lastLooks?.[1 - idx]?.body?.scale ?? s.builds[1 - idx].sizePct / 100;
+      x = other.x / SUB + other.facing * carry.x * os;
+      y = GROUND_Y - other.y / SUB - carry.y * os;
     }
     const equip = equipFor(f, s.builds[idx], look);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
-    this.drawTrail(s, f, idx, look, x, y);
+    this.drawTrail(s, f, idx, look, x, y, size);
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
       // 一帧几十次，霸体期间会卡一秒左右
@@ -253,7 +260,7 @@ export class Renderer {
       g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       g.clearRect(0, 0, GLOW_W, GLOW_H);
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
-      g.scale(f.facing, 1);
+      g.scale(f.facing * size, size);
       g.translate(px, -py);
       drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw, body: look.body });
       ctx.save();
@@ -266,7 +273,7 @@ export class Renderer {
     const turn = this.turnFlip(s, f, idx);
     ctx.save();
     ctx.translate(x, y - turn.hop);
-    ctx.scale(f.facing * turn.flip, 1);
+    ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
     drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body });
@@ -294,7 +301,7 @@ export class Renderer {
   }
 
   /** 残影：片段标了 trail 的招式，按前几帧的姿势在身后淡淡地再画两遍（位置按招式的前冲往回推） */
-  private drawTrail(s: GameState, f: Fighter, idx: number, look: FighterLook, x: number, y: number): void {
+  private drawTrail(s: GameState, f: Fighter, idx: number, look: FighterLook, x: number, y: number, size: number): void {
     if (!f.move || f.state !== 'attack') return;
     const build = s.builds[idx];
     const m = moveOf(build, f.move.id);
@@ -312,7 +319,7 @@ export class Renderer {
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(x - (f.facing * adv) / SUB, y);
-      ctx.scale(f.facing, 1);
+      ctx.scale(f.facing * size, size);
       ctx.translate(g.px, -g.py);
       drawRig(ctx, g.sk, PALETTES[idx], equip, { yaw: g.yaw, body: look.body });
       ctx.restore();
@@ -335,7 +342,8 @@ export class Renderer {
     const left = f.shield ?? 0;
     if (left < 45 && s.frame % 6 < 3) return;
     const x = f.x / SUB;
-    const y = GROUND_Y - f.y / SUB - 92;
+    const size = s.builds[s.fighters.indexOf(f)]?.sizePct ?? 100;
+    const y = GROUND_Y - f.y / SUB - (92 * size) / 100;
     const pulse = 1 + Math.sin(s.frame * 0.25) * 0.03;
     ctx.save();
     ctx.fillStyle = 'rgba(255,150,60,0.10)';
@@ -439,10 +447,10 @@ export class Renderer {
     const ctx = this.ctx;
     for (const b of hurtboxes(f, build)) this.drawBox(worldBox(f, b), 'rgba(60,220,120,0.18)', 'rgba(60,220,120,0.9)');
     for (const b of activeHitboxes(f, build)) this.drawBox(worldBox(f, b), 'rgba(255,60,60,0.3)', 'rgba(255,60,60,1)');
-    const hw = CHAR.pushHalfWidth;
+    const hw = build.pushHalf;
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = 'rgba(255,220,60,0.8)';
-    ctx.strokeRect(f.x / SUB - hw, GROUND_Y - f.y / SUB - CHAR.pushHeight, hw * 2, CHAR.pushHeight);
+    ctx.strokeRect(f.x / SUB - hw, GROUND_Y - f.y / SUB - build.pushHeight, hw * 2, build.pushHeight);
     ctx.strokeStyle = '#fff';
     ctx.beginPath();
     ctx.moveTo(f.x / SUB - 6, GROUND_Y - f.y / SUB);

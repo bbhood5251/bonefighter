@@ -48,6 +48,9 @@ export interface GearPack {
   style: string;
   note: string;
   body?: string;
+  /** 体格：大小 / 胖瘦，百分比 */
+  size?: number;
+  girth?: number;
   stance?: string;
   items: PackItem[];
   total: { str: number; agi: number; end: number; wgt: number; mag: number };

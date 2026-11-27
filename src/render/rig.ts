@@ -121,16 +121,33 @@ export interface GearFit {
   along: number;
   across: number;
   waist?: boolean;
+  /** 收腰时另外乘的胖瘦倍率 */
+  girth?: number;
 }
 
 const NO_FIT: GearFit = { along: 1, across: 1 };
 
+/**
+ * 体格的胖瘦落到每个部位上是多少倍（垂直骨骼方向）：四肢、躯干、胯跟着走，手脚和后背只走一半，头和脖子不变。
+ * 身体和装备用同一个倍率，所以穿什么都一起变宽
+ */
+export function girthOf(slot: string, body?: BodyShape): number {
+  const g = body?.girth ?? 1;
+  if (g === 1) return 1;
+  if (/^(upper_arm|forearm|thigh|shin)_/.test(slot) || slot === 'torso' || slot === 'pelvis') return g;
+  if (/^(hand|foot)_/.test(slot) || slot === 'back') return (1 + g) / 2;
+  return 1;
+}
+
 export function gearFit(slot: string, body?: BodyShape): GearFit {
-  const k = gearSlim(slot, body);
+  const g = girthOf(slot, body);
+  const k = gearSlim(slot, body) * g;
   if (k === 1) return NO_FIT;
   // 胯这根骨骼是横着的（长度 0、朝前），宽度在「沿骨骼」方向
   if (slot === 'pelvis') return { along: k, across: 1 };
-  return { along: 1, across: k, waist: slot === 'torso' };
+  // 收腰只给女性体型的躯干用（waistScale 是按她的身体配的），胖瘦在收腰的基础上再乘
+  if (slot === 'torso' && body?.female) return { along: 1, across: k, waist: true, girth: g };
+  return { along: 1, across: k, waist: false };
 }
 
 /**
@@ -172,7 +189,7 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
     const up = p.rotation > 0 ? 1 : -1;
     for (let y = 0; y < h; y += 2) {
       const rows = Math.min(2, h - y);
-      const k = waistScale((pivot[1] - (y + rows / 2)) * up * p.scale);
+      const k = waistScale((pivot[1] - (y + rows / 2)) * up * p.scale) * (fit.girth ?? 1);
       ctx.drawImage(src, 0, y, w, rows, -pivot[0] * k, y - pivot[1], w * k, rows + 0.5);
     }
   } else ctx.drawImage(src, -pivot[0], -pivot[1], w, h);
@@ -370,6 +387,9 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string
   ctx.rotate(b.angle * RAD);
   // 肢体的长度已经按投影缩短了（b.length），这里只管垂直骨骼方向：翻面，以及有厚度的部位的宽度
   if (b.lateral !== 1 || (a.kind === 'hips' && b.along !== 1)) ctx.scale(a.kind === 'hips' ? b.along : 1, b.lateral);
+  // 体格的胖瘦：身体各段在垂直骨骼方向变宽 / 变窄（胯是横着的骨骼，宽度在沿骨骼方向）
+  const girth = girthOf(slot, body);
+  if (girth !== 1) ctx.scale(a.kind === 'hips' ? girth : 1, a.kind === 'hips' ? 1 : girth);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const len = b.length;

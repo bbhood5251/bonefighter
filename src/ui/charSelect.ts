@@ -1,4 +1,4 @@
-import { BODIES } from '../data/bodies';
+import { bodyById, frameLabel } from '../data/bodies';
 import { KITS, kitLook, type Kit, type KitLook } from '../data/kits';
 import { drawPortrait } from '../render/portrait';
 import { STANCES } from '../render/stances';
@@ -128,7 +128,7 @@ export class CharSelect {
         <p class="cs-tagline">${esc(card ? card.tagline ?? '' : '配装面板里自己配的装备、站姿和体型')}</p>
         <dl>
           <dt>站姿</dt><dd>${esc(name(STANCES, look.stance))}</dd>
-          <dt>体型</dt><dd>${esc(name(BODIES, look.body))}</dd>
+          <dt>体型</dt><dd>${esc([bodyById(look.body).name, frameLabel(bodyById(look.body))].filter(Boolean).join(' · '))}</dd>
           <dt>庆祝</dt><dd>${esc(name(VICTORIES, look.victory))}</dd>
         </dl>
         ${card ? `<p class="cs-blurb">${esc(card.blurb)}</p>` : ''}

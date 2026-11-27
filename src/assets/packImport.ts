@@ -3,7 +3,7 @@ import { ApiError, api } from '../account/api';
 import { refreshOnlineAssets } from '../account/onlineAssets';
 import { getSession } from '../account/session';
 import { openLoginDialog } from '../account/ui';
-import { BODIES, bodyById } from '../data/bodies';
+import { BODIES, bodyById, bodySpec, frameLabel } from '../data/bodies';
 import { GEAR_SLOTS, type GearAsset } from '../equipment/assets';
 import { buildEquipView, itemsSkills, itemsStats } from '../equipment/registry';
 import type { EquipItem } from '../equipment/types';
@@ -154,6 +154,8 @@ export function openPackImport(onDone: () => void): void {
 
   let src: PackSource | null = null;
   let pack: GearPack | null = null;
+  /** 预览用的体型规格：下拉选的体型 + 方案写的体格 */
+  const bodyOf = () => bodySpec(selBody.value, pack?.size, pack?.girth);
   let loaded = new Map<string, Loaded>();
   let urls: string[] = [];
   let preview: EquipItem[] = [];
@@ -196,17 +198,17 @@ export function openPackImport(onDone: () => void): void {
     rctx.translate(W / 2, ground);
     rctx.scale(1.6, 1.6);
     rctx.translate(pose.rootX ?? 0, -lowestPoint(sk) + (pose.rootY ?? 0));
-    drawRig(rctx, sk, PALETTES[0], preview.length ? buildEquipView(preview) : null, { yaw, body: bodyById(selBody.value).shape });
+    drawRig(rctx, sk, PALETTES[0], preview.length ? buildEquipView(preview) : null, { yaw, body: bodyById(bodyOf()).shape });
     rctx.restore();
   }
 
   function renderStats(): void {
     if (!pack) return;
-    const s = itemsStats(preview, selBody.value);
-    const names = [...new Set(itemsSkills(preview, [], pack.stance, selBody.value).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name))];
+    const s = itemsStats(preview, bodyOf());
+    const names = [...new Set(itemsSkills(preview, [], pack.stance, bodyOf()).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name))];
     q('[data-stats]').innerHTML = '';
     const p1 = document.createElement('div');
-    p1.textContent = `全套属性（${bodyById(selBody.value).name}体型）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`;
+    p1.textContent = `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`;
     const p2 = document.createElement('div');
     p2.textContent = names.length ? `解锁的招式（${names.length}）：${names.join('、')}` : '这一套没有解锁任何招式（看标签和属性够不够）';
     q('[data-stats]').append(p1, p2);
@@ -264,7 +266,7 @@ export function openPackImport(onDone: () => void): void {
     info.innerHTML = '<b style="font-size:15px"></b> <span class="hint"></span><p class="pk-note"></p>';
     info.querySelector('b')!.textContent = pack.name;
     const stance = STANCES.find((s) => s.id === pack!.stance);
-    info.querySelector('span')!.textContent = [pack.id, pack.author && `作者 ${pack.author}`, pack.style, pack.body && `体型 ${bodyById(pack.body).name}`, stance && `站姿 ${stance.name}`].filter(Boolean).join(' · ');
+    info.querySelector('span')!.textContent = [pack.id, pack.author && `作者 ${pack.author}`, pack.style, pack.body && `体型 ${bodyById(pack.body).name}`, frameLabel(bodyById(bodySpec('standard', pack.size, pack.girth))), stance && `站姿 ${stance.name}`].filter(Boolean).join(' · ');
     info.querySelector('p')!.textContent = pack.note;
     const host = q('[data-items]');
     host.innerHTML = '';

@@ -9,7 +9,7 @@ import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
 import { VICTORIES, victoryById } from '../render/victory';
-import { BODIES, bodyById } from '../data/bodies';
+import { BODIES, FRAME_RANGE, bodyById, bodySpec } from '../data/bodies';
 import { formatCheck, ruleHow, tagName } from './skillText';
 
 // 配装面板（DOM）。改动立即反映到画面上的外观；属性在「应用并重开」后进入对局。
@@ -102,6 +102,16 @@ export class LoadoutPanel {
         this.render();
       });
     });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-frame]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const [p, key] = sel.dataset.frame!.split(':');
+        const cur = bodyById(this.bodies[Number(p)]);
+        const v = Number(sel.value);
+        this.bodies[Number(p)] = bodySpec(cur.base, key === 'size' ? v : cur.size, key === 'girth' ? v : cur.girth);
+        this.handlers.onBody?.([...this.bodies]);
+        this.render();
+      });
+    });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-stance]').forEach((sel) => {
       sel.addEventListener('change', () => {
         this.stances[Number(sel.dataset.stance)] = sel.value;
@@ -112,7 +122,10 @@ export class LoadoutPanel {
     });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-body]').forEach((sel) => {
       sel.addEventListener('change', () => {
-        this.bodies[Number(sel.dataset.body)] = sel.value;
+        // 换体型不动体格（大小 / 胖瘦）
+        const p = Number(sel.dataset.body);
+        const cur = bodyById(this.bodies[p]);
+        this.bodies[p] = bodySpec(sel.value, cur.size, cur.girth);
         this.handlers.onBody?.([...this.bodies]);
         // 体型带属性修正，属性和技能表都要跟着变
         this.render();
@@ -179,19 +192,30 @@ export class LoadoutPanel {
     const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
     const bodyOpts = BODIES.map((x) => {
       const d = (['str', 'agi', 'end', 'wgt', 'mag'] as const).filter((k) => x.stats[k]).map((k) => `${{ str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' }[k]}${sign(x.stats[k] ?? 0)}`);
-      return `<option value="${x.id}" title="${esc(x.desc)}"${x.id === body.id ? ' selected' : ''}>${esc(x.name)}${d.length ? `　${d.join(' ')}` : ''}</option>`;
+      return `<option value="${x.id}" title="${esc(x.desc)}"${x.id === body.base ? ' selected' : ''}>${esc(x.name)}${d.length ? `　${d.join(' ')}` : ''}</option>`;
     }).join('');
     const bodyRow = `<label title="${esc(body.desc)}"><span>体型</span><select data-body="${p}">${bodyOpts}</select></label>`;
 
+    // 体格：大小 / 胖瘦，各一个下拉（每档 5%）。真的会改判定，属性修正写在提示里
+    const frameSel = (key: 'size' | 'girth', label: string, tip: string) => {
+      const [lo, hi]: readonly [number, number] = FRAME_RANGE[key];
+      let opts = '';
+      for (let v = lo; v <= hi; v += FRAME_RANGE.step) opts += `<option value="${v}"${v === body[key] ? ' selected' : ''}>${v}%${v === 100 ? '（标准）' : ''}</option>`;
+      return `<label title="${esc(tip)}"><span>${label}</span><select data-frame="${p}:${key}">${opts}</select></label>`;
+    };
+    const frameRow =
+      frameSel('size', '大小', '整个人等比放大 / 缩小，判定跟着变：大个子手长脚长、投得远，但靶子也大；小个子难打中，有些高处的招会从头顶挥空，但自己够不着人。每 10% 力 ±1、敏 ∓1，每 5% 重量 ±1') +
+      frameSel('girth', '胖瘦', '只改身体的宽度：胖的更容易被打中、更占位置，但更重更耐打；瘦的反过来。攻击距离不变。每 5% 耐 ±1、重量 ±1，每 10% 敏 ∓1');
+
     const st = loadoutStats(l, body.id);
-    const b = computeBuild(st);
+    const b = computeBuild(st, undefined, undefined, body);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
     const over = st.wgt > WEIGHT_LIMIT;
     const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
     return `
       <section class="lp-col">
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
-        <div class="lp-slots">${rows}${bodyRow}${stanceRow}${winRow}${kitRow}</div>
+        <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
         <div class="lp-stats">
           <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛">魔 <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
@@ -208,6 +232,8 @@ export class LoadoutPanel {
           <span>普通技收招 <b class="${b.recoveryCut ? 'up' : ''}">-${b.recoveryCut} 帧</b></span>
           <span>受击退 ${pct(b.pushTakenPct)}</span>
           <span>受击飞 ${pct(b.launchTakenPct)}</span>
+          <span title="站着时的受击框（宽 × 高，像素）。标准体格是 48 × 156">受击框 <b class="${b.sizePct !== 100 || b.girthPct !== 100 ? 'up' : ''}">${b.hurt.stand[0].w} × ${b.hurt.stand[1].y + b.hurt.stand[1].h}</b></span>
+          <span title="攻击框、投技距离按大小缩放">攻击距离 ${pct(b.sizePct)}</span>
         </div>
         <div class="lp-tags">${tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>'}</div>
         ${this.quickRows(p)}
