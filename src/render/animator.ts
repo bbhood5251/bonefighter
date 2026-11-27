@@ -62,6 +62,12 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'attack': {
       // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段
       const m = moveOf(build, f.move!.id);
+      // 后投抓到人、投出去之后：换成转身甩出去的片段（没抓到不转身）
+      if (m.grab?.back && f.move!.hit) {
+        const r = mv(true);
+        const back = clipMeta(r.clip).backThrow;
+        if (back && CLIPS[back]) return { ...r, clip: back };
+      }
       if (m.grab && f.move!.contact) {
         const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
         if (hold && CLIPS[hold.clip]) {

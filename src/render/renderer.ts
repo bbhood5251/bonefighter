@@ -15,7 +15,7 @@ import {
 } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta } from './animations';
-import { grabCarry, moveAnim } from './animator';
+import { animate, grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { PALETTES, drawRig, type Palette } from './rig';
@@ -67,6 +67,8 @@ const HEAD = 250;
 
 /** 翻面过场的帧数，以及哪些状态下才播（出招、受击、倒地时照旧瞬间翻面） */
 const TURN_FRAMES = 6;
+/** 只为了问「现在播的是哪个片段」，走路的倍率用不上 */
+const NO_RATES = { fwd: 1, back: 1, run: 1, backdash: 1 };
 const TURN_STATES: ReadonlySet<Fighter['state']> = new Set(['idle', 'walkF', 'walkB', 'crouch', 'land']);
 
 interface Camera {
@@ -95,6 +97,8 @@ export class Renderer {
   private cam: Camera | null;
   /** 翻面过场用：每个角色上次看到的朝向、翻面发生在哪一帧 */
   private turns: { facing: number; start: number }[] = [];
+  /** 每个角色最近一次播「转身」片段（ClipMeta.turned）是哪一帧 */
+  private turnedAt: number[] = [];
   /** 每个角色身上的「风」（软的部件往哪飘）：跟着移动走、带回弹。纯表现 */
   private winds: { x: number; y: number; vx: number; vy: number; px: number; py: number; frame: number }[] = [];
 
@@ -324,9 +328,11 @@ export class Renderer {
   private turnFlip(s: GameState, f: Fighter, idx: number): { flip: 1 | -1; k: number; hop: number } {
     const t = (this.turns[idx] ??= { facing: f.facing, start: -TURN_FRAMES });
     const canTurn = TURN_STATES.has(f.state);
+    // 正在播「播完就已经转过身」的片段（后投）：记下来，紧接着的那次翻面不再播转身过场——动作里已经转过去了
+    if (f.move && clipMeta(animate(f, NO_RATES, s.builds[idx], this.lastLooks?.[idx]?.stance.clips).clip).turned) this.turnedAt[idx] = s.frame;
     if (t.facing !== f.facing) {
       t.facing = f.facing;
-      t.start = canTurn ? s.frame : -TURN_FRAMES;
+      t.start = canTurn && s.frame - (this.turnedAt[idx] ?? -99) > 3 ? s.frame : -TURN_FRAMES;
     }
     const k = s.frame - t.start;
     if (k < 0 || k >= TURN_FRAMES || !canTurn) return { flip: 1, k: 0, hop: 0 };

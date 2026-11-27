@@ -7,6 +7,8 @@ import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState } from '../src/logic/types';
+import { CLIPS, CLIP_META } from '../src/render/animations';
+import { animate } from '../src/render/animator';
 
 // 投技：轻拳 + 轻脚，防御挡不住，只能在被抓后的窗口内拆；打空破绽大。
 
@@ -175,5 +177,54 @@ describe('电脑与投技', () => {
       return tech / Math.max(1, grabbed);
     };
     expect(techs('master')).toBeGreaterThan(techs('easy') + 0.3);
+  });
+});
+
+describe('后投的动作', () => {
+  const rates = { fwd: 1, back: 1, run: 1, backdash: 1 };
+
+  /** 每一帧 P1 播的是哪个片段；到 P1 能动为止 */
+  function clipsOf(s: GameState, p1: (t: number) => number): { clips: string[]; s: GameState } {
+    const clips: string[] = [];
+    for (let t = 0; t < 80; t++) {
+      step(s, [p1(t), 0]);
+      const f = s.fighters[0];
+      if (f.move) clips.push(animate(f, rates, s.builds[0]).clip);
+    }
+    return { clips, s };
+  }
+
+  it('抓到了：投出去之后换成转身甩出去的片段，转过去就不再转回来', () => {
+    const { clips, s } = clipsOf(at(60), (t) => (t === 0 ? L | THROW : 0));
+    // 先是伸手、抓住（和前投一样），投出去之后才转身
+    expect(clips[0]).toBe('throw_f');
+    expect(clips).toContain('throw_b');
+    const first = clips.indexOf('throw_b');
+    expect(clips.slice(0, first).every((c) => c === 'throw_f')).toBe(true);
+    expect(clips.slice(first).every((c) => c === 'throw_b')).toBe(true);
+    // 对手被扔到了身后，招式结束后 P1 翻面朝着他
+    expect(s.fighters[1].x).toBeLessThan(s.fighters[0].x);
+    expect(s.fighters[0].facing).toBe(-1);
+    // 片段：帧数和前投一样，抓住之前的姿势一样；之后一路转过去，最后停在转过身的角度
+    expect(CLIPS.throw_b.length).toBe(CLIPS.throw_f.length);
+    expect(CLIPS.throw_b.keys[1].pose).toEqual(CLIPS.throw_f.keys[1].pose);
+    const yaws = CLIPS.throw_b.keys.map((k) => k.pose.yaw ?? 0);
+    for (let i = 1; i < yaws.length; i++) expect(yaws[i]).toBeGreaterThanOrEqual(yaws[i - 1]);
+    expect(yaws[yaws.length - 1]).toBeGreaterThan(120);
+    expect(CLIP_META.throw_b).toMatchObject({ turned: true, timing: 'throw_f' });
+    expect(CLIP_META.throw_f.backThrow).toBe('throw_b');
+  });
+
+  it('没抓到：照旧播前投的片段，不转身', () => {
+    const { clips, s } = clipsOf(at(300), (t) => (t === 0 ? L | THROW : 0));
+    expect(clips.length).toBeGreaterThan(10);
+    expect(clips.every((c) => c === 'throw_f')).toBe(true);
+    expect(s.fighters[0].facing).toBe(1);
+  });
+
+  it('前投不受影响', () => {
+    const { clips } = clipsOf(at(60), (t) => (t === 0 ? THROW : 0));
+    expect(clips.length).toBeGreaterThan(10);
+    expect(clips.every((c) => c === 'throw_f')).toBe(true);
   });
 });

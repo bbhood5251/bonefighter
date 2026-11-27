@@ -1204,6 +1204,23 @@ export const CLIPS: Record<string, Clip> = {
     [20, { ...GUARD, torso: -96, upper_arm_R: 165, upper_arm_L: 185 }],
     [29, GUARD],
   ]),
+  /**
+   * 后投投出去之后：抓着人拧过身去（转到背后那一边），双手从头顶抡过去甩出，然后就朝着那边站定——
+   * 对手被扔到了身后，招式结束逻辑上正好翻面，所以这里转过去之后不再转回来。
+   * 帧号和 throw_f 一样（前 7 帧就是它的伸手和抓住），只在抓到人、投出去之后才播（没抓到照旧播 throw_f，不转身）。
+   * 转到 140° 而不是 180°：站姿平时就朝镜头转开二十来度，翻面之后的站姿正好接得上
+   */
+  throw_b: clip(29, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -68, neck: -20, upper_arm_R: 78, forearm_R: -8, upper_arm_L: 88, forearm_L: -10, rootX: 6 }],
+    [7, { ...GUARD, torso: -66, neck: -20, upper_arm_R: 82, forearm_R: -30, upper_arm_L: 92, forearm_L: -35, rootX: 8, yaw: 0 }],
+    // 拧身：把人往怀里一带，双手举过头顶，身子转到正对镜头
+    [10, { ...GUARD, torso: -92, neck: 0, upper_arm_R: 20, forearm_R: -50, upper_arm_L: 30, forearm_L: -55, ...legs(55, 40, 110, 20), rootX: 2, yaw: 75 }],
+    // 甩出去：已经转过身，双手朝（新的）前方甩直，上身前压
+    [13, { ...GUARD, torso: -62, neck: -18, upper_arm_R: 70, forearm_R: -6, upper_arm_L: 82, forearm_L: -8, ...legs(42, 48, 120, 10), rootX: 4, yaw: 140 }],
+    [20, { ...GUARD, torso: -76, upper_arm_R: 120, forearm_R: -80, upper_arm_L: 140, forearm_L: -100, yaw: 140 }],
+    [29, { ...GUARD, yaw: 140 }],
+  ]),
   // ---------------- 指令投：出手 / 抓住期间（_hold，帧数 = grab.hold）/ 投出去之后。抓住期间投方顿帧，
   // 招式帧停在抓到的那一帧，所以招式片段从「发生」那一帧往后画的是投出去之后的动作
 
@@ -1386,6 +1403,10 @@ export interface ClipMeta {
   grabHold?: { clip: string; carry: readonly (readonly [number, number, number, number])[]; burn?: boolean };
   /** 中途换一只手 / 脚出招（多段招式）：从片段的第 from 帧起改用这个肢体 */
   strikeSteps?: readonly { from: number; limb: Limb }[];
+  /** 后投（grab.back）抓到人、投出去之后改播这个片段（帧号一样）。没抓到照旧播自己 */
+  backThrow?: string;
+  /** 片段播完时人已经转过身去了（招式结束逻辑上正好翻面）：渲染器不再另外播翻面的转身过场 */
+  turned?: boolean;
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
   trail?: boolean;
   /**
@@ -1451,7 +1472,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lp_palm: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
   s_lk_flick: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
-  throw_f: { ref: 'stand', override: ARMS },
+  throw_f: { ref: 'stand', override: ARMS, backThrow: 'throw_b' },
+  throw_b: { ref: 'stand', override: ARMS, timing: 'throw_f', turned: true },
   sp_flamegrab: {
     ref: 'stand', override: ARMS,
     grabHold: { clip: 'sp_flamegrab_hold', carry: [[0, 52, 0, 0], [8, 76, 22, -10], [30, 76, 20, -8]], burn: true },
