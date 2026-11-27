@@ -1,6 +1,8 @@
 // 九套套装的身体外观、发型、表情和立绘。全是原创设计：每套一份配置（肤色、衣服、脸上的特征、发型、立绘的底色），
 // 用同一套画法生成。装备照旧盖在上面。
 //
+// 身体一律按标准身材画：游戏里躯体和装备一样跟着体型收细（女性体型四肢细、收腰），所以配哪种体型都对得上。
+// 男女老少的差别在脸上（头是单独的一件「脸」，可以和别的躯体、体型随便搭）。
 // 画布和挂点跟同一个骨骼的装备一致（头 50×50 挂点 25,38；躯干 52×68 挂点 26,56 ……），
 // 大腿、小腿要盖住整根骨骼（40 像素），所以画布比装备的长：大腿 50×24 挂点 6,12，小腿 50×20 挂点 5,10。
 // 发型的画布各自定（HAIRS 里写着大小和挂点，挂点 = 脖子根）。四肢的图上面那一边是身体的正面。
@@ -180,17 +182,14 @@ function headParts(c) {
 
 // ---------------------------------------------------------------- 躯干
 const TORSO_M = 'M12 56 L11 40 Q8 26 8 16 Q14 9 26 9 Q38 9 45 15 Q46 26 43 38 L41 56 Z';
-const TORSO_F = 'M15 56 L15.4 45 Q13 37 12.4 27 Q11.6 16 15 13 Q20 9.4 26 9.4 Q35 9.4 40 13.6 Q43.6 20 41 29 Q38 37 39 45 L39.6 56 Z';
 
 function torsoBody(c, q) {
   const [, , skinD] = c.skin;
-  const T = c.female ? TORSO_F : TORSO_M;
+  const T = TORSO_M;
   const neckStub = P('M21 2 L31 2 L32 12 L20 12 Z', c.top === 'suit' ? dark(c.suit, 0.8) : skinD, 1.4);
-  const back = shade(c.female ? 'M15 56 L15.4 45 Q13 37 12.4 27 Q11.6 16 15 13 L18 11.6 Q16 28 18.6 42 L19 56 Z' : 'M12 56 L11 40 Q8 26 8 16 Q11 12 15 10.4 Q13 28 16 42 L17 56 Z', 0.2);
+  const back = shade('M12 56 L11 40 Q8 26 8 16 Q11 12 15 10.4 Q13 28 16 42 L17 56 Z', 0.2);
   if (c.top === 'suit') {
-    const seam = c.female
-      ? (q ? line('M27.6 12 L27 56 M17 28 Q27 33 40 28', c.seam, 0.9, 'opacity="0.8"') : line('M35 11.6 Q39 26 36.4 40 L37 56 M14 30 Q26 34 40.6 29', c.seam, 0.9, 'opacity="0.8"'))
-      : (q ? line('M29.6 11 L29 56 M12 30 Q28 35 44 29', c.seam, 0.9, 'opacity="0.8"') : line('M38 11 Q42 26 39 40 L39.4 56 M10 30 Q27 35 44.6 29', c.seam, 0.9, 'opacity="0.8"'));
+    const seam = (q ? line('M29.6 11 L29 56 M12 30 Q28 35 44 29', c.seam, 0.9, 'opacity="0.8"') : line('M38 11 Q42 26 39 40 L39.4 56 M10 30 Q27 35 44.6 29', c.seam, 0.9, 'opacity="0.8"'));
     const collar = P(q ? 'M20 9.6 L26 15 L32.6 9.6 L31.6 7 L21 7 Z' : 'M21 9.6 L29 14.6 L33 9.8 L31.6 7 L21 7 Z', dark(c.suit, 0.7), 1.1);
     return neckStub + P(T, c.suit) + back + seam + collar;
   }
@@ -207,7 +206,7 @@ function torsoBody(c, q) {
 
 // ---------------------------------------------------------------- 胯
 function hips(c, bx) {
-  const w = c.female ? 15 : 17;
+  const w = 17;
   const x0 = 20 - w;
   const x1 = 20 + w;
   return P(`M${x0} 4 L${x1} 4 L${x1} 21.5 Q20 25 ${x0} 21.5 Z`, c.pants, 1.5) + shade(`M${x0} 4 L${x0 + 7} 4 L${x0 + 7} 23 Q${x0 + 3} 22.6 ${x0} 21.5 Z`, 0.25) +
@@ -221,7 +220,7 @@ const cap = (x0, x1, cy, hw, r = hw) => `M${x0} ${cy - hw} L${x1 - r} ${cy - hw 
 const under = (x0, x1, cy, hw) => shade(`M${x0 - hw + 1.4} ${cy + hw * 0.45} Q${x0 - 2} ${cy + hw} ${x0} ${cy + hw} L${x1 - hw} ${cy + hw - 0.6} Q${x1 - 1.4} ${cy + hw - 1} ${x1 - 0.6} ${cy + hw * 0.45} Z`, 0.22);
 
 function limbs(c) {
-  const k = c.female ? 0.8 : 1;
+  const k = 1;
   const long = c.sleeve === 'long';
   const armFill = long ? c.suit : 'url(#sk)';
   const armLine = long ? dark(c.suit) : c.muscle;
@@ -237,7 +236,7 @@ function limbs(c) {
     (wristWrap ? P(`M17 ${9 - fw + 0.4} L24 ${9 - fw + 0.6} Q27.4 ${9 - fw + 1.2} 27.4 9 Q27.4 ${9 + fw - 1.2} 24 ${9 + fw - 0.6} L17 ${9 + fw - 0.4} Z`, WRAP, 1) + wrapLines([`M19.4 ${9 - fw + 0.6} L18.6 ${9 + fw - 0.6}`, `M22 ${9 - fw + 0.6} L21.2 ${9 + fw - 0.6}`, `M24.6 ${9 - fw + 1} L24 ${9 + fw - 1}`]) : '') +
     (long ? line(`M4 ${9 - fw + 2} L25 ${9 - fw + 2.4}`, c.seam, 0.8, 'opacity="0.8"') : '');
   // 手：拳头
-  const hk = c.female ? 0.9 : 1;
+  const hk = 1;
   const FIST = `M3 ${10 - 5 * hk} Q3 ${10 - 6.5 * hk} 6 ${10 - 6.5 * hk} L13 ${10 - 6.5 * hk} Q${17.5 * hk + (1 - hk) * 10} ${10 - 6 * hk} ${17.5 * hk + (1 - hk) * 10} 10 Q${17.5 * hk + (1 - hk) * 10} ${10 + 6 * hk} 13 ${10 + 6.5 * hk} L6 ${10 + 6.5 * hk} Q3 ${10 + 6.5 * hk} 3 ${10 + 5 * hk} Z`;
   const glove = c.hand !== 'wrap' && c.hand !== 'bare';
   const handFill = glove ? c.hand : 'url(#sk)';
@@ -317,7 +316,7 @@ function build(gear = {}) {
       [`${key}_head_attack`]: svg(50, 50, defs, h.side('attack')), [`${key}_head_hurt`]: svg(50, 50, defs, h.side('hurt')),
       [`${key}_head_down`]: svg(50, 50, defs, h.side('down')), [`${key}_head_win`]: svg(50, 50, defs, h.side('win')),
       [`${key}_torso`]: svg(52, 68, defs, torsoBody(c, false)), [`${key}_torso_q`]: svg(52, 68, defs, torsoQ),
-      [`${key}_pelvis`]: svg(40, 26, '', hips(c, c.female ? 28 : 30)), [`${key}_pelvis_q`]: svg(40, 26, '', hips(c, 22)),
+      [`${key}_pelvis`]: svg(40, 26, '', hips(c, 30)), [`${key}_pelvis_q`]: svg(40, 26, '', hips(c, 22)),
       [`${key}_upper_arm`]: svg(38, 32, defs, L.upper(0)), [`${key}_upper_arm_q`]: svg(38, 32, defs, L.upper(-1.5)),
       [`${key}_forearm`]: svg(28, 18, defs, L.fore(0)), [`${key}_forearm_q`]: svg(28, 18, defs, L.fore(1.2)),
       [`${key}_hand`]: svg(24, 20, defs, L.hand(false)), [`${key}_hand_q`]: svg(24, 20, defs, L.hand(true)),

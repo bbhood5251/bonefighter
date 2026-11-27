@@ -3,11 +3,13 @@ import type { Stats } from '../logic/build';
 
 /**
  * 装备部位（玩家视角）。一个部位的装备可以贴到多个骨骼插槽上，例如「手」→ hand_L + hand_R。
- * 最后两个是「外观」部位，只改样子、不带属性和标签（见 COSMETIC_SLOTS）：
+ * 最后三个是「外观」部位，只改样子、不带属性和标签（见 COSMETIC_SLOTS）：
+ * - face 脸：头本身的图（带表情图），代替用代码画的头。男女老少的差别主要在这里，和躯体、体型随便搭
  * - hair 发型：贴在头上的头发，代替角色自带的头发；戴了罩住整个头的头盔就不画
- * - skin 外观：身体本身的图，部件用图层 'body'，代替那一段用代码画的身体（没给图的部位照旧用代码画）
+ * - skin 躯体：脖子以下的身体的图，部件用图层 'body'，代替那一段用代码画的身体（没给图的部位照旧用代码画）。
+ *   和装备一样跟着体型收细、跟着体格变宽，所以同一套躯体配哪种体型都行
  */
-export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'hair' | 'skin';
+export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'face' | 'hair' | 'skin';
 
 export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
   { id: 'head', name: '头' },
@@ -17,12 +19,13 @@ export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
   { id: 'hands', name: '手' },
   { id: 'legs', name: '腿' },
   { id: 'feet', name: '足' },
+  { id: 'face', name: '脸' },
   { id: 'hair', name: '发型' },
-  { id: 'skin', name: '外观' },
+  { id: 'skin', name: '躯体' },
 ];
 
 /** 外观部位：只改样子。属性一律是 0、没有标签（sanitizeItem 强制），不进爬塔掉落 */
-export const COSMETIC_SLOTS: ReadonlySet<string> = new Set<EquipSlot>(['hair', 'skin']);
+export const COSMETIC_SLOTS: ReadonlySet<string> = new Set<EquipSlot>(['face', 'hair', 'skin']);
 /** 带属性和标签的 7 个装备部位 */
 export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id));
 

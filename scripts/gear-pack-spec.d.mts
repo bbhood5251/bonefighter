@@ -42,7 +42,7 @@ export interface PackPart {
 
 export interface PackItem {
   id: string;
-  slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'hair' | 'skin';
+  slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'face' | 'hair' | 'skin';
   name: string;
   stats: { str: number; agi: number; end: number; wgt: number; mag?: number };
   tags: string[];

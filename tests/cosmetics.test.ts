@@ -14,7 +14,7 @@ import { BODIES, bodyById } from '../src/data/bodies';
 import { buildEquipView, cosmeticItems, getAllItems, itemsBuild, itemsStats, sanitizeItem, sanitizeRemoteItems } from '../src/equipment/registry';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, GEAR_SLOT_LIST, type EquipItem, type EquipPart } from '../src/equipment/types';
 import type { Fighter } from '../src/logic/types';
-import { PALETTES, drawRig, hangAxis, skinFit, swayAngle } from '../src/render/rig';
+import { PALETTES, drawRig, gearFit, hangAxis, skinFit, swayAngle } from '../src/render/rig';
 import { moodOf } from '../src/render/renderer';
 import { solvePose } from '../src/render/skeleton';
 import { stanceById, stancePose } from '../src/render/stances';
@@ -88,10 +88,10 @@ beforeEach(() => {
 });
 
 describe('外观部位的数据', () => {
-  it('发型和外观是另外两个部位，不算在 7 个装备部位里', () => {
-    expect(EQUIP_SLOTS.map((s) => s.id)).toEqual(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'hair', 'skin']);
+  it('脸、发型和躯体是另外三个部位，不算在 7 个装备部位里', () => {
+    expect(EQUIP_SLOTS.map((s) => s.id)).toEqual(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'face', 'hair', 'skin']);
     expect(GEAR_SLOT_LIST.map((s) => s.id)).toEqual(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet']);
-    expect([...COSMETIC_SLOTS].sort()).toEqual(['hair', 'skin']);
+    expect([...COSMETIC_SLOTS].sort()).toEqual(['face', 'hair', 'skin']);
   });
 
   it('只改样子：属性、标签、手持形态、声音一律清掉；图层 body 和表情图留着', () => {
@@ -190,12 +190,29 @@ describe('画外观', () => {
     expect(draw([withQ], { yaw: 45, mood: 'hurt' }).images).toEqual(['/equipment/face_hurt.svg']);
   });
 
-  it('外观不跟着体型收细（它就是身体），只跟体格的胖瘦走', () => {
-    expect(skinFit('thigh_R', bodyById('lithe').shape)).toEqual({ along: 1, across: 1 });
-    expect(skinFit('thigh_R', bodyById('standard:100:120').shape)).toEqual({ along: 1, across: 1.2 });
-    expect(skinFit('pelvis', bodyById('standard:100:120').shape)).toEqual({ along: 1.2, across: 1 });
-    expect(skinFit('head', bodyById('standard:100:120').shape)).toEqual({ along: 1, across: 1 });
+  it('躯体和装备一样跟着体型收细、跟着体格变宽（图按标准身材画，配哪种体型都对得上）', () => {
+    const lithe = bodyById('lithe').shape;
+    for (const slot of ['thigh_R', 'forearm_L', 'hand_R', 'torso', 'pelvis', 'head']) {
+      expect(skinFit(slot, lithe), slot).toEqual(gearFit(slot, lithe));
+      expect(skinFit(slot, bodyById('lithe:100:120').shape), slot).toEqual(gearFit(slot, bodyById('lithe:100:120').shape));
+    }
+    expect(skinFit('thigh_R', lithe).across).toBe(lithe.limb);
+    expect(skinFit('torso', lithe).waist).toBe(true);
+    expect(skinFit('thigh_R', bodyById('standard:100:120').shape)).toMatchObject({ along: 1, across: 1.2 });
+    expect(skinFit('head', lithe)).toEqual({ along: 1, across: 1 });
     expect(skinFit('torso', BODIES[0].shape)).toEqual({ along: 1, across: 1 });
+  });
+
+  it('另外选了脸：躯体自带的头不画，用脸的；没选脸时躯体自带的头照用', () => {
+    const face = item('custom_face', 'face', [part('head', '/equipment/other_face.svg', { layer: 'body' })]);
+    expect(buildEquipView([fullSkin]).head.body.map((p) => p.image)).toEqual(['/equipment/skin_head.svg']);
+    expect(buildEquipView([fullSkin, face]).head.body.map((p) => p.image)).toEqual(['/equipment/other_face.svg']);
+    expect(buildEquipView([face, fullSkin]).head.body.map((p) => p.image)).toEqual(['/equipment/other_face.svg']);
+    expect(buildEquipView([fullSkin, face]).torso.body.length).toBe(1);
+    // 只选脸不选躯体：头画图，身体照旧用代码画
+    const c = draw([face]);
+    expect(c.images).toEqual(['/equipment/other_face.svg']);
+    expect(c.fills()).toBeGreaterThan(5);
   });
 
   it('表情看角色的状态', () => {
@@ -285,60 +302,50 @@ describe('装备卡片', () => {
   });
 });
 
-describe('重做过的套装「炎拳」', () => {
-  it('内置的外观和发型：九段身体都有图、头带四张表情、外观上挂着立绘', () => {
-    const body = getAllItems().find((i) => i.id === 'fl_body')!;
-    const hairItem = getAllItems().find((i) => i.id === 'fl_hair')!;
-    expect(body.slot).toBe('skin');
-    expect(body.parts.map((p) => p.slot)).toEqual(SKIN_BONES);
-    expect(body.parts.every((p) => p.layer === 'body')).toBe(true);
-    expect(body.parts.filter((p) => p.symmetric).map((p) => p.slot)).toEqual(SKIN_BONES.filter((b) => b.endsWith('_R')));
-    expect(Object.keys(body.parts[0].faces!).sort()).toEqual(['attack', 'down', 'hurt', 'win']);
-    expect(hairItem.parts[0].sway).toBeGreaterThan(0);
-    // 不带属性，联机发得过去
-    expect(itemsStats([body, hairItem])).toEqual(itemsStats([]));
-    const sent = sanitizeRemoteItems([body, hairItem]);
-    expect(sent[0].parts.length).toBe(9);
-    expect(sent[0].art).toBe(body.art);
-    expect(sent[0].parts[0].faces).toEqual(body.parts[0].faces);
-  });
-
-  it('套装穿着它们，立绘找得到；头冠画在头发上面', async () => {
-    const { KITS } = await import('../src/data/kits');
-    const { itemsArt, loadoutItems } = await import('../src/equipment/registry');
-    const kit = KITS.find((k) => k.id === 'flame')!;
-    expect(kit.loadout).toMatchObject({ skin: 'fl_body', hair: 'fl_hair' });
-    const items = loadoutItems(kit.loadout);
-    expect(itemsArt(items)).toBe('/equipment/fl_art.svg');
-    const over = buildEquipView(items).head.over.map((p) => p.image);
-    expect(over.indexOf('/equipment/fl_hair.svg')).toBeLessThan(over.findIndex((u) => u.includes('crown_flame')));
-    // 不管配装里写的先后，发型都排在头部装备前面
-    const swapped = buildEquipView([...items].reverse()).head.over.map((p) => p.image);
-    expect(swapped.indexOf('/equipment/fl_hair.svg')).toBeLessThan(swapped.findIndex((u) => u.includes('crown_flame')));
-  });
-});
+const BODY_BONES = SKIN_BONES.filter((b) => b !== 'head');
 
 describe('九套套装都重做过', () => {
-  it('每套都有自己的身体外观（九段、四张表情、立绘），体型规格写法规范；外观不改属性', async () => {
+  it('每套都有自己的躯体（八段）和脸（四张表情、立绘）；体型规格写法规范；外观不改属性', async () => {
     const { KITS, kitLook } = await import('../src/data/kits');
     const { itemsArt, loadoutItems, loadoutStats } = await import('../src/equipment/registry');
     const { bodySpec } = await import('../src/data/bodies');
-    const skins = new Set<string>();
+    const seen = new Set<string>();
     for (const kit of KITS) {
       const items = loadoutItems(kit.loadout);
-      const skinItem = items.find((i) => i.slot === 'skin');
-      expect(skinItem, kit.id).toBeDefined();
-      skins.add(skinItem!.id);
-      expect(skinItem!.parts.map((p) => p.slot), kit.id).toEqual(SKIN_BONES);
-      expect(Object.keys(skinItem!.parts[0].faces!).sort(), kit.id).toEqual(['attack', 'down', 'hurt', 'win']);
-      expect(itemsArt(items), kit.id).toBe(skinItem!.art);
+      const skinItem = items.find((i) => i.slot === 'skin')!;
+      const face = items.find((i) => i.slot === 'face')!;
+      expect(skinItem && face, kit.id).toBeTruthy();
+      seen.add(skinItem.id).add(face.id);
+      expect(skinItem.parts.map((p) => p.slot), kit.id).toEqual(BODY_BONES);
+      expect(skinItem.parts.every((p) => p.layer === 'body'), kit.id).toBe(true);
+      expect(skinItem.parts.filter((p) => p.symmetric).map((p) => p.slot), kit.id).toEqual(BODY_BONES.filter((b) => b.endsWith('_R')));
+      expect(face.parts.map((p) => [p.slot, p.layer]), kit.id).toEqual([['head', 'body']]);
+      expect(Object.keys(face.parts[0].faces!).sort(), kit.id).toEqual(['attack', 'down', 'hurt', 'win']);
+      expect(itemsArt(items), kit.id).toBe(face.art);
+      expect(face.art, kit.id).toMatch(/^\/equipment\/\w+_art\.svg$/);
       const body = bodyById(kitLook(kit).body);
       expect(bodySpec(body.base, body.size, body.girth), kit.id).toBe(kitLook(kit).body);
-      // 脱掉外观和发型，属性一点不变
-      const gearOnly = Object.fromEntries(Object.entries(kit.loadout).filter(([slot]) => slot !== 'skin' && slot !== 'hair'));
+      // 脱掉躯体、脸和发型，属性一点不变
+      const gearOnly = Object.fromEntries(Object.entries(kit.loadout).filter(([slot]) => !COSMETIC_SLOTS.has(slot)));
       expect(loadoutStats(kit.loadout, kitLook(kit).body), kit.id).toEqual(loadoutStats(gearOnly, kitLook(kit).body));
+      // 联机发得过去
+      const sent = sanitizeRemoteItems(items);
+      expect(sent.find((i) => i.slot === 'skin')!.parts.length, kit.id).toBe(8);
+      expect(sent.find((i) => i.slot === 'face')!.parts[0].faces, kit.id).toEqual(face.parts[0].faces);
+      expect(sent.find((i) => i.slot === 'face')!.art, kit.id).toBe(face.art);
     }
-    expect(skins.size).toBe(KITS.length);
+    expect(seen.size).toBe(KITS.length * 2);
+  });
+
+  it('炎拳：头发会飘，头冠画在头发上面（不管配装里写的先后）', async () => {
+    const { KITS } = await import('../src/data/kits');
+    const { loadoutItems } = await import('../src/equipment/registry');
+    const items = loadoutItems(KITS.find((k) => k.id === 'flame')!.loadout);
+    expect(items.find((i) => i.slot === 'hair')!.parts[0].sway).toBeGreaterThan(0);
+    for (const list of [items, [...items].reverse()]) {
+      const over = buildEquipView(list).head.over.map((p) => p.image);
+      expect(over.indexOf('/equipment/fl_hair.svg')).toBeLessThan(over.findIndex((u) => u.includes('crown_flame')));
+    }
   });
 
   it('爬塔：照着套装穿的对手样子也是那一套的，外观不算装备件数、不强化', async () => {
@@ -347,8 +354,8 @@ describe('九套套装都重做过', () => {
     let themed = 0;
     for (let i = 0; i < 40; i++) {
       const e = enemyOf(run, { id: `n${i}`, floor: 1 + (i % 15), kind: i % 5 === 0 ? 'elite' : 'fight' } as never);
-      expect(e.items.every((it) => it.slot !== 'skin' && it.slot !== 'hair')).toBe(true);
-      expect(e.looks.every((it) => it.slot === 'skin' || it.slot === 'hair')).toBe(true);
+      expect(e.items.every((it) => !COSMETIC_SLOTS.has(it.slot))).toBe(true);
+      expect(e.looks.every((it) => COSMETIC_SLOTS.has(it.slot))).toBe(true);
       expect(e.looks.every((it) => !it.id.startsWith('en_'))).toBe(true);
       if (e.looks.length) themed++;
     }

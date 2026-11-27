@@ -135,7 +135,7 @@ describe('外观部位：发型、身体外观、表情图', () => {
   it('写了属性 / 标签只提醒，不算数', () => {
     const r = checkPack(skinPack({}, { stats: { str: 9, wgt: 30 }, tags: ['fire'] }), SLOTS, sizes(HEAD));
     expect(r.problems).toEqual([]);
-    expect(r.warnings.join()).toMatch(/外观只改样子/);
+    expect(r.warnings.join()).toMatch(/躯体只改样子/);
     expect(r.pack.items[0]).toMatchObject({ stats: { str: 0, wgt: 0 }, tags: [] });
     expect(r.pack.total.wgt).toBe(10);
   });
@@ -197,15 +197,17 @@ describe('立绘', () => {
     expect(packImageRefs(withArt('art.png'))).toContain('art.png');
   });
 
-  it('生成装备：立绘挂在外观上，没有外观挂在身体上，再没有挂在第一件上；全身按这个顺序找', () => {
+  it('生成装备：立绘挂在脸上，没有脸挂在躯体上、身体上，再没有挂在第一件上；全身按这个顺序找', () => {
     const asset = (p) => ({ id: p.assetId, name: '', bone: p.bone, side: `/api/assets/${p.assetId}/side.png`, px: p.px, size: p.size, pivot: p.pivot, style: '', tags: [] });
     const URL = '/api/assets/pk_test_set_art/side.webp?v=3';
     const torso = { slot: 'torso', name: '衣服', stats: { wgt: 1 }, tags: [], parts: [{ bone: 'torso', side: 't.png' }] };
     const skin = { slot: 'skin', name: '身体', parts: [{ bone: 'head', side: 'h.png' }] };
+    const face = { slot: 'face', name: '脸', parts: [{ bone: 'head', side: 'h.png' }] };
     const art = (items) => packItems(checkPack(withArt('art.png', items), SLOTS, sizes(IMG)).pack, asset, undefined, URL).filter((i) => i.art).map((i) => i.slot);
     expect(art([])).toEqual(['hands']);
     expect(art([torso])).toEqual(['torso']);
     expect(art([torso, skin])).toEqual(['skin']);
+    expect(art([torso, skin, face])).toEqual(['face']);
     const items = packItems(checkPack(withArt('art.png', [torso]), SLOTS, sizes(IMG)).pack, asset, undefined, URL);
     expect(itemsArt(items)).toBe(URL);
     expect(itemsArt(items.filter((i) => i.slot !== 'torso'))).toBeUndefined();
@@ -225,7 +227,7 @@ describe('立绘', () => {
 
 describe('内置的外观和发型', () => {
   it('用到的图（侧面、45 度、表情、立绘）都在 public/equipment 里', () => {
-    const cosmetics = BUILTIN_ITEMS.filter((i) => i.slot === 'skin' || i.slot === 'hair');
+    const cosmetics = BUILTIN_ITEMS.filter((i) => ['skin', 'hair', 'face'].includes(i.slot));
     expect(cosmetics.length).toBeGreaterThanOrEqual(2);
     for (const it of cosmetics) {
       const urls = [...(it.art ? [it.art] : []), ...it.parts.flatMap((p) => [p.image, p.image45, ...Object.values(p.faces ?? {})])];
@@ -302,16 +304,18 @@ describe('命令行脚本', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-pack-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  it('示例方案包没有问题，七个部位都有，另带发型和一整套外观', () => {
+  it('示例方案包没有问题，七个部位都有，另带发型、躯体和脸', () => {
     for (const [name, text] of Object.entries(exampleFiles())) fs.writeFileSync(path.join(tmp, name), text);
     const r = readPack(tmp);
     expect(r.problems).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.pack.items.map((i) => i.slot)).toEqual([...Object.keys(SLOT_BONES), 'hair', 'skin']);
+    expect(r.pack.items.map((i) => i.slot)).toEqual([...Object.keys(SLOT_BONES), 'hair', 'skin', 'face']);
     expect(r.pack.missing).toEqual([]);
     const skin = r.pack.items.find((i) => i.slot === 'skin');
-    expect(skin.parts.map((p) => p.bone)).toEqual(COSMETIC_BONES.skin);
-    expect(skin.parts[0].faces.map((f) => f.mood)).toEqual(Object.keys(MOOD_SUFFIX));
+    expect(skin.parts.map((p) => p.bone)).toEqual(COSMETIC_BONES.skin.filter((b) => b !== 'head'));
+    const face = r.pack.items.find((i) => i.slot === 'face');
+    expect(face.parts.map((p) => [p.bone, p.assetId, p.extra.layer])).toEqual([['head', 'pk_example_trainee_f_head', 'body']]);
+    expect(face.parts[0].faces.map((f) => f.mood)).toEqual(Object.keys(MOOD_SUFFIX));
   });
 
   it('文件夹里缺图、图不对会报出来；不读包外面的文件', () => {

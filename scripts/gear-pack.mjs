@@ -225,7 +225,7 @@ export function exampleFiles() {
     name: '示例·训练服',
     author: 'Bone Fighter',
     style: '示例',
-    note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）+ 一张立绘。照这个结构换成自己画的图。',
+    note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一张脸（带四张表情图）+ 一个发型 + 一套躯体（木头人偶）+ 一张立绘。照这个结构换成自己画的图。',
     body: 'standard',
     stance: 'karate',
     items: Object.entries(SLOT_BONES).map(([slot, bones]) => ({
@@ -242,12 +242,12 @@ export function exampleFiles() {
     {
       slot: 'skin',
       name: '示例·木头人偶',
-      parts: COSMETIC_BONES.skin.map((bone) => ({
-        bone,
-        side: `skin_${file(bone)}.svg`,
-        quarter: `skin_${file(bone)}_q.svg`,
-        ...(bone === 'head' ? { faces: Object.fromEntries(Object.keys(EXAMPLE_FACES).map((m) => [m, `skin_head_${m}.svg`])) } : {}),
-      })),
+      parts: COSMETIC_BONES.skin.filter((bone) => bone !== 'head').map((bone) => ({ bone, side: `skin_${file(bone)}.svg`, quarter: `skin_${file(bone)}_q.svg` })),
+    },
+    {
+      slot: 'face',
+      name: '示例·木头脸',
+      parts: [{ bone: 'head', side: 'skin_head.svg', quarter: 'skin_head_q.svg', faces: Object.fromEntries(Object.keys(EXAMPLE_FACES).map((m) => [m, `skin_head_${m}.svg`])) }],
     },
   );
   const out = { 'pack.json': JSON.stringify(pack, null, 2) + '\n' };

@@ -39,15 +39,11 @@ const skin = (slot: string, name: string, pivot: [number, number], extra: Partia
   part(slot, name, pivot, { layer: 'body', ...(slot.endsWith('_R') ? { symmetric: true } : {}), ...extra });
 const NO_STATS = { str: 0, agi: 0, end: 0, wgt: 0 };
 
-/** 一套身体外观：九段身体都是图，头带四张表情图，外观上挂着立绘。图由 gear-packs/bodies.cjs 生成，名字是「前缀_部位」 */
+/** 一套躯体：脖子以下的八段身体都是图。图由 gear-packs/bodies.cjs 生成，名字是「前缀_部位」，按标准身材画（游戏里跟着体型收细） */
 function bodySkin(k: string, name: string): EquipItem {
   return {
-    id: `${k}_body`, name, slot: 'skin', stats: NO_STATS, tags: [], art: img(`${k}_art`),
+    id: `${k}_body`, name, slot: 'skin', stats: NO_STATS, tags: [],
     parts: [
-      skin('head', `${k}_head`, [25, 38], {
-        rotation: 90,
-        faces: { attack: img(`${k}_head_attack`), hurt: img(`${k}_head_hurt`), down: img(`${k}_head_down`), win: img(`${k}_head_win`) },
-      }),
       skin('torso', `${k}_torso`, [26, 56], { rotation: 90 }),
       skin('pelvis', `${k}_pelvis`, [20, 13]),
       skin('upper_arm_R', `${k}_upper_arm`, [9, 16]),
@@ -59,31 +55,52 @@ function bodySkin(k: string, name: string): EquipItem {
     ],
   };
 }
+/** 一张脸：头本身的图，带四张表情图，挂着这个角色的立绘 */
+function faceOf(k: string, name: string): EquipItem {
+  return {
+    id: `${k}_face`, name, slot: 'face', stats: NO_STATS, tags: [], art: img(`${k}_art`),
+    parts: [
+      skin('head', `${k}_head`, [25, 38], {
+        rotation: 90,
+        faces: { attack: img(`${k}_head_attack`), hurt: img(`${k}_head_hurt`), down: img(`${k}_head_down`), win: img(`${k}_head_win`) },
+      }),
+    ],
+  };
+}
 /** 一个发型：挂点是脖子根，sway > 0 的会飘 */
 function hairStyle(k: string, name: string, pivot: [number, number], sway = 0): EquipItem {
   return { id: `${k}_hair`, name, slot: 'hair', stats: NO_STATS, tags: [], parts: [part('head', `${k}_hair`, pivot, { rotation: 90, ...(sway ? { sway } : {}) })] };
 }
 
 /**
- * 外观部位（只改样子，不带属性和标签）：九套套装各有自己的身体，有的还有发型
+ * 外观部位（只改样子，不带属性和标签）：九套套装各有自己的躯体和脸，有的还有发型
  * （驱魔士、法师的头发是她们的头部装备；动力甲的驾驶员剃了光头）
  */
 const COSMETICS: EquipItem[] = [
   bodySkin('fl', '炎拳·武者之躯'),
+  faceOf('fl', '炎拳·火纹脸'),
   hairStyle('fl', '炎拳·烈焰发', [32, 52], 0.3),
   bodySkin('nj', '忍者·夜行衣'),
+  faceOf('nj', '忍者·蒙面'),
   hairStyle('nj', '忍者·短刺头', [32, 52], 0.15),
   bodySkin('jg', '重装·壮汉'),
+  faceOf('jg', '重装·络腮胡'),
   hairStyle('jg', '重装·寸头', [32, 52]),
   bodySkin('bw', '盾卫·老兵'),
+  faceOf('bw', '盾卫·白胡子'),
   hairStyle('bw', '盾卫·花白短发', [32, 52]),
   bodySkin('pa', '动力甲·驾驶员'),
+  faceOf('pa', '动力甲·条码纹'),
   bodySkin('mb', '铁舞·竞速服'),
+  faceOf('mb', '铁舞·少女'),
   hairStyle('mb', '铁舞·品红短发', [32, 52], 0.25),
   bodySkin('bl', '血爪·苍白之躯'),
+  faceOf('bl', '血爪·血痕'),
   hairStyle('bl', '血爪·白色长发', [44, 36], 0.5),
   bodySkin('ex', '驱魔士·内衬'),
+  faceOf('ex', '驱魔士·蓝瞳'),
   bodySkin('cm', '法师·贴身短衣'),
+  faceOf('cm', '法师·琥珀瞳'),
 ];
 
 export const BUILTIN_ITEMS: EquipItem[] = [

@@ -120,9 +120,9 @@ export function loadoutItems(l: Loadout): EquipItem[] {
     .filter((it): it is EquipItem => !!it);
 }
 
-const ART_ORDER: readonly string[] = ['skin', 'torso', 'head', 'back', 'arms', 'hands', 'legs', 'feet', 'hair'];
+const ART_ORDER: readonly string[] = ['face', 'skin', 'torso', 'head', 'back', 'arms', 'hands', 'legs', 'feet', 'hair'];
 
-/** 这一身的立绘：先看外观，再看身体，然后按部位顺序，第一件带立绘的。都没有返回 undefined */
+/** 这一身的立绘：先看脸，再看躯体、身体，然后按部位顺序，第一件带立绘的。都没有返回 undefined */
 export function itemsArt(items: readonly EquipItem[]): string | undefined {
   for (const slot of ART_ORDER) {
     const art = items.find((it) => it.slot === slot)?.art;
@@ -216,7 +216,7 @@ export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: str
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;
-const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'hair', 'skin']);
+const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'face', 'hair', 'skin']);
 
 /**
  * 处理来自对方的装备数据：规范化字段、每个部位最多一件、
@@ -290,10 +290,13 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
   const add = (slot: string, p: EquipPart) => {
     (view[slot] ??= { behind: [], under: [], body: [], over: [], front: [] })[p.layer].push({ ...p, slot });
   };
-  // 同一个图层里先外观、再发型、最后装备：帽子、头冠才盖得住头发
-  const rank = (it: EquipItem) => (it.slot === 'skin' ? 0 : it.slot === 'hair' ? 1 : 2);
+  // 同一个图层里先躯体、再脸、再发型、最后装备：帽子、头冠才盖得住头发
+  const rank = (it: EquipItem) => (it.slot === 'skin' ? 0 : it.slot === 'face' ? 1 : it.slot === 'hair' ? 2 : 3);
+  // 另外选了脸：躯体自带的头（老的方案包里头和身体是一件）就不画了
+  const hasFace = items.some((it) => it.slot === 'face' && it.parts.some((p) => p.slot === 'head' && p.layer === 'body'));
   for (const it of [...items].sort((a, b) => rank(a) - rank(b))) {
-    const src = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    const base = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    const src = hasFace && it.slot === 'skin' ? base.filter((p) => !(p.slot === 'head' && p.layer === 'body')) : base;
     // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
     const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : src;
     for (const p of parts) {

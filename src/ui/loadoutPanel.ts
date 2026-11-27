@@ -237,7 +237,7 @@ export class LoadoutPanel {
         })
         .join('');
       // 外观部位：只改样子。没有内置的，从素材工作台导入方案包，或者在装备编辑器里自己做
-      const tip = slot.id === 'hair' ? '发型：代替角色自带的头发，不带属性。在素材工作台「导入方案包」或装备编辑器里做' : slot.id === 'skin' ? '外观：身体本身的样子（头、躯干、四肢的图），不带属性；没给图的部位照旧。在素材工作台「导入方案包」或装备编辑器里做' : '';
+      const tip = slot.id === 'hair' ? '发型：代替角色自带的头发，不带属性' : slot.id === 'face' ? '脸：头本身的样子（带表情），不带属性。男女老少主要看这里，和躯体、体型随便搭' : slot.id === 'skin' ? '躯体：脖子以下的身体（躯干、四肢的图），不带属性。跟着体型收细、跟着体格变宽，配哪种体型都行' : '';
       return `<label${tip ? ` title="${tip}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">— 无 —</option>${opts}</select></label>`;
     }).join('');
     const stanceOpts = STANCES.map(

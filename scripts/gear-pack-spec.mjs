@@ -18,14 +18,16 @@ export const SLOT_BONES = {
 };
 /**
  * 外观部位（只改样子，不带属性和标签）→ 能用的骨骼：
- * hair 发型：贴在头上，代替角色自带的头发；skin 外观：身体本身的图，给了哪个骨骼，那一段身体就画这张图
+ * face 脸：头本身的图（可以带表情图）；hair 发型：贴在头上，代替角色自带的头发；
+ * skin 躯体：脖子以下的身体的图，给了哪个骨骼，那一段身体就画这张图（也可以带着头，另外选了脸时用脸的）
  */
 export const COSMETIC_BONES = {
+  face: ['head'],
   hair: ['head'],
   skin: ['head', 'torso', 'pelvis', 'upper_arm_R', 'forearm_R', 'hand_R', 'thigh_R', 'shin_R', 'foot_R'],
 };
 const ALL_SLOT_BONES = { ...SLOT_BONES, ...COSMETIC_BONES };
-export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足', hair: '发型', skin: '外观' };
+export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足', face: '脸', hair: '发型', skin: '躯体' };
 /** 立绘：3:4 的竖图。上传到素材库时借用头的插槽，画布按这个大小登记 */
 export const PORTRAIT_SIZE = [300, 400];
 export const packArtId = (packId) => `pk_${packId}_art`;
@@ -49,7 +51,7 @@ export const MIN_RES = 3;
  * 方案包里一个部件上传到在线素材库时用的素材名。带 pk_ 前缀，免得和内置装备的图撞名
  * （撞名 = 替换那张内置图，管理员导入时会真的替换掉）
  */
-export const packAssetId = (packId, bone, slot) => `pk_${packId}_${slot === 'skin' ? 's_' : slot === 'hair' ? 'h_' : ''}${bone.replace(/_R$/, '')}`;
+export const packAssetId = (packId, bone, slot) => `pk_${packId}_${slot === 'skin' ? 's_' : slot === 'hair' ? 'h_' : slot === 'face' ? 'f_' : ''}${bone.replace(/_R$/, '')}`;
 /** 方案包里一件装备导入后的 id（custom_ 开头 = 自制装备；重新导入同一个包是覆盖） */
 export const packItemId = (packId, slot) => `custom_${packId}_${slot}`;
 
@@ -208,8 +210,8 @@ export function checkPack(raw, slots, sizeOf) {
         px,
         extra: {
           ...(part.hidesHair ? { hidesHair: true } : {}),
-          // 外观的部件默认是「代替这一段身体」
-          ...(LAYERS.includes(part.layer) ? { layer: part.layer } : it.slot === 'skin' ? { layer: 'body' } : {}),
+          // 躯体、脸的部件默认是「代替这一段身体」
+          ...(LAYERS.includes(part.layer) ? { layer: part.layer } : it.slot === 'skin' || it.slot === 'face' ? { layer: 'body' } : {}),
           ...(pair(part.offset) ? { offset: [...part.offset] } : {}),
           ...(typeof part.sway === 'number' && part.sway > 0 && part.sway <= 1 ? { sway: part.sway } : {}),
         },

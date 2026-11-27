@@ -48,7 +48,7 @@ function thrustInputs(hold: number): number[] {
 describe('银誓驱魔士套装', () => {
   it('七个部位齐全；重型 ×3，背上的驱魔大剑带利刃；力和敏都高、不超重', () => {
     // 外观（身体、发型）不算装备
-    const items = loadoutItems(kit.loadout).filter((it) => it.slot !== 'skin' && it.slot !== 'hair');
+    const items = loadoutItems(kit.loadout).filter((it) => !['skin', 'hair', 'face'].includes(it.slot));
     expect(items.map((it) => it.slot).sort()).toEqual(['arms', 'back', 'feet', 'hands', 'head', 'legs', 'torso']);
     expect(items.filter((it) => it.tags.includes('heavy'))).toHaveLength(3);
     expect(items.find((it) => it.slot === 'back')!.tags).toContain('blade');

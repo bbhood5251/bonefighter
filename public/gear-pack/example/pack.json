@@ -4,7 +4,7 @@
   "name": "示例·训练服",
   "author": "Bone Fighter",
   "style": "示例",
-  "note": "说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）+ 一张立绘。照这个结构换成自己画的图。",
+  "note": "说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一张脸（带四张表情图）+ 一个发型 + 一套躯体（木头人偶）+ 一张立绘。照这个结构换成自己画的图。",
   "body": "standard",
   "stance": "karate",
   "items": [
@@ -180,17 +180,6 @@
       "name": "示例·木头人偶",
       "parts": [
         {
-          "bone": "head",
-          "side": "skin_head.svg",
-          "quarter": "skin_head_q.svg",
-          "faces": {
-            "attack": "skin_head_attack.svg",
-            "hurt": "skin_head_hurt.svg",
-            "down": "skin_head_down.svg",
-            "win": "skin_head_win.svg"
-          }
-        },
-        {
           "bone": "torso",
           "side": "skin_torso.svg",
           "quarter": "skin_torso_q.svg"
@@ -229,6 +218,23 @@
           "bone": "foot_R",
           "side": "skin_foot.svg",
           "quarter": "skin_foot_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "face",
+      "name": "示例·木头脸",
+      "parts": [
+        {
+          "bone": "head",
+          "side": "skin_head.svg",
+          "quarter": "skin_head_q.svg",
+          "faces": {
+            "attack": "skin_head_attack.svg",
+            "hurt": "skin_head_hurt.svg",
+            "down": "skin_head_down.svg",
+            "win": "skin_head_win.svg"
+          }
         }
       ]
     }

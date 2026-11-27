@@ -83,10 +83,10 @@ export function pngAlpha(head: Uint8Array): boolean | undefined {
 
 /**
  * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）；
- * facesOf 给出部件的表情图地址（没有表情图的包不用传）；art 是立绘的地址，挂在外观上，没有外观就挂在身体上，再没有就挂在第一件上
+ * facesOf 给出部件的表情图地址（没有表情图的包不用传）；art 是立绘的地址，挂在脸上，没有脸就挂在躯体上、再没有挂在身体上，再没有就挂在第一件上
  */
 export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset, facesOf?: (part: PackPart) => EquipPart['faces'], art?: string): EquipItem[] {
-  const artSlot = (pack.items.find((it) => it.slot === 'skin') ?? pack.items.find((it) => it.slot === 'torso') ?? pack.items[0])?.slot;
+  const artSlot = (pack.items.find((it) => it.slot === 'face') ?? pack.items.find((it) => it.slot === 'skin') ?? pack.items.find((it) => it.slot === 'torso') ?? pack.items[0])?.slot;
   return pack.items.map((it) => ({
     id: it.id,
     name: it.name,

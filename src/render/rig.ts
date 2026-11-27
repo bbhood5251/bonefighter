@@ -120,11 +120,12 @@ export function drawRig(
 
 const ALL_LAYERS = ['behind', 'under', 'body', 'over', 'front'] as const;
 
-/** 外观（身体本身的图）怎么贴合体型：它就是身体，不按体型收细，只跟体格的胖瘦走 */
+/**
+ * 躯体、脸（身体本身的图）怎么贴合体型：和装备一样——跟着体型收细（女性体型四肢细、收腰）、跟着体格变宽。
+ * 图都按标准身材画，所以同一套躯体配哪种体型都对得上，穿在上面的装备也总是一样粗
+ */
 export function skinFit(slot: string, body?: BodyShape): GearFit {
-  const g = girthOf(slot, body);
-  if (g === 1) return NO_FIT;
-  return slot === 'pelvis' ? { along: g, across: 1 } : { along: 1, across: g };
+  return gearFit(slot, body);
 }
 
 /**
