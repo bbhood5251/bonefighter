@@ -1,0 +1,168 @@
+{
+  "format": "bone-fighter-gear-pack",
+  "id": "example_trainee",
+  "name": "示例·训练服",
+  "author": "Bone Fighter",
+  "style": "示例",
+  "note": "说明格式用的样本：每个部件只是几块颜色。照这个结构换成自己画的图。",
+  "body": "standard",
+  "stance": "karate",
+  "items": [
+    {
+      "slot": "head",
+      "name": "示例·训练帽",
+      "stats": {
+        "str": 0,
+        "agi": 2,
+        "end": 1,
+        "wgt": 1
+      },
+      "tags": [
+        "cloth"
+      ],
+      "parts": [
+        {
+          "bone": "head",
+          "side": "head.svg",
+          "quarter": "head_q.svg",
+          "hidesHair": true
+        }
+      ]
+    },
+    {
+      "slot": "torso",
+      "name": "示例·训练背心",
+      "stats": {
+        "str": 1,
+        "agi": 1,
+        "end": 3,
+        "wgt": 3
+      },
+      "tags": [
+        "cloth"
+      ],
+      "parts": [
+        {
+          "bone": "torso",
+          "side": "torso.svg",
+          "quarter": "torso_q.svg"
+        },
+        {
+          "bone": "pelvis",
+          "side": "pelvis.svg",
+          "quarter": "pelvis_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "back",
+      "name": "示例·训练背包",
+      "stats": {
+        "str": 0,
+        "agi": 0,
+        "end": 3,
+        "wgt": 3
+      },
+      "tags": [
+        "leather"
+      ],
+      "parts": [
+        {
+          "bone": "back",
+          "side": "back.svg",
+          "quarter": "back_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "arms",
+      "name": "示例·训练护臂",
+      "stats": {
+        "str": 2,
+        "agi": 1,
+        "end": 1,
+        "wgt": 2
+      },
+      "tags": [
+        "leather"
+      ],
+      "parts": [
+        {
+          "bone": "upper_arm_R",
+          "side": "upper_arm.svg",
+          "quarter": "upper_arm_q.svg"
+        },
+        {
+          "bone": "forearm_R",
+          "side": "forearm.svg",
+          "quarter": "forearm_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "hands",
+      "name": "示例·训练拳套",
+      "stats": {
+        "str": 4,
+        "agi": 1,
+        "end": 0,
+        "wgt": 2
+      },
+      "tags": [
+        "fist"
+      ],
+      "parts": [
+        {
+          "bone": "hand_R",
+          "side": "hand.svg",
+          "quarter": "hand_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "legs",
+      "name": "示例·训练长裤",
+      "stats": {
+        "str": 0,
+        "agi": 3,
+        "end": 1,
+        "wgt": 2
+      },
+      "tags": [
+        "cloth"
+      ],
+      "parts": [
+        {
+          "bone": "thigh_R",
+          "side": "thigh.svg",
+          "quarter": "thigh_q.svg"
+        },
+        {
+          "bone": "shin_R",
+          "side": "shin.svg",
+          "quarter": "shin_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "feet",
+      "name": "示例·训练鞋",
+      "stats": {
+        "str": 1,
+        "agi": 4,
+        "end": 0,
+        "wgt": 1
+      },
+      "tags": [
+        "kick"
+      ],
+      "parts": [
+        {
+          "bone": "foot_R",
+          "side": "foot.svg",
+          "quarter": "foot_q.svg"
+        }
+      ]
+    }
+  ]
+}

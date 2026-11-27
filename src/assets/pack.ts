@@ -1,0 +1,134 @@
+import { normRef, type GearPack, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { dataKey, noteLocalChange } from '../account/session';
+import { loadBodies, saveBodies } from '../data/bodies';
+import { assetPart, type GearAsset } from '../equipment/assets';
+import { loadLoadouts, saveCustomItem, saveLoadouts } from '../equipment/registry';
+import type { EquipItem, Loadout } from '../equipment/types';
+import { unzip } from './zip';
+
+// 装备方案包的导入（和画面无关的部分）：把选的文件读成「pack.json + 图片」，把检查过的方案包变成装备、穿到角色身上。
+// 格式和检查在 scripts/gear-pack-spec.mjs（命令行脚本也用）。
+
+export interface PackInput {
+  /** 文件名；选文件夹时是带文件夹的相对路径 */
+  name: string;
+  blob: Blob;
+}
+
+export interface PackSource {
+  /** pack.json 的内容（还没检查） */
+  raw: unknown;
+  /** 包里的图：相对路径 → 文件，或者内嵌的 data URL */
+  files: Map<string, Blob | string>;
+}
+
+const MIME: Record<string, string> = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+const extOf = (name: string) => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+const dirOf = (name: string) => (name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '');
+
+function parse(text: string): Record<string, unknown> {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    throw new Error('pack.json 不是合法的 JSON');
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('这不是装备方案包（如果是装备编辑器导出的 JSON，请到装备编辑器里导入）');
+  return v as Record<string, unknown>;
+}
+
+/**
+ * 把选的文件读成方案包。三种给法都行：
+ * 一个 zip（pack.json + 图，可以整个套在一层文件夹里）；一个打包好的 .json（图内嵌在 files 里）；
+ * 或者 pack.json 和图片一起选（选整个文件夹也行）
+ */
+export async function readPackSource(inputs: readonly PackInput[]): Promise<PackSource> {
+  let list = inputs.map((f) => ({ name: normRef(f.name), blob: f.blob }));
+  if (list.length === 1 && extOf(list[0].name) === 'zip') {
+    const entries = await unzip(new Uint8Array(await list[0].blob.arrayBuffer()));
+    list = [...entries].map(([name, data]) => ({ name: normRef(name), blob: new Blob([data as BlobPart], { type: MIME[extOf(name)] ?? '' }) }));
+  }
+  const jsons = list.filter((f) => extOf(f.name) === 'json');
+  // pack.json（层级最浅的那个）；没有就认唯一的那个 .json
+  const main = jsons.filter((f) => f.name.split('/').pop() === 'pack.json').sort((a, b) => a.name.length - b.name.length)[0] ?? (jsons.length === 1 ? jsons[0] : undefined);
+  if (!main) throw new Error(jsons.length ? '有好几个 .json，不知道哪个是方案包：把它命名为 pack.json' : '没找到 pack.json');
+  const raw = parse(await main.blob.text());
+  const files = new Map<string, Blob | string>();
+  const base = dirOf(main.name);
+  for (const f of list) {
+    if (f === main || !f.name.startsWith(base) || !MIME[extOf(f.name)]) continue;
+    files.set(f.name.slice(base.length), f.blob.type ? f.blob : new Blob([f.blob], { type: MIME[extOf(f.name)] }));
+  }
+  // 打包好的单文件：图内嵌在 files 里
+  if (raw.files && typeof raw.files === 'object') {
+    for (const [name, url] of Object.entries(raw.files as Record<string, unknown>)) {
+      if (typeof url === 'string' && /^data:image\/(png|webp|svg\+xml|jpeg);base64,/.test(url)) files.set(normRef(name), url);
+    }
+  }
+  return { raw, files };
+}
+
+/** 包里的一张图（文件名或内嵌的 data URL）；找不到返回 null */
+export function packFile(src: PackSource, ref: string): Blob | string | null {
+  if (ref.startsWith('data:')) return /^data:image\/(png|webp|svg\+xml|jpeg);base64,/.test(ref) ? ref : null;
+  return src.files.get(normRef(ref)) ?? null;
+}
+
+/** PNG 文件头里有没有透明通道（不是 PNG / 看不出来返回 undefined） */
+export function pngAlpha(head: Uint8Array): boolean | undefined {
+  if (head.length < 26 || head[0] !== 0x89 || head[1] !== 0x50 || head[2] !== 0x4e || head[3] !== 0x47) return undefined;
+  // 调色板图（3）有没有透明要看后面的块，这里不判断
+  return head[25] === 4 || head[25] === 6 ? true : head[25] === 3 ? undefined : false;
+}
+
+/**
+ * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）
+ */
+export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset): EquipItem[] {
+  return pack.items.map((it) => ({
+    id: it.id,
+    name: it.name,
+    slot: it.slot,
+    stats: { ...it.stats },
+    tags: [...it.tags],
+    parts: it.parts.map((p) => assetPart(assetOf(p), p.extra)),
+    custom: true,
+  }));
+}
+
+/** 没上传的图（data URL）直接当素材用：预览，以及没登录时存在本机的装备 */
+export function localAsset(part: PackPart, side: string, quarter: string | null, px: readonly [number, number]): GearAsset {
+  return {
+    id: part.assetId, name: '', bone: part.bone, side, ...(quarter ? { quarter } : {}),
+    px: [px[0], px[1]], size: part.size, pivot: part.pivot, style: '', tags: [],
+    ...(part.thrusters ? { thrusters: part.thrusters } : {}),
+  };
+}
+
+/** 存进装备库。存不下（浏览器空间不够）会抛错 */
+export function savePackItems(items: readonly EquipItem[]): void {
+  for (const it of items) saveCustomItem(it);
+}
+
+/** 穿到 1P 身上：配装换成这一套（方案里没有的部位空着），体型、站姿换成方案建议的 */
+export function equipPack(pack: GearPack): void {
+  const loadout: Loadout = {};
+  for (const it of pack.items) loadout[it.slot] = it.id;
+  saveLoadouts([loadout, loadLoadouts()[1]]);
+  if (pack.body) {
+    const key = dataKey('bf.bodies');
+    saveBodies([pack.body, loadBodies(key)[1]], key);
+  }
+  if (pack.stance) {
+    try {
+      const key = dataKey('bf.stances');
+      const st = JSON.parse(localStorage.getItem(key) ?? 'null');
+      const pair = Array.isArray(st) && st.length === 2 ? st : [pack.stance, 'karate'];
+      pair[0] = pack.stance;
+      localStorage.setItem(key, JSON.stringify(pair));
+    } catch {
+      /* 站姿存不了就算了 */
+    }
+  }
+  noteLocalChange();
+}

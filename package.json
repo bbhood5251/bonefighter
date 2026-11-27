@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "node scripts/deploy.mjs",
-    "assets": "node scripts/gear-assets.mjs"
+    "assets": "node scripts/gear-assets.mjs",
+    "pack": "node scripts/gear-pack.mjs"
   },
   "devDependencies": {
     "typescript": "~5.6.3",

@@ -701,6 +701,11 @@ $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
+    if (data && data.format === 'bone-fighter-gear-pack') {
+      // 整套的方案包（图 + 属性）要先把图处理好，在素材工作台导入
+      if (confirm('这是装备方案包（一整套装备），要在素材工作台导入。现在过去？')) location.href = './assets.html#import';
+      return;
+    }
     const list: EquipItem[] = (Array.isArray(data) ? data : [data]).map((d) => ({
       ...sanitizeItem(d),
       id: d.id && String(d.id).startsWith('custom_') ? String(d.id) : `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,

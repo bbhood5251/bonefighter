@@ -26,6 +26,24 @@
 
 在线素材和仓库素材（下面讲的）是同一种格式，同名时在线的优先。
 
+## 零点五、装备方案包（一次导入一整套）
+
+单份素材是「一张图」；**方案包**是「一整套装备」：最多 7 个部位的图（侧面 + 45 度）、每件的属性和标签、建议的体型和站姿，写在一个 `pack.json` 里。适合让擅长绘图的 agent / 画师一次交付，玩家一次导入。
+
+- **做**：照 `.claude/skills/gear-pack/SKILL.md`（站点上是 `/gear-pack/SKILL.md`，同目录有模板、`slots.json`、一个能直接导入的示例包）。这份说明是写给绘图 agent 的，不需要游戏仓库。
+- **导入**：素材工作台右上「导入方案包…」（或直接开 `assets.html#import`）。可以选一个 zip、一个打包好的 `.gearpack.json`，或者 `pack.json` 连同图片 / 整个文件夹。页面把这一套穿在角色身上预览，列出全套属性、**解锁的招式**、问题（`✗`，有就不能导入）和提醒（`!`）。
+- **导入后**：登录了账户，每个部件传到在线素材库（素材名 `pk_<方案 id>_<骨骼>`），每个部位生成一件自制装备（`custom_<方案 id>_<部位>`，存的是图片地址），默认穿到 1P 身上并换成方案的体型和站姿。没登录则图片缩到 3 倍内嵌在本机的装备里。同一个 id 再导入是覆盖。
+- **命令行**（有仓库时）：
+
+```bash
+node scripts/gear-pack.mjs new my-pack my_set      # 新建骨架：pack.json + 各部位模板
+node scripts/gear-pack.mjs check my-pack           # 检查
+node scripts/gear-pack.mjs bundle my-pack          # 打成一个文件 my_set.gearpack.json
+npm run pack kit                                   # 改了技能说明 / 画布约定后更新 public/gear-pack/
+```
+
+方案包里没有握在手上的武器图（那张要单独在工作台传，部位选「武器」），也不带自定义招式。
+
 ## 一、画一份素材
 
 ### 1. 一份素材是什么
@@ -139,9 +157,10 @@ public/gear-assets/gauntlet_flame/   ← 放这里，同名
 - `server/assets.mjs`：在线素材库接口（`/api/assets`），图片存在数据文件旁边的 `assets/` 目录。
 - `src/account/onlineAssets.ts`：页面启动时取在线素材（存一份在本机，服务器连不上用上次的），在装备数据加载之前登记。
 - `src/assets/studio.ts`、`assets.html`：素材工作台。
+- `scripts/gear-pack-spec.mjs`：方案包的格式和检查（命令行和网页共用）；`scripts/gear-pack.mjs`：命令行；`src/assets/pack.ts`、`packImport.ts`、`zip.ts`：网页导入；`public/gear-pack/`：给绘图 agent 的资料（脚本生成，不要手改）。
 - `src/data/gearAssets.json`：清单（脚本生成，不要手改）。
 - `src/equipment/assets.ts`：`LIBRARY`（清单）、`assetPart`（素材 → 部件：高清图按 `size / px` 缩回去，挂点换算成图片像素）、`allAssets`（素材库 + 原版图，编辑器的选择器用）。
-- 测试：`tests/gearAssets.test.mjs`（脚本和清单是否过期）、`tests/gearLibrary.test.ts`（游戏这一侧）、`tests/onlineAssets.test.ts`（服务器接口、权限、工作台的摆图计算）。
+- 测试：`tests/gearAssets.test.mjs`（脚本和清单是否过期）、`tests/gearLibrary.test.ts`（游戏这一侧）、`tests/onlineAssets.test.ts`（服务器接口、权限、工作台的摆图计算）、`tests/gearPack.test.mjs`（方案包的检查、读 zip / 文件夹、上传后生成装备并穿上）。
 
 ## 四、原版图
 

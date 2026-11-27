@@ -1,0 +1,195 @@
+// 装备方案包的格式和检查（纯函数，不碰文件和网络）：命令行脚本 scripts/gear-pack.mjs 和网页上的导入共用。
+//
+// 一个方案包 = pack.json + 若干张图：一整套装备（每个部位一件）的图、属性、标签，外加建议的体型和站姿。
+// 格式说明见 .claude/skills/gear-pack/SKILL.md。
+
+export const PACK_FORMAT = 'bone-fighter-gear-pack';
+export const PACK_ID = /^[a-z][a-z0-9_]{1,23}$/;
+
+/** 每个装备部位可以用哪些骨骼插槽 */
+export const SLOT_BONES = {
+  head: ['head'],
+  torso: ['torso', 'pelvis'],
+  back: ['back'],
+  arms: ['upper_arm_R', 'forearm_R'],
+  hands: ['hand_R'],
+  legs: ['thigh_R', 'shin_R'],
+  feet: ['foot_R'],
+};
+export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足' };
+
+/** 游戏里参与技能解锁的标签（别的标签只是个名字） */
+export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather', 'wings', 'blade', 'fist', 'claw', 'kick', 'blood', 'shield', 'tech', 'jet', 'cyborg', 'wheel', 'palm'];
+export const BODY_IDS = ['standard', 'lithe', 'agile'];
+export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz'];
+export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag'];
+const LAYERS = ['behind', 'under', 'over', 'front'];
+
+/** 位图至少画到几倍，低了镜头拉近会糊 */
+export const MIN_RES = 3;
+
+/**
+ * 方案包里一个部件上传到在线素材库时用的素材名。带 pk_ 前缀，免得和内置装备的图撞名
+ * （撞名 = 替换那张内置图，管理员导入时会真的替换掉）
+ */
+export const packAssetId = (packId, bone) => `pk_${packId}_${bone.replace(/_R$/, '')}`;
+/** 方案包里一件装备导入后的 id（custom_ 开头 = 自制装备；重新导入同一个包是覆盖） */
+export const packItemId = (packId, slot) => `custom_${packId}_${slot}`;
+
+const pair = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/**
+ * 检查一个方案包。slots = src/data/gearSlots.json；sizeOf(ref) 给出一张图的 { w, h, alpha?, vector? }，读不到返回 null。
+ * 返回 { problems, warnings, pack }：problems 非空就不能导入；pack 是整理好的内容（见下面的字段）
+ */
+export function checkPack(raw, slots, sizeOf) {
+  const problems = [];
+  const warnings = [];
+  const p = raw && typeof raw === 'object' ? raw : {};
+  if (p.format !== PACK_FORMAT) problems.push(`pack.json 里要写 "format": "${PACK_FORMAT}"`);
+  const id = typeof p.id === 'string' ? p.id : '';
+  if (!PACK_ID.test(id)) problems.push('id 要是小写字母开头，只含小写字母、数字、下划线，2~24 个字符');
+  const name = text(p.name, 32);
+  if (!name) problems.push('缺 name（这一套叫什么）');
+  if (p.body !== undefined && !BODY_IDS.includes(p.body)) problems.push(`body（体型）只能是 ${BODY_IDS.join(' / ')}`);
+  if (p.stance !== undefined && !STANCE_IDS.includes(p.stance)) problems.push(`stance（站姿）只能是 ${STANCE_IDS.join(' / ')}`);
+
+  const seen = new Set();
+  const total = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 };
+  const items = [];
+  for (const it of Array.isArray(p.items) ? p.items : []) {
+    if (!it || typeof it !== 'object') continue;
+    const where = `${SLOT_NAMES[it.slot] ?? it.slot}「${text(it.name, 32) || '未命名'}」`;
+    const bones = SLOT_BONES[it.slot];
+    if (!bones) {
+      problems.push(`${where}：slot（部位）只能是 ${Object.keys(SLOT_BONES).join(' / ')}`);
+      continue;
+    }
+    if (seen.has(it.slot)) problems.push(`${where}：一个部位只能有一件`);
+    seen.add(it.slot);
+    if (!text(it.name, 32)) problems.push(`${where}：缺 name`);
+
+    const stats = {};
+    for (const k of STAT_KEYS) {
+      const v = it.stats?.[k] ?? 0;
+      if (!Number.isInteger(v) || v < -5 || v > 14) problems.push(`${where}：属性 ${k}=${v} 要是 -5~14 的整数`);
+      stats[k] = Number.isInteger(v) ? v : 0;
+      total[k] += stats[k];
+    }
+    const plus = ['str', 'agi', 'end', 'mag'].reduce((t, k) => t + Math.max(0, stats[k]), 0);
+    if (plus > 10) warnings.push(`${where}：力敏耐魔的正值加起来是 ${plus}，内置装备一般在 6~10`);
+    if (stats.wgt < 1) warnings.push(`${where}：重量至少给 1`);
+    if (!stats.mag) delete stats.mag;
+
+    const tags = Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string').slice(0, 12) : [];
+    for (const t of tags) if (!KNOWN_TAGS.includes(t)) warnings.push(`${where}：标签 ${t} 游戏里没有对应的技能，只是个名字`);
+
+    const usedBones = new Set();
+    const parts = [];
+    for (const part of Array.isArray(it.parts) ? it.parts : []) {
+      if (!part || typeof part !== 'object') continue;
+      const bone = part.bone;
+      const at = `${where} 的 ${slots[bone]?.name ?? bone}`;
+      if (!bones.includes(bone) || !slots[bone]) {
+        problems.push(`${where}：bone「${bone}」不属于这个部位（可用：${bones.join(', ')}）`);
+        continue;
+      }
+      if (usedBones.has(bone)) {
+        problems.push(`${at}：同一个骨骼只能有一个部件`);
+        continue;
+      }
+      usedBones.add(bone);
+      const spec = slots[bone];
+      const size = part.size ?? spec.canvas;
+      const pivot = part.pivot ?? spec.pivot;
+      if (!pair(size) || size[0] < 4 || size[1] < 4 || size[0] > 400 || size[1] > 400) {
+        problems.push(`${at}：size 要是 [宽, 高]，4~400 游戏像素`);
+        continue;
+      }
+      if (!pair(pivot)) problems.push(`${at}：pivot 要是 [x, y]`);
+      if (part.layer !== undefined && !LAYERS.includes(part.layer)) problems.push(`${at}：layer 只能是 ${LAYERS.join(' / ')}`);
+      if (part.offset !== undefined && !pair(part.offset)) problems.push(`${at}：offset 要是 [x, y]`);
+      if (part.thrusters !== undefined && !(Array.isArray(part.thrusters) && part.thrusters.length <= 4 && part.thrusters.every(pair))) problems.push(`${at}：thrusters 要是 [[x, y], ...]，最多 4 个`);
+
+      let px = null;
+      if (typeof part.side !== 'string' || !part.side) problems.push(`${at}：缺 side（侧面图）`);
+      else {
+        const d = sizeOf(part.side);
+        if (!d) problems.push(`${at}：找不到侧面图 ${part.side.startsWith('data:') ? '（内嵌的图读不出来）' : part.side}，或者不是 PNG / WebP / SVG`);
+        else {
+          px = [d.w, d.h];
+          if (Math.abs(d.w / d.h - size[0] / size[1]) > 0.02) {
+            problems.push(`${at}：侧面图是 ${d.w}×${d.h}，画布是 ${size[0]}×${size[1]}，比例不一样。按画布的整数倍导出（例如 ${size[0] * 4}×${size[1] * 4}），不要裁边`);
+          } else if (!d.vector && d.w / size[0] < MIN_RES) warnings.push(`${at}：只有 ${(d.w / size[0]).toFixed(1)} 倍（${d.w}×${d.h}），镜头拉近会糊，建议 4 倍 = ${size[0] * 4}×${size[1] * 4}`);
+          if (d.alpha === false) warnings.push(`${at}：侧面图没有透明通道，背景会是一块实心的方块`);
+        }
+      }
+      if (part.quarter !== undefined && part.quarter !== null && typeof part.quarter !== 'string') problems.push(`${at}：quarter 要是文件名`);
+      else if (part.quarter) {
+        const d = sizeOf(part.quarter);
+        if (!d) problems.push(`${at}：找不到 45 度图 ${part.quarter.startsWith('data:') ? '（内嵌的图读不出来）' : part.quarter}`);
+        else {
+          if (px && (d.w !== px[0] || d.h !== px[1])) problems.push(`${at}：45 度图是 ${d.w}×${d.h}，侧面图是 ${px[0]}×${px[1]}，两张要一样大`);
+          if (d.alpha === false) warnings.push(`${at}：45 度图没有透明通道`);
+        }
+      } else warnings.push(`${at}：没有 45 度图，角色斜对镜头时（平时就是这样站的）会一直用侧面图`);
+
+      parts.push({
+        bone,
+        assetId: packAssetId(id, bone),
+        side: part.side,
+        ...(part.quarter ? { quarter: part.quarter } : {}),
+        size: [...size],
+        pivot: pair(pivot) ? [...pivot] : [...spec.pivot],
+        /** 画布 / 挂点和这个骨骼的约定不一样（上传素材时要一起传） */
+        custom: size[0] !== spec.canvas[0] || size[1] !== spec.canvas[1] || pivot[0] !== spec.pivot[0] || pivot[1] !== spec.pivot[1],
+        px,
+        extra: {
+          ...(part.hidesHair ? { hidesHair: true } : {}),
+          ...(LAYERS.includes(part.layer) ? { layer: part.layer } : {}),
+          ...(pair(part.offset) ? { offset: [...part.offset] } : {}),
+        },
+        ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
+      });
+    }
+    if (!parts.length) problems.push(`${where}：至少要有一个部件（parts）`);
+    items.push({ id: packItemId(id, it.slot), slot: it.slot, name: text(it.name, 32) || '未命名', stats, tags, parts });
+  }
+  if (!items.length) problems.push('items 是空的：至少要有一件装备');
+  if (total.wgt > 50) warnings.push(`全套重量 ${total.wgt}，超过 50 会大幅减速`);
+  const missing = Object.keys(SLOT_BONES).filter((s) => !seen.has(s));
+
+  return {
+    problems,
+    warnings,
+    pack: {
+      id,
+      name: name || id,
+      author: text(p.author, 32),
+      style: text(p.style, 20),
+      note: text(p.note, 400),
+      ...(BODY_IDS.includes(p.body) ? { body: p.body } : {}),
+      ...(STANCE_IDS.includes(p.stance) ? { stance: p.stance } : {}),
+      items,
+      /** 全套属性（含角色本身的 10，不含体型的修正） */
+      total,
+      /** 没做的部位 */
+      missing,
+    },
+  };
+}
+
+/** 方案包里引用到的全部图片（文件名或内嵌的 data URL） */
+export function packImageRefs(raw) {
+  const out = new Set();
+  for (const it of Array.isArray(raw?.items) ? raw.items : []) {
+    for (const p of Array.isArray(it?.parts) ? it.parts : []) {
+      for (const k of ['side', 'quarter']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);
+    }
+  }
+  return [...out];
+}
+
+/** 文件名规范成包内的相对路径：反斜杠换成斜杠，去掉开头的 ./ */
+export const normRef = (ref) => String(ref).replace(/\\/g, '/').replace(/^(\.\/)+/, '');

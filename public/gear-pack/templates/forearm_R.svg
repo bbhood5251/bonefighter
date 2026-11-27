@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="144" viewBox="0 0 28 18">
+<!-- 前臂（forearm_R）模板：画布 28×18 游戏像素，按 8 倍导出 = 224×144。横着画，左端是肘，右端是手腕。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="28" height="18" fill="#f4f4f6"/>
+<path d="M0 0V18M2 0V18M4 0V18M6 0V18M8 0V18M10 0V18M12 0V18M14 0V18M16 0V18M18 0V18M20 0V18M22 0V18M24 0V18M26 0V18M28 0V18M0 0H28M0 2H28M0 4H28M0 6H28M0 8H28M0 10H28M0 12H28M0 14H28M0 16H28M0 18H28" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><rect x="1" y="3.5" width="25" height="11" rx="5.5"/></g>
+<rect x="0.1" y="0.1" width="27.8" height="17.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M-2 9H4M1 6V12"/><circle cx="1" cy="9" r="1.4"/></g>
+<text x="0.8" y="17.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">前臂 28×18 · 挂点 (1, 9) · → 远离身体的一端</text>
+</svg>

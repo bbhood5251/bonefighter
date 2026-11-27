@@ -528,6 +528,7 @@ followUp: { after: ['sp_clawrush'], button: 'K', on: 'hit' }   // 裂爪突打�
 - **换内置装备的图**：往 `public/gear-assets/` 放一份和原图同名的素材（比如 `gauntlet_flame/`），运行 `npm run assets`；删掉文件夹再跑一次就换回原版。
 - **设计装备时选素材**：装备编辑器里选中部件 →「从素材库选…」，按部位 / 风格筛选，点一张，图、挂点、缩放都自动填好。
 - **给画师的模板**在 `gear-templates/`（每个部位一张，标了画布、挂点和身体轮廓）。
+- **装备方案包**：一整套装备（各部位的图 + 属性 + 标签 + 建议的体型和站姿）写成 `pack.json` + 图片，玩家在素材工作台「导入方案包…」一次导入并穿上（zip / 单个 `.gearpack.json` / 文件夹都行，导入前有穿在角色身上的预览和解锁招式列表）。制作说明是给绘图 agent 的技能 `.claude/skills/gear-pack/SKILL.md`，随站点发布在 `/gear-pack/`（含模板和示例包）；命令行 `node scripts/gear-pack.mjs check|bundle|new|kit`。
 - **在线上传和编辑**：`assets.html`「素材工作台」——上传图、去底色、在模板上拖动对位、挂在角色身上预览，保存到服务器上的在线素材库，立刻全站可选，不用发版。管理员（`deploy.config.json` 的 `admins`）用和内置图相同的素材名保存 = 在线替换那件装备的图。
 - 原版图（`public/equipment/`，脚本画的）保留作底：没有同名素材时用它。
 - `npm run assets` 检查全部素材（比例、两张图是否一样大、透明通道、倍数）并更新清单 `src/data/gearAssets.json`；清单过期测试会失败。

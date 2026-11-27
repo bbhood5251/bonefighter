@@ -1,0 +1,69 @@
+export const PACK_FORMAT: string;
+export const PACK_ID: RegExp;
+export const SLOT_BONES: Record<string, string[]>;
+export const SLOT_NAMES: Record<string, string>;
+export const KNOWN_TAGS: string[];
+export const BODY_IDS: string[];
+export const STANCE_IDS: string[];
+export const STAT_KEYS: string[];
+export const MIN_RES: number;
+export function packAssetId(packId: string, bone: string): string;
+export function packItemId(packId: string, slot: string): string;
+
+export interface ImageInfo {
+  w: number;
+  h: number;
+  alpha?: boolean;
+  /** 矢量图（SVG）：不检查倍数 */
+  vector?: boolean;
+}
+
+export interface PackPart {
+  bone: string;
+  assetId: string;
+  /** 文件名或内嵌的 data URL */
+  side: string;
+  quarter?: string;
+  size: [number, number];
+  pivot: [number, number];
+  custom: boolean;
+  px: [number, number] | null;
+  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'over' | 'front'; offset?: [number, number] };
+  thrusters?: [number, number][];
+}
+
+export interface PackItem {
+  id: string;
+  slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet';
+  name: string;
+  stats: { str: number; agi: number; end: number; wgt: number; mag?: number };
+  tags: string[];
+  parts: PackPart[];
+}
+
+export interface GearPack {
+  id: string;
+  name: string;
+  author: string;
+  style: string;
+  note: string;
+  body?: string;
+  stance?: string;
+  items: PackItem[];
+  total: { str: number; agi: number; end: number; wgt: number; mag: number };
+  missing: string[];
+}
+
+export interface SlotSpec {
+  name: string;
+  canvas: [number, number];
+  pivot: [number, number];
+}
+
+export function checkPack(
+  raw: unknown,
+  slots: Record<string, SlotSpec>,
+  sizeOf: (ref: string) => ImageInfo | null,
+): { problems: string[]; warnings: string[]; pack: GearPack };
+export function packImageRefs(raw: unknown): string[];
+export function normRef(ref: string): string;

@@ -12,6 +12,7 @@ import { CLIPS } from '../render/animations';
 import { PALETTES, drawRig } from '../render/rig';
 import { lowestPoint, solvePose } from '../render/skeleton';
 import { stanceById, stancePose, stanceTurn } from '../render/stances';
+import { openPackImport } from './packImport';
 import { ASSET_ID, autoLayout, chromaKey, dataUrlBytes, fitLayout, suggestId, zoomAt, type Layout } from './bake';
 
 // 素材工作台：在线做一份装备素材。上传图 → 去底色、拖到模板上对位 → 挂在角色身上看 → 保存到在线素材库。
@@ -544,6 +545,10 @@ $('save').addEventListener('click', () => void save());
 $('delete').addEventListener('click', () => void remove());
 $('dl-files').addEventListener('click', downloadFiles);
 $('dl-template').addEventListener('click', () => void downloadTemplate());
+const importPack = () => openPackImport(() => void refresh());
+$('import-pack').addEventListener('click', importPack);
+// assets.html#import：直接打开导入方案包
+if (location.hash === '#import') importPack();
 
 mountAccountBar($('account'));
 resetForm();
