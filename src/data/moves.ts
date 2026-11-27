@@ -358,11 +358,16 @@ const list: MoveData[] = [
   },
   // 铁舞的空中三招：重脚先翻一圈再双脚蹬，重拳扎下去再往上扬，轻脚踢两下
   {
-    // 翻身双踢：先抱成一团往前翻一圈，翻过来的那一刻两条腿并拢、朝斜下方一起蹬出去，身子往后仰成一条斜线；
-    // 没落地就一直蹬着，判定一直在。出手慢（要先翻完）
+    // 翻身双踢：往前翻一圈，翻到倒立的那一刻两条腿朝上蹬直——这时候就有判定了，在头顶上方；
+    // 接着腿跟着身子转到正前方、再到斜下方，判定一路跟着脚走；没落地就一直朝斜下方蹬着，判定一直在。
+    // 所以早按有上方和前方的压制，晚按就是斜下方的踩
     id: 'j_hk_waltz', name: '翻身双踢', stance: 'air', ...HEAVY, hitstop: 10,
-    startup: 9, active: 44, recovery: 4,
-    hitboxes: [{ x: 28, y: -10, w: 58, h: 54 }],
+    startup: 5, active: 48, recovery: 4,
+    hitboxes: [{ x: -24, y: 118, w: 50, h: 62 }],
+    boxSteps: [
+      { from: 6, boxes: [{ x: 38, y: 40, w: 58, h: 46 }] },
+      { from: 8, boxes: [{ x: 28, y: -10, w: 58, h: 54 }] },
+    ],
     damage: 88, hitstun: 19, blockstun: 14, level: 'high',
     sound: { swing: 'whoosh_light' },
   },

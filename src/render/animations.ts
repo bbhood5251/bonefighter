@@ -279,8 +279,21 @@ const TWINSTOMP: Pose = {
   ...JUMP, torso: -138, neck: 22, head: 10, upper_arm_R: 14, forearm_R: -8, upper_arm_L: 32, forearm_L: -14,
   thigh_R: 42, shin_R: 0, foot_R: -40, thigh_L: 51, shin_L: 0, foot_L: -40,
 };
-/** 翻身双踢前面那一圈：抱成一团 */
+/** 翻身双踢起手：收腿准备翻 */
 const STOMP_TUCK: Pose = { ...TUCK, torso: -46, neck: -34 };
+/**
+ * 翻身双踢翻到一半（骨盆转了 180° = 倒立）：身子和两条腿伸成一条直线，脚朝天。
+ * 这里写的是没转之前的角度（腿朝下、上身朝上），骨盆一转就倒过来了
+ */
+const STOMP_UP: Pose = {
+  ...JUMP, torso: -92, neck: -6, head: 0, upper_arm_R: 30, forearm_R: -20, upper_arm_L: 45, forearm_L: -25,
+  thigh_R: 86, shin_R: 0, foot_R: -40, thigh_L: 95, shin_L: 0, foot_L: -40,
+};
+/** 翻到四分之三（骨盆 270°）：身子躺平，两条腿朝正前方 */
+const STOMP_FRONT: Pose = {
+  ...JUMP, torso: -102, neck: 10, head: 6, upper_arm_R: 20, forearm_R: -12, upper_arm_L: 36, forearm_L: -18,
+  thigh_R: 88, shin_R: 0, foot_R: -40, thigh_L: 97, shin_L: 0, foot_L: -40,
+};
 /**
  * 铁舞 · 回天掌：和忍者的斜掌一样头朝下斜着扎、手臂伸直，up = 整个身子逆时针往上扬了多少度（0 → 45），
  * 腿收着跟身子一起转
@@ -580,12 +593,15 @@ export const CLIPS: Record<string, Clip> = {
     [31, JUMP],
   ]),
   // ---------------- 铁舞的空中三招
-  /** 翻身双踢：抱团往前翻一整圈（骨盆转 360°，每段不超过 120° 保证方向一致），翻过来两条腿一起蹬出去，一直保持到落地 */
+  /**
+   * 翻身双踢：往前翻一整圈（骨盆转 360°，每段不超过 120° 保证方向一致）。翻到倒立时腿已经朝上蹬直（开始有判定），
+   * 腿跟着身子转到正前方、再到斜下方，然后一直保持到落地
+   */
   j_hk_waltz: clip(56, false, [
     [0, { ...JUMP, pelvis: 0 }],
-    [2, { ...STOMP_TUCK, pelvis: 50 }],
-    [4, { ...STOMP_TUCK, pelvis: 160 }],
-    [6, { ...STOMP_TUCK, pelvis: 270 }],
+    [2, { ...STOMP_TUCK, pelvis: 80 }],
+    [4, { ...STOMP_UP, pelvis: 180 }],
+    [6, { ...STOMP_FRONT, pelvis: 270 }],
     [8, { ...TWINSTOMP, pelvis: 360 }],
     [51, { ...TWINSTOMP, pelvis: 360 }],
     [56, { ...JUMP, pelvis: 360 }],

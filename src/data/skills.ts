@@ -156,7 +156,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'st_waltz_jhk', name: '翻身双踢', kind: 'normal', grants: 'j_hk_waltz', replaces: 'air.HK',
-    desc: '铁舞站姿：跳重脚先抱成一团往前翻一圈，翻过来时两条腿并拢朝斜下方蹬出去；出手慢，没落地就一直蹬着、判定一直在',
+    desc: '铁舞站姿：跳重脚往前翻一圈，倒立时两条腿朝上蹬直就有判定（在头顶上方），接着判定跟着脚转到正前方、再到斜下方；没落地就一直朝斜下方蹬着、判定一直在',
     requires: { stance: ['ironwaltz'] },
   },
   {

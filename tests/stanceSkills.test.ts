@@ -350,47 +350,65 @@ describe('各站姿空中的招', () => {
     expect(m.damage).toBeGreaterThan(MOVES.j_hk.damage);
   });
 
-  it('铁舞 · 翻身双踢：先翻一圈所以出手慢，判定在斜下方，落地才结束', () => {
+  it('铁舞 · 翻身双踢：倒立时就有判定（在头顶上方），再跟着脚转到正前方、斜下方，落地才结束', () => {
     const m = MOVES.j_hk_waltz;
     expect(m.name).toBe('翻身双踢');
-    expect(m.startup).toBeGreaterThan(MOVES.j_hk.startup - 1);
-    expect(m.boxSteps).toBeUndefined();
-    // 判定在身前斜下方：比默认的跳重脚低
-    const box = m.hitboxes[0];
-    expect(box.y).toBeLessThan(MOVES.j_hk.hitboxes[0].y);
-    expect(box.x).toBeGreaterThan(0);
+    const first = m.startup - 1;
+    const at = (f: number) => hitboxesAt(m, f)[0];
+    const cx = (f: number) => at(f).x + at(f).w / 2;
+    const cy = (f: number) => at(f).y + at(f).h / 2;
+    // 出手不比默认的跳重脚慢：早按就有压制
+    expect(m.startup).toBeLessThanOrEqual(MOVES.j_hk.startup);
+    // 头顶上方 → 正前方 → 斜下方
+    expect(cy(first)).toBeGreaterThan(130);
+    expect(Math.abs(cx(first))).toBeLessThan(20);
+    expect(cx(6)).toBeGreaterThan(50);
+    expect(cy(6)).toBeLessThan(cy(first));
+    expect(cy(6)).toBeGreaterThan(40);
+    expect(cy(8)).toBeLessThan(30);
+    expect(cx(8)).toBeGreaterThan(40);
+    expect(at(30)).toEqual(at(8));
+    // 斜下方那一段比默认的跳重脚低
+    expect(at(8).y).toBeLessThan(MOVES.j_hk.hitboxes[0].y);
     // 对局里：起跳后按重脚，出了判定之后一直到落地前一帧都还有
     const { seen } = jumpAttack('ironwaltz', IN.HK);
     const kick = seen.filter((x) => x.id === 'j_hk_waltz');
     expect(kick.length).toBeGreaterThan(20);
     expect(kick[kick.length - 1].boxes).toBe(1);
-    expect(kick.filter((x) => x.frame >= m.startup - 1).every((x) => x.boxes === 1)).toBe(true);
-    expect(kick.filter((x) => x.frame < m.startup - 1).every((x) => x.boxes === 0)).toBe(true);
+    expect(kick.filter((x) => x.frame >= first).every((x) => x.boxes === 1)).toBe(true);
+    expect(kick.filter((x) => x.frame < first).every((x) => x.boxes === 0)).toBe(true);
   });
 
-  it('铁舞 · 翻身双踢的动作：出判定前骨盆转完一整圈，然后两条腿并拢蹬直、身子后仰', () => {
+  it('铁舞 · 翻身双踢的动作：骨盆转一整圈，倒立时腿已经蹬直，最后两条腿并拢朝斜下方、身子后仰', () => {
     const keys = CLIPS.j_hk_waltz.keys;
     const first = MOVES.j_hk_waltz.startup - 1;
+    const key = (f: number) => keys.find((k) => k.f === f)!.pose;
     expect(CLIPS.j_hk_waltz.length).toBe(first + MOVES.j_hk_waltz.active + MOVES.j_hk_waltz.recovery);
     expect(CLIP_META.j_hk_waltz.override).toContain('pelvis');
     // 一圈：0 → 360，每一段不超过 120°（保证插值都往同一个方向转）
-    const turn = keys.filter((k) => k.f <= first).map((k) => k.pose.pelvis!);
+    const turn = keys.filter((k) => k.f <= 8).map((k) => k.pose.pelvis!);
     expect(turn[0]).toBe(0);
     expect(turn[turn.length - 1]).toBe(360);
     for (let i = 1; i < turn.length; i++) {
       expect(turn[i]).toBeGreaterThan(turn[i - 1]);
       expect(turn[i] - turn[i - 1]).toBeLessThanOrEqual(120);
     }
-    // 蹬出去的姿势：两条腿都伸直、方向差不到 15°、朝斜下方；上身往后仰过 120°
-    const kick = keys.find((k) => k.f === first)!.pose;
+    // 出判定的那一帧正好倒立（转了 180°），两条腿伸直、和上身成一条直线
+    const up = key(first);
+    expect(up.pelvis).toBe(180);
+    expect(up.shin_R).toBe(0);
+    expect(up.shin_L).toBe(0);
+    expect(Math.abs(up.thigh_R! - 90)).toBeLessThan(10);
+    expect(Math.abs(up.torso! + 90)).toBeLessThan(10);
+    // 最后的姿势：两条腿都伸直、方向差不到 15°、朝斜下方；上身往后仰过 120°；一直保持到快结束
+    const kick = key(8);
     expect(kick.shin_R).toBe(0);
     expect(kick.shin_L).toBe(0);
     expect(Math.abs(kick.thigh_R! - kick.thigh_L!)).toBeLessThan(15);
     expect(kick.thigh_R).toBeGreaterThan(30);
     expect(kick.thigh_R).toBeLessThan(60);
     expect(kick.torso).toBeLessThan(-120);
-    // 一直保持到快结束
-    expect(keys.find((k) => k.f === first + MOVES.j_hk_waltz.active - 1)!.pose.thigh_R).toBe(kick.thigh_R);
+    expect(key(first + MOVES.j_hk_waltz.active - 1).thigh_R).toBe(kick.thigh_R);
   });
 
   it('铁舞 · 回天掌：先头朝下斜着扎，再整个身子逆时针往上扬 45°，判定从斜下方跟到正前方', () => {
