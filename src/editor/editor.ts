@@ -35,7 +35,7 @@ const MAX_IMAGE = 256;
 
 /** 每个装备部位默认贴到哪个骨骼插槽 */
 const DEFAULT_SLOT: Record<EquipSlot, string> = {
-  head: 'head', torso: 'torso', back: 'back', arms: 'forearm_R', hands: 'hand_R', legs: 'shin_R', feet: 'foot_R',
+  head: 'head', torso: 'torso', back: 'back', arms: 'forearm_R', hands: 'hand_R', legs: 'shin_R', feet: 'foot_R', hair: 'head', skin: 'torso',
 };
 
 /** 自动适配：目标尺寸（世界像素）、旋转、锚点在图片中的相对位置、按宽还是按高 */
@@ -243,6 +243,10 @@ function soundCues(): ('swing' | 'hit' | 'projectile' | 'block' | 'hurt' | 'jump
     case 'back':
       // 背上的东西只有能拔到手里的武器（有手持部件）才管出招的声音
       return item.wield?.length ? ['swing', 'hit', 'jump'] : ['jump'];
+    case 'hair':
+    case 'skin':
+      // 外观部位不带声音
+      return [];
     default:
       return ['block', 'hurt'];
   }

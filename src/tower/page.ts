@@ -3,7 +3,7 @@ import { dataKey, getSession } from '../account/session';
 import { loadBodies } from '../data/bodies';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { itemsSkills, itemsStats, saveCustomItem } from '../equipment/registry';
-import { EQUIP_SLOTS, type EquipItem, type EquipSlot } from '../equipment/types';
+import { EQUIP_SLOTS, GEAR_SLOT_LIST, type EquipItem, type EquipSlot } from '../equipment/types';
 import { WEIGHT_LIMIT, computeBuild } from '../logic/build';
 import { formatCheck, ruleHow, tagName } from '../ui/skillText';
 import {
@@ -186,7 +186,7 @@ function sideHtml(run: TowerRun): string {
   const body = loadBodies(dataKey('bf.bodies'))[0];
   const st = itemsStats(items, body);
   const b = computeBuild(st);
-  const slots = EQUIP_SLOTS.map((slot) => {
+  const slots = GEAR_SLOT_LIST.map((slot) => {
     const own = run.inventory.filter((t) => toEquip(t)?.slot === slot.id);
     const cur = run.equipped[slot.id];
     const opts = own

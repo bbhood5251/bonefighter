@@ -4,6 +4,7 @@ import {
   itemsSkills,
   loadLoadouts,
   loadoutBuild,
+  cosmeticItems,
   loadoutItems,
   saveLoadouts,
 } from './equipment/registry';
@@ -107,7 +108,7 @@ if (tower) {
 
 /** 这一局双方的装备：爬塔用塔里的装备（不带自定义招式），其他模式按配装 */
 function curItems(): [EquipItem[], EquipItem[]] {
-  return tower ? [equippedItems(tower.run), tower.enemy.items] : itemsOf(active());
+  return tower ? [[...equippedItems(tower.run), ...cosmeticItems(loadouts[0])], tower.enemy.items] : itemsOf(active());
 }
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();

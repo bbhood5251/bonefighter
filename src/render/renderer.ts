@@ -1,6 +1,6 @@
 import { CHAR } from '../data/character';
 import { movePhase } from '../data/moves';
-import type { EquipViews } from '../equipment/types';
+import type { EquipViews, Mood } from '../equipment/types';
 import { SUB } from '../logic/fixed';
 import { moveOf, type FighterBuild } from '../logic/build';
 import {
@@ -249,6 +249,7 @@ export class Renderer {
       y = GROUND_Y - other.y / SUB - carry.y * os;
     }
     const equip = equipFor(f, s.builds[idx], look);
+    const mood = moodOf(f, won);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
@@ -262,7 +263,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw, body: look.body });
+      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw, body: look.body, mood });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -276,7 +277,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body });
+    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood });
     ctx.restore();
   }
 
@@ -801,6 +802,24 @@ export class Renderer {
 }
 
 /** 出带 wield 标记的招式时，换成「武器在出招那只手上」的外观 */
+/** 表情：看角色在干什么（纯表现）。防御、起身、平时都是平常的脸 */
+export function moodOf(f: Fighter, won = false): Mood | undefined {
+  if (won) return 'win';
+  switch (f.state) {
+    case 'knockdown':
+    case 'ko':
+      return 'down';
+    case 'hitstun':
+    case 'airHit':
+    case 'thrown':
+      return 'hurt';
+    case 'attack':
+      return 'attack';
+    default:
+      return undefined;
+  }
+}
+
 function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
   if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
   return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];

@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SLOTS } from '../scripts/gear-assets.mjs';
 import { KIT_DIR, bundleText, exampleFiles, kitStale, readPack, skeletonPack } from '../scripts/gear-pack.mjs';
-import { BODY_IDS, FRAME_LIMITS, KNOWN_TAGS, PACK_FORMAT, SLOT_BONES, STANCE_IDS, checkPack, packAssetId } from '../scripts/gear-pack-spec.mjs';
+import { BODY_IDS, COSMETIC_BONES, FRAME_LIMITS, KNOWN_TAGS, MOOD_SUFFIX, PACK_FORMAT, SLOT_BONES, STANCE_IDS, checkPack, packAssetId, packImageRefs } from '../scripts/gear-pack-spec.mjs';
 import { createApi, listenApi } from '../server/api.mjs';
 import { equipPack, packFile, packItems, pngAlpha, readPackSource, savePackItems } from '../src/assets/pack';
 import { unzip } from '../src/assets/zip';
@@ -103,6 +103,83 @@ describe('体格', () => {
   });
 });
 
+describe('外观部位：发型、身体外观、表情图', () => {
+  const HEAD = { 'h.png': [200, 200], 'h_q.png': [200, 200], 'hurt.png': [200, 200], 'win.png': [200, 200], 'small.png': [100, 100], 't.png': [208, 272], 'arm.png': [152, 128] };
+  const skinPack = (headExtra = {}, itemExtra = {}) => ({
+    format: PACK_FORMAT, id: 'puppet', name: '人偶',
+    items: [
+      { slot: 'skin', name: '人偶身体', parts: [{ bone: 'head', side: 'h.png', quarter: 'h_q.png', ...headExtra }, { bone: 'torso', side: 't.png' }, { bone: 'upper_arm_R', side: 'arm.png' }], ...itemExtra },
+      { slot: 'hair', name: '刺头', parts: [{ bone: 'head', side: 'h.png' }] },
+    ],
+  });
+
+  it('外观和发型不带属性；外观的部件默认图层是 body；素材名和装备的分开', () => {
+    const r = checkPack(skinPack({ faces: { hurt: 'hurt.png', win: 'win.png' } }), SLOTS, sizes(HEAD));
+    expect(r.problems).toEqual([]);
+    const [skin, hair] = r.pack.items;
+    expect(skin).toMatchObject({ id: 'custom_puppet_skin', slot: 'skin', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [] });
+    expect(skin.parts.map((p) => [p.assetId, p.extra.layer])).toEqual([['pk_puppet_s_head', 'body'], ['pk_puppet_s_torso', 'body'], ['pk_puppet_s_upper_arm', 'body']]);
+    expect(skin.parts[0].faces).toEqual([{ mood: 'hurt', ref: 'hurt.png', assetId: 'pk_puppet_s_head_hurt' }, { mood: 'win', ref: 'win.png', assetId: 'pk_puppet_s_head_win' }]);
+    expect(hair.parts[0]).toMatchObject({ assetId: 'pk_puppet_h_head', extra: {} });
+    // 没做装备：七个装备部位都算没做，但不是问题
+    expect(r.pack.missing).toEqual(Object.keys(SLOT_BONES));
+    expect(r.pack.total).toEqual({ str: 10, agi: 10, end: 10, wgt: 10, mag: 10 });
+    expect(r.warnings.join()).not.toMatch(/重量至少给 1/);
+    expect(packAssetId('puppet', 'head')).toBe('pk_puppet_head');
+    expect(packImageRefs(skinPack({ faces: { hurt: 'hurt.png' } })).sort()).toEqual(['arm.png', 'h.png', 'h_q.png', 'hurt.png', 't.png']);
+    // 素材名不超过服务器的 40 个字符
+    const long = checkPack({ ...skinPack({ faces: { attack: 'hurt.png' } }), id: 'a'.repeat(24) }, SLOTS, sizes(HEAD));
+    for (const p of long.pack.items.flatMap((i) => i.parts)) for (const id of [p.assetId, ...(p.faces ?? []).map((f) => f.assetId)]) expect(id.length, id).toBeLessThanOrEqual(40);
+  });
+
+  it('写了属性 / 标签只提醒，不算数', () => {
+    const r = checkPack(skinPack({}, { stats: { str: 9, wgt: 30 }, tags: ['fire'] }), SLOTS, sizes(HEAD));
+    expect(r.problems).toEqual([]);
+    expect(r.warnings.join()).toMatch(/外观只改样子/);
+    expect(r.pack.items[0]).toMatchObject({ stats: { str: 0, wgt: 0 }, tags: [] });
+    expect(r.pack.total.wgt).toBe(10);
+  });
+
+  it('表情图：只有头能写、表情名要认识、图要找得到、和侧面图一样大', () => {
+    const bad = (pack) => checkPack(pack, SLOTS, sizes(HEAD)).problems.join();
+    expect(bad(skinPack({ faces: { hurt: 'small.png' } }))).toMatch(/要一样大/);
+    expect(bad(skinPack({ faces: { hurt: 'nope.png' } }))).toMatch(/找不到「挨打」的表情图/);
+    expect(bad(skinPack({ faces: { angry: 'hurt.png' } }))).toMatch(/不认识/);
+    expect(bad(skinPack({ faces: ['hurt.png'] }))).toMatch(/faces 要写成/);
+    const onArm = skinPack();
+    onArm.items[0].parts[2].faces = { hurt: 'arm.png' };
+    expect(bad(onArm)).toMatch(/只有头上的部件能写/);
+    // 头上的装备（面具）也能带表情
+    const mask = { format: PACK_FORMAT, id: 'mask', name: '面具', items: [{ slot: 'head', name: '面具', stats: { wgt: 1 }, tags: [], parts: [{ bone: 'head', side: 'h.png', quarter: 'h_q.png', faces: { hurt: 'hurt.png' } }] }] };
+    expect(checkPack(mask, SLOTS, sizes(HEAD))).toMatchObject({ problems: [], pack: { items: [{ parts: [{ faces: [{ assetId: 'pk_mask_head_hurt' }] }] }] } });
+  });
+
+  it('外观用不了的骨骼（后背）报出来', () => {
+    const p = skinPack();
+    p.items[0].parts.push({ bone: 'back', side: 'h.png' });
+    expect(checkPack(p, SLOTS, sizes(HEAD)).problems.join()).toMatch(/不属于这个部位/);
+  });
+
+  it('生成装备：表情图的地址带进部件；穿上时不动玩家原来的发型 / 外观', () => {
+    const { pack } = checkPack(skinPack({ faces: { hurt: 'hurt.png', win: 'win.png' } }), SLOTS, sizes(HEAD));
+    const asset = (p) => ({ id: p.assetId, name: '', bone: p.bone, side: `/api/assets/${p.assetId}/side.png`, px: p.px, size: p.size, pivot: p.pivot, style: '', tags: [] });
+    const items = packItems(pack, asset, (p) => Object.fromEntries(p.faces.map((f) => [f.mood, `/api/assets/${f.assetId}/side.png`])));
+    expect(items[0].parts[0]).toMatchObject({ slot: 'head', layer: 'body', faces: { hurt: '/api/assets/pk_puppet_s_head_hurt/side.png', win: '/api/assets/pk_puppet_s_head_win/side.png' } });
+    expect(items[0].parts[1].faces).toBeUndefined();
+    expect(items[0].parts[2]).toMatchObject({ slot: 'upper_arm_R', layer: 'body', symmetric: true });
+    expect(packItems(pack, asset)[0].parts[0].faces).toBeUndefined();
+    expect(sanitizeRemoteItems(items)[0].parts[0].faces).toEqual(items[0].parts[0].faces);
+
+    savePackItems(items);
+    equipPack(pack);
+    expect(loadLoadouts()[0]).toEqual({ skin: 'custom_puppet_skin', hair: 'custom_puppet_hair' });
+    // 再导入一套只有装备的：发型和外观留着
+    const gear = checkPack(glovePack(), SLOTS, sizes(GOOD)).pack;
+    equipPack(gear);
+    expect(loadLoadouts()[0]).toEqual({ skin: 'custom_puppet_skin', hair: 'custom_puppet_hair', hands: 'custom_test_set_hands' });
+  });
+});
+
 describe('格式和游戏数据对得上', () => {
   it('标签、体型、站姿、骨骼都是游戏里有的', () => {
     expect([...KNOWN_TAGS].sort()).toEqual(Object.keys(TAG_NAMES).sort());
@@ -171,13 +248,16 @@ describe('命令行脚本', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-pack-'));
   afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  it('示例方案包没有问题，七个部位都有', () => {
+  it('示例方案包没有问题，七个部位都有，另带发型和一整套外观', () => {
     for (const [name, text] of Object.entries(exampleFiles())) fs.writeFileSync(path.join(tmp, name), text);
     const r = readPack(tmp);
     expect(r.problems).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.pack.items.map((i) => i.slot)).toEqual(Object.keys(SLOT_BONES));
+    expect(r.pack.items.map((i) => i.slot)).toEqual([...Object.keys(SLOT_BONES), 'hair', 'skin']);
     expect(r.pack.missing).toEqual([]);
+    const skin = r.pack.items.find((i) => i.slot === 'skin');
+    expect(skin.parts.map((p) => p.bone)).toEqual(COSMETIC_BONES.skin);
+    expect(skin.parts[0].faces.map((f) => f.mood)).toEqual(Object.keys(MOOD_SUFFIX));
   });
 
   it('文件夹里缺图、图不对会报出来；不读包外面的文件', () => {
@@ -225,7 +305,7 @@ describe('网页导入：读文件', () => {
     const text = bundleText(JSON.parse(example['pack.json']), files);
     const src = await readPackSource([{ name: 'example_trainee.gearpack.json', blob: new Blob([text]) }]);
     expect(src.raw.id).toBe('example_trainee');
-    expect(src.files.size).toBe(20);
+    expect(src.files.size).toBe(44);
     expect(packFile(src, './hand.svg')).toMatch(/^data:image\/svg\+xml;base64,/);
     // 每张图都找得到（尺寸这里随便给的，只看有没有「找不到」）
     expect(check(src).problems.filter((p) => p.includes('找不到'))).toEqual([]);
@@ -242,7 +322,7 @@ describe('网页导入：读文件', () => {
   it('pack.json 和图片一起选（选文件夹时带着文件夹名）', async () => {
     const inputs = Object.entries(example).map(([n, t]) => ({ name: `下载/trainee/${n}`, blob: new Blob([t]) }));
     const src = await readPackSource([...inputs, { name: '下载/trainee/notes.txt', blob: new Blob(['x']) }]);
-    expect(src.files.size).toBe(20);
+    expect(src.files.size).toBe(44);
     expect(packFile(src, 'torso.svg')).toBeInstanceOf(Blob);
     expect(packFile(src, 'missing.png')).toBeNull();
   });

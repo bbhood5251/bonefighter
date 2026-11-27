@@ -4,7 +4,7 @@
   "name": "示例·训练服",
   "author": "Bone Fighter",
   "style": "示例",
-  "note": "说明格式用的样本：每个部件只是几块颜色。照这个结构换成自己画的图。",
+  "note": "说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）。照这个结构换成自己画的图。",
   "body": "standard",
   "stance": "karate",
   "items": [
@@ -161,6 +161,74 @@
           "bone": "foot_R",
           "side": "foot.svg",
           "quarter": "foot_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "hair",
+      "name": "示例·刺头",
+      "parts": [
+        {
+          "bone": "head",
+          "side": "hair.svg",
+          "quarter": "hair_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "skin",
+      "name": "示例·木头人偶",
+      "parts": [
+        {
+          "bone": "head",
+          "side": "skin_head.svg",
+          "quarter": "skin_head_q.svg",
+          "faces": {
+            "attack": "skin_head_attack.svg",
+            "hurt": "skin_head_hurt.svg",
+            "down": "skin_head_down.svg",
+            "win": "skin_head_win.svg"
+          }
+        },
+        {
+          "bone": "torso",
+          "side": "skin_torso.svg",
+          "quarter": "skin_torso_q.svg"
+        },
+        {
+          "bone": "pelvis",
+          "side": "skin_pelvis.svg",
+          "quarter": "skin_pelvis_q.svg"
+        },
+        {
+          "bone": "upper_arm_R",
+          "side": "skin_upper_arm.svg",
+          "quarter": "skin_upper_arm_q.svg"
+        },
+        {
+          "bone": "forearm_R",
+          "side": "skin_forearm.svg",
+          "quarter": "skin_forearm_q.svg"
+        },
+        {
+          "bone": "hand_R",
+          "side": "skin_hand.svg",
+          "quarter": "skin_hand_q.svg"
+        },
+        {
+          "bone": "thigh_R",
+          "side": "skin_thigh.svg",
+          "quarter": "skin_thigh_q.svg"
+        },
+        {
+          "bone": "shin_R",
+          "side": "skin_shin.svg",
+          "quarter": "skin_shin_q.svg"
+        },
+        {
+          "bone": "foot_R",
+          "side": "skin_foot.svg",
+          "quarter": "skin_foot_q.svg"
         }
       ]
     }

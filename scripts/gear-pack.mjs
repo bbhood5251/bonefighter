@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLOTS, imageSize, templateSvg } from './gear-assets.mjs';
-import { PACK_FORMAT, PACK_ID, SLOT_BONES, SLOT_NAMES, checkPack, normRef, packImageRefs } from './gear-pack-spec.mjs';
+import { COSMETIC_BONES, PACK_FORMAT, PACK_ID, SLOT_BONES, SLOT_NAMES, checkPack, normRef, packImageRefs } from './gear-pack-spec.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const KIT_DIR = path.join(ROOT, 'public', 'gear-pack');
@@ -175,6 +175,38 @@ const EXAMPLE_ART = {
   foot_R: [shape('M3 8 L14 8 L26 13.5 Q30 17 28 20.5 L3 20.5 Z', DARK), stripe('M5 18 H27'), shape('M19 12 L26 14 Q29 17 27 20 L19 20 Z', MAIN) + stripe('M5 18 H18')],
 };
 
+// 示例外观：一个木头人偶。每段身体一张图，头另有四张表情图
+const WOOD = '#d9a066';
+const WOOD_D = '#a8743f';
+const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="2" fill="${O}"/>`;
+const mouth = (d) => `<path d="${d}" fill="none" stroke="${O}" stroke-width="1.5" stroke-linecap="round"/>`;
+const HEAD_BASE = box(20, 32, 10, 10, 2, WOOD_D) + `<circle cx="25" cy="22" r="14.5" fill="${WOOD}" stroke="${O}" stroke-width="1.6"/>`;
+/** 骨骼 → [主体, 侧面图的点缀, 45 度图的点缀] */
+const EXAMPLE_SKIN = {
+  head: [HEAD_BASE, eye(33, 20) + mouth('M32 28 H38'), eye(28, 20) + eye(36, 20) + mouth('M28 28 H37') + shadeQ('M10.5 22 A14.5 14.5 0 0 1 16 10 V34 A14.5 14.5 0 0 1 10.5 22 Z')],
+  torso: [box(21, 3, 10, 12, 3, WOOD_D) + shape('M9 12 L43 12 L40 56 L12 56 Z', WOOD), mouth('M38 18 V50'), mouth('M30 18 V50') + shadeQ('M9 12 L16 12 L17 56 L12 56 Z')],
+  pelvis: [box(4, 2, 32, 17, 5, WOOD_D), '', shadeQ('M4 5 H10 V16 H4 Z')],
+  upper_arm_R: [box(4, 10, 28, 12, 6, WOOD), '', shadeQ('M6 18 H30 V21 H6 Z')],
+  forearm_R: [box(1, 4, 26, 10, 5, WOOD), '', shadeQ('M3 11 H25 V13.5 H3 Z')],
+  hand_R: [box(3, 4, 14, 12, 5, WOOD_D), '', shadeQ('M4 12 H16 V15.5 H4 Z')],
+  thigh_R: [box(1, 3, 38, 16, 7, WOOD), '', shadeQ('M4 15 H36 V18.5 H4 Z')],
+  shin_R: [box(2, 4, 40, 12, 6, WOOD), '', shadeQ('M5 12.5 H39 V15.5 H5 Z')],
+  foot_R: [shape('M4 9 L13 9 L25 14 Q28 17 27 20 L4 20 Z', WOOD_D), '', shadeQ('M5 17 H26 V20 H5 Z')],
+};
+/** 表情 → 画在头上的五官（代替平时的那一对） */
+const EXAMPLE_FACES = {
+  attack: mouth('M29 16 L36 18.5') + eye(33, 21) + mouth('M31 29 Q35 27 38 29'),
+  hurt: mouth('M30 18 L36 23 M36 18 L30 23') + `<ellipse cx="35" cy="29" rx="2.6" ry="3.2" fill="${O}"/>`,
+  down: mouth('M30 21 H36') + mouth('M31 29 Q34.5 27.5 38 29.5'),
+  win: mouth('M30 21.5 Q33 18 36 21.5') + mouth('M29.5 27 Q34 32.5 38.5 27'),
+};
+const HAIR = '#7c4dff';
+const EXAMPLE_HAIR = [
+  shape('M11 24 Q7 7 23 5 Q40 3 41 19 L36 13 L32 20 L27 11 L22 20 L17 13 Z', HAIR),
+  '',
+  shape('M30 9 L33 17 L37 11 Z', '#9d7bff') + shadeQ('M11 24 Q8 12 15 8 L17 13 Z'),
+];
+
 /** 示例方案包：{ 'pack.json': 文本, '<文件名>.svg': 文本 } */
 export function exampleFiles() {
   const file = (bone) => bone.replace(/_R$/, '');
@@ -193,7 +225,7 @@ export function exampleFiles() {
     name: '示例·训练服',
     author: 'Bone Fighter',
     style: '示例',
-    note: '说明格式用的样本：每个部件只是几块颜色。照这个结构换成自己画的图。',
+    note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）。照这个结构换成自己画的图。',
     body: 'standard',
     stance: 'karate',
     items: Object.entries(SLOT_BONES).map(([slot, bones]) => ({
@@ -204,7 +236,29 @@ export function exampleFiles() {
       parts: bones.map((bone) => ({ bone, side: `${file(bone)}.svg`, quarter: `${file(bone)}_q.svg`, ...(def[slot][3] ?? {}) })),
     })),
   };
+  // 外观部位：发型 + 一整套身体的图（木头人偶），头带四张表情图
+  pack.items.push(
+    { slot: 'hair', name: '示例·刺头', parts: [{ bone: 'head', side: 'hair.svg', quarter: 'hair_q.svg' }] },
+    {
+      slot: 'skin',
+      name: '示例·木头人偶',
+      parts: COSMETIC_BONES.skin.map((bone) => ({
+        bone,
+        side: `skin_${file(bone)}.svg`,
+        quarter: `skin_${file(bone)}_q.svg`,
+        ...(bone === 'head' ? { faces: Object.fromEntries(Object.keys(EXAMPLE_FACES).map((m) => [m, `skin_head_${m}.svg`])) } : {}),
+      })),
+    },
+  );
   const out = { 'pack.json': JSON.stringify(pack, null, 2) + '\n' };
+  out['hair.svg'] = svg('head', EXAMPLE_HAIR[0] + EXAMPLE_HAIR[1]);
+  out['hair_q.svg'] = svg('head', EXAMPLE_HAIR[0] + EXAMPLE_HAIR[2]);
+  for (const bone of COSMETIC_BONES.skin) {
+    const [main, side, quarter] = EXAMPLE_SKIN[bone];
+    out[`skin_${file(bone)}.svg`] = svg(bone, main + side);
+    out[`skin_${file(bone)}_q.svg`] = svg(bone, main + quarter);
+  }
+  for (const [mood, art] of Object.entries(EXAMPLE_FACES)) out[`skin_head_${mood}.svg`] = svg('head', HEAD_BASE + art);
   for (const bone of BONES) {
     const [main, side, quarter] = EXAMPLE_ART[bone];
     out[`${file(bone)}.svg`] = svg(bone, main + side);

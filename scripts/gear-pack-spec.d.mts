@@ -1,13 +1,17 @@
 export const PACK_FORMAT: string;
 export const PACK_ID: RegExp;
 export const SLOT_BONES: Record<string, string[]>;
+export const COSMETIC_BONES: Record<string, string[]>;
 export const SLOT_NAMES: Record<string, string>;
+export const MOOD_SUFFIX: Record<string, string>;
+export const MOOD_NAMES: Record<string, string>;
+export const FRAME_LIMITS: { size: [number, number]; girth: [number, number] };
 export const KNOWN_TAGS: string[];
 export const BODY_IDS: string[];
 export const STANCE_IDS: string[];
 export const STAT_KEYS: string[];
 export const MIN_RES: number;
-export function packAssetId(packId: string, bone: string): string;
+export function packAssetId(packId: string, bone: string, slot?: string): string;
 export function packItemId(packId: string, slot: string): string;
 
 export interface ImageInfo {
@@ -28,13 +32,15 @@ export interface PackPart {
   pivot: [number, number];
   custom: boolean;
   px: [number, number] | null;
-  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'over' | 'front'; offset?: [number, number] };
+  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number] };
   thrusters?: [number, number][];
+  /** 表情图（只有头）：表情、文件名或内嵌的 data URL、上传时用的素材名 */
+  faces?: { mood: 'attack' | 'hurt' | 'down' | 'win'; ref: string; assetId: string }[];
 }
 
 export interface PackItem {
   id: string;
-  slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet';
+  slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'hair' | 'skin';
   name: string;
   stats: { str: number; agi: number; end: number; wgt: number; mag?: number };
   tags: string[];

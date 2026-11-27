@@ -1,4 +1,4 @@
-import { checkPack, packImageRefs, SLOT_NAMES, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { checkPack, packImageRefs, MOOD_NAMES, SLOT_NAMES, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
 import { ApiError, api } from '../account/api';
 import { refreshOnlineAssets } from '../account/onlineAssets';
 import { getSession } from '../account/session';
@@ -6,7 +6,7 @@ import { openLoginDialog } from '../account/ui';
 import { BODIES, bodyById, bodySpec, frameLabel } from '../data/bodies';
 import { GEAR_SLOTS, type GearAsset } from '../equipment/assets';
 import { buildEquipView, itemsSkills, itemsStats } from '../equipment/registry';
-import type { EquipItem } from '../equipment/types';
+import { COSMETIC_SLOTS, type EquipItem } from '../equipment/types';
 import { CLIPS } from '../render/animations';
 import { PALETTES, drawRig } from '../render/rig';
 import { lowestPoint, solvePose } from '../render/skeleton';
@@ -250,7 +250,7 @@ export function openPackImport(onDone: () => void): void {
         const s = loaded.get(p.side)!;
         const qv = p.quarter ? loaded.get(p.quarter) : undefined;
         return localAsset(p, s.img.src, qv?.img.src ?? null, [s.info.w, s.info.h]);
-      });
+      }, (p) => Object.fromEntries((p.faces ?? []).filter((f) => loaded.has(f.ref)).map((f) => [f.mood, loaded.get(f.ref)!.img.src])));
       render(res.problems, res.warnings);
     } catch (e) {
       body.hidden = true;
@@ -278,7 +278,8 @@ export function openPackImport(onDone: () => void): void {
       if (thumb) row.querySelector('img')!.src = thumb.img.src;
       row.querySelector('b')!.textContent = `${SLOT_NAMES[it.slot]} · ${it.name}`;
       const st = it.stats;
-      row.querySelector('small')!.textContent = `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${it.parts.map((p) => GEAR_SLOTS[p.bone]?.name ?? p.bone).join(' + ')}`;
+      const faceNote = it.parts.some((p) => p.faces?.length) ? ` · 表情 ${it.parts.flatMap((p) => p.faces ?? []).map((f) => MOOD_NAMES[f.mood]).join(' ')}` : '';
+      row.querySelector('small')!.textContent = COSMETIC_SLOTS.has(it.slot) ? `只改样子，不带属性 · ${it.parts.map((p) => GEAR_SLOTS[p.bone]?.name ?? p.bone).join(' + ')}${faceNote}` : `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${it.parts.map((p) => GEAR_SLOTS[p.bone]?.name ?? p.bone).join(' + ')}`;
       host.appendChild(row);
     }
     renderStats();
@@ -311,6 +312,7 @@ export function openPackImport(onDone: () => void): void {
     const logged = !!getSession();
     const parts = p0.items.flatMap((it) => it.parts.map((part) => ({ it, part })));
     const assets = new Map<string, GearAsset>();
+    const faceUrls = new Map<string, string>();
     try {
       let n = 0;
       for (const { it, part } of parts) {
@@ -318,6 +320,24 @@ export function openPackImport(onDone: () => void): void {
         const side = loaded.get(part.side)!;
         const quarter = part.quarter ? (loaded.get(part.quarter) ?? null) : null;
         const baked = bakePart(part, side, quarter, logged ? Infinity : LOCAL_RES);
+        // 表情图：烘成和侧面图一样大；登录了就各传成一份素材（用它的侧面图地址），没登录就内嵌
+        for (const f of part.faces ?? []) {
+          const img = bake(loaded.get(f.ref)!.img, baked.px[0], baked.px[1]);
+          if (!logged) {
+            faceUrls.set(f.assetId, img);
+            continue;
+          }
+          const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${f.assetId}`, {
+            name: `${it.name} · ${MOOD_NAMES[f.mood]}`,
+            bone: part.bone,
+            style: p0.style || p0.name,
+            tags: [p0.id, 'face'],
+            ...(part.custom ? { size: part.size, pivot: part.pivot } : {}),
+            side: img,
+            quarter: null,
+          }, 30000);
+          faceUrls.set(f.assetId, r.asset.side);
+        }
         if (!logged) {
           assets.set(part.assetId, localAsset(part, baked.side, baked.quarter, baked.px));
           continue;
@@ -334,7 +354,7 @@ export function openPackImport(onDone: () => void): void {
         }, 30000);
         assets.set(part.assetId, r.asset);
       }
-      const items = packItems(p0, (p) => assets.get(p.assetId)!);
+      const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])));
       try {
         savePackItems(items);
       } catch {

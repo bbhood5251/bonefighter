@@ -6,7 +6,7 @@ import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
-import type { EquipItem, EquipPart, EquipSlot, EquipView, EquipViews, Loadout, WieldHand } from './types';
+import { COSMETIC_SLOTS, MOODS, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -31,6 +31,17 @@ function readJson<T>(key: DataKey, fallback: T): T {
 }
 
 /** 规范化来自存储/导入的装备，保证属性为整数、字段齐全 */
+/** 表情图：只留认识的表情、字符串地址；一张都没有返回 undefined */
+function faces(raw: unknown): EquipPart['faces'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: NonNullable<EquipPart['faces']> = {};
+  for (const m of MOODS) {
+    const v = (raw as Record<string, unknown>)[m.id];
+    if (typeof v === 'string' && v) out[m.id] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function sanitizeItem(raw: EquipItem): EquipItem {
   const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
   const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -41,15 +52,29 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     offset: [num(p.offset?.[0], 0), num(p.offset?.[1], 0)],
     rotation: num(p.rotation, 0),
     scale: num(p.scale, 1),
-    layer: (['behind', 'under', 'front'] as const).find((l) => l === p.layer) ?? 'over',
+    layer: (['behind', 'under', 'body', 'front'] as const).find((l) => l === p.layer) ?? 'over',
     symmetric: !!p.symmetric,
     ...(typeof p.image45 === 'string' && p.image45 ? { image45: p.image45 } : {}),
     ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
+    ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
       : {}),
   });
+  // 外观部位（发型、身体外观）只改样子：属性一律 0、没有标签、没有手持形态
+  const cosmetic = COSMETIC_SLOTS.has(raw.slot);
+  if (cosmetic) {
+    return {
+      id: String(raw.id),
+      name: String(raw.name || '未命名外观'),
+      slot: raw.slot,
+      stats: { str: 0, agi: 0, end: 0, wgt: 0 },
+      tags: [],
+      parts: (raw.parts ?? []).map(part),
+      custom: raw.custom,
+    };
+  }
   return {
     id: String(raw.id),
     name: String(raw.name || '未命名装备'),
@@ -92,13 +117,19 @@ export function loadoutItems(l: Loadout): EquipItem[] {
     .filter((it): it is EquipItem => !!it);
 }
 
+/** 配装里的外观（发型、身体外观）：爬塔时装备用塔里的，样子还是玩家自己的 */
+export function cosmeticItems(l: Loadout): EquipItem[] {
+  return loadoutItems(l).filter((it) => COSMETIC_SLOTS.has(it.slot));
+}
+
 export function loadoutStats(l: Loadout, body?: string): Stats {
   return itemsStats(loadoutItems(l), body);
 }
 
 /** 总属性 = 角色本身 + 体型的修正 + 全身装备。body 不传 = 标准体型 */
 export function itemsStats(items: readonly EquipItem[], body?: string): Stats {
-  return addStats(BASE_STATS, bodyStats(body), ...items.map((it) => it.stats));
+  // 外观部位（发型、身体外观）不带属性：就算数据里写了也不算
+  return addStats(BASE_STATS, bodyStats(body), ...items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => it.stats));
 }
 
 /**
@@ -113,7 +144,7 @@ export function itemsSkills(
   body?: string,
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
-    { stats: itemsStats(items, body), items: items.map((it) => ({ slot: it.slot, tags: it.tags })), stance },
+    { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance },
     [...customs.map(customRule), ...SKILL_RULES],
   );
 }
@@ -171,7 +202,7 @@ export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: str
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;
-const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet']);
+const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'hair', 'skin']);
 
 /**
  * 处理来自对方的装备数据：规范化字段、每个部位最多一件、
@@ -193,7 +224,7 @@ export function sanitizeRemoteItems(raw: unknown): EquipItem[] {
       slot: it.slot,
       stats: it.stats,
       tags: it.tags.slice(0, 12).map((t) => t.slice(0, 24)),
-      parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 8),
+      parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 12),
       ...(it.wield ? { wield: it.wield.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 4) } : {}),
       ...(it.sounds ? { sounds: it.sounds } : {}),
     });
@@ -202,7 +233,14 @@ export function sanitizeRemoteItems(raw: unknown): EquipItem[] {
 }
 
 /** 对方发来的 45 度图同样只允许内置路径或内嵌图片，不合格就去掉（退回用侧面图） */
-function safe45(p: EquipPart): EquipPart {
+function safe45(part: EquipPart): EquipPart {
+  let p = part;
+  if (p.faces) {
+    // 表情图也一样：不合格的那张去掉（那个表情退回用平时的图）
+    const ok = Object.fromEntries(Object.entries(p.faces).filter(([, url]) => SAFE_IMAGE.test(url)));
+    const { faces: _faces, ...rest } = p;
+    p = Object.keys(ok).length ? { ...rest, faces: ok } : rest;
+  }
   if (!p.image45 || SAFE_IMAGE.test(p.image45)) return p;
   const { image45: _drop, pivot45: _pivot, ...rest } = p;
   return rest;
@@ -235,10 +273,12 @@ export function mirrorSlot(slot: string): string | null {
 export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHand): EquipView {
   const view: EquipView = {};
   const add = (slot: string, p: EquipPart) => {
-    (view[slot] ??= { behind: [], under: [], over: [], front: [] })[p.layer].push({ ...p, slot });
+    (view[slot] ??= { behind: [], under: [], body: [], over: [], front: [] })[p.layer].push({ ...p, slot });
   };
   for (const it of items) {
-    const parts = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    const src = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
+    const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : src;
     for (const p of parts) {
       add(p.slot, p);
       const m = p.symmetric ? mirrorSlot(p.slot) : null;

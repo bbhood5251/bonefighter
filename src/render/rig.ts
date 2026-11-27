@@ -1,4 +1,4 @@
-import type { EquipPart, EquipView } from '../equipment/types';
+import type { EquipPart, EquipView, Mood } from '../equipment/types';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
 import { getImage, getShadedImage } from './images';
@@ -63,6 +63,8 @@ export interface RigOptions {
   yaw?: number;
   /** 体型的身体画法（data/bodies.ts），不写 = 标准体型 */
   body?: BodyShape;
+  /** 表情：部件写了这个表情的图就换上（见 EquipPart.faces） */
+  mood?: Mood;
 }
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
@@ -78,27 +80,46 @@ export function drawRig(
   // 转过身：左右肢体对调前后层，装备的 behind / front 层也对调
   const turned = view.turned;
   const slots = turned ? SLOTS_TURNED : SLOTS;
+  // 头发：戴着罩住整个头的头盔时，角色自带的头发和发型部位的部件都不画；穿了发型就不画自带的头发
+  const head = equip?.head;
+  const headParts = head ? ALL_LAYERS.flatMap((l) => head[l]) : [];
+  const helmet = headParts.some((p) => p.hidesHair && !p.hair);
+  const noHair = helmet || headParts.some((p) => p.hair);
+  const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
+    if (p.hair && helmet) return;
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood);
+  };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) drawPart(ctx, bones[slot.bone], p, slot.far, opts.thrust, view.quarter, gearFit(slot.name, opts.body));
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) part(bones[slot.bone], p, slot.far, gearFit(slot.name, opts.body));
   };
   whole(turned ? 'front' : 'behind');
-  // 戴着罩住整个头的头盔时不画头发
-  const head = equip?.head;
-  const noHair = !!head && (['behind', 'under', 'over', 'front'] as const).some((l) => head[l].some((p) => p.hidesHair));
+  // 外观给了躯干的图时，脖子也不用代码画了（躯干 / 头的图自己带着脖子）
+  const skinTorso = !!equip?.torso?.body.length;
   for (const slot of slots) {
     const b = bones[slot.bone];
     const eq = equip?.[slot.name];
     const slim = gearFit(slot.name, opts.body);
-    if (eq) for (const p of eq.under) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
-    if (slot.attachment && !opts.hideBody) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
-    if (eq) for (const p of eq.over) drawPart(ctx, b, p, slot.far, opts.thrust, view.quarter, slim);
+    if (eq) for (const p of eq.under) part(b, p, slot.far, slim);
+    // 外观（图层 body）：这一段身体画图，不用代码画
+    if (eq?.body.length) for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body));
+    else if (slot.attachment && !opts.hideBody && !(slot.name === 'neck' && skinTorso)) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
+    if (eq) for (const p of eq.over) part(b, p, slot.far, slim);
   }
   whole(turned ? 'behind' : 'front');
   if (opts.highlight) {
     const slot = SLOTS.find((s) => s.name === opts.highlight);
     if (slot) drawBoneHighlight(ctx, bones[slot.bone]);
   }
+}
+
+const ALL_LAYERS = ['behind', 'under', 'body', 'over', 'front'] as const;
+
+/** 外观（身体本身的图）怎么贴合体型：它就是身体，不按体型收细，只跟体格的胖瘦走 */
+export function skinFit(slot: string, body?: BodyShape): GearFit {
+  const g = girthOf(slot, body);
+  if (g === 1) return NO_FIT;
+  return slot === 'pelvis' ? { along: g, across: 1 } : { along: 1, across: g };
 }
 
 /**
@@ -159,14 +180,24 @@ function waistScale(d: number): number {
   return 0.72 + Math.min(1, d / 34) * 0.1;
 }
 
-/** quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT): void {
+/**
+ * quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit。
+ * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）
+ */
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
-  const use45 = quarter && !!q;
-  const image = use45 ? p.image45! : p.image;
+  // 表情图也都提前加载，换表情那一刻才不会闪一下
+  let face: string | undefined;
+  if (p.faces) {
+    for (const url of Object.values(p.faces)) getImage(url);
+    const want = mood ? p.faces[mood] : undefined;
+    if (want && getImage(want)) face = want;
+  }
+  const use45 = !face && quarter && !!q;
+  const image = face ?? (use45 ? p.image45! : p.image);
   const pivot = use45 ? (p.pivot45 ?? p.pivot) : p.pivot;
-  const img = use45 ? q : getImage(p.image);
+  const img = face ? getImage(face) : use45 ? q : getImage(p.image);
   if (!img) return;
   const src = far ? getShadedImage(image, FAR_SHADE) : img;
   if (!src) return;

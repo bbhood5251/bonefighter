@@ -1,8 +1,13 @@
 import type { SoundCue } from '../audio/presets';
 import type { Stats } from '../logic/build';
 
-/** 装备部位（玩家视角）。一个部位的装备可以贴到多个骨骼插槽上，例如「手」→ hand_L + hand_R。 */
-export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet';
+/**
+ * 装备部位（玩家视角）。一个部位的装备可以贴到多个骨骼插槽上，例如「手」→ hand_L + hand_R。
+ * 最后两个是「外观」部位，只改样子、不带属性和标签（见 COSMETIC_SLOTS）：
+ * - hair 发型：贴在头上的头发，代替角色自带的头发；戴了罩住整个头的头盔就不画
+ * - skin 外观：身体本身的图，部件用图层 'body'，代替那一段用代码画的身体（没给图的部位照旧用代码画）
+ */
+export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'hair' | 'skin';
 
 export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
   { id: 'head', name: '头' },
@@ -12,6 +17,25 @@ export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
   { id: 'hands', name: '手' },
   { id: 'legs', name: '腿' },
   { id: 'feet', name: '足' },
+  { id: 'hair', name: '发型' },
+  { id: 'skin', name: '外观' },
+];
+
+/** 外观部位：只改样子。属性一律是 0、没有标签（sanitizeItem 强制），不进爬塔掉落 */
+export const COSMETIC_SLOTS: ReadonlySet<string> = new Set<EquipSlot>(['hair', 'skin']);
+/** 带属性和标签的 7 个装备部位 */
+export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id));
+
+/**
+ * 表情：角色当前在干什么。部件写了 faces 的，这时候换成对应的图（没写的表情用平时的图）
+ * attack 出招中 / hurt 挨打、被抓 / down 倒地、被打败 / win 赢了摆胜利动作
+ */
+export type Mood = 'attack' | 'hurt' | 'down' | 'win';
+export const MOODS: readonly { id: Mood; name: string }[] = [
+  { id: 'attack', name: '出招' },
+  { id: 'hurt', name: '挨打' },
+  { id: 'down', name: '倒地' },
+  { id: 'win', name: '胜利' },
 ];
 
 /** 骨骼插槽的中文名（编辑器用） */
@@ -61,6 +85,10 @@ export interface EquipPart {
   hidesHair?: boolean;
   /** 推进器喷口（图片像素坐标）：喷射跳时从这些点往图片下方喷火 */
   thrusters?: [number, number][];
+  /** 表情图：角色处在这个状态时用它代替 image / image45（画布、挂点和 image 一样）。一般只有头用 */
+  faces?: Partial<Record<Mood, string>>;
+  /** 这是发型部位的部件（整理绘制数据时标上，不用自己写）：戴了罩住整个头的头盔就不画 */
+  hair?: boolean;
 }
 
 export interface EquipItem {
@@ -88,14 +116,16 @@ export type Loadout = Partial<Record<EquipSlot, string>>;
  * 图层：
  * - behind：整个角色的最底层（例如披风盖住背后、在所有肢体后面）
  * - under：只在本插槽的身体部件下面
+ * - body：代替本插槽的身体部件（「外观」部位用：这一段身体不再用代码画，画这张图）
  * - over：只盖在本插槽的身体部件上（仍可能被之后绘制的肢体挡住）
  * - front：整个角色的最上层（例如披风搭在身前、盖住手臂）
  */
-export type EquipLayer = 'behind' | 'under' | 'over' | 'front';
+export type EquipLayer = 'behind' | 'under' | 'body' | 'over' | 'front';
 
 export const EQUIP_LAYERS: readonly { id: EquipLayer; name: string }[] = [
   { id: 'behind', name: '最底层（整个角色后面）' },
   { id: 'under', name: '本部位身体下面' },
+  { id: 'body', name: '代替本部位的身体（外观用）' },
   { id: 'over', name: '盖在本部位身体上' },
   { id: 'front', name: '最上层（整个角色前面）' },
 ];

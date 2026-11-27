@@ -16,7 +16,19 @@ export const SLOT_BONES = {
   legs: ['thigh_R', 'shin_R'],
   feet: ['foot_R'],
 };
-export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足' };
+/**
+ * 外观部位（只改样子，不带属性和标签）→ 能用的骨骼：
+ * hair 发型：贴在头上，代替角色自带的头发；skin 外观：身体本身的图，给了哪个骨骼，那一段身体就画这张图
+ */
+export const COSMETIC_BONES = {
+  hair: ['head'],
+  skin: ['head', 'torso', 'pelvis', 'upper_arm_R', 'forearm_R', 'hand_R', 'thigh_R', 'shin_R', 'foot_R'],
+};
+const ALL_SLOT_BONES = { ...SLOT_BONES, ...COSMETIC_BONES };
+export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足', hair: '发型', skin: '外观' };
+/** 表情（部件的 faces 里能写的）→ 素材名的后缀 */
+export const MOOD_SUFFIX = { attack: 'atk', hurt: 'hurt', down: 'down', win: 'win' };
+export const MOOD_NAMES = { attack: '出招', hurt: '挨打', down: '倒地', win: '胜利' };
 
 /** 游戏里参与技能解锁的标签（别的标签只是个名字） */
 export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather', 'wings', 'blade', 'fist', 'claw', 'kick', 'blood', 'shield', 'tech', 'jet', 'cyborg', 'wheel', 'palm'];
@@ -25,7 +37,7 @@ export const BODY_IDS = ['standard', 'lithe', 'agile'];
 export const FRAME_LIMITS = { size: [80, 125], girth: [80, 130] };
 export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz'];
 export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag'];
-const LAYERS = ['behind', 'under', 'over', 'front'];
+const LAYERS = ['behind', 'under', 'body', 'over', 'front'];
 
 /** 位图至少画到几倍，低了镜头拉近会糊 */
 export const MIN_RES = 3;
@@ -34,7 +46,7 @@ export const MIN_RES = 3;
  * 方案包里一个部件上传到在线素材库时用的素材名。带 pk_ 前缀，免得和内置装备的图撞名
  * （撞名 = 替换那张内置图，管理员导入时会真的替换掉）
  */
-export const packAssetId = (packId, bone) => `pk_${packId}_${bone.replace(/_R$/, '')}`;
+export const packAssetId = (packId, bone, slot) => `pk_${packId}_${slot === 'skin' ? 's_' : slot === 'hair' ? 'h_' : ''}${bone.replace(/_R$/, '')}`;
 /** 方案包里一件装备导入后的 id（custom_ 开头 = 自制装备；重新导入同一个包是覆盖） */
 export const packItemId = (packId, slot) => `custom_${packId}_${slot}`;
 
@@ -67,28 +79,34 @@ export function checkPack(raw, slots, sizeOf) {
   for (const it of Array.isArray(p.items) ? p.items : []) {
     if (!it || typeof it !== 'object') continue;
     const where = `${SLOT_NAMES[it.slot] ?? it.slot}「${text(it.name, 32) || '未命名'}」`;
-    const bones = SLOT_BONES[it.slot];
+    const bones = Object.hasOwn(ALL_SLOT_BONES, it.slot) ? ALL_SLOT_BONES[it.slot] : null;
     if (!bones) {
-      problems.push(`${where}：slot（部位）只能是 ${Object.keys(SLOT_BONES).join(' / ')}`);
+      problems.push(`${where}：slot（部位）只能是 ${Object.keys(ALL_SLOT_BONES).join(' / ')}`);
       continue;
     }
+    const cosmetic = Object.hasOwn(COSMETIC_BONES, it.slot);
     if (seen.has(it.slot)) problems.push(`${where}：一个部位只能有一件`);
     seen.add(it.slot);
     if (!text(it.name, 32)) problems.push(`${where}：缺 name`);
 
     const stats = {};
     for (const k of STAT_KEYS) {
-      const v = it.stats?.[k] ?? 0;
+      const v = cosmetic ? 0 : (it.stats?.[k] ?? 0);
       if (!Number.isInteger(v) || v < -5 || v > 14) problems.push(`${where}：属性 ${k}=${v} 要是 -5~14 的整数`);
       stats[k] = Number.isInteger(v) ? v : 0;
       total[k] += stats[k];
     }
-    const plus = ['str', 'agi', 'end', 'mag'].reduce((t, k) => t + Math.max(0, stats[k]), 0);
-    if (plus > 10) warnings.push(`${where}：力敏耐魔的正值加起来是 ${plus}，内置装备一般在 6~10`);
-    if (stats.wgt < 1) warnings.push(`${where}：重量至少给 1`);
+    if (cosmetic) {
+      // 外观只改样子：写了属性 / 标签也不算
+      if (STAT_KEYS.some((k) => it.stats?.[k]) || (Array.isArray(it.tags) && it.tags.length)) warnings.push(`${where}：${SLOT_NAMES[it.slot]}只改样子，写的属性和标签不算（要属性就做成装备）`);
+    } else {
+      const plus = ['str', 'agi', 'end', 'mag'].reduce((t, k) => t + Math.max(0, stats[k]), 0);
+      if (plus > 10) warnings.push(`${where}：力敏耐魔的正值加起来是 ${plus}，内置装备一般在 6~10`);
+      if (stats.wgt < 1) warnings.push(`${where}：重量至少给 1`);
+    }
     if (!stats.mag) delete stats.mag;
 
-    const tags = Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string').slice(0, 12) : [];
+    const tags = !cosmetic && Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string').slice(0, 12) : [];
     for (const t of tags) if (!KNOWN_TAGS.includes(t)) warnings.push(`${where}：标签 ${t} 游戏里没有对应的技能，只是个名字`);
 
     const usedBones = new Set();
@@ -141,9 +159,30 @@ export function checkPack(raw, slots, sizeOf) {
         }
       } else warnings.push(`${at}：没有 45 度图，角色斜对镜头时（平时就是这样站的）会一直用侧面图`);
 
+      // 表情图：只有头能写；每张和侧面图一样大
+      const faces = [];
+      if (part.faces !== undefined) {
+        if (!part.faces || typeof part.faces !== 'object' || Array.isArray(part.faces)) problems.push(`${at}：faces 要写成 { "hurt": "文件名", ... }`);
+        else if (bone !== 'head') problems.push(`${at}：faces（表情图）只有头上的部件能写`);
+        else {
+          for (const [mood, ref] of Object.entries(part.faces)) {
+            if (!Object.hasOwn(MOOD_SUFFIX, mood)) {
+              problems.push(`${at}：faces 里的「${mood}」不认识，只能是 ${Object.keys(MOOD_SUFFIX).join(' / ')}`);
+              continue;
+            }
+            const d = typeof ref === 'string' && ref ? sizeOf(ref) : null;
+            if (!d) problems.push(`${at}：找不到「${MOOD_NAMES[mood]}」的表情图 ${typeof ref === 'string' && !ref.startsWith('data:') ? ref : ''}`);
+            else {
+              if (px && (d.w !== px[0] || d.h !== px[1])) problems.push(`${at}：「${MOOD_NAMES[mood]}」的表情图是 ${d.w}×${d.h}，侧面图是 ${px[0]}×${px[1]}，要一样大`);
+              faces.push({ mood, ref, assetId: `${packAssetId(id, bone, it.slot)}_${MOOD_SUFFIX[mood]}` });
+            }
+          }
+        }
+      }
+
       parts.push({
         bone,
-        assetId: packAssetId(id, bone),
+        assetId: packAssetId(id, bone, it.slot),
         side: part.side,
         ...(part.quarter ? { quarter: part.quarter } : {}),
         size: [...size],
@@ -153,10 +192,12 @@ export function checkPack(raw, slots, sizeOf) {
         px,
         extra: {
           ...(part.hidesHair ? { hidesHair: true } : {}),
-          ...(LAYERS.includes(part.layer) ? { layer: part.layer } : {}),
+          // 外观的部件默认是「代替这一段身体」
+          ...(LAYERS.includes(part.layer) ? { layer: part.layer } : it.slot === 'skin' ? { layer: 'body' } : {}),
           ...(pair(part.offset) ? { offset: [...part.offset] } : {}),
         },
         ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
+        ...(faces.length ? { faces } : {}),
       });
     }
     if (!parts.length) problems.push(`${where}：至少要有一个部件（parts）`);
@@ -194,6 +235,7 @@ export function packImageRefs(raw) {
   for (const it of Array.isArray(raw?.items) ? raw.items : []) {
     for (const p of Array.isArray(it?.parts) ? it.parts : []) {
       for (const k of ['side', 'quarter']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);
+      if (p?.faces && typeof p.faces === 'object') for (const v of Object.values(p.faces)) if (typeof v === 'string' && v) out.add(v);
     }
   }
   return [...out];

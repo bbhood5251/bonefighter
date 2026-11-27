@@ -3,7 +3,7 @@ import { dataKey, noteLocalChange } from '../account/session';
 import { bodyById, bodySpec, loadBodies, saveBodies } from '../data/bodies';
 import { assetPart, type GearAsset } from '../equipment/assets';
 import { loadLoadouts, saveCustomItem, saveLoadouts } from '../equipment/registry';
-import type { EquipItem, Loadout } from '../equipment/types';
+import { COSMETIC_SLOTS, type EquipItem, type EquipPart, type Loadout } from '../equipment/types';
 import { unzip } from './zip';
 
 // 装备方案包的导入（和画面无关的部分）：把选的文件读成「pack.json + 图片」，把检查过的方案包变成装备、穿到角色身上。
@@ -82,16 +82,20 @@ export function pngAlpha(head: Uint8Array): boolean | undefined {
 }
 
 /**
- * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）
+ * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）；
+ * facesOf 给出部件的表情图地址（没有表情图的包不用传）
  */
-export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset): EquipItem[] {
+export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset, facesOf?: (part: PackPart) => EquipPart['faces']): EquipItem[] {
   return pack.items.map((it) => ({
     id: it.id,
     name: it.name,
     slot: it.slot,
     stats: { ...it.stats },
     tags: [...it.tags],
-    parts: it.parts.map((p) => assetPart(assetOf(p), p.extra)),
+    parts: it.parts.map((p) => {
+      const faces = p.faces?.length ? facesOf?.(p) : undefined;
+      return assetPart(assetOf(p), { ...p.extra, ...(faces && Object.keys(faces).length ? { faces } : {}) });
+    }),
     custom: true,
   }));
 }
@@ -110,9 +114,11 @@ export function savePackItems(items: readonly EquipItem[]): void {
   for (const it of items) saveCustomItem(it);
 }
 
-/** 穿到 1P 身上：配装换成这一套（方案里没有的部位空着），体型、站姿换成方案建议的 */
+/** 穿到 1P 身上：配装换成这一套（方案里没有的装备部位空着；没带发型 / 外观的，玩家原来的留着），体型、站姿换成方案建议的 */
 export function equipPack(pack: GearPack): void {
   const loadout: Loadout = {};
+  const cur = loadLoadouts()[0];
+  for (const slot of COSMETIC_SLOTS) if (cur[slot as keyof Loadout]) loadout[slot as keyof Loadout] = cur[slot as keyof Loadout];
   for (const it of pack.items) loadout[it.slot] = it.id;
   saveLoadouts([loadout, loadLoadouts()[1]]);
   if (pack.body || pack.size || pack.girth) {
