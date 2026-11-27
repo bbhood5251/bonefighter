@@ -125,7 +125,10 @@ describe('出招对准判定框', () => {
             y: air ? 100 * SUB : 0,
             move: { id, frame, contact: false, hit: false, armored: false },
           });
-          const tip = tipLocal(f, st.id, limb!, build);
+          const hand = tipLocal(f, st.id, limb!, build);
+          // 拿着武器的招：落在判定框里的是武器尖端（手沿 weaponDir 延伸 weapon 像素），手本身在框外
+          const dir = ((m.weaponDir ?? 0) * Math.PI) / 180;
+          const tip = { x: hand.x + (m.weapon ?? 0) * Math.cos(dir), y: hand.y - (m.weapon ?? 0) * Math.sin(dir) };
           const label = `${st.id} ${played} f${frame} tip=(${tip.x.toFixed(1)},${tip.y.toFixed(1)})`;
           expect(tip.x, label).toBeGreaterThanOrEqual(box.x - 1);
           expect(tip.x, label).toBeLessThanOrEqual(box.x + box.w + 1);

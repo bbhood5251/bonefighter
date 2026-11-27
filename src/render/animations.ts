@@ -260,6 +260,19 @@ const SWEEP_COIL: Pose = {
   ...CROUCH, torso: -34, neck: -30, upper_arm_R: 150, forearm_R: -40, upper_arm_L: 170, forearm_L: -30,
   thigh_R: -10, shin_R: 130, foot_R: -110, thigh_L: 60, shin_L: 120, foot_L: -90,
 };
+/** 剑技 · 下砍（砍到位）：蹲着上身前压，后手（握剑的手）朝前伸直 */
+const SWORD_CHOP: Pose = {
+  ...CROUCH, torso: -42, neck: -28, upper_arm_L: 46, forearm_L: -6, hand_L: 22, upper_arm_R: 150, forearm_R: -120, rootX: 8,
+};
+/** 剑技 · 空中下劈（劈到位）：上身前倾，握剑的手朝斜下方伸直，前手收在胸前 */
+const SWORD_DIVE: Pose = {
+  ...JUMP, torso: -52, neck: -26, upper_arm_L: 96, forearm_L: -4, hand_L: 10, upper_arm_R: 150, forearm_R: -135,
+  thigh_R: 20, shin_R: 110, foot_R: -100, thigh_L: 70, shin_L: 100, foot_L: -130,
+};
+/** 剑技 · 下扫（扫到位）：蹲得更低，握剑的手贴着地面朝前伸直 */
+const SWORD_LOW: Pose = {
+  ...CROUCH, torso: -36, neck: -32, upper_arm_L: 96, forearm_L: -8, hand_L: -44, upper_arm_R: 140, forearm_R: -120, rootX: 6,
+};
 /** 忍者 · 下劈：整个人缩成一团往前歪，两个膝盖收到胸前，只有劈下去的那只手笔直朝下——拳头是全身最低的地方 */
 const AIRCHOP: Pose = {
   ...JUMP, torso: -34, neck: -40, head: 6, upper_arm_R: 124, forearm_R: 0, hand_R: 0, upper_arm_L: 112, forearm_L: -155,
@@ -520,6 +533,33 @@ export const CLIPS: Record<string, Clip> = {
     [19, JUMP],
   ]),
 
+  // ---------------- 剑技：握剑的是后手（左），剑沿手的方向伸出。举剑的那几帧把手往上 / 往后翻（hand_L），砍下来时由对准判定框的那一步把剑摆到位
+  /** 下砍：蹲着把剑举过头顶（剑尖朝后上方），砍下来 */
+  c_hp_sword: clip(33, false, [
+    [0, CROUCH],
+    [3, { ...CROUCH, torso: -62, upper_arm_L: 30, forearm_L: -70, hand_L: -40, upper_arm_R: 130, forearm_R: -120 }],
+    [6, { ...CROUCH, torso: -68, neck: -8, upper_arm_L: 8, forearm_L: -30, hand_L: -60, upper_arm_R: 140, forearm_R: -120, rootX: -2 }],
+    [8, SWORD_CHOP],
+    [11, SWORD_CHOP],
+    [20, { ...CROUCH, torso: -50, upper_arm_L: 100, forearm_L: -60, hand_L: 30 }],
+    [33, CROUCH],
+  ]),
+  /** 空中下劈：剑举过头顶，朝斜下方劈下去 */
+  j_hp_sword: clip(19, false, [
+    [0, JUMP],
+    [4, { ...JUMP, torso: -88, neck: 0, upper_arm_L: 10, forearm_L: -40, hand_L: -70, upper_arm_R: 140, forearm_R: -130 }],
+    [7, SWORD_DIVE],
+    [12, SWORD_DIVE],
+    [19, JUMP],
+  ]),
+  /** 下扫：剑收到身侧（剑尖朝后），贴着地面扫到身前 */
+  c_lp_sword: clip(18, false, [
+    [0, CROUCH],
+    [3, { ...CROUCH, torso: -48, upper_arm_L: 150, forearm_L: -30, hand_L: 60, upper_arm_R: 130, forearm_R: -120 }],
+    [5, SWORD_LOW],
+    [7, SWORD_LOW],
+    [18, CROUCH],
+  ]),
   // ---------------- 铁舞的直踢和冲天踢
   /** 直踢：提膝，把脚平着蹬出去 */
   s_hp_waltz: clip(24, false, [
@@ -1455,6 +1495,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hp: { ref: 'stand', strike: 'arm_R' },
   j_lp: { ref: 'stand', strike: 'arm_R' },
   j_hk: { ref: 'stand', strike: 'leg_R' },
+  c_hp_sword: { ref: 'crouch', strike: 'arm_L', trail: true },
+  j_hp_sword: { ref: 'stand', strike: 'arm_L', trail: true },
+  c_lp_sword: { ref: 'crouch', strike: 'arm_L' },
   s_hp_waltz: { ref: 'stand', strike: 'leg_R' },
   c_hp_waltz: { ref: 'crouch', strike: 'leg_R' },
   c_hk_karate: { ref: 'crouch', strike: 'leg_L', trail: true },

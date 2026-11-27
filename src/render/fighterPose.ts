@@ -52,23 +52,27 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?:
     if (box && w > 0) {
       const tip = limbTip(sk, strike);
       // 转到局部坐标，夹进判定框，再转回骨盆坐标。
-      // 手持武器时对准的是武器尖端（近似为手向前延伸 weapon 像素），手本身停在框前
+      // 手持武器时对准的是武器尖端（手沿 weaponDir 的方向延伸 weapon 像素；不写方向就是水平朝前），手本身停在框外
       const reach = m.weapon ?? 0;
-      const lx = tip.x + px + reach;
-      const ly = py - tip.y;
+      const dir = ((m.weaponDir ?? 0) * Math.PI) / 180;
+      const rx = reach * Math.cos(dir);
+      // 往下指：剑尖比手低
+      const ry = reach * Math.sin(dir);
+      const lx = tip.x + px + rx;
+      const ly = py - tip.y - ry;
       const mx = Math.min(BOX_MARGIN, box.w / 2 - 1);
       const my = Math.min(BOX_MARGIN, box.h / 2 - 1);
       const tx = Math.min(box.x + box.w - mx, Math.max(box.x + mx, lx));
       const ty = Math.min(box.y + box.h - my, Math.max(box.y + my, ly));
       if (tx !== lx || ty !== ly) {
-        const target: Point = { x: tx - reach - px, y: py - ty };
+        const target: Point = { x: tx - rx - px, y: py - (ty + ry) };
         pose = reachTip(pose, strike, target, w);
         sk = solvePose(pose);
       }
       if (reach > 0) {
-        // 武器沿手的方向伸出：把手放平指向前方，剑尖才真的落在「手 + weapon」处
+        // 武器沿手的方向伸出：把手转到武器该指的方向（默认放平指向前方），剑尖才真的落在「手 + weapon」处
         const end = LIMB_CHAINS[strike].end;
-        pose = { ...pose, [end]: (pose[end] ?? 0) - w * angleDiff(0, sk[end].angle) };
+        pose = { ...pose, [end]: (pose[end] ?? 0) + w * angleDiff(sk[end].angle, m.weaponDir ?? 0) };
         sk = solvePose(pose);
       }
     }

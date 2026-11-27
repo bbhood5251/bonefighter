@@ -15,6 +15,8 @@ export interface Requirement {
   slotTags?: Record<string, string[]>;
   /** 总属性下限 */
   stats?: Partial<Stats>;
+  /** 总属性上限（例如重量不能超过多少：轻装才使得动的招） */
+  statsMax?: Partial<Stats>;
   /** 站姿须是其中之一（站姿 id，见 render/stances.ts）。站姿和装备一样参与解锁 */
   stance?: string[];
 }
@@ -120,6 +122,24 @@ export const SKILL_RULES: readonly SkillRule[] = [
     modify: { targets: ['stand.LP', 'crouch.LP'], reach: 12 },
     desc: '轻拳的判定沿爪尖延长',
     requires: { slotTags: { hands: ['claw'] } },
+  },
+  // ---------------- 剑技：背着剑（后背带「利刃」），而且够轻、力量和敏捷够高，就一招一招地把拳换成剑。
+  // 站重拳的拔剑横斩是上面的「大剑」（背着剑就有）；之后按力 / 敏的门槛依次是 蹲重拳 → 下砍、跳重拳 → 空中下劈、蹲轻拳 → 下扫。
+  // 重量都要求不超过 34：穿一身重甲背着大剑的抡不动这些。排在站姿的规则前面：有剑技的位置用剑，不用站姿的拳脚
+  {
+    id: 'sword_chop', name: '下砍', kind: 'normal', grants: 'c_hp_sword', replaces: 'crouch.HP',
+    desc: '剑技一：蹲重拳变成拔剑从头顶砍下来，又远又疼，但不再对空',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 14 }, statsMax: { wgt: 34 } },
+  },
+  {
+    id: 'sword_air', name: '空中下劈', kind: 'normal', grants: 'j_hp_sword', replaces: 'air.HP',
+    desc: '剑技二：跳重拳变成拔剑朝斜下方劈，够得远、判定大',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 18, agi: 18 }, statsMax: { wgt: 34 } },
+  },
+  {
+    id: 'sword_low', name: '下扫', kind: 'normal', grants: 'c_lp_sword', replaces: 'crouch.LP',
+    desc: '剑技三：蹲轻拳变成贴着地面横扫的一剑，下段，比爪还远，出手慢两帧',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 20, agi: 22 }, statsMax: { wgt: 34 } },
   },
   // ---------------- 站姿流派：每个站姿有自己的普通技（空手道只换下重脚和跳重脚；其余五个各有一套站立普通技）——不只是动作，帧数据、距离、连段关系都不同
   // （招式在 data/moves.ts「站姿专属的站立普通技」）。排在装备的替换规则后面：装备换掉的位置以装备为准

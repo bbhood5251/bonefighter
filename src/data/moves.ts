@@ -89,6 +89,11 @@ export interface MoveData {
   armor?: boolean;
   /** 手持武器长度（像素）：IK 让武器尖端而不是手对准判定框。由装备修正写入 */
   weapon?: number;
+  /**
+   * 武器指向（度，0 = 水平朝前，正的往下，90 = 竖直朝下）。不写 = 0。
+   * 判定生效时手会转到这个方向，剑尖（手沿这个方向延伸 weapon 像素）落在判定框里
+   */
+  weaponDir?: number;
   /** 出招期间把装备的「手持」部件画在出招的手上（例如背上的剑拔到手里） */
   wield?: boolean;
   /**
@@ -571,6 +576,35 @@ const list: MoveData[] = [
     hitboxes: [{ x: 44, y: 108, w: 48, h: 44 }],
     hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
     damage: 85, hitstun: 21, blockstun: 16, level: 'mid',
+  },
+  // ---------------- 剑技（data/skills.ts 的 sword_* 规则：背着剑、够轻、力敏够高，依次换掉蹲重拳、跳重拳、蹲轻拳）
+  // 都是把背上的剑拔到手里（wield），weapon = 剑长，weaponDir = 砍到位时剑指的方向；声音是刀刃声
+  {
+    // 下砍：剑从头顶砍下来，砍到位时剑尖略朝下指着身前。比蹲重拳远得多、疼，但慢，而且不再对空
+    id: 'c_hp_sword', name: '下砍', stance: 'crouch', ...HEAVY, hitstop: 12, push: 900,
+    startup: 9, active: 4, recovery: 21,
+    hitboxes: [{ x: 56, y: 14, w: 84, h: 62 }],
+    hurtExtend: { x: 26, y: 24, w: 70, h: 50 },
+    damage: 100, hitstun: 22, blockstun: 18, level: 'mid', specialCancel: true,
+    wield: true, weapon: 66, weaponDir: 20, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 空中下劈：剑朝斜下方劈出去，判定在身前斜下方一大片
+    id: 'j_hp_sword', name: '空中下劈', stance: 'air', ...HEAVY,
+    startup: 8, active: 6, recovery: 6,
+    hitboxes: [{ x: 30, y: -24, w: 70, h: 70 }],
+    damage: 95, hitstun: 19, blockstun: 14, level: 'high',
+    wield: true, weapon: 66, weaponDir: 55, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 下扫：贴着地面横扫的一剑，下段。比低爪撩还远，出手慢两帧，只接得上重拳和下重脚
+    id: 'c_lp_sword', name: '下扫', stance: 'crouch', ...LIGHT,
+    startup: 6, active: 3, recovery: 10,
+    hitboxes: [{ x: 50, y: 0, w: 84, h: 36 }],
+    hurtExtend: { x: 24, y: 0, w: 62, h: 34 },
+    damage: 38, hitstun: 13, blockstun: 11, level: 'low',
+    cancelInto: ['stand.HP', 'crouch.HK'], specialCancel: true,
+    wield: true, weapon: 60, weaponDir: 8, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {

@@ -40,6 +40,8 @@ export function formatCheck(c: Check): string {
     }
     case 'stat':
       return `${STAT_NAMES[c.stat]} ≥ ${c.need}（${c.have}）`;
+    case 'statMax':
+      return `${STAT_NAMES[c.stat]} ≤ ${c.max}（${c.have}）`;
     case 'stance':
       return `站姿：${c.stances.map((id) => STANCES.find((s) => s.id === id)?.name ?? id).join('/')}`;
   }

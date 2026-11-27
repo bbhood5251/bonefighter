@@ -16,6 +16,8 @@ export type Check =
   | { kind: 'tag'; tag: string; have: number; need: number; ok: boolean }
   | { kind: 'slot'; slot: string; tags: readonly string[]; ok: boolean }
   | { kind: 'stat'; stat: keyof Stats; have: number; need: number; ok: boolean }
+  /** 属性上限：have 不能超过 max */
+  | { kind: 'statMax'; stat: keyof Stats; have: number; max: number; ok: boolean }
   | { kind: 'stance'; stances: readonly string[]; ok: boolean };
 
 export interface RuleResult {
@@ -56,6 +58,10 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
     for (const [stat, need] of Object.entries(r.stats ?? {}) as [keyof Stats, number][]) {
       const have = input.stats[stat] ?? 0;
       checks.push({ kind: 'stat', stat, have, need, ok: have >= need });
+    }
+    for (const [stat, max] of Object.entries(r.statsMax ?? {}) as [keyof Stats, number][]) {
+      const have = input.stats[stat] ?? 0;
+      checks.push({ kind: 'statMax', stat, have, max, ok: have <= max });
     }
     // 没给站姿 = 站姿的规则一条都不中（只剩默认那套普通技，没有连携小技）。游戏里总有一个站姿；只有测试和工具会不传
     if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: !!input.stance && r.stance.includes(input.stance) });
