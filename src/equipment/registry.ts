@@ -73,6 +73,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
       stats: { str: 0, agi: 0, end: 0, wgt: 0 },
       tags: [],
       parts: (raw.parts ?? []).map(part),
+      ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
       custom: raw.custom,
     };
   }
@@ -85,6 +86,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     parts: (raw.parts ?? []).map(part),
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
     ...(sanitizeSounds(raw.sounds) ? { sounds: sanitizeSounds(raw.sounds) } : {}),
+    ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
     custom: raw.custom,
   };
 }
@@ -116,6 +118,17 @@ export function loadoutItems(l: Loadout): EquipItem[] {
   return Object.values(l)
     .map((id) => all.find((it) => it.id === id))
     .filter((it): it is EquipItem => !!it);
+}
+
+const ART_ORDER: readonly string[] = ['skin', 'torso', 'head', 'back', 'arms', 'hands', 'legs', 'feet', 'hair'];
+
+/** 这一身的立绘：先看外观，再看身体，然后按部位顺序，第一件带立绘的。都没有返回 undefined */
+export function itemsArt(items: readonly EquipItem[]): string | undefined {
+  for (const slot of ART_ORDER) {
+    const art = items.find((it) => it.slot === slot)?.art;
+    if (art) return art;
+  }
+  return undefined;
 }
 
 /** 配装里的外观（发型、身体外观）：爬塔时装备用塔里的，样子还是玩家自己的 */
@@ -228,6 +241,7 @@ export function sanitizeRemoteItems(raw: unknown): EquipItem[] {
       parts: it.parts.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 12),
       ...(it.wield ? { wield: it.wield.filter((p) => SAFE_IMAGE.test(p.image)).map(safe45).slice(0, 4) } : {}),
       ...(it.sounds ? { sounds: it.sounds } : {}),
+      ...(it.art && SAFE_IMAGE.test(it.art) ? { art: it.art } : {}),
     });
   }
   return out;

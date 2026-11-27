@@ -225,7 +225,7 @@ export function exampleFiles() {
     name: '示例·训练服',
     author: 'Bone Fighter',
     style: '示例',
-    note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）。照这个结构换成自己画的图。',
+    note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一个发型 + 一套身体外观（木头人偶，头带四张表情图）+ 一张立绘。照这个结构换成自己画的图。',
     body: 'standard',
     stance: 'karate',
     items: Object.entries(SLOT_BONES).map(([slot, bones]) => ({
@@ -251,6 +251,18 @@ export function exampleFiles() {
     },
   );
   const out = { 'pack.json': JSON.stringify(pack, null, 2) + '\n' };
+  // 立绘：一张 3:4 的竖图（这里只是把木头人偶的头画大）
+  out['portrait.svg'] =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">` +
+    `<rect width="300" height="400" fill="#1d2a44"/><path d="M0 400 L300 250 L300 400 Z" fill="${MAIN}" opacity="0.5"/>` +
+    `<path d="M70 400 L96 300 L204 300 L230 400 Z" fill="${MAIN}" stroke="${O}" stroke-width="6" stroke-linejoin="round"/>` +
+    `<rect x="126" y="250" width="48" height="60" rx="10" fill="${WOOD_D}" stroke="${O}" stroke-width="6"/>` +
+    `<circle cx="150" cy="170" r="96" fill="${WOOD}" stroke="${O}" stroke-width="6"/>` +
+    `<path d="M62 150 Q50 50 150 44 Q250 40 246 130 L214 96 L190 140 L158 84 L128 140 L98 96 Z" fill="${HAIR}" stroke="${O}" stroke-width="6" stroke-linejoin="round"/>` +
+    `<circle cx="118" cy="176" r="11" fill="${O}"/><circle cx="186" cy="176" r="11" fill="${O}"/>` +
+    `<path d="M112 216 Q150 250 192 216" fill="none" stroke="${O}" stroke-width="7" stroke-linecap="round"/></svg>` + '\n';
+  pack.portrait = 'portrait.svg';
+  out['pack.json'] = JSON.stringify(pack, null, 2) + '\n';
   out['hair.svg'] = svg('head', EXAMPLE_HAIR[0] + EXAMPLE_HAIR[1]);
   out['hair_q.svg'] = svg('head', EXAMPLE_HAIR[0] + EXAMPLE_HAIR[2]);
   for (const bone of COSMETIC_BONES.skin) {

@@ -267,3 +267,20 @@ describe('飘动（软的部件）', () => {
     expect(sanitizeRemoteItems([getAllItems().find((i) => i.id === 'cape_wind')!])[0].parts[0].sway).toBe(1);
   });
 });
+
+describe('装备卡片', () => {
+  it('没穿东西没有卡片；装备列出属性、标签和它带来的招式；外观只说明只改样子', async () => {
+    const { itemCard } = await import('../src/ui/loadoutPanel');
+    const l = { hands: 'gauntlet_flame', head: 'crown_flame', feet: 'boots_wind' };
+    expect(itemCard(l, 'torso', 'karate', 'standard')).toBe('');
+    const card = itemCard(l, 'hands', 'karate', 'standard');
+    expect(card).toContain('炎拳套');
+    expect(card).toContain('lp-card-art');
+    expect(card).toMatch(/这件带来的招式：.+/);
+    localStorage.setItem('bf.customItems', JSON.stringify([{ ...fullSkin, art: '/equipment/art.svg' }]));
+    const skin = itemCard({ skin: 'custom_skin' }, 'skin', 'karate', 'standard');
+    expect(skin).toContain('只改样子');
+    expect(skin).toContain('带立绘');
+    expect(skin).not.toContain('这件带来的招式');
+  });
+});

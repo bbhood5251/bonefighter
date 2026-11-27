@@ -1,4 +1,4 @@
-import { checkPack, packImageRefs, MOOD_NAMES, SLOT_NAMES, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { checkPack, packImageRefs, MOOD_NAMES, PORTRAIT_SIZE, SLOT_NAMES, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
 import { ApiError, api } from '../account/api';
 import { refreshOnlineAssets } from '../account/onlineAssets';
 import { getSession } from '../account/session';
@@ -79,6 +79,23 @@ function bakePart(part: PackPart, side: Loaded, quarter: Loaded | null, maxRes: 
     const b = quarter ? bake(quarter.img, px[0], px[1]) : null;
     if (k <= 1 || (dataUrlBytes(a) <= SERVER_IMAGE_BYTES && (!b || dataUrlBytes(b) <= SERVER_IMAGE_BYTES))) return { side: a, quarter: b, px };
     k *= 0.8;
+  }
+}
+
+/** 立绘烘成一张图：宽不超过 maxW，优先 WebP（照片一样的图比 PNG 小得多），超过服务器的大小限制就再缩 */
+function bakeArt(img: HTMLImageElement, maxW: number): string {
+  let w = Math.min(maxW, img.naturalWidth || maxW);
+  for (;;) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(w);
+    c.height = Math.round((w * PORTRAIT_SIZE[1]) / PORTRAIT_SIZE[0]);
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const webp = c.toDataURL('image/webp', 0.9);
+    const url = webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+    if (w <= 240 || dataUrlBytes(url) <= SERVER_IMAGE_BYTES) return url;
+    w *= 0.8;
   }
 }
 
@@ -268,6 +285,16 @@ export function openPackImport(onDone: () => void): void {
     const stance = STANCES.find((s) => s.id === pack!.stance);
     info.querySelector('span')!.textContent = [pack.id, pack.author && `作者 ${pack.author}`, pack.style, pack.body && `体型 ${bodyById(pack.body).name}`, frameLabel(bodyById(bodySpec('standard', pack.size, pack.girth))), stance && `站姿 ${stance.name}`].filter(Boolean).join(' · ');
     info.querySelector('p')!.textContent = pack.note;
+    // 立绘：放在说明下面看一眼
+    const artSrc = pack.portrait ? loaded.get(pack.portrait.ref)?.img.src : undefined;
+    if (artSrc) {
+      const art = document.createElement('img');
+      art.src = artSrc;
+      art.alt = '立绘';
+      art.title = '立绘：选人界面和胜利画面上用';
+      art.style.cssText = 'float:right;width:84px;height:112px;object-fit:cover;border-radius:6px;border:1px solid #3a3f55;margin:0 0 6px 10px';
+      info.prepend(art);
+    }
     const host = q('[data-items]');
     host.innerHTML = '';
     for (const it of pack.items) {
@@ -354,7 +381,28 @@ export function openPackImport(onDone: () => void): void {
         }, 30000);
         assets.set(part.assetId, r.asset);
       }
-      const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])));
+      // 立绘：登录了传成一份素材（借用头的插槽，画布登记成 3:4），没登录缩小后内嵌
+      let art: string | undefined;
+      const artImg = p0.portrait ? loaded.get(p0.portrait.ref)?.img : undefined;
+      if (p0.portrait && artImg) {
+        progress.textContent = `${logged ? '上传' : '处理'}立绘`;
+        const baked = bakeArt(artImg, logged ? 900 : 360);
+        if (!logged) art = baked;
+        else {
+          const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${p0.portrait.assetId}`, {
+            name: `${p0.name} · 立绘`,
+            bone: 'head',
+            style: p0.style || p0.name,
+            tags: [p0.id, 'portrait'],
+            size: PORTRAIT_SIZE,
+            pivot: [PORTRAIT_SIZE[0] / 2, PORTRAIT_SIZE[1]],
+            side: baked,
+            quarter: null,
+          }, 30000);
+          art = r.asset.side;
+        }
+      }
+      const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])), art);
       try {
         savePackItems(items);
       } catch {

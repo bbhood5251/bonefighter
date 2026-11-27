@@ -82,6 +82,15 @@
       .lp-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
       .lp-slots label { display: flex; gap: 6px; align-items: center; min-width: 0; }
       .lp-slots span { width: 32px; color: #9aa0b4; }
+      .lp-card { position: fixed; z-index: 50; width: 260px; padding: 8px 10px; background: #12131c; border: 1px solid #3a3f55; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.55); font-size: 12px; color: #c9cde0; pointer-events: none; }
+      .lp-card[hidden] { display: none; }
+      .lp-card b { display: block; font-size: 14px; color: #ffd166; }
+      .lp-card small { color: #8b8fa3; }
+      .lp-card p { margin: 5px 0; }
+      .lp-card-art { display: flex; gap: 6px; align-items: center; min-height: 56px; margin-bottom: 4px; padding: 4px; background: #1b1d2a; border-radius: 6px; }
+      .lp-card-art img { max-width: 56px; max-height: 56px; object-fit: contain; }
+      .lp-card-skills { color: #9fd6a8; }
+      .result-art { display: block; width: 150px; height: 200px; object-fit: cover; object-position: top; margin: 0 auto 10px; border-radius: 8px; border: 1px solid #3a3f55; }
       .lp-stage { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: #9aa0b4; }
       .lp-colors { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: #c9cde0; }
       .lp-colors > span { width: 32px; color: #9aa0b4; }

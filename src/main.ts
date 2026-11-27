@@ -5,6 +5,7 @@ import {
   loadLoadouts,
   loadoutBuild,
   cosmeticItems,
+  itemsArt,
   loadoutItems,
   saveLoadouts,
 } from './equipment/registry';
@@ -836,7 +837,17 @@ function matchOver(): boolean {
   else buttons.push(['再来一局', () => newMatch(false), true]);
   if (HAS_SELECT) buttons.push(['重新选人', openSelect]);
   buttons.push(['配装', () => (newMatch(false), openPanel())], ['返回主菜单', toMenu]);
-  resultEl.replaceChildren(menuBox(title, note, buttons));
+  const box = menuBox(title, note, buttons);
+  // 赢的那一方带了立绘：放在结算框上面
+  const art = itemsArt(curItems()[w]);
+  if (art) {
+    const img = document.createElement('img');
+    img.className = 'result-art';
+    img.src = art;
+    img.alt = '';
+    box.prepend(img);
+  }
+  resultEl.replaceChildren(box);
   resultEl.hidden = false;
   return true;
 }

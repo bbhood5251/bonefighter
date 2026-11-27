@@ -1,9 +1,9 @@
 import { bodyById } from '../data/bodies';
-import { buildEquipViews, loadoutBuild, loadoutItems } from '../equipment/registry';
+import { buildEquipViews, itemsArt, loadoutBuild, loadoutItems } from '../equipment/registry';
 import type { Loadout } from '../equipment/types';
 import { createGame } from '../logic/sim';
 import { poseFighter } from './fighterPose';
-import { preloadImages } from './images';
+import { getImage, preloadImages } from './images';
 import { paletteFor } from './colors';
 import { drawRig } from './rig';
 import { stanceById } from './stances';
@@ -26,7 +26,8 @@ export function drawPortrait(canvas: HTMLCanvasElement, spec: PortraitSpec): Pro
   const items = loadoutItems(spec.loadout);
   const paint = () => paintPortrait(canvas, spec);
   paint();
-  const srcs = items.flatMap((it) => [...it.parts, ...(it.wield ?? [])].map((p) => p.image));
+  const art = itemsArt(items);
+  const srcs = [...items.flatMap((it) => [...it.parts, ...(it.wield ?? [])].map((p) => p.image)), ...(art ? [art] : [])];
   return preloadImages(srcs).then(paint, paint);
 }
 
@@ -50,6 +51,30 @@ function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side,
   glow.addColorStop(1, hexA(pal.neon, 0));
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
+
+  // 这一身带了立绘（已经加载好）：直接铺满，不用游戏里的画法。2P 那一侧左右翻过来，两边面对面
+  const art = itemsArt(loadoutItems(loadout));
+  const artImg = art ? getImage(art) : null;
+  if (artImg) {
+    const k = Math.max(W / artImg.naturalWidth, H / artImg.naturalHeight);
+    const dw = artImg.naturalWidth * k;
+    const dh = artImg.naturalHeight * k;
+    ctx.save();
+    if (side === 1) {
+      ctx.translate(W, 0);
+      ctx.scale(-1, 1);
+    }
+    // 竖着多出来的部分从上面对齐（脸一般在上半张）
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(artImg, (W - dw) / 2, 0, dw, dh);
+    ctx.restore();
+    const shade = ctx.createLinearGradient(0, H * 0.7, 0, H);
+    shade.addColorStop(0, 'rgba(8,9,14,0)');
+    shade.addColorStop(1, 'rgba(8,9,14,0.85)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    return;
+  }
 
   // 站着不动的第一帧（待机）
   const build = loadoutBuild(loadout, undefined, stance, body);

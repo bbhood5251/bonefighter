@@ -2,8 +2,8 @@ import { getSession } from '../account/session';
 import { kitPayload } from '../account/share';
 import { openShareDialog } from '../account/ui';
 import { KITS } from '../data/kits';
-import { COSMETIC_SLOTS, EQUIP_SLOTS, type Loadout } from '../equipment/types';
-import { loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
+import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
+import { findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -94,6 +94,32 @@ export class LoadoutPanel {
           <option value="auto">自动</option>${STAGES.map((s) => `<option value="${s.id}"${s.id === loadStagePref() ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
         </select></label>
       </div>`;
+    // 装备卡片：鼠标停在某个部位上（或者键盘选到它），旁边浮出这件装备的图、属性、标签和它带来的招式
+    const card = document.createElement('div');
+    card.className = 'lp-card';
+    card.hidden = true;
+    this.root.append(card);
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-slot]').forEach((sel) => {
+      const label = sel.closest('label')!;
+      const show = () => {
+        const html = itemCard(this.loadouts[Number(sel.dataset.p)], sel.dataset.slot as EquipSlot, this.stances[Number(sel.dataset.p)], this.bodies[Number(sel.dataset.p)]);
+        card.hidden = !html;
+        if (!html) return;
+        card.innerHTML = html;
+        // 按窗口定位（面板本身会滚动、会裁掉超出去的部分）：默认在这一行下面，下面放不下就放到上面
+        const r = label.getBoundingClientRect();
+        card.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - 268))}px`;
+        const below = r.bottom + 4;
+        card.style.top = `${below + card.offsetHeight > window.innerHeight - 4 ? Math.max(4, r.top - card.offsetHeight - 4) : below}px`;
+      };
+      const hide = () => (card.hidden = true);
+      label.addEventListener('mouseenter', show);
+      label.addEventListener('mouseleave', hide);
+      sel.addEventListener('focus', show);
+      sel.addEventListener('blur', hide);
+      // 下拉展开时卡片会挡住选项：按下就收起来
+      sel.addEventListener('mousedown', hide);
+    });
     this.root.querySelector<HTMLSelectElement>('select[data-stage]')?.addEventListener('change', (e) => {
       const id = (e.target as HTMLSelectElement).value;
       saveStagePref(id);
@@ -329,6 +355,28 @@ function skillRows(l: Loadout, stance: string, body: string): string {
         </div>`;
     })
     .join('');
+}
+
+/**
+ * 一件装备的卡片：图、名字、属性、标签，以及「这件带来的招式」（脱掉它就没了的那些）。
+ * 这个部位没穿东西返回空串
+ */
+export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: string): string {
+  const it = findItem(l[slot]);
+  if (!it) return '';
+  const imgs = it.parts.slice(0, 4).map((p) => `<img src="${esc(p.image45 ?? p.image)}" alt="" />`).join('');
+  const slotName = EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
+  const head = `<div class="lp-card-art">${imgs}</div><b>${it.custom ? '★ ' : ''}${esc(it.name)}</b><small>${esc(slotName)}${it.art ? ' · 带立绘' : ''}</small>`;
+  if (COSMETIC_SLOTS.has(slot)) return `${head}<p>只改样子，不带属性和标签。</p>`;
+  const names = (lo: Loadout) => new Set(loadoutSkills(lo, stance, body).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name));
+  const without = { ...l };
+  delete without[slot];
+  const base = names(without);
+  const gained = [...names(l)].filter((n) => !base.has(n));
+  const tags = it.tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>';
+  return `${head}<p>${statLine(it.stats)}</p><div class="lp-tags">${tags}</div><p class="lp-card-skills">${
+    gained.length ? `这件带来的招式：${gained.map(esc).join('、')}` : '脱掉它不会少招式（它的标签 / 属性没有凑成别的条件）'
+  }</p>`;
 }
 
 function statLine(s: { str: number; agi: number; end: number; wgt: number; mag?: number }): string {

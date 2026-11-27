@@ -26,6 +26,9 @@ export const COSMETIC_BONES = {
 };
 const ALL_SLOT_BONES = { ...SLOT_BONES, ...COSMETIC_BONES };
 export const SLOT_NAMES = { head: '头', torso: '身体', back: '后背', arms: '手臂', hands: '手', legs: '腿', feet: '足', hair: '发型', skin: '外观' };
+/** 立绘：3:4 的竖图。上传到素材库时借用头的插槽，画布按这个大小登记 */
+export const PORTRAIT_SIZE = [300, 400];
+export const packArtId = (packId) => `pk_${packId}_art`;
 /** 表情（部件的 faces 里能写的）→ 素材名的后缀 */
 export const MOOD_SUFFIX = { attack: 'atk', hurt: 'hurt', down: 'down', win: 'win' };
 export const MOOD_NAMES = { attack: '出招', hurt: '挨打', down: '倒地', win: '胜利' };
@@ -72,6 +75,18 @@ export function checkPack(raw, slots, sizeOf) {
     if (p[key] !== undefined && !(Number.isInteger(p[key]) && p[key] >= lo && p[key] <= hi)) problems.push(`${key}（体格·${label}，百分比）要是 ${lo}~${hi} 的整数，不写就是 100`);
   }
   if (p.stance !== undefined && !STANCE_IDS.includes(p.stance)) problems.push(`stance（站姿）只能是 ${STANCE_IDS.join(' / ')}`);
+
+  // 立绘：一张 3:4 的竖图
+  let portrait = null;
+  if (p.portrait !== undefined && p.portrait !== null) {
+    const d = typeof p.portrait === 'string' && p.portrait ? sizeOf(p.portrait) : null;
+    if (!d) problems.push(`找不到立绘 ${typeof p.portrait === 'string' && !p.portrait.startsWith('data:') ? p.portrait : ''}，或者不是 PNG / WebP / SVG`);
+    else if (Math.abs(d.w / d.h - PORTRAIT_SIZE[0] / PORTRAIT_SIZE[1]) > 0.02) problems.push(`立绘是 ${d.w}×${d.h}，要 3:4 的竖图（例如 900×1200）`);
+    else {
+      if (!d.vector && d.w < 600) warnings.push(`立绘只有 ${d.w}×${d.h}，放大了会糊，建议 900×1200`);
+      portrait = { ref: p.portrait, assetId: packArtId(id), px: [d.w, d.h] };
+    }
+  }
 
   const seen = new Set();
   const total = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 };
@@ -222,6 +237,7 @@ export function checkPack(raw, slots, sizeOf) {
       ...(Number.isInteger(p.size) ? { size: p.size } : {}),
       ...(Number.isInteger(p.girth) ? { girth: p.girth } : {}),
       ...(STANCE_IDS.includes(p.stance) ? { stance: p.stance } : {}),
+      ...(portrait ? { portrait } : {}),
       items,
       /** 全套属性（含角色本身的 10，不含体型的修正） */
       total,
@@ -234,6 +250,7 @@ export function checkPack(raw, slots, sizeOf) {
 /** 方案包里引用到的全部图片（文件名或内嵌的 data URL） */
 export function packImageRefs(raw) {
   const out = new Set();
+  if (typeof raw?.portrait === 'string' && raw.portrait) out.add(raw.portrait);
   for (const it of Array.isArray(raw?.items) ? raw.items : []) {
     for (const p of Array.isArray(it?.parts) ? it.parts : []) {
       for (const k of ['side', 'quarter']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);

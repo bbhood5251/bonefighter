@@ -11,7 +11,7 @@ import { equipPack, packFile, packItems, pngAlpha, readPackSource, savePackItems
 import { unzip } from '../src/assets/zip';
 import { BODIES, FRAME_RANGE } from '../src/data/bodies';
 import { BUILTIN_ITEMS } from '../src/data/equipment';
-import { getCustomItems, loadLoadouts, loadoutSkills, sanitizeRemoteItems } from '../src/equipment/registry';
+import { getCustomItems, itemsArt, loadLoadouts, loadoutSkills, sanitizeItem, sanitizeRemoteItems } from '../src/equipment/registry';
 import { STANCES } from '../src/render/stances';
 import { TAG_NAMES } from '../src/ui/skillText';
 
@@ -180,6 +180,49 @@ describe('外观部位：发型、身体外观、表情图', () => {
   });
 });
 
+describe('立绘', () => {
+  const withArt = (portrait, extraItems = []) => ({ ...glovePack(), portrait, items: [...glovePack().items, ...extraItems] });
+  const IMG = { ...GOOD, 'art.png': [900, 1200], 'wide.png': [1200, 900], 'tiny.png': [300, 400], 't.png': [208, 272], 'h.png': [200, 200] };
+
+  it('要 3:4 的竖图；太小只提醒；检查过的方案里带着素材名', () => {
+    const ok = checkPack(withArt('art.png'), SLOTS, sizes(IMG));
+    expect(ok.problems).toEqual([]);
+    expect(ok.pack.portrait).toEqual({ ref: 'art.png', assetId: 'pk_test_set_art', px: [900, 1200] });
+    expect(checkPack(withArt('wide.png'), SLOTS, sizes(IMG)).problems.join()).toMatch(/3:4/);
+    expect(checkPack(withArt('nope.png'), SLOTS, sizes(IMG)).problems.join()).toMatch(/找不到立绘/);
+    const tiny = checkPack(withArt('tiny.png'), SLOTS, sizes(IMG));
+    expect(tiny.problems).toEqual([]);
+    expect(tiny.warnings.join()).toMatch(/立绘只有/);
+    expect(checkPack(glovePack(), SLOTS, sizes(IMG)).pack.portrait).toBeUndefined();
+    expect(packImageRefs(withArt('art.png'))).toContain('art.png');
+  });
+
+  it('生成装备：立绘挂在外观上，没有外观挂在身体上，再没有挂在第一件上；全身按这个顺序找', () => {
+    const asset = (p) => ({ id: p.assetId, name: '', bone: p.bone, side: `/api/assets/${p.assetId}/side.png`, px: p.px, size: p.size, pivot: p.pivot, style: '', tags: [] });
+    const URL = '/api/assets/pk_test_set_art/side.webp?v=3';
+    const torso = { slot: 'torso', name: '衣服', stats: { wgt: 1 }, tags: [], parts: [{ bone: 'torso', side: 't.png' }] };
+    const skin = { slot: 'skin', name: '身体', parts: [{ bone: 'head', side: 'h.png' }] };
+    const art = (items) => packItems(checkPack(withArt('art.png', items), SLOTS, sizes(IMG)).pack, asset, undefined, URL).filter((i) => i.art).map((i) => i.slot);
+    expect(art([])).toEqual(['hands']);
+    expect(art([torso])).toEqual(['torso']);
+    expect(art([torso, skin])).toEqual(['skin']);
+    const items = packItems(checkPack(withArt('art.png', [torso]), SLOTS, sizes(IMG)).pack, asset, undefined, URL);
+    expect(itemsArt(items)).toBe(URL);
+    expect(itemsArt(items.filter((i) => i.slot !== 'torso'))).toBeUndefined();
+    expect(packItems(checkPack(withArt('art.png'), SLOTS, sizes(IMG)).pack, asset).some((i) => i.art)).toBe(false);
+    // 存盘、发给对方都留着；地址不合格的对方那边去掉
+    expect(sanitizeItem(items[1]).art).toBe(URL);
+    expect(sanitizeRemoteItems(items).find((i) => i.slot === 'torso').art).toBe(URL);
+    expect(sanitizeRemoteItems([{ ...items[1], art: 'https://evil.example/a.png' }])[0].art).toBeUndefined();
+  });
+
+  it('示例方案包带一张立绘', () => {
+    const files = exampleFiles();
+    expect(JSON.parse(files['pack.json']).portrait).toBe('portrait.svg');
+    expect(files['portrait.svg']).toMatch(/width="300" height="400"/);
+  });
+});
+
 describe('格式和游戏数据对得上', () => {
   it('标签、体型、站姿、骨骼都是游戏里有的', () => {
     expect([...KNOWN_TAGS].sort()).toEqual(Object.keys(TAG_NAMES).sort());
@@ -305,7 +348,7 @@ describe('网页导入：读文件', () => {
     const text = bundleText(JSON.parse(example['pack.json']), files);
     const src = await readPackSource([{ name: 'example_trainee.gearpack.json', blob: new Blob([text]) }]);
     expect(src.raw.id).toBe('example_trainee');
-    expect(src.files.size).toBe(44);
+    expect(src.files.size).toBe(45);
     expect(packFile(src, './hand.svg')).toMatch(/^data:image\/svg\+xml;base64,/);
     // 每张图都找得到（尺寸这里随便给的，只看有没有「找不到」）
     expect(check(src).problems.filter((p) => p.includes('找不到'))).toEqual([]);
@@ -322,7 +365,7 @@ describe('网页导入：读文件', () => {
   it('pack.json 和图片一起选（选文件夹时带着文件夹名）', async () => {
     const inputs = Object.entries(example).map(([n, t]) => ({ name: `下载/trainee/${n}`, blob: new Blob([t]) }));
     const src = await readPackSource([...inputs, { name: '下载/trainee/notes.txt', blob: new Blob(['x']) }]);
-    expect(src.files.size).toBe(44);
+    expect(src.files.size).toBe(45);
     expect(packFile(src, 'torso.svg')).toBeInstanceOf(Blob);
     expect(packFile(src, 'missing.png')).toBeNull();
   });

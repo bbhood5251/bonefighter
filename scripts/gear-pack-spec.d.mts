@@ -3,6 +3,8 @@ export const PACK_ID: RegExp;
 export const SLOT_BONES: Record<string, string[]>;
 export const COSMETIC_BONES: Record<string, string[]>;
 export const SLOT_NAMES: Record<string, string>;
+export const PORTRAIT_SIZE: [number, number];
+export function packArtId(packId: string): string;
 export const MOOD_SUFFIX: Record<string, string>;
 export const MOOD_NAMES: Record<string, string>;
 export const FRAME_LIMITS: { size: [number, number]; girth: [number, number] };
@@ -58,6 +60,8 @@ export interface GearPack {
   size?: number;
   girth?: number;
   stance?: string;
+  /** 立绘：文件名或内嵌的 data URL、上传时用的素材名、图片的像素尺寸 */
+  portrait?: { ref: string; assetId: string; px: [number, number] };
   items: PackItem[];
   total: { str: number; agi: number; end: number; wgt: number; mag: number };
   missing: string[];
