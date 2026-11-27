@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="208" viewBox="0 0 40 26">
+<!-- 胯（pelvis）模板：画布 40×26 游戏像素，按 8 倍导出 = 320×208。横着画，前面朝右。盖住身体的裤腰（34×18），下摆 / 腰带画在这里。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="40" height="26" fill="#f4f4f6"/>
+<path d="M0 0V26M2 0V26M4 0V26M6 0V26M8 0V26M10 0V26M12 0V26M14 0V26M16 0V26M18 0V26M20 0V26M22 0V26M24 0V26M26 0V26M28 0V26M30 0V26M32 0V26M34 0V26M36 0V26M38 0V26M40 0V26M0 0H40M0 2H40M0 4H40M0 6H40M0 8H40M0 10H40M0 12H40M0 14H40M0 16H40M0 18H40M0 20H40M0 22H40M0 24H40M0 26H40" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><rect x="3" y="0" width="34" height="18" rx="5"/></g>
+<rect x="0.1" y="0.1" width="39.8" height="25.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M17 13H23M20 10V16"/><circle cx="20" cy="13" r="1.4"/></g>
+<text x="0.8" y="25.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">胯 40×26 · 挂点 (20, 13) · → 远离身体的一端</text>
+</svg>

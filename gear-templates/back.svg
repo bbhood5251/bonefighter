@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="672" viewBox="0 0 54 84">
+<!-- 后背（back）模板：画布 54×84 游戏像素，按 8 倍导出 = 432×672。挂点在右上（贴着后颈），披风 / 背包往左下垂。画在整个角色后面。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="54" height="84" fill="#f4f4f6"/>
+<path d="M0 0V84M2 0V84M4 0V84M6 0V84M8 0V84M10 0V84M12 0V84M14 0V84M16 0V84M18 0V84M20 0V84M22 0V84M24 0V84M26 0V84M28 0V84M30 0V84M32 0V84M34 0V84M36 0V84M38 0V84M40 0V84M42 0V84M44 0V84M46 0V84M48 0V84M50 0V84M52 0V84M54 0V84M0 0H54M0 2H54M0 4H54M0 6H54M0 8H54M0 10H54M0 12H54M0 14H54M0 16H54M0 18H54M0 20H54M0 22H54M0 24H54M0 26H54M0 28H54M0 30H54M0 32H54M0 34H54M0 36H54M0 38H54M0 40H54M0 42H54M0 44H54M0 46H54M0 48H54M0 50H54M0 52H54M0 54H54M0 56H54M0 58H54M0 60H54M0 62H54M0 64H54M0 66H54M0 68H54M0 70H54M0 72H54M0 74H54M0 76H54M0 78H54M0 80H54M0 82H54M0 84H54" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><path d="M40 22 L40 48" fill="none"/></g>
+<rect x="0.1" y="0.1" width="53.8" height="83.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M37 22H43M40 19V25"/><circle cx="40" cy="22" r="1.4"/></g>
+<text x="0.8" y="83.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">后背 54×84 · 挂点 (40, 22) · ← 垂下来的方向</text>
+</svg>

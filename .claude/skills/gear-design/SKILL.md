@@ -95,6 +95,8 @@ description: 给 Bone Fighter 设计/新增内置装备（EquipItem）：属性�
 
 ## 图片与挂点
 
+**外部画师 / 绘图模型做的图走素材库**（`public/gear-assets/`，见 `docs/gear-assets.md`）：放一份和部件同名的素材就会顶掉下面说的生成图，支持 4 倍 PNG；`part()` 里的名字就是素材名。下面是用代码画原版图的做法。
+
 画风：**赛博废土**。深色描边 `#0b0a10`，枪铁/镀铬渐变，锈斑和铆钉，一两道霓虹灯条（宽而半透明的光晕 + 细亮芯）。主题色：fire `#ff5a1f`，wind/青 `#28f0b4`/`#1fe4ff`，blood `#ff2a4a`，琥珀 `#ffb21f`。
 
 做法：在 `scripts/gen-gear.cjs` 里按部位分组加一个 `items.<id> = svg(w, h, defs, body)`，用现成的 `P / line / neon / dot / rivet / rust / lg / rg` 帮助函数，然后运行

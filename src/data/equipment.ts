@@ -1,3 +1,4 @@
+import { assetPart, boneKey, libraryAsset } from '../equipment/assets';
 import type { EquipItem, EquipPart } from '../equipment/types';
 
 // 内置装备。图片在 public/equipment/，尺寸以世界像素为单位绘制。
@@ -7,7 +8,15 @@ import type { EquipItem, EquipPart } from '../equipment/types';
 const img = (name: string) => `/equipment/${name}.svg`;
 
 // 每张图都有对应的 45 度图 public/equipment/<名字>_q.svg（scripts/gen-gear.cjs 末尾），角色斜对镜头时用
+// 素材库（public/gear-assets/）里有同名素材时用素材库的：图、挂点、缩放都跟素材走，这里写的 pivot 只对原版图有效。
+// 换一件装备的图 = 往素材库放一份同名素材，这个文件不用改
 function part(slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}): EquipPart {
+  const asset = libraryAsset(name);
+  if (asset && asset.bone === boneKey(slot)) {
+    // 喷口位置是照原版图标的，换了图就用素材自己的（asset.json 的 thrusters）
+    const { thrusters: _old, ...rest } = extra;
+    return { ...assetPart(asset), slot, ...rest };
+  }
   return { slot, image: img(name), image45: img(`${name}_q`), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...extra };
 }
 

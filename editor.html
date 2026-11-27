@@ -6,6 +6,15 @@
     <title>装备编辑器 · Bone Fighter</title>
     <style>
       :root { color-scheme: dark; }
+      .asset-picker { width: min(960px, 94vw); max-height: 88vh; padding: 14px; border: 1px solid #3a3f55; border-radius: 10px; background: #171a26; color: #e8eaf2; }
+      .asset-picker::backdrop { background: rgba(0, 0, 0, 0.6); }
+      .ap-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+      .ap-head input { flex: 1; min-width: 140px; }
+      .ap-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 62vh; overflow: auto; }
+      .ap-item { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 8px; font-size: 12px; text-align: center; }
+      .ap-thumbs { display: flex; gap: 6px; align-items: center; justify-content: center; height: 76px; width: 100%; background: #262b3d; border-radius: 6px; }
+      .ap-thumbs img { max-width: 56px; max-height: 68px; image-rendering: auto; }
+      .ap-name { font-weight: 600; }
       * { box-sizing: border-box; }
       body {
         margin: 0;

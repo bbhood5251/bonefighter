@@ -3,6 +3,7 @@ import { itemPayload } from '../account/share';
 import { resolveSound } from '../audio/resolve';
 import { Synth } from '../audio/synth';
 import { BUILTIN_ITEMS } from '../data/equipment';
+import { GEAR_SLOTS, allAssets, applyAsset, boneKey, type GearAsset } from '../equipment/assets';
 import { renderSoundPicker } from '../ui/soundPicker';
 import {
   buildEquipView,
@@ -305,7 +306,6 @@ function renderPartList(): void {
   box.appendChild(add);
 }
 
-const builtinImages = [...new Set(BUILTIN_ITEMS.flatMap((it) => it.parts.map((p) => p.image)))];
 const slotOptions = Object.entries(SKELETON_SLOT_NAMES)
   .map(([k, v]) => `<option value="${k}">${v} · ${k}</option>`)
   .join('');
@@ -331,9 +331,7 @@ function selectPart(i: number): void {
         <div class="row" style="margin:0">
           <button id="p-upload" class="primary">上传图片…</button>
           <input id="p-file" type="file" accept="image/*" hidden />
-          <select id="p-builtin"><option value="">内置图片…</option>${builtinImages
-            .map((src) => `<option value="${src}">${src.split('/').pop()}</option>`)
-            .join('')}</select>
+<button id="p-library" title="从素材库里挑一张现成的图（素材库里的 + 内置装备的原版图）">从素材库选…</button>
         </div>
         <span title="角色转身、斜对着镜头时用这张图代替上面那张。画的是这件装备从斜前方看的样子">45 度图</span>
         <div class="row" style="margin:0">
@@ -414,16 +412,14 @@ function selectPart(i: number): void {
     delete p.pivot45;
     syncPartFields();
   });
-  $<HTMLSelectElement>('p-builtin').addEventListener('change', async (e) => {
-    const src = (e.target as HTMLSelectElement).value;
-    if (!src) return;
-    p.image = src;
-    // 内置图片都配了 45 度图，一起带上
-    p.image45 = src.replace(/\.svg$/, '_q.svg');
-    delete p.pivot45;
-    await autoFit(p);
-    syncPartFields();
-  });
+  $('p-library').addEventListener('click', () =>
+    openAssetPicker(p.slot, async (a) => {
+      applyAsset(p, a, BUILTIN_ITEMS);
+      renderPartList();
+      selectPart(sel);
+      toast(`已换成素材「${a.name}」`);
+    }),
+  );
   $('p-fit').addEventListener('click', async () => {
     await autoFit(p);
     syncPartFields();
@@ -444,6 +440,69 @@ function selectPart(i: number): void {
     syncPartFields();
   });
   syncPartFields();
+}
+
+/**
+ * 素材选择器：列出素材库里的图和内置装备的原版图，按骨骼插槽和风格筛选，点一张就套到当前部件上
+ */
+function openAssetPicker(slot: string, pick: (a: GearAsset) => void): void {
+  const assets = allAssets(BUILTIN_ITEMS);
+  const styles = [...new Set(assets.map((a) => a.style))];
+  const bones = Object.keys(GEAR_SLOTS);
+  const dlg = document.createElement('dialog');
+  dlg.className = 'asset-picker';
+  dlg.innerHTML = `
+    <div class="ap-head">
+      <b>素材库</b>
+      <select id="ap-bone"><option value="">全部插槽</option>${bones.map((b) => `<option value="${b}">${GEAR_SLOTS[b].name}</option>`).join('')}</select>
+      <select id="ap-style"><option value="">全部风格</option>${styles.map((st) => `<option>${st}</option>`).join('')}</select>
+      <input id="ap-q" placeholder="搜名字 / 标签" />
+      <span id="ap-count" class="muted"></span>
+      <button id="ap-close">关闭</button>
+    </div>
+    <div id="ap-grid" class="ap-grid"></div>
+    <p class="hint">素材库在 <code>public/gear-assets/</code>，加新素材见 <code>docs/gear-assets.md</code>。带 ★ 的是素材库里的，其余是内置装备的原版图。</p>`;
+  document.body.appendChild(dlg);
+  const q = <T extends HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
+  const boneSel = q<HTMLSelectElement>('ap-bone');
+  const styleSel = q<HTMLSelectElement>('ap-style');
+  const search = q<HTMLInputElement>('ap-q');
+  boneSel.value = GEAR_SLOTS[boneKey(slot)] ? boneKey(slot) : '';
+  const close = () => {
+    dlg.close();
+    dlg.remove();
+  };
+  const render = () => {
+    const word = search.value.trim().toLowerCase();
+    const list = assets.filter(
+      (a) =>
+        (!boneSel.value || a.bone === boneSel.value) &&
+        (!styleSel.value || a.style === styleSel.value) &&
+        (!word || `${a.id} ${a.name} ${a.tags.join(' ')} ${a.author ?? ''}`.toLowerCase().includes(word)),
+    );
+    q('ap-count').textContent = `${list.length} 张`;
+    const grid = q('ap-grid');
+    grid.innerHTML = list.length ? '' : '<p class="muted">这个筛选下没有素材。</p>';
+    for (const a of list) {
+      const b = document.createElement('button');
+      b.className = 'ap-item';
+      b.title = `${a.id}${a.author ? ` · ${a.author}` : ''}${a.px[0] ? ` · ${a.px[0]}×${a.px[1]}` : ''}`;
+      b.innerHTML = `<span class="ap-thumbs"><img src="${a.side}" alt="" />${a.quarter ? `<img src="${a.quarter}" alt="" />` : ''}</span>
+        <span class="ap-name">${a.source === 'library' ? '★ ' : ''}${a.name}</span>
+        <span class="muted">${GEAR_SLOTS[a.bone]?.name ?? a.bone} · ${a.style}</span>`;
+      b.addEventListener('click', () => {
+        close();
+        pick(a);
+      });
+      grid.appendChild(b);
+    }
+  };
+  for (const el of [boneSel, styleSel]) el.addEventListener('change', render);
+  search.addEventListener('input', render);
+  q('ap-close').addEventListener('click', close);
+  dlg.addEventListener('cancel', close);
+  render();
+  dlg.showModal();
 }
 
 function syncPartFields(): void {

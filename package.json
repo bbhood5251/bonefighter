@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "assets": "node scripts/gear-assets.mjs"
   },
   "devDependencies": {
     "typescript": "~5.6.3",

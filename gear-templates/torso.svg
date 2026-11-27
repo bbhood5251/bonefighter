@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="416" height="544" viewBox="0 0 52 68">
+<!-- 躯干（torso）模板：画布 52×68 游戏像素，按 8 倍导出 = 416×544。竖着画，胸口朝右。肩线 y≈10，腰在挂点那一行，再往下是下摆。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="52" height="68" fill="#f4f4f6"/>
+<path d="M0 0V68M2 0V68M4 0V68M6 0V68M8 0V68M10 0V68M12 0V68M14 0V68M16 0V68M18 0V68M20 0V68M22 0V68M24 0V68M26 0V68M28 0V68M30 0V68M32 0V68M34 0V68M36 0V68M38 0V68M40 0V68M42 0V68M44 0V68M46 0V68M48 0V68M50 0V68M52 0V68M0 0H52M0 2H52M0 4H52M0 6H52M0 8H52M0 10H52M0 12H52M0 14H52M0 16H52M0 18H52M0 20H52M0 22H52M0 24H52M0 26H52M0 28H52M0 30H52M0 32H52M0 34H52M0 36H52M0 38H52M0 40H52M0 42H52M0 44H52M0 46H52M0 48H52M0 50H52M0 52H52M0 54H52M0 56H52M0 58H52M0 60H52M0 62H52M0 64H52M0 66H52M0 68H52" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><path d="M11 56 L6 10 L46 10 L41 56 Z"/></g>
+<rect x="0.1" y="0.1" width="51.8" height="67.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M23 56H29M26 53V59"/><circle cx="26" cy="56" r="1.4"/></g>
+<text x="0.8" y="67.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">躯干 52×68 · 挂点 (26, 56) · 脸 / 胸口朝右 →</text>
+</svg>

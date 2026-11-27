@@ -88,6 +88,8 @@ describe('装备的 45 度图', () => {
     expect(Object.keys(svgs).length).toBeGreaterThan(70);
     for (const it of getAllItems()) {
       for (const p of [...it.parts, ...(it.wield ?? [])]) {
+        // 素材库里的图（/gear-assets/）由 tests/gearAssets.test.ts 检查，这里只管原版图
+        if (!p.image.startsWith('/equipment/')) continue;
         expect(p.image45, it.id).toBe(p.image.replace('.svg', '_q.svg'));
         expect(svgs[p.image.split('/').pop()!], p.image).toBeTruthy();
         expect(svgs[p.image45!.split('/').pop()!], p.image45).toBeTruthy();

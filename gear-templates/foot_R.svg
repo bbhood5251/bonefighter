@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="176" viewBox="0 0 30 22">
+<!-- 脚（foot_R）模板：画布 30×22 游戏像素，按 8 倍导出 = 240×176。脚踝在左上，鞋头朝右，鞋底在最下面 4 像素。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="30" height="22" fill="#f4f4f6"/>
+<path d="M0 0V22M2 0V22M4 0V22M6 0V22M8 0V22M10 0V22M12 0V22M14 0V22M16 0V22M18 0V22M20 0V22M22 0V22M24 0V22M26 0V22M28 0V22M30 0V22M0 0H30M0 2H30M0 4H30M0 6H30M0 8H30M0 10H30M0 12H30M0 14H30M0 16H30M0 18H30M0 20H30M0 22H30" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><path d="M4 9 L14 9 L26 14 Q30 17 28 20 L3 20 Z"/></g>
+<rect x="0.1" y="0.1" width="29.8" height="21.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M5 15H11M8 12V18"/><circle cx="8" cy="15" r="1.4"/></g>
+<text x="0.8" y="21.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">脚 30×22 · 挂点 (8, 15) · → 远离身体的一端</text>
+</svg>
