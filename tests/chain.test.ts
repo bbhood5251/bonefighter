@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MOVES, MOVE_TABLE } from '../src/data/moves';
-import { getAllItems, itemsBuild, loadoutBuild, DEFAULT_LOADOUTS } from '../src/equipment/registry';
-import { quickCandidates, type FighterBuild } from '../src/logic/build';
+import { getAllItems, itemsBuild, itemsSkills, itemsStats, loadoutItems, DEFAULT_LOADOUTS } from '../src/equipment/registry';
+import type { EquipItem } from '../src/equipment/types';
+import { computeBuild, quickCandidates, type FighterBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
@@ -13,6 +14,16 @@ const R = IN.RIGHT;
 const D = IN.DOWN;
 const L = IN.LEFT;
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
+
+/**
+ * 这一身装备 + 默认那套普通技 + 三个连携小技：小技的规则带站姿条件（铁舞三个都会），
+ * 这里只测小技本身怎么接，所以借铁舞的解锁结果、把它换掉的普通技还原成默认的
+ */
+function withChains(items: readonly EquipItem[]): FighterBuild {
+  const sk = itemsSkills(items, [], 'ironwaltz').skills;
+  const normals = Object.fromEntries(Object.entries(sk.normals).filter(([, id]) => !id.endsWith('_waltz')));
+  return computeBuild(itemsStats(items), { ...sk, normals });
+}
 
 function fight(b0: FighterBuild, gap = 80): GameState {
   const s = createGame([b0, itemsBuild([], [])]);
@@ -44,15 +55,13 @@ function combo(s: GameState, script: number[][]): { hits: string[]; dropped: boo
 }
 
 describe('连携小技', () => {
-  const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
-  /** 垫步踢空手道不会：用三个小技都会的铁舞站姿（站重拳是滑身掌） */
-  const waltz = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ironwaltz');
+  const fire = () => withChains(loadoutItems(DEFAULT_LOADOUTS[0]));
 
-  it('按站姿分（空手道：顶肘 + 崩掌；铁舞三个都会），不进一键技能槽', () => {
-    const b = itemsBuild([], []);
-    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_palm']));
-    expect(b.commands).not.toContain('cmd_stepkick');
-    expect(waltz().commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
+  it('不传站姿没有小技；有的时候也不进一键技能槽', () => {
+    expect(itemsBuild([], []).commands).toEqual([]);
+    const b = withChains([]);
+    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
+    expect(b.normals.stand).toEqual(MOVE_TABLE.stand);
     expect(quickCandidates(b)).not.toContain('cmd_elbow');
     expect(quickCandidates(fire())).toContain('sp_spinkick');
   });
@@ -64,8 +73,8 @@ describe('连携小技', () => {
   });
 
   it('站重拳 → 垫步踢 → 升龙', () => {
-    const { hits, dropped } = combo(fight(waltz()), [[IN.HP], [R | IN.LK], [R, D, D | R | IN.HP]]);
-    expect(hits).toEqual(['s_hp_waltz', 'cmd_stepkick', 'sp_uppercut']);
+    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [R, D, D | R | IN.HP]]);
+    expect(hits).toEqual(['s_hp', 'cmd_stepkick', 'sp_uppercut']);
     expect(dropped).toBe(false);
   });
 
@@ -101,7 +110,7 @@ describe('连携小技', () => {
   });
 
   it('装备解锁的同指令招式优先：重装的 → + 重拳还是重锤', () => {
-    const heavy = loadoutBuild(DEFAULT_LOADOUTS[1]);
+    const heavy = withChains(loadoutItems(DEFAULT_LOADOUTS[1]));
     expect(heavy.commands.indexOf('cmd_overhead')).toBeLessThan(heavy.commands.indexOf('cmd_palm'));
     const s = fight(heavy, 300);
     step(s, [R | IN.HP, 0]);
@@ -120,9 +129,7 @@ describe('连携小技', () => {
 });
 
 describe('一键连招（连按重拳）', () => {
-  const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
-  /** 垫步踢空手道不会：用三个小技都会的铁舞站姿（站重拳是滑身掌） */
-  const waltz = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ironwaltz');
+  const fire = () => withChains(loadoutItems(DEFAULT_LOADOUTS[0]));
   const BAR = 1000;
 
   /** 每 6 帧按一下重拳，返回依次打中的招式和造成的总伤害 */
@@ -171,13 +178,13 @@ describe('一键连招（连按重拳）', () => {
   });
 
   it('一招必杀技都没有、也没能量：用另一个小技收尾，之后不再接', () => {
-    const { hits } = mash(fight(itemsBuild([], [])));
+    const { hits } = mash(fight(withChains([])));
     expect(hits).toEqual(['s_hp', 'cmd_elbow', 'cmd_palm']);
   });
 
   it('手动接的小技后面也能按重拳收尾', () => {
-    const { hits } = combo(fight(waltz()), [[IN.HP], [R | IN.LK], [IN.HP]]);
-    expect(hits.slice(0, 2)).toEqual(['s_hp_waltz', 'cmd_stepkick']);
+    const { hits } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [IN.HP]]);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_stepkick']);
     expect(MOVES[hits[2]].special).toBe(true);
   });
 

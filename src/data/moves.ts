@@ -306,13 +306,103 @@ const list: MoveData[] = [
     damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
     sound: { swing: 'whoosh_light' },
   },
-  // ---------------- 站姿专属的站立普通技（data/skills.ts 里按站姿替换；空手道用上面那套默认的，是各项居中的基准）
+  // ---------------- 站姿专属的普通技（data/skills.ts 里按站姿替换）
   // 动作借用已有的片段（anim），帧数据、判定框、连段关系各不相同。设计思路：
   //   拳击 —— 手快脚弱，贴身压制：拳出得最快、能互相接，重脚位置是一记踏步的后手直拳；轻脚只是把人蹬开
   //   剑客 —— 打得远、出手慢：重拳是居合斩，轻脚是滑步扫下段，轻拳接不了几下
   //   忍者 —— 最快最轻，会往前蹿：重拳带突进，没有霸体
   //   重装 —— 最慢最疼：轻攻击都偏慢，轻脚是踩脚背的下段，重脚踏下去直接踢倒，重攻击有霸体
   //   铁舞 —— 收招短、边打边滑：轻脚能连点，重攻击都带滑步
+  // 空手道 —— 稳重的腿法：重拳的位置是直踢，蹲重拳是把腿笔直踢过头顶的冲天踢，下重脚用后面那条腿往前扫，跳重脚是侧过身子蹬出去的飞踢。
+  // 轻攻击和站重脚用默认的那套（各项居中）
+  {
+    // 直踢：提膝、把脚平着蹬出去。比别人的重拳远一点、慢一帧，有霸体，能接必杀技
+    id: 's_hp_karate', name: '直踢', stance: 'stand', ...HEAVY, push: 900,
+    startup: 9, active: 4, recovery: 15,
+    hitboxes: [{ x: 48, y: 88, w: 58, h: 30 }],
+    hurtExtend: { x: 20, y: 84, w: 70, h: 32 },
+    damage: 92, hitstun: 22, blockstun: 18, level: 'mid', specialCancel: true, armor: true,
+  },
+  {
+    // 冲天踢：从蹲姿起身，一条腿笔直踢过头顶（一字马），对空
+    id: 'c_hp_karate', name: '冲天踢', stance: 'crouch', ...HEAVY,
+    startup: 7, active: 5, recovery: 20,
+    hitboxes: [{ x: -2, y: 112, w: 42, h: 80 }],
+    hurtExtend: { x: 0, y: 96, w: 40, h: 80 },
+    damage: 88, hitstun: 20, blockstun: 16, level: 'mid', specialCancel: true,
+  },
+  {
+    // 侧身飞踢：身子往后倒成一条线，脚刀横着蹬出去。比别人的跳重脚远、慢一帧
+    id: 'j_hk_karate', name: '侧身飞踢', stance: 'air', ...HEAVY,
+    startup: 10, active: 5, recovery: 6,
+    hitboxes: [{ x: 42, y: 38, w: 58, h: 30 }],
+    damage: 100, hitstun: 19, blockstun: 14, level: 'high',
+  },
+  {
+    // 后腿扫：前腿折下去当轴，后面那条腿贴着地往前扫出去。比别人的扫堂腿远一点、慢一帧
+    id: 'c_hk_karate', name: '后腿扫', stance: 'crouch', ...HEAVY,
+    startup: 10, active: 4, recovery: 22,
+    hitboxes: [{ x: 44, y: 0, w: 62, h: 22 }],
+    hurtExtend: { x: 20, y: 0, w: 74, h: 26 },
+    damage: 92, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
+  },
+  // 忍者的空中三招：轻拳往正下方劈（跳过头顶也打得到，对手要换方向防）、重拳身子斜着往下扎、重脚往斜上方踢（空对空）
+  {
+    id: 'j_lp_ninja', name: '下劈', stance: 'air', ...LIGHT,
+    startup: 4, active: 9, recovery: 4,
+    hitboxes: [{ x: -18, y: 30, w: 56, h: 46 }],
+    damage: 36, hitstun: 14, blockstun: 10, level: 'high',
+  },
+  {
+    id: 'j_hp_ninja', name: '斜掌', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 7, active: 8, recovery: 5,
+    hitboxes: [{ x: 30, y: 14, w: 46, h: 44 }],
+    damage: 75, hitstun: 17, blockstun: 13, level: 'high',
+  },
+  {
+    // 上踢：往斜上方踢，判定在身前偏高的地方，打跳在空中的对手；对站在地上的人基本够不着
+    id: 'j_hk_ninja', name: '上踢', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 6, active: 6, recovery: 7,
+    hitboxes: [{ x: 30, y: 78, w: 50, h: 50 }],
+    damage: 85, hitstun: 19, blockstun: 14, level: 'high',
+  },
+  {
+    // 重装的跳重脚：两条腿并拢伸直蹬出去，判定一直留到快落地
+    id: 'j_hk_heavy', name: '双腿蹬', stance: 'air', hitstop: 13, push: 1000,
+    startup: 10, active: 18, recovery: 4,
+    hitboxes: [{ x: 34, y: 28, w: 62, h: 38 }],
+    damage: 110, hitstun: 20, blockstun: 15, level: 'high',
+  },
+  // 铁舞的空中三招都带旋转
+  {
+    // 旋踵：一条腿伸直，从正上方顺时针抡到正下方；没落地就一直指着下面，判定一直在
+    id: 'j_hk_waltz', name: '旋踵', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 6, active: 60, recovery: 4,
+    hitboxes: [{ x: -12, y: 126, w: 44, h: 56 }],
+    boxSteps: [
+      { from: 8, boxes: [{ x: 26, y: 100, w: 52, h: 52 }] },
+      { from: 11, boxes: [{ x: 40, y: 50, w: 56, h: 40 }] },
+      { from: 14, boxes: [{ x: 28, y: 6, w: 52, h: 48 }] },
+      { from: 17, boxes: [{ x: -12, y: -14, w: 44, h: 54 }] },
+    ],
+    damage: 78, hitstun: 18, blockstun: 14, level: 'high',
+    sound: { swing: 'whoosh_light' },
+  },
+  {
+    // 旋身拳：转一整圈，顺势把后手那一拳抡出去
+    id: 'j_hp_waltz', name: '旋身拳', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 8, active: 5, recovery: 5,
+    hitboxes: [{ x: 32, y: 42, w: 48, h: 42 }],
+    damage: 82, hitstun: 18, blockstun: 14, level: 'high',
+  },
+  {
+    // 二连踢：两条腿各踢一下
+    id: 'j_lk_waltz', name: '二连踢', stance: 'air', ...LIGHT,
+    startup: 4, active: 9, recovery: 4,
+    hitboxes: [{ x: 40, y: 8, w: 46, h: 36 }],
+    multi: { count: 2, gap: 5, damage: 22 },
+    damage: 30, hitstun: 15, blockstun: 11, level: 'high',
+  },
   {
     id: 's_lp_boxing', name: '刺拳', stance: 'stand', hitstop: 6, push: 400, anim: 's_lp_jab',
     startup: 3, active: 2, recovery: 6,

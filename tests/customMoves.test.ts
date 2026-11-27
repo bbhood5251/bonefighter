@@ -237,7 +237,7 @@ describe('编辑器新支持的字段', () => {
     expect(c.requires.stance).toEqual(['boxing', 'ninja']);
     expect(sanitizeCustomMove(c)).toEqual(c);
     expect(itemsBuild(NO_ITEMS, [c]).normals.stand.HP).toBe('s_hp');
-    expect(itemsBuild(NO_ITEMS, [c], undefined, 'karate').normals.stand.HP).toBe('s_hp');
+    expect(itemsBuild(NO_ITEMS, [c], undefined, 'karate').normals.stand.HP).toBe('s_hp_karate');
     expect(itemsBuild(NO_ITEMS, [c], undefined, 'boxing').normals.stand.HP).toBe('cm_test');
     expect(itemsBuild(NO_ITEMS, [c], undefined, 'ninja').normals.stand.HP).toBe('cm_test');
     // 空数组 = 不限站姿

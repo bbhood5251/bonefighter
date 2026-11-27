@@ -121,8 +121,75 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '轻拳的判定沿爪尖延长',
     requires: { slotTags: { hands: ['claw'] } },
   },
-  // ---------------- 站姿流派：每个站姿（默认的空手道除外）有自己的一套站立普通技——不只是动作，帧数据、距离、连段关系都不同
+  // ---------------- 站姿流派：每个站姿有自己的普通技（空手道是腿法：直踢、冲天踢、侧身飞踢；其余五个各有一套站立普通技）——不只是动作，帧数据、距离、连段关系都不同
   // （招式在 data/moves.ts「站姿专属的站立普通技」）。排在装备的替换规则后面：装备换掉的位置以装备为准
+  {
+    // 空手道的站重拳是踢，背着大剑时让给拔剑横斩（用默认的那一拳，「大剑」的修正再加在它上面）
+    id: 'greatsword_draw', name: '拔剑', kind: 'normal', grants: 's_hp', replaces: 'stand.HP',
+    desc: '空手道站姿背着大剑：站重拳不踢了，改成拔剑横斩',
+    requires: { stance: ['karate'], slotTags: { back: ['blade'] } },
+  },
+  {
+    id: 'st_karate_hp', name: '直踢', kind: 'normal', grants: 's_hp_karate', replaces: 'stand.HP',
+    desc: '空手道站姿：站重拳变成直踢——提膝平蹬，远一点、慢一帧，有霸体，能接必杀技',
+    requires: { stance: ['karate'] },
+  },
+  {
+    id: 'st_karate_chp', name: '冲天踢', kind: 'normal', grants: 'c_hp_karate', replaces: 'crouch.HP',
+    desc: '空手道站姿：蹲重拳变成一条腿笔直踢过头顶的冲天踢，对空',
+    requires: { stance: ['karate'] },
+  },
+  {
+    id: 'st_karate_jhk', name: '侧身飞踢', kind: 'normal', grants: 'j_hk_karate', replaces: 'air.HK',
+    desc: '空手道站姿：跳重脚变成侧过身子蹬出去的飞踢，更远、更疼，慢一帧',
+    requires: { stance: ['karate'] },
+  },
+  {
+    id: 'st_karate_chk', name: '后腿扫', kind: 'normal', grants: 'c_hk_karate', replaces: 'crouch.HK',
+    desc: '空手道站姿：下重脚用后面那条腿往前扫，远一点、慢一帧',
+    requires: { stance: ['karate'] },
+  },
+  // 空中的招：忍者三招、重装的跳重脚、铁舞三招（拳击、剑客用默认的）
+  {
+    id: 'st_ninja_jump', name: '翻身二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
+    desc: '忍者站姿：空中再按一次上，翻一个筋斗再跳一次',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_ninja_jlp', name: '下劈', kind: 'normal', grants: 'j_lp_ninja', replaces: 'air.LP',
+    desc: '忍者站姿：跳轻拳变成往正下方的一劈，跳过对手头顶也打得到（对手要换方向防）',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_ninja_jhp', name: '斜掌', kind: 'normal', grants: 'j_hp_ninja', replaces: 'air.HP',
+    desc: '忍者站姿：跳重拳变成身子斜着往下扎的一掌，判定留得久',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_ninja_jhk', name: '上踢', kind: 'normal', grants: 'j_hk_ninja', replaces: 'air.HK',
+    desc: '忍者站姿：跳重脚变成往斜上方的一踢，专打跳在空中的对手，对地面够不着',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_heavy_jhk', name: '双腿蹬', kind: 'normal', grants: 'j_hk_heavy', replaces: 'air.HK',
+    desc: '重装站姿：跳重脚变成两条腿并拢蹬出去，出手慢，判定一直留到快落地',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_waltz_jhk', name: '旋踵', kind: 'normal', grants: 'j_hk_waltz', replaces: 'air.HK',
+    desc: '铁舞站姿：跳重脚变成伸直腿从头顶顺时针抡到脚下，没落地就一直指着下面、判定一直在',
+    requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_waltz_jhp', name: '旋身拳', kind: 'normal', grants: 'j_hp_waltz', replaces: 'air.HP',
+    desc: '铁舞站姿：跳重拳变成转一圈抡出去的后手拳',
+    requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_waltz_jlk', name: '二连踢', kind: 'normal', grants: 'j_lk_waltz', replaces: 'air.LK',
+    desc: '铁舞站姿：跳轻脚两条腿各踢一下',
+    requires: { stance: ['ironwaltz'] },
+  },
   {
     id: 'st_boxing_lp', name: '刺拳', kind: 'normal', grants: 's_lp_boxing', replaces: 'stand.LP',
     desc: '拳击站姿：站轻拳变成刺拳：全场最快的普通技，伤害最低',
@@ -228,7 +295,7 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '铁舞站姿：站重脚边滑边踢，收招短，没有霸体',
     requires: { stance: ['ironwaltz'] },
   },
-  // 下重脚按站姿换成不同的招（不只是动作，帧数据、距离、段数都不同）。空手道、剑客用原来的扫堂腿
+  // 下重脚按站姿换成不同的招（不只是动作，帧数据、距离、段数都不同）。空手道是后腿扫（见上面），剑客用原来的扫堂腿
   {
     id: 'st_sweep_ninja', name: '双段扫', kind: 'normal', grants: 'c_hk_ninja', replaces: 'crouch.HK',
     desc: '忍者站姿：下重脚变成两段，先近后远，第二下踢倒',
@@ -499,20 +566,20 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '一格能量：人人都会的超必杀，冲上去连打四拳、第五拳打倒',
     requires: {},
   },
-  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞三个都会。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
+  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客、空手道只有垫步踢，忍者顶肘 + 垫步踢，铁舞三个都会。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
   {
     id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
-    desc: '连携小技（空手道、忍者、铁舞会）：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
-    requires: { stance: ['karate', 'ninja', 'ironwaltz'] },
+    desc: '连携小技（忍者、铁舞会）：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
+    requires: { stance: ['ninja', 'ironwaltz'] },
   },
   {
     id: 'stepkick', name: '垫步踢', kind: 'move', grants: 'cmd_stepkick', notation: '6LK',
-    desc: '连携小技（忍者、剑客、铁舞会）：垫一步踢出去，比顶肘远、伤害高一点，同样可以接必杀技',
-    requires: { stance: ['ninja', 'sword', 'ironwaltz'] },
+    desc: '连携小技（空手道、忍者、剑客、铁舞会）：垫一步踢出去，比顶肘远、伤害高一点，同样可以接必杀技',
+    requires: { stance: ['karate', 'ninja', 'sword', 'ironwaltz'] },
   },
   {
     id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6HP',
-    desc: '连携小技（空手道、拳击、铁舞会）：最慢最疼，接在重攻击后面，再接必杀技',
-    requires: { stance: ['karate', 'boxing', 'ironwaltz'] },
+    desc: '连携小技（拳击、铁舞会）：最慢最疼，接在重攻击后面，再接必杀技',
+    requires: { stance: ['boxing', 'ironwaltz'] },
   },
 ];

@@ -232,6 +232,58 @@ const HIGHSPIN: Pose = {
 };
 const RAKE: Pose = { ...GUARD, torso: -68, neck: -12, upper_arm_R: 88, forearm_R: -12, hand_R: 25, upper_arm_L: 160, rootX: 6 };
 
+/** 空手道 · 直踢：支撑腿站稳，上身微微后仰，踢出的腿平着蹬直，脚掌立起来 */
+const FRONTKICK: Pose = {
+  ...GUARD, torso: -106, neck: 12, upper_arm_R: 140, forearm_R: -95, upper_arm_L: 185, forearm_L: -75,
+  thigh_R: -12, shin_R: 0, foot_R: -70, ...legsBack(98, 5), rootX: 6,
+};
+/** 空手道 · 冲天踢：一条腿笔直踢过头顶（一字马），支撑腿伸直，双手一前一后保持平衡 */
+const HIGHKICK: Pose = {
+  ...GUARD, torso: -102, neck: 8, upper_arm_R: 165, forearm_R: -70, upper_arm_L: 205, forearm_L: -40,
+  thigh_R: -84, shin_R: 0, foot_R: -20, thigh_L: 96, shin_L: 4, foot_L: -100, rootX: 2,
+};
+/** 空手道 · 侧身飞踢：身子往后倒成一条线，踢出的腿横着蹬直、脚刀朝前，另一条腿折在身下 */
+const FLYKICK: Pose = {
+  ...JUMP, torso: -148, neck: 30, head: 12, upper_arm_R: 125, forearm_R: -70, upper_arm_L: 205, forearm_L: -30,
+  thigh_R: 8, shin_R: 0, foot_R: -80, thigh_L: 62, shin_L: 125, foot_L: -120,
+};
+/** 空手道 · 后腿扫：前腿折到底当轴，后腿贴着地往前扫直，上身立着、双手张开保持平衡 */
+const REARSWEEP: Pose = {
+  ...CROUCH, torso: -78, neck: -6, thigh_R: 20, shin_R: 150, foot_R: -170, thigh_L: 12, shin_L: 6, foot_L: -25,
+  upper_arm_R: 140, forearm_R: -60, upper_arm_L: 205, forearm_L: -40, rootX: -10,
+};
+/** 忍者 · 下劈：前手笔直朝下劈，身子缩着 */
+const AIRCHOP: Pose = {
+  ...JUMP, torso: -78, neck: -22, upper_arm_R: 168, forearm_R: -4, hand_R: 0, upper_arm_L: 150, forearm_L: -135,
+};
+/** 忍者 · 斜掌：整个身子斜着往下扎，前手顺着身子伸直出掌，两条腿甩在身后 */
+const DIVEPALM: Pose = {
+  ...JUMP, torso: -34, neck: -34, head: 10, upper_arm_R: 78, forearm_R: -2, hand_R: -35, upper_arm_L: 215, forearm_L: -30,
+  thigh_R: 150, shin_R: 25, foot_R: -40, thigh_L: 172, shin_L: 45, foot_L: -40,
+};
+/** 忍者 · 上踢：上身后仰，一条腿往斜上方踢直，另一条腿折着 */
+const UPKICK: Pose = {
+  ...JUMP, torso: -118, neck: 18, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 205, forearm_L: -40,
+  thigh_R: -34, shin_R: 0, foot_R: -20, thigh_L: 80, shin_L: 110, foot_L: -140,
+};
+/** 重装 · 双腿蹬：身子往后躺，两条腿并拢朝前蹬直（上下错开一点），脚掌立起来 */
+const AIRSTOMP: Pose = {
+  ...JUMP, torso: -150, neck: 30, head: 15, upper_arm_R: 95, forearm_R: -30, upper_arm_L: 115, forearm_L: -40,
+  thigh_R: 6, shin_R: 0, foot_R: -80, thigh_L: -6, shin_L: 0, foot_L: -80,
+};
+/** 铁舞 · 旋踵：一条腿伸直，thigh = 腿指的方向（-88 正上方 → 0 正前方 → 88 正下方），上身往反方向倒，另一条腿折着 */
+const spinLeg = (thigh: number, torso: number): Pose => ({
+  ...JUMP, torso, neck: torso + 96, upper_arm_R: 150, forearm_R: -50, upper_arm_L: 210, forearm_L: -30,
+  thigh_R: thigh, shin_R: 0, foot_R: -30, thigh_L: 95, shin_L: 120, foot_L: -140,
+});
+/** 铁舞 · 旋身拳：后手（左）平着抡出去，前手收在胸前 */
+const SPINPUNCH: Pose = {
+  ...JUMP, torso: -66, neck: -14, upper_arm_L: 62, forearm_L: -4, upper_arm_R: 160, forearm_R: -140,
+};
+/** 铁舞 · 二连踢：踢出的那条腿斜着往下蹬直，另一条腿折着 */
+const TWINKICK_R: Pose = { ...JUMP, torso: -90, thigh_R: 34, shin_R: 0, foot_R: -10, thigh_L: 30, shin_L: 115, foot_L: -140 };
+const TWINKICK_L: Pose = { ...JUMP, torso: -90, thigh_L: 34, shin_L: 0, foot_L: -10, thigh_R: 30, shin_R: 115, foot_R: -140 };
+
 export const CLIPS: Record<string, Clip> = {
   idle: clip(48, true, [
     [0, GUARD],
@@ -436,6 +488,107 @@ export const CLIPS: Record<string, Clip> = {
     [8, AIRKICK],
     [12, AIRKICK],
     [19, JUMP],
+  ]),
+
+  // ---------------- 空手道的腿法
+  /** 直踢：提膝，把脚平着蹬出去 */
+  s_hp_karate: clip(27, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -92, thigh_R: -38, shin_R: 115, foot_R: -60, ...legsBack(100, 5) }],
+    [8, FRONTKICK],
+    [11, FRONTKICK],
+    [18, { ...GUARD, torso: -92, thigh_R: -30, shin_R: 105, foot_R: -60, ...legsBack(100, 5) }],
+    [27, GUARD],
+  ]),
+  /** 冲天踢：从蹲姿起身，一条腿笔直踢过头顶 */
+  c_hp_karate: clip(31, false, [
+    [0, CROUCH],
+    [3, { ...CROUCH, torso: -66, thigh_R: -20, shin_R: 125, foot_R: -60, thigh_L: 105, shin_L: 30, foot_L: -135 }],
+    [6, HIGHKICK],
+    [10, HIGHKICK],
+    [19, { ...GUARD, torso: -88, thigh_R: -10, shin_R: 100, foot_R: -60, ...legsBack(100, 6) }],
+    [31, CROUCH],
+  ]),
+  /** 后腿扫：前腿折下去当轴，后腿从身后贴着地扫到身前 */
+  c_hk_karate: clip(35, false, [
+    [0, CROUCH],
+    [5, { ...CROUCH, torso: -70, thigh_R: 14, shin_R: 130, foot_R: -150, thigh_L: 75, shin_L: 105, foot_L: -60, rootX: -4 }],
+    [9, REARSWEEP],
+    [12, REARSWEEP],
+    [24, { ...CROUCH, thigh_L: 70, shin_L: 110, foot_L: -60 }],
+    [35, CROUCH],
+  ]),
+  /** 侧身飞踢：收膝，身子往后一倒，脚刀横着蹬出去 */
+  j_hk_karate: clip(20, false, [
+    [0, JUMP],
+    [5, { ...JUMP, torso: -110, neck: 10, thigh_R: -25, shin_R: 120, foot_R: -70, thigh_L: 55, shin_L: 110, foot_L: -130 }],
+    [9, FLYKICK],
+    [13, FLYKICK],
+    [20, JUMP],
+  ]),
+  // ---------------- 忍者的空中三招
+  /** 下劈：手从头顶劈到正下方 */
+  j_lp_ninja: clip(16, false, [
+    [0, JUMP],
+    [2, { ...JUMP, torso: -86, upper_arm_R: 20, forearm_R: -30 }],
+    [3, AIRCHOP],
+    [11, AIRCHOP],
+    [16, JUMP],
+  ]),
+  /** 斜掌：身子翻下来，斜着往下出掌 */
+  j_hp_ninja: clip(19, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -60, neck: -20, upper_arm_R: 140, forearm_R: -120, thigh_R: 60, shin_R: 100, thigh_L: 90, shin_L: 90 }],
+    [6, DIVEPALM],
+    [13, DIVEPALM],
+    [19, JUMP],
+  ]),
+  /** 上踢：收膝，往斜上方踢出去 */
+  j_hk_ninja: clip(18, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -100, thigh_R: -50, shin_R: 120, foot_R: -60, thigh_L: 70, shin_L: 100, foot_L: -140 }],
+    [5, UPKICK],
+    [10, UPKICK],
+    [18, JUMP],
+  ]),
+  // ---------------- 重装的跳重脚
+  /** 双腿蹬：两个膝盖一起收到胸前，再并拢蹬直，一直保持到快落地 */
+  j_hk_heavy: clip(31, false, [
+    [0, JUMP],
+    [5, { ...JUMP, torso: -120, neck: 15, thigh_R: -45, shin_R: 125, foot_R: -80, thigh_L: -55, shin_L: 130, foot_L: -80 }],
+    [9, AIRSTOMP],
+    [26, AIRSTOMP],
+    [31, JUMP],
+  ]),
+  // ---------------- 铁舞的空中三招
+  /** 旋踵：腿伸直从正上方顺时针抡到正下方，然后一直指着下面 */
+  j_hk_waltz: clip(69, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -100, thigh_R: -70, shin_R: 110, foot_R: -40, thigh_L: 95, shin_L: 110, foot_L: -140 }],
+    [5, spinLeg(-88, -112)],
+    [8, spinLeg(-46, -108)],
+    [11, spinLeg(-4, -102)],
+    [14, spinLeg(42, -94)],
+    [17, spinLeg(88, -84)],
+    [64, spinLeg(88, -84)],
+    [69, JUMP],
+  ]),
+  /** 旋身拳：身子转一整圈，转回正面的那一刻后手抡出去 */
+  j_hp_waltz: clip(17, false, [
+    [0, { ...JUMP, yaw: 0 }],
+    [4, { ...JUMP, torso: -86, upper_arm_L: 195, forearm_L: -130, upper_arm_R: 150, forearm_R: -130, yaw: 210 }],
+    [7, { ...SPINPUNCH, yaw: 360 }],
+    [11, { ...SPINPUNCH, yaw: 360 }],
+    [17, { ...JUMP, yaw: 360 }],
+  ]),
+  /** 二连踢：前腿踢一下收回来，后腿再踢一下 */
+  j_lk_waltz: clip(16, false, [
+    [0, JUMP],
+    [3, TWINKICK_R],
+    [6, TWINKICK_R],
+    [8, TWINKICK_L],
+    [11, TWINKICK_L],
+    [16, JUMP],
   ]),
 
   // ---------------- 连携小技
@@ -1220,6 +1373,17 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hp: { ref: 'stand', strike: 'arm_R' },
   j_lp: { ref: 'stand', strike: 'arm_R' },
   j_hk: { ref: 'stand', strike: 'leg_R' },
+  s_hp_karate: { ref: 'stand', strike: 'leg_R' },
+  c_hp_karate: { ref: 'crouch', strike: 'leg_R' },
+  c_hk_karate: { ref: 'crouch', strike: 'leg_L' },
+  j_hk_karate: { ref: 'stand', strike: 'leg_R' },
+  j_lp_ninja: { ref: 'stand', strike: 'arm_R' },
+  j_hp_ninja: { ref: 'stand', strike: 'arm_R' },
+  j_hk_ninja: { ref: 'stand', strike: 'leg_R' },
+  j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
+  j_hk_waltz: { ref: 'stand', strike: 'leg_R', trail: true },
+  j_hp_waltz: { ref: 'stand', strike: 'arm_L' },
+  j_lk_waltz: { ref: 'stand', strike: 'leg_R', strikeSteps: [{ from: 8, limb: 'leg_L' }] },
   cmd_elbow: { ref: 'stand', strike: 'arm_R' },
   cmd_stepkick: { ref: 'stand', strike: 'leg_R' },
   cmd_palm: { ref: 'stand', strike: 'arm_L' },

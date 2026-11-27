@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { MOVES } from '../src/data/moves';
+import { MOVES, MOVE_TABLE, hitboxesAt } from '../src/data/moves';
 import { SKILL_RULES } from '../src/data/skills';
 import { getAllItems, itemsBuild, itemsSkills } from '../src/equipment/registry';
 import { BASE_STATS, moveOf } from '../src/logic/build';
 import { evaluateSkills } from '../src/logic/skills';
 import { IN } from '../src/logic/input';
-import { createGame, step } from '../src/logic/sim';
-import { CLIPS } from '../src/render/animations';
+import { activeHitboxes, createGame, step } from '../src/logic/sim';
+import { SUB } from '../src/logic/fixed';
+import { CLIPS, CLIP_META } from '../src/render/animations';
 import { STANCES } from '../src/render/stances';
 import { formatCheck } from '../src/ui/skillText';
 
@@ -19,30 +20,40 @@ const build = (stance?: string) => itemsBuild([], [], undefined, stance);
 const STAND = ['LP', 'HP', 'LK', 'HK'] as const;
 
 describe('站姿解锁', () => {
-  it('规则里写的站姿 id 都存在；空手道是基准，没有替换普通技的规则', () => {
+  it('规则里写的站姿 id 都存在；每个站姿换掉哪些键', () => {
     const ids = STANCES.map((s) => s.id);
     for (const r of stanceRules) for (const id of r.requires.stance!) expect(ids, r.id).toContain(id);
-    expect(stanceRules.some((r) => r.kind === 'normal' && r.requires.stance!.includes('karate'))).toBe(false);
-    // 其余每个站姿：站立四个键各一条，外加下重脚
+    const slotsOf = (id: string) => [...new Set(stanceRules.filter((r) => r.kind === 'normal' && r.requires.stance!.includes(id)).map((r) => r.replaces))].sort();
+    // 空手道只换腿法那几招，轻攻击和站重脚用默认的
+    expect(slotsOf('karate')).toEqual(['air.HK', 'crouch.HK', 'crouch.HP', 'stand.HP']);
+    // 其余每个站姿：站立四个键各一条，外加下重脚（剑客用默认的扫堂腿）
     for (const id of ids.filter((x) => x !== 'karate')) {
-      const slots = stanceRules.filter((r) => r.kind === 'normal' && r.requires.stance!.includes(id)).map((r) => r.replaces);
-      for (const b of STAND) expect(slots, `${id} stand.${b}`).toContain(`stand.${b}`);
-      if (id !== 'sword') expect(slots, id).toContain('crouch.HK');
+      for (const b of STAND) expect(slotsOf(id), `${id} stand.${b}`).toContain(`stand.${b}`);
+      if (id !== 'sword') expect(slotsOf(id), id).toContain('crouch.HK');
     }
+    // 空中：忍者三招，重装一招，铁舞三招；拳击、剑客用默认的
+    const air = (id: string) => slotsOf(id).filter((x) => x!.startsWith('air.'));
+    expect(air('ninja')).toEqual(['air.HK', 'air.HP', 'air.LP']);
+    expect(air('heavy')).toEqual(['air.HK']);
+    expect(air('ironwaltz')).toEqual(['air.HK', 'air.HP', 'air.LK']);
+    expect(air('boxing')).toEqual([]);
+    expect(air('sword')).toEqual([]);
   });
 
-  it('不传站姿、或传不认识的站姿，都当默认的空手道', () => {
-    const karate = build('karate');
-    expect(build()).toEqual(karate);
-    expect(build('no-such-stance').normals).toEqual(karate.normals);
-    expect(karate.moveData).toEqual({});
-    expect(karate.normals.stand).toEqual({ LP: 's_lp', HP: 's_hp', LK: 's_lk', HK: 's_hk' });
+  it('不传站姿、或传不认识的站姿：站姿的规则一条都不中，只有默认那套普通技，没有连携小技', () => {
+    const none = build();
+    expect(build('no-such-stance')).toEqual(none);
+    expect(none.normals).toEqual(MOVE_TABLE);
+    expect(none.commands).toEqual([]);
+    expect(none.moveData).toEqual({});
+    for (const r of itemsSkills([], []).report.filter((x) => x.rule.requires.stance)) expect(r.ok, r.rule.id).toBe(false);
   });
 
   it('选了站姿只解锁它自己的那些', () => {
     for (const st of STANCES) {
       const got = itemsSkills([], [], st.id).report.filter((r) => r.ok && r.rule.requires.stance).map((r) => r.rule.id);
-      expect(got, st.id).toEqual(stanceRules.filter((r) => r.requires.stance!.includes(st.id)).map((r) => r.id));
+      // 另外还要装备条件的（空手道背着大剑的「拔剑」）不算
+      expect(got, st.id).toEqual(stanceRules.filter((r) => r.requires.stance!.includes(st.id) && !r.requires.slotTags).map((r) => r.id));
     }
   });
 
@@ -192,11 +203,11 @@ describe('各站姿自己的站立普通技', () => {
 describe('连携小技按站姿分', () => {
   const has = (stance: string) => CHAIN.filter((id) => build(stance).commands.includes(id));
 
-  it('重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞都会', () => {
+  it('重装没有，拳击只有崩掌，剑客、空手道只有垫步踢，忍者顶肘 + 垫步踢，铁舞都会', () => {
     expect(has('heavy')).toEqual([]);
     expect(has('boxing')).toEqual(['cmd_palm']);
     expect(has('sword')).toEqual(['cmd_stepkick']);
-    expect(has('karate')).toEqual(['cmd_elbow', 'cmd_palm']);
+    expect(has('karate')).toEqual(['cmd_stepkick']);
     expect(has('ninja')).toEqual(['cmd_elbow', 'cmd_stepkick']);
     expect(has('ironwaltz')).toEqual(CHAIN);
   });
@@ -206,5 +217,150 @@ describe('连携小技按站姿分', () => {
     for (let i = 0; i < 200 && s.phase !== 'fight'; i++) step(s, [0, 0]);
     step(s, [IN.RIGHT | IN.LP, 0]);
     expect(s.fighters[0].move?.id).toBe('s_lp_heavy');
+  });
+});
+
+describe('空手道的腿法', () => {
+  const b = build('karate');
+
+  it('站重拳是直踢、蹲重拳是冲天踢、下重脚是后腿扫、跳重脚是侧身飞踢；轻攻击和站重脚用默认的', () => {
+    expect(b.normals.stand).toEqual({ LP: 's_lp', HP: 's_hp_karate', LK: 's_lk', HK: 's_hk' });
+    expect(b.normals.crouch).toEqual({ LP: 'c_lp', HP: 'c_hp_karate', LK: 'c_lk', HK: 'c_hk_karate' });
+    expect(b.normals.air).toEqual({ ...MOVE_TABLE.air, HK: 'j_hk_karate' });
+    for (const id of ['s_hp_karate', 'c_hp_karate', 'c_hk_karate', 'j_hk_karate']) expect(CLIPS[id], id).toBeDefined();
+    // 都是腿：动作片段里出招的肢体是腿，后腿扫用的是后面那条
+    expect(CLIP_META.s_hp_karate.strike).toBe('leg_R');
+    expect(CLIP_META.c_hp_karate.strike).toBe('leg_R');
+    expect(CLIP_META.c_hk_karate.strike).toBe('leg_L');
+    expect(CLIP_META.j_hk_karate.strike).toBe('leg_R');
+  });
+
+  it('稳：直踢比默认的站重拳远、慢一帧，有霸体；冲天踢打头顶上方；后腿扫是下段、踢倒；飞踢比默认的跳重脚远', () => {
+    const reach = (id: string) => MOVES[id].hitboxes[0].x + MOVES[id].hitboxes[0].w;
+    expect(reach('s_hp_karate')).toBeGreaterThan(reach('s_hp'));
+    expect(MOVES.s_hp_karate.startup).toBe(MOVES.s_hp.startup + 1);
+    expect(MOVES.s_hp_karate.armor).toBe(true);
+    expect(MOVES.s_hp_karate.specialCancel).toBe(true);
+    const up = MOVES.c_hp_karate.hitboxes[0];
+    expect(up.y + up.h).toBeGreaterThan(180);
+    expect(MOVES.c_hk_karate).toMatchObject({ level: 'low', knockdown: true });
+    expect(reach('c_hk_karate')).toBeGreaterThan(reach('c_hk'));
+    expect(reach('j_hk_karate')).toBeGreaterThan(reach('j_hk'));
+  });
+
+  it('背着大剑时站重拳让给拔剑横斩', () => {
+    const sword = getAllItems().find((it) => it.id === 'sword_back')!;
+    const withSword = itemsBuild([sword], [], undefined, 'karate');
+    expect(withSword.normals.stand.HP).toBe('s_hp');
+    expect(moveOf(withSword, 's_hp').wield).toBe(true);
+    expect(withSword.normals.crouch.HP).toBe('c_hp_karate');
+  });
+});
+
+describe('各站姿空中的招', () => {
+  /** 0 号原地起跳，升到最高点附近按一下 btn，返回这一跳里的情况 */
+  function jumpAttack(stance: string, btn: number, opts: { gap?: number; again?: boolean } = {}) {
+    const s = createGame([build(stance), build()]);
+    s.phase = 'fight';
+    s.phaseFrame = 100;
+    s.fighters[0].x = 500 * SUB;
+    s.fighters[1].x = (500 + (opts.gap ?? 400)) * SUB;
+    const b = s.builds[0];
+    const seen: { id: string; frame: number; boxes: number; y: number }[] = [];
+    let jumps = 0;
+    let wasUp = false;
+    for (let t = 0; t < 140; t++) {
+      const f = s.fighters[0];
+      // 第 0 帧起跳；要二段跳的话，开始下落之后再按一次上
+      const up = t === 0 || (!!opts.again && t === 36);
+      const press = t === 14 && !opts.again ? btn : 0;
+      step(s, [(up ? IN.UP : 0) | press, 0]);
+      if (f.state === 'air' && f.vy > 0 && !wasUp) jumps++;
+      wasUp = f.state === 'air' && f.vy > 0;
+      if (f.move) seen.push({ id: f.move.id, frame: f.move.frame, boxes: activeHitboxes(f, b).length, y: f.y });
+      if (t > 20 && f.state !== 'air' && f.state !== 'jumpSquat') break;
+    }
+    return { seen, jumps, s };
+  }
+
+  it('忍者：会翻身二段跳；别的站姿（没有翅膀）不会', () => {
+    expect(build('ninja').passives).toContain('double_jump');
+    for (const st of STANCES.filter((x) => x.id !== 'ninja')) expect(build(st.id).passives, st.id).not.toContain('double_jump');
+    expect(jumpAttack('ninja', 0, { again: true }).jumps).toBe(2);
+    expect(jumpAttack('karate', 0, { again: true }).jumps).toBe(1);
+  });
+
+  it('忍者：轻拳往正下方劈，判定伸到身后（跳过头顶也打得到）；重拳斜着往下；重脚打斜上方，够不着地面的人', () => {
+    const b = build('ninja');
+    const lp = MOVES[b.normals.air.LP].hitboxes[0];
+    expect(lp.x).toBeLessThan(0);
+    expect(lp.x + lp.w).toBeGreaterThan(20);
+    const hp = MOVES[b.normals.air.HP].hitboxes[0];
+    expect(hp.y).toBeLessThan(MOVES.j_hp.hitboxes[0].y);
+    expect(MOVES[b.normals.air.HP].active).toBeGreaterThan(MOVES.j_hp.active);
+    const hk = MOVES[b.normals.air.HK].hitboxes[0];
+    expect(hk.y).toBeGreaterThan(MOVES.j_hk.hitboxes[0].y + MOVES.j_hk.hitboxes[0].h);
+    // 默认的跳重脚的判定最低到 36，上踢最低也在 78：站着的人（头顶 156）要跳得很低才蹭得到
+    expect(hk.y).toBeGreaterThanOrEqual(70);
+  });
+
+  it('重装：跳重脚是双腿蹬，出手慢，判定留得比谁都久', () => {
+    const m = MOVES[build('heavy').normals.air.HK];
+    expect(m.id).toBe('j_hk_heavy');
+    expect(m.startup).toBeGreaterThan(MOVES.j_hk.startup);
+    for (const st of STANCES.filter((x) => x.id !== 'heavy' && x.id !== 'ironwaltz')) {
+      const o = build(st.id);
+      for (const k of ['LP', 'HP', 'LK', 'HK'] as const) expect(m.active, `${st.id} ${k}`).toBeGreaterThan(MOVES[o.normals.air[k]].active);
+    }
+    expect(m.damage).toBeGreaterThan(MOVES.j_hk.damage);
+  });
+
+  it('铁舞 · 旋踵：判定从头顶顺时针转到脚下，然后一直留在脚下，落地才结束', () => {
+    const m = MOVES.j_hk_waltz;
+    const at = (f: number) => hitboxesAt(m, f)[0];
+    const cx = (f: number) => at(f).x + at(f).w / 2;
+    const cy = (f: number) => at(f).y + at(f).h / 2;
+    const first = m.startup - 1;
+    // 头顶 → 身前 → 脚下：先往前、往下，最后回到身子正下方
+    expect(cy(first)).toBeGreaterThan(140);
+    expect(Math.abs(cx(first))).toBeLessThan(20);
+    expect(cx(11)).toBeGreaterThan(60);
+    expect(cy(11)).toBeLessThan(cy(8));
+    expect(cy(14)).toBeLessThan(cy(11));
+    expect(cy(17)).toBeLessThan(20);
+    expect(Math.abs(cx(17))).toBeLessThan(20);
+    expect(at(40)).toEqual(at(17));
+    // 对局里：起跳后按重脚，一直到落地前一帧都还有判定
+    const { seen } = jumpAttack('ironwaltz', IN.HK);
+    const spin = seen.filter((x) => x.id === 'j_hk_waltz');
+    expect(spin.length).toBeGreaterThan(20);
+    expect(spin[spin.length - 1].boxes).toBe(1);
+    expect(spin.filter((x) => x.frame >= first).every((x) => x.boxes === 1)).toBe(true);
+  });
+
+  it('铁舞：跳重拳是转一圈的后手拳，跳轻脚踢两下', () => {
+    const b = build('ironwaltz');
+    expect(b.normals.air).toEqual({ LP: 'j_lp', HP: 'j_hp_waltz', LK: 'j_lk_waltz', HK: 'j_hk_waltz' });
+    expect(CLIP_META.j_hp_waltz.strike).toBe('arm_L');
+    // 转一整圈：片段里的转身从 0 到 360，出拳那几帧已经转回正面
+    const yaws = CLIPS.j_hp_waltz.keys.map((k) => k.pose.yaw);
+    expect(yaws[0]).toBe(0);
+    expect(yaws[yaws.length - 1]).toBe(360);
+    expect(CLIPS.j_hp_waltz.keys.find((k) => k.f === MOVES.j_hp_waltz.startup - 1)!.pose.yaw).toBe(360);
+    expect(MOVES.j_lk_waltz.multi).toMatchObject({ count: 2 });
+    // 两下真的都打得到：贴着对手起跳，下落时踢
+    const s = createGame([b, build()]);
+    s.phase = 'fight';
+    s.phaseFrame = 100;
+    s.fighters[0].x = 500 * SUB;
+    s.fighters[1].x = 570 * SUB;
+    let hits = 0;
+    for (let t = 0; t < 90; t++) {
+      const f = s.fighters[0];
+      const press = f.state === 'air' && f.vy < 0 && f.y < 150 * SUB && !f.move && !f.airActionUsed;
+      step(s, [(t === 0 ? IN.UP : 0) | (press ? IN.LK : 0), 0]);
+      hits += s.events.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'j_lk_waltz').length;
+    }
+    expect(hits).toBe(2);
   });
 });

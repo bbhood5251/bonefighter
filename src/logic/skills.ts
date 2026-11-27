@@ -57,8 +57,8 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
       const have = input.stats[stat] ?? 0;
       checks.push({ kind: 'stat', stat, have, need, ok: have >= need });
     }
-    // 没给站姿 = 默认的空手道（游戏里总有一个站姿；只有测试和工具页会不传）
-    if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: r.stance.includes(input.stance || 'karate') });
+    // 没给站姿 = 站姿的规则一条都不中（只剩默认那套普通技，没有连携小技）。游戏里总有一个站姿；只有测试和工具会不传
+    if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: !!input.stance && r.stance.includes(input.stance) });
     return { rule, ok: checks.every((c) => c.ok), checks };
   });
   const unlocked = report.filter((r) => r.ok).map((r) => r.rule);

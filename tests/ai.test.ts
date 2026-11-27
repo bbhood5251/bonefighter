@@ -222,7 +222,11 @@ describe('难度的效果（多个种子的统计）', () => {
 });
 
 describe('空中必杀技与当身', () => {
-  const kit = (id: string) => loadoutBuild(KITS.find((k) => k.id === id)!.loadout);
+  // 套装用它自己绑的站姿（连携小技、普通技都跟着站姿走）
+  const kit = (id: string) => {
+    const k = KITS.find((x) => x.id === id)!;
+    return loadoutBuild(k.loadout, undefined, k.stance);
+  };
 
   it('疾风忍者会跳起来用鹰落踢，并且能踢中', () => {
     let used = 0;
@@ -244,7 +248,8 @@ describe('空中必杀技与当身', () => {
         s.fighters[0].hp = 1000;
       }
     }
-    expect(used).toBeGreaterThan(3);
+    // 忍者站姿空中的招多了（三个空中普通技、二段跳），鹰落踢用得比以前少一点
+    expect(used).toBeGreaterThanOrEqual(3);
     expect(hits / used).toBeGreaterThan(0.5);
   });
 

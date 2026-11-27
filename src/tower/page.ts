@@ -198,7 +198,15 @@ function sideHtml(run: TowerRun): string {
     return `<label><span>${slot.name}</span><select data-slot="${slot.id}" ${own.length ? '' : 'disabled'}><option value="">${own.length ? '— 不穿 —' : '— 还没有 —'}</option>${opts}</select></label>`;
   }).join('');
   const over = st.wgt > WEIGHT_LIMIT;
-  const { report } = itemsSkills(items, [], undefined, body);
+  // 站姿也参与解锁（各站姿自己的普通技、连携小技）：用玩家配装面板里 1P 选的那个
+  let stance: string | undefined;
+  try {
+    const st = JSON.parse(localStorage.getItem(dataKey('bf.stances')) ?? 'null');
+    if (Array.isArray(st) && typeof st[0] === 'string') stance = st[0];
+  } catch {
+    /* 读不到就当没有 */
+  }
+  const { report } = itemsSkills(items, [], stance ?? 'karate', body);
   const got = report.filter((r) => r.ok && !r.shadowedBy);
   const near = report
     .filter((r) => !r.ok && r.checks.filter((c) => !c.ok).length === 1 && r.checks.some((c) => c.ok))

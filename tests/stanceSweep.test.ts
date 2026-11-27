@@ -32,13 +32,13 @@ function sweep(stance: string | undefined, gap: number, frames = 60) {
 describe('站姿专属的下重脚', () => {
   it('每个站姿的下重脚', () => {
     expect(sweepOf()).toBe('c_hk');
-    expect(sweepOf('karate')).toBe('c_hk');
+    expect(sweepOf('karate')).toBe('c_hk_karate');
     expect(sweepOf('sword')).toBe('c_hk');
     expect(sweepOf('ninja')).toBe('c_hk_ninja');
     expect(sweepOf('boxing')).toBe('c_hk_boxing');
     expect(sweepOf('heavy')).toBe('c_hk_heavy');
     expect(sweepOf('ironwaltz')).toBe('c_hk_waltz');
-    for (const id of ['c_hk_ninja', 'c_hk_boxing', 'c_hk_heavy', 'c_hk_waltz']) {
+    for (const id of ['c_hk_karate', 'c_hk_ninja', 'c_hk_boxing', 'c_hk_heavy', 'c_hk_waltz']) {
       expect(MOVES[id].level, id).toBe('low');
       expect(MOVES[id].knockdown, id).toBe(true);
     }
