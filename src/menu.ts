@@ -7,6 +7,7 @@ import { createGame, resetMatch, step } from './logic/sim';
 import { Fx } from './render/fx';
 import { Renderer, type FighterLook } from './render/renderer';
 import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
+import { paletteFor } from './render/colors';
 import { VICTORIES } from './render/victory';
 import { BODIES, bodyById } from './data/bodies';
 import { loadCpuConfig } from './ui/cpuPanel';
@@ -111,7 +112,7 @@ const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0]
 let looks = makeLooks();
 
 function makeLooks(): [FighterLook, FighterLook] {
-  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory, body: bodyById(sd.body).shape });
+  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory, body: bodyById(sd.body).shape, palette: paletteFor(sides.indexOf(sd), sd.kit.colors) });
   return [look(sides[0]), look(sides[1])];
 }
 

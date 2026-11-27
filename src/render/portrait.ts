@@ -4,7 +4,8 @@ import type { Loadout } from '../equipment/types';
 import { createGame } from '../logic/sim';
 import { poseFighter } from './fighterPose';
 import { preloadImages } from './images';
-import { PALETTES, drawRig } from './rig';
+import { paletteFor } from './colors';
+import { drawRig } from './rig';
 import { stanceById } from './stances';
 
 // 头像：用游戏本身的骨骼和装备画法，把角色的头和肩画大，给选人界面用。
@@ -14,6 +15,8 @@ export interface PortraitSpec {
   loadout: Loadout;
   stance: string;
   body: string;
+  /** 配色规格（不写 = 这一侧默认的） */
+  colors?: string;
   /** 0 = P1 配色、面朝右；1 = P2 配色、面朝左 */
   side: 0 | 1;
 }
@@ -27,12 +30,12 @@ export function drawPortrait(canvas: HTMLCanvasElement, spec: PortraitSpec): Pro
   return preloadImages(srcs).then(paint, paint);
 }
 
-function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side }: PortraitSpec): void {
+function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side, colors }: PortraitSpec): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const W = canvas.width;
   const H = canvas.height;
-  const pal = PALETTES[side];
+  const pal = paletteFor(side, colors);
 
   // 背景：深色底 + 一道这位玩家霓虹色的斜光
   ctx.setTransform(1, 0, 0, 1, 0, 0);

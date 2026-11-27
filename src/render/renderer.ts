@@ -18,7 +18,7 @@ import { clipMeta } from './animations';
 import { grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
-import { PALETTES, drawRig } from './rig';
+import { PALETTES, drawRig, type Palette } from './rig';
 import { Stage } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
@@ -36,6 +36,8 @@ export interface FighterLook extends EquipViews {
   victory?: string;
   /** 体型的身体画法（data/bodies.ts 的 shape），不写 = 标准体型 */
   body?: BodyShape;
+  /** 配色（render/colors.ts 的 paletteFor），不写 = 这一侧默认的 */
+  palette?: Palette;
 }
 
 export interface UiState {
@@ -263,7 +265,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, PALETTES[idx], equip, { thrust, yaw, body: look.body, mood });
+      drawRig(g, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw, body: look.body, mood });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -277,7 +279,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood });
+    drawRig(ctx, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood });
     ctx.restore();
   }
 
@@ -322,7 +324,7 @@ export class Renderer {
       ctx.translate(x - (f.facing * adv) / SUB, y);
       ctx.scale(f.facing * size, size);
       ctx.translate(g.px, -g.py);
-      drawRig(ctx, g.sk, PALETTES[idx], equip, { yaw: g.yaw, body: look.body });
+      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body });
       ctx.restore();
     }
   }
@@ -468,7 +470,7 @@ export class Renderer {
     const m = moveOf(s.builds[sf.attacker], sf.move);
     const ctx = this.ctx;
     const left = sf.attacker === 0;
-    const neon = PALETTES[sf.attacker].neon;
+    const neon = (this.lastLooks?.[sf.attacker]?.palette ?? PALETTES[sf.attacker]).neon;
     const inT = Math.min(1, (70 - sf.t) / 8);
     const alpha = Math.min(1, sf.t / 12);
     const y = 210;
@@ -632,7 +634,7 @@ export class Renderer {
       const f = s.fighters[i];
       const maxHp = s.builds[i].maxHp;
       const left = i === 0;
-      const neon = PALETTES[i].neon;
+      const neon = (this.lastLooks?.[i]?.palette ?? PALETTES[i]).neon;
       const x = left ? 60 : VIEW_W - 60 - barW;
       // 底框
       ctx.fillStyle = 'rgba(8,6,12,0.82)';

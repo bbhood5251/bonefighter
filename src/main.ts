@@ -21,6 +21,7 @@ import { BroadcastTransport, LaggyTransport, WebSocketTransport, type Transport 
 import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
+import { loadColors, paletteFor, saveColors } from './render/colors';
 import { loadVictories, saveVictories } from './render/victory';
 import { bodyById, loadBodies, saveBodies } from './data/bodies';
 import { mountInfoToggles } from './ui/infoToggles';
@@ -199,13 +200,18 @@ const VICTORY_KEY = dataKey('bf.victory');
 let victories = loadVictories(VICTORY_KEY);
 let shownVictories: [string, string] = [...victories];
 
+// 配色（纯外观）：身体几种主要颜色，本地配置存浏览器，联机时用双方交换来的
+const COLORS_KEY = dataKey('bf.colors');
+let colors = loadColors(COLORS_KEY);
+let shownColors: [string, string] = [...colors];
+
 /** 一位玩家这一局的完整样子：选了套装就用套装绑定的，否则用自己保存的配置 */
 function look(i: 0 | 1): KitLook {
   const kit = pickedKit(i);
   return kit ? kitLook(kit) : savedLook(i);
 }
 function savedLook(i: 0 | 1): KitLook {
-  return { loadout: loadouts[i], stance: stances[i], victory: victories[i], body: bodies[i] };
+  return { loadout: loadouts[i], stance: stances[i], victory: victories[i], body: bodies[i], colors: colors[i] };
 }
 /** 画面用的站姿 / 胜利动作 / 体型跟这一局的样子对齐（联机时用双方交换来的，不动） */
 function syncShown(): void {
@@ -216,6 +222,7 @@ function showLooks(): void {
   shownStances = [l[0].stance, l[1].stance];
   shownVictories = [l[0].victory, l[1].victory];
   shownBodies = [l[0].body, l[1].body];
+  shownColors = [l[0].colors, l[1].colors];
 }
 // 页面刚打开时 net 还没声明，直接对齐（这时也不可能在联机）
 showLooks();
@@ -338,13 +345,19 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   onBody(bd) {
     shownBodies = bd;
   },
+  onColors(c) {
+    colors = c;
+    syncShown();
+    saveColors(c, COLORS_KEY);
+    noteLocalChange();
+  },
   onVictory(v) {
     victories = v;
     syncShown();
     saveVictories(v, VICTORY_KEY);
     noteLocalChange();
   },
-}, victories, bodies);
+}, victories, bodies, colors);
 
 function openPanel(): void {
   if (net) return showNotice('联机中不能更换配装');
@@ -443,7 +456,7 @@ function connect(opts: NetConnectOptions): void {
   netPanel.setStatus('连接中…', true);
   const events: NetplayEvents = {
     onStatus: (text) => netPanel.setStatus(text, true),
-    onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies }) {
+    onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies, colors: netColors }) {
       entry.session = session;
       entry.local = localPlayer;
       state = session.state;
@@ -453,6 +466,7 @@ function connect(opts: NetConnectOptions): void {
       shownStances = netStances;
       shownVictories = wins;
       shownBodies = netBodies;
+      shownColors = netColors;
       renderMoveList(items, moves);
       fx = new Fx();
       ui.paused = false;
@@ -467,7 +481,7 @@ function connect(opts: NetConnectOptions): void {
     },
   };
   const me = look(0);
-  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body);
+  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors);
 }
 
 function backToLocal(msg: string): void {
@@ -586,9 +600,11 @@ function uiState(): UiState {
 }
 
 function draw(): void {
+  // 两边配色一模一样（同一套装打镜像）时，2P 退回它那一侧默认的配色，不然分不清谁是谁
+  const mirror = !!shownColors[0] && shownColors[0] === shownColors[1];
   renderer.draw(state, fx, uiState(), [
-    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape },
-    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape },
+    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },
+    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape, palette: paletteFor(1, mirror ? '' : shownColors[1]) },
   ]);
 }
 

@@ -1,5 +1,6 @@
 import { sanitizeRemoteMoves, type CustomMove } from '../data/customMoves';
 import { itemsBuild, sanitizeRemoteItems, usedCustomMoves } from '../equipment/registry';
+import { cleanColors } from '../render/colors';
 import type { EquipItem } from '../equipment/types';
 import { createGame } from '../logic/sim';
 import { PROTOCOL_VERSION, type NetMessage } from './protocol';
@@ -20,6 +21,8 @@ export interface NetStart {
   wins: [string, string];
   /** 双方的体型 id：带属性修正，是构成的一部分（不认识的 id 当标准体型） */
   bodies: [string, string];
+  /** 双方的配色（纯外观） */
+  colors: [string, string];
 }
 
 const cleanStance = (s: unknown): string => (typeof s === 'string' ? s.slice(0, 24) : '');
@@ -48,12 +51,13 @@ export class Netplay {
     private localQuick: string[] = [],
     private localWin = '',
     private localBody = '',
+    private localColors = '',
   ) {
     this.localMoves = usedCustomMoves(localItems);
     transport.onPeer = (role) => {
       this.role = role;
       ev.onStatus(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`);
-      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody });
+      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
@@ -84,12 +88,13 @@ export class Netplay {
       const quick: [string[], string[]] = [cleanQuick(this.localQuick), cleanQuick(m.quick)];
       const wins: [string, string] = [cleanStance(this.localWin), cleanStance(m.win)];
       const bodies: [string, string] = [cleanStance(this.localBody), cleanStance(m.body)];
-      this.transport.send({ t: 'start', items, moves, stances, quick, wins, bodies });
-      this.begin(items, moves, stances, 0, quick, wins, bodies);
+      const colors: [string, string] = [cleanColors(this.localColors), cleanColors(m.colors)];
+      this.transport.send({ t: 'start', items, moves, stances, quick, wins, bodies, colors });
+      this.begin(items, moves, stances, 0, quick, wins, bodies, colors);
     } else if (m.t === 'start' && this.role === 'guest') {
       const items: [EquipItem[], EquipItem[]] = [sanitizeRemoteItems(m.items[0]), sanitizeRemoteItems(m.items[1])];
       const moves: [CustomMove[], CustomMove[]] = [sanitizeRemoteMoves(m.moves?.[0]), sanitizeRemoteMoves(m.moves?.[1])];
-      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [cleanStance(m.bodies?.[0]), cleanStance(m.bodies?.[1])]);
+      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [cleanStance(m.bodies?.[0]), cleanStance(m.bodies?.[1])], [cleanColors(m.colors?.[0]), cleanColors(m.colors?.[1])]);
     }
   }
 
@@ -101,6 +106,7 @@ export class Netplay {
     quick: [string[], string[]] = [[], []],
     wins: [string, string] = ['', ''],
     bodies: [string, string] = ['', ''],
+    colors: [string, string] = ['', ''],
   ): void {
     const state = createGame([
       itemsBuild(items[0], moves[0], quick[0], stances[0], bodies[0]),
@@ -112,7 +118,7 @@ export class Netplay {
       send: (m) => this.transport.send(m),
     });
     this.ev.onStatus('对战中');
-    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins, bodies });
+    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins, bodies, colors });
   }
 
   private end(reason: string): void {

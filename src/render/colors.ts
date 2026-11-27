@@ -1,0 +1,78 @@
+import { PALETTES, type Palette } from './rig';
+
+// 配色：角色身体（用代码画的那部分）的几种主要颜色可以自己定，纯外观，不进模拟。
+// 和站姿、胜利动作一样：本机保存、跟账户同步、联机时交换；套装也可以绑一套配色。
+// 存的是一个字符串「配色规格」：只写改了的颜色，如 'hair:3ad0ff,neon:ff4fd8'；空串 = 这一侧默认的配色。
+// 换了「外观」（身体的图）的部位不用这些颜色——那是图自己的颜色。
+
+export type ColorKey = 'hair' | 'skin' | 'gi' | 'pants' | 'neon';
+
+export const COLOR_KEYS: readonly { id: ColorKey; name: string; tip: string }[] = [
+  { id: 'hair', name: '发色', tip: '头发的颜色' },
+  { id: 'skin', name: '肤色', tip: '皮肤的颜色' },
+  { id: 'gi', name: '上衣', tip: '上衣 / 夹克的颜色' },
+  { id: 'pants', name: '裤子', tip: '裤子的颜色' },
+  { id: 'neon', name: '灯光', tip: '义眼、灯条、胸口能源核的霓虹色，也是残影和出招光效的颜色' },
+];
+
+const HEX = /^[0-9a-f]{6}$/;
+
+/** 配色规格 → 改了的颜色（不认识的键、不是 6 位十六进制的都丢掉） */
+export function parseColors(spec: unknown): Partial<Record<ColorKey, string>> {
+  const out: Partial<Record<ColorKey, string>> = {};
+  if (typeof spec !== 'string') return out;
+  for (const pair of spec.slice(0, 80).split(',')) {
+    const [k, v] = pair.split(':');
+    const key = COLOR_KEYS.find((c) => c.id === k)?.id;
+    const hex = (v ?? '').toLowerCase();
+    if (key && HEX.test(hex)) out[key] = `#${hex}`;
+  }
+  return out;
+}
+
+/** 改了的颜色 → 配色规格（按固定顺序，所以同一套配色只有一种写法） */
+export function colorSpec(colors: Partial<Record<ColorKey, string>>): string {
+  return COLOR_KEYS.filter((c) => /^#[0-9a-fA-F]{6}$/.test(colors[c.id] ?? ''))
+    .map((c) => `${c.id}:${colors[c.id]!.slice(1).toLowerCase()}`)
+    .join(',');
+}
+
+/** 整理一个配色规格（对方发来的、存盘里读出来的）：只留认识的，写法规范化 */
+export const cleanColors = (spec: unknown): string => colorSpec(parseColors(spec));
+
+const cache = new Map<string, Palette>();
+
+/** 这一侧的调色板：默认配色（1P 锈刃 / 2P 霓虹幽灵）上盖上改了的颜色 */
+export function paletteFor(side: number, spec?: string): Palette {
+  const base = PALETTES[side === 1 ? 1 : 0];
+  if (!spec) return base;
+  const key = `${side === 1 ? 1 : 0}|${spec}`;
+  let pal = cache.get(key);
+  if (!pal) {
+    const over = parseColors(spec);
+    pal = Object.keys(over).length ? { ...base, ...over } : base;
+    if (cache.size < 500) cache.set(key, pal);
+  }
+  return pal;
+}
+
+const KEY_BASE = 'bf.colors';
+
+/** 两名玩家各自的配色（本机保存） */
+export function loadColors(key: string = KEY_BASE): [string, string] {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (Array.isArray(v) && v.length === 2) return [cleanColors(v[0]), cleanColors(v[1])];
+  } catch {
+    /* 用默认值 */
+  }
+  return ['', ''];
+}
+
+export function saveColors(v: readonly [string, string], key: string = KEY_BASE): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* 存不了就算了 */
+  }
+}

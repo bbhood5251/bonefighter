@@ -93,7 +93,7 @@ export class CharSelect {
     this.root.querySelectorAll<HTMLButtonElement>('.cs-card').forEach((btn) => {
       const i = Number(btn.dataset.i);
       const look = this.lookOf(this.cards[i], 0);
-      void drawPortrait(btn.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, side: 0 });
+      void drawPortrait(btn.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, colors: look.colors, side: 0 });
       btn.addEventListener('click', () => this.clickCard(i));
       btn.addEventListener('mouseenter', () => {
         const p = this.nextHuman();
@@ -139,7 +139,7 @@ export class CharSelect {
               ? '<button type="button" class="cs-cancel">取消</button>'
               : '<button type="button" class="cs-ok primary">确定</button>'
         }`;
-      void drawPortrait(el.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, side });
+      void drawPortrait(el.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, colors: look.colors, side });
       el.querySelector('.cs-reroll')?.addEventListener('click', () => this.reroll());
       el.querySelector('.cs-cancel')?.addEventListener('click', () => this.cancel(side));
       el.querySelector('.cs-ok')?.addEventListener('click', () => this.confirm(side));

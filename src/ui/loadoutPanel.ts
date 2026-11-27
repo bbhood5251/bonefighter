@@ -8,6 +8,7 @@ import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../l
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
+import { COLOR_KEYS, cleanColors, colorSpec, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { VICTORIES, victoryById } from '../render/victory';
 import { BODIES, FRAME_RANGE, bodyById, bodySpec } from '../data/bodies';
 import { formatCheck, ruleHow, tagName } from './skillText';
@@ -23,6 +24,8 @@ export interface LoadoutPanelHandlers {
   onClose(): void;
   /** 换了胜利动作（纯外观，立刻生效并保存，不用重开） */
   onVictory?(victories: [string, string]): void;
+  /** 配色改了（纯外观，改了立刻生效并保存） */
+  onColors?(colors: [string, string]): void;
   /** 换了体型：外观立刻预览；属性要「应用并重开」后才生效 */
   onBody?(bodies: [string, string]): void;
 }
@@ -32,6 +35,7 @@ export class LoadoutPanel {
   private stances: [string, string];
   private quick: [string[], string[]];
   private victories: [string, string];
+  private colors: [string, string];
   private bodies: [string, string];
 
   constructor(
@@ -42,9 +46,11 @@ export class LoadoutPanel {
     private handlers: LoadoutPanelHandlers,
     initialVictories: [string, string] = ['', ''],
     initialBodies: [string, string] = ['', ''],
+    initialColors: [string, string] = ['', ''],
   ) {
     this.bodies = [bodyById(initialBodies[0]).id, bodyById(initialBodies[1]).id];
     this.victories = [victoryById(initialVictories[0]).id, victoryById(initialVictories[1]).id];
+    this.colors = [cleanColors(initialColors[0]), cleanColors(initialColors[1])];
     this.loadouts = structuredClone(initial);
     this.stances = [...initialStances];
     this.quick = [[...initialQuick[0]], [...initialQuick[1]]];
@@ -131,6 +137,26 @@ export class LoadoutPanel {
         this.render();
       });
     });
+    // 配色：拖色盘时只换颜色不重画面板（重画会把色盘关掉），松手后才重画
+    this.root.querySelectorAll<HTMLInputElement>('input[data-color]').forEach((inp) => {
+      const set = (redraw: boolean) => {
+        const [p, key] = inp.dataset.color!.split(':');
+        const cur = parseColors(this.colors[Number(p)]);
+        cur[key as ColorKey] = inp.value;
+        this.colors[Number(p)] = colorSpec(cur);
+        this.handlers.onColors?.([...this.colors]);
+        if (redraw) this.render();
+      };
+      inp.addEventListener('input', () => set(false));
+      inp.addEventListener('change', () => set(true));
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('button[data-color-reset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.colors[Number(btn.dataset.colorReset)] = '';
+        this.handlers.onColors?.([...this.colors]);
+        this.render();
+      });
+    });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-victory]').forEach((sel) => {
       sel.addEventListener('change', () => {
         this.victories[Number(sel.dataset.victory)] = sel.value;
@@ -209,6 +235,13 @@ export class LoadoutPanel {
       frameSel('size', '大小', '整个人等比放大 / 缩小，判定跟着变：大个子手长脚长、投得远，但靶子也大；小个子难打中，有些高处的招会从头顶挥空，但自己够不着人。每 10% 力 ±1、敏 ∓1，每 5% 重量 ±1') +
       frameSel('girth', '胖瘦', '只改身体的宽度：胖的更容易被打中、更占位置，但更重更耐打；瘦的反过来。攻击距离不变。每 5% 耐 ±1、重量 ±1，每 10% 敏 ∓1');
 
+    // 配色：身体几种主要颜色，各一个色盘；没改的显示这一侧默认的颜色
+    const pal = paletteFor(p, this.colors[p]);
+    const custom = parseColors(this.colors[p]);
+    const colorRow = `<div class="lp-colors" title="身体的配色，只是好看，换了立刻生效。换了「外观」的部位不用这些颜色"><span>配色</span>${COLOR_KEYS.map(
+      (c) => `<label title="${esc(c.tip)}${custom[c.id] ? '' : '（默认）'}"><input type="color" data-color="${p}:${c.id}" value="${pal[c.id]}" />${c.name}</label>`,
+    ).join('')}${this.colors[p] ? `<button type="button" data-color-reset="${p}" title="恢复这一侧默认的配色">默认</button>` : ''}</div>`;
+
     const st = loadoutStats(l, body.id);
     const b = computeBuild(st, undefined, undefined, body);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
@@ -218,6 +251,7 @@ export class LoadoutPanel {
       <section class="lp-col">
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
         <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
+        ${colorRow}
         <div class="lp-stats">
           <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛">魔 <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
