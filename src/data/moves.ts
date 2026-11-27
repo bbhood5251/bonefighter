@@ -322,7 +322,7 @@ const list: MoveData[] = [
     damage: 100, hitstun: 19, blockstun: 14, level: 'high',
   },
   {
-    // 后腿扫：前腿折下去当轴，后面那条腿贴着地往前扫出去。比别人的扫堂腿远一点、慢一帧
+    // 后腿扫：手往地上一撑、背过身转一圈，前腿折下去当轴，后面那条腿贴着地扫出去。比别人的扫堂腿远一点、慢一帧
     id: 'c_hk_karate', name: '后腿扫', stance: 'crouch', ...HEAVY,
     startup: 10, active: 4, recovery: 22,
     hitboxes: [{ x: 44, y: 0, w: 62, h: 22 }],

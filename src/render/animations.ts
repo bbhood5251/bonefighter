@@ -247,10 +247,18 @@ const FLYKICK: Pose = {
   ...JUMP, torso: -148, neck: 30, head: 12, upper_arm_R: 125, forearm_R: -70, upper_arm_L: 205, forearm_L: -30,
   thigh_R: 8, shin_R: 0, foot_R: -80, thigh_L: 62, shin_L: 125, foot_L: -120,
 };
-/** 空手道 · 后腿扫：前腿折到底当轴，后腿贴着地往前扫直，上身立着、双手张开保持平衡 */
+/**
+ * 空手道 · 后腿扫（扫出去的那一刻）：整个人压得很低、上身往后倒，两只手撑在身后的地上，
+ * 前腿折在身下当轴，后面那条腿贴着地面笔直地扫到身前
+ */
 const REARSWEEP: Pose = {
-  ...CROUCH, torso: -78, neck: -6, thigh_R: 20, shin_R: 150, foot_R: -170, thigh_L: 12, shin_L: 6, foot_L: -25,
-  upper_arm_R: 140, forearm_R: -60, upper_arm_L: 205, forearm_L: -40, rootX: -10,
+  ...CROUCH, torso: -132, neck: 26, head: 12, upper_arm_R: 205, forearm_R: -8, hand_R: 0, upper_arm_L: 224, forearm_L: 0, hand_L: 0,
+  thigh_R: -28, shin_R: 142, foot_R: -110, thigh_L: 8, shin_L: 0, foot_L: -40, rootX: -4,
+};
+/** 后腿扫转身的时候：身子团着压低，手往地上够，两条腿都收着 */
+const SWEEP_COIL: Pose = {
+  ...CROUCH, torso: -34, neck: -30, upper_arm_R: 150, forearm_R: -40, upper_arm_L: 170, forearm_L: -30,
+  thigh_R: -10, shin_R: 130, foot_R: -110, thigh_L: 60, shin_L: 120, foot_L: -90,
 };
 /** 忍者 · 下劈：整个人缩成一团往前歪，两个膝盖收到胸前，只有劈下去的那只手笔直朝下——拳头是全身最低的地方 */
 const AIRCHOP: Pose = {
@@ -532,14 +540,23 @@ export const CLIPS: Record<string, Clip> = {
     [26, CROUCH],
   ]),
   // ---------------- 空手道
-  /** 后腿扫：前腿折下去当轴，后腿从身后贴着地扫到身前 */
+  /**
+   * 后腿扫：蹲着把手往地上一撑，背过身去转一整圈（yaw 0 → -360，先把后背转给镜头），
+   * 转回来的那一刻后腿贴着地面扫出去，人压得很低；扫完坐起来回到蹲姿
+   */
   c_hk_karate: clip(35, false, [
-    [0, CROUCH],
-    [5, { ...CROUCH, torso: -70, thigh_R: 14, shin_R: 130, foot_R: -150, thigh_L: 75, shin_L: 105, foot_L: -60, rootX: -4 }],
-    [9, REARSWEEP],
-    [12, REARSWEEP],
-    [24, { ...CROUCH, thigh_L: 70, shin_L: 110, foot_L: -60 }],
-    [35, CROUCH],
+    [0, { ...CROUCH, yaw: 0 }],
+    [3, { ...SWEEP_COIL, yaw: -110 }],
+    // 转到背对镜头：还是团着，上身开始往后倒，手往身后的地上放
+    [6, { ...SWEEP_COIL, torso: -92, neck: 4, upper_arm_R: 195, forearm_R: -20, upper_arm_L: 216, forearm_L: -10, yaw: -250 }],
+    // 快转回来了：手已经撑住，后腿提着膝盖收在身前，下一帧蹬直（腿一直折着，人才不会被顶高）
+    [8, { ...REARSWEEP, thigh_L: -16, shin_L: 104, foot_L: -60, yaw: -332 }],
+    [9, { ...REARSWEEP, yaw: -360 }],
+    [12, { ...REARSWEEP, yaw: -360 }],
+    // 收腿：先把膝盖折回来，手还撑着
+    [18, { ...REARSWEEP, torso: -112, neck: 14, thigh_L: -8, shin_L: 122, foot_L: -70, yaw: -360 }],
+    [27, { ...CROUCH, torso: -66, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 170, forearm_L: -80, yaw: -360 }],
+    [35, { ...CROUCH, yaw: -360 }],
   ]),
   /** 侧身飞踢：收膝，身子往后一倒，脚刀横着蹬出去 */
   j_hk_karate: clip(20, false, [
@@ -1410,7 +1427,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hk: { ref: 'stand', strike: 'leg_R' },
   s_hp_waltz: { ref: 'stand', strike: 'leg_R' },
   c_hp_waltz: { ref: 'crouch', strike: 'leg_R' },
-  c_hk_karate: { ref: 'crouch', strike: 'leg_L' },
+  c_hk_karate: { ref: 'crouch', strike: 'leg_L', trail: true },
   j_hk_karate: { ref: 'stand', strike: 'leg_R' },
   j_lp_ninja: { ref: 'stand', strike: 'arm_R' },
   j_hp_ninja: { ref: 'stand', strike: 'arm_R' },
