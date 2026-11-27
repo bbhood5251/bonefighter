@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BODIES } from '../src/data/bodies';
+import { BODIES, bodyById } from '../src/data/bodies';
 import { KITS, kitLook } from '../src/data/kits';
 import { findItem, loadoutBuild, loadoutSkills } from '../src/equipment/registry';
 import { STANCES } from '../src/render/stances';
@@ -14,7 +14,9 @@ describe('成套配装', () => {
     const look = kitLook(kit);
     expect(STANCES.map((s) => s.id)).toContain(look.stance);
     expect(VICTORIES.map((v) => v.id)).toContain(look.victory);
-    expect(BODIES.map((b) => b.id)).toContain(look.body);
+    // 体型规格：内置体型，或者带体格的「id:大小:胖瘦」（写法要规范，bodyById 认得出来）
+    expect(BODIES.map((b) => b.id)).toContain(bodyById(look.body).base);
+    expect(bodyById(look.body).id).toBe(look.body);
     const got = loadoutSkills(kit.loadout, look.stance, look.body).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name);
     for (const name of kit.blurb.split(/[、·]/)) expect(got).toContain(name);
     expect(loadoutBuild(kit.loadout, undefined, look.stance, look.body).maxHp).toBeGreaterThan(0);

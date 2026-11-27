@@ -931,6 +931,10 @@ Object.assign(items, require('../gear-packs/crimson-mage.cjs').art);
 // 同样是照参考图用 gear-from-art skill 做的，图在 gear-packs/silver-exorcist.cjs
 Object.assign(items, require('../gear-packs/silver-exorcist.cjs').art);
 
+// ================= 炎拳的身体外观、发型、表情和立绘（fl_*）=================
+// 原创设计，图在 gear-packs/flame-fist.cjs
+Object.assign(items, require('../gear-packs/flame-fist.cjs').art);
+
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
   fs.writeFileSync(path.join(OUT_DIR, name + '.svg'), text);

@@ -34,7 +34,38 @@ const back = (name: string, pivot: [number, number], rotation = -90, offset: [nu
 const cape = (name: string, pivot: [number, number]): EquipPart => ({ ...back(name, pivot), sway: 1 });
 const pair = (slot: string, name: string, pivot: [number, number]) => part(slot, name, pivot, { symmetric: true });
 
+/** 外观的一段身体：代替这一段用代码画的身体（图层 body） */
+const skin = (slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}) =>
+  part(slot, name, pivot, { layer: 'body', ...(slot.endsWith('_R') ? { symmetric: true } : {}), ...extra });
+const NO_STATS = { str: 0, agi: 0, end: 0, wgt: 0 };
+
+/**
+ * 外观部位（只改样子，不带属性和标签）。目前只有套装「炎拳」的一套：晒黑的武者身体 + 火焰色的头发，
+ * 头带四张表情图，外观上挂着立绘。图在 gear-packs/flame-fist.cjs
+ */
+const COSMETICS: EquipItem[] = [
+  {
+    id: 'fl_body', name: '炎拳·武者之躯', slot: 'skin', stats: NO_STATS, tags: [], art: img('fl_art'),
+    parts: [
+      skin('head', 'fl_head', [25, 38], {
+        rotation: 90,
+        faces: { attack: img('fl_head_attack'), hurt: img('fl_head_hurt'), down: img('fl_head_down'), win: img('fl_head_win') },
+      }),
+      skin('torso', 'fl_torso', [26, 56], { rotation: 90 }),
+      skin('pelvis', 'fl_pelvis', [20, 13]),
+      skin('upper_arm_R', 'fl_upper_arm', [9, 16]),
+      skin('forearm_R', 'fl_forearm', [1, 9]),
+      skin('hand_R', 'fl_hand', [4, 10]),
+      skin('thigh_R', 'fl_thigh', [6, 12]),
+      skin('shin_R', 'fl_shin', [5, 10]),
+      skin('foot_R', 'fl_foot', [8, 15]),
+    ],
+  },
+  { id: 'fl_hair', name: '炎拳·烈焰发', slot: 'hair', stats: NO_STATS, tags: [], parts: [part('head', 'fl_hair', [32, 52], { rotation: 90, sway: 0.3 })] },
+];
+
 export const BUILTIN_ITEMS: EquipItem[] = [
+  ...COSMETICS,
   { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [20, 36], true)] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },

@@ -35,9 +35,10 @@ export function kitLook(k: Kit): KitLook {
 export const KITS: readonly Kit[] = [
   {
     id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳、飞身蹬、撑地回旋',
-    stance: 'karate', victory: 'fist', body: 'standard', tagline: '以火焰拳脚正面硬碰的格斗家',
+    stance: 'karate', victory: 'fist', body: 'standard:105:105', tagline: '以火焰拳脚正面硬碰的格斗家',
     colors: 'hair:ff7a1a,gi:7a2416,pants:3a2a22,neon:ffb21f',
-    loadout: { hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
+    // 重做过的一套：自己的身体外观和发型（带表情和立绘），个子大一圈
+    loadout: { skin: 'fl_body', hair: 'fl_hair', hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
   },
   {
     id: 'ninja', name: '疾风忍者', blurb: '风刃、鹰落踢、滑铲、疾风脚、闪身、翻滚、见切',

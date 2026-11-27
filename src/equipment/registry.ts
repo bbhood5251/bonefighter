@@ -290,7 +290,9 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
   const add = (slot: string, p: EquipPart) => {
     (view[slot] ??= { behind: [], under: [], body: [], over: [], front: [] })[p.layer].push({ ...p, slot });
   };
-  for (const it of items) {
+  // 同一个图层里先外观、再发型、最后装备：帽子、头冠才盖得住头发
+  const rank = (it: EquipItem) => (it.slot === 'skin' ? 0 : it.slot === 'hair' ? 1 : 2);
+  for (const it of [...items].sort((a, b) => rank(a) - rank(b))) {
     const src = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
     // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
     const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : src;

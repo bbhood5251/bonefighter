@@ -223,6 +223,17 @@ describe('立绘', () => {
   });
 });
 
+describe('内置的外观和发型', () => {
+  it('用到的图（侧面、45 度、表情、立绘）都在 public/equipment 里', () => {
+    const cosmetics = BUILTIN_ITEMS.filter((i) => i.slot === 'skin' || i.slot === 'hair');
+    expect(cosmetics.length).toBeGreaterThanOrEqual(2);
+    for (const it of cosmetics) {
+      const urls = [...(it.art ? [it.art] : []), ...it.parts.flatMap((p) => [p.image, p.image45, ...Object.values(p.faces ?? {})])];
+      for (const u of urls) expect(fs.existsSync(path.join('public', u)), u).toBe(true);
+    }
+  });
+});
+
 describe('格式和游戏数据对得上', () => {
   it('标签、体型、站姿、骨骼都是游戏里有的', () => {
     expect([...KNOWN_TAGS].sort()).toEqual(Object.keys(TAG_NAMES).sort());

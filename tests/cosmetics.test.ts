@@ -284,3 +284,36 @@ describe('装备卡片', () => {
     expect(skin).not.toContain('这件带来的招式');
   });
 });
+
+describe('重做过的套装「炎拳」', () => {
+  it('内置的外观和发型：九段身体都有图、头带四张表情、外观上挂着立绘', () => {
+    const body = getAllItems().find((i) => i.id === 'fl_body')!;
+    const hairItem = getAllItems().find((i) => i.id === 'fl_hair')!;
+    expect(body.slot).toBe('skin');
+    expect(body.parts.map((p) => p.slot)).toEqual(SKIN_BONES);
+    expect(body.parts.every((p) => p.layer === 'body')).toBe(true);
+    expect(body.parts.filter((p) => p.symmetric).map((p) => p.slot)).toEqual(SKIN_BONES.filter((b) => b.endsWith('_R')));
+    expect(Object.keys(body.parts[0].faces!).sort()).toEqual(['attack', 'down', 'hurt', 'win']);
+    expect(hairItem.parts[0].sway).toBeGreaterThan(0);
+    // 不带属性，联机发得过去
+    expect(itemsStats([body, hairItem])).toEqual(itemsStats([]));
+    const sent = sanitizeRemoteItems([body, hairItem]);
+    expect(sent[0].parts.length).toBe(9);
+    expect(sent[0].art).toBe(body.art);
+    expect(sent[0].parts[0].faces).toEqual(body.parts[0].faces);
+  });
+
+  it('套装穿着它们，立绘找得到；头冠画在头发上面', async () => {
+    const { KITS } = await import('../src/data/kits');
+    const { itemsArt, loadoutItems } = await import('../src/equipment/registry');
+    const kit = KITS.find((k) => k.id === 'flame')!;
+    expect(kit.loadout).toMatchObject({ skin: 'fl_body', hair: 'fl_hair' });
+    const items = loadoutItems(kit.loadout);
+    expect(itemsArt(items)).toBe('/equipment/fl_art.svg');
+    const over = buildEquipView(items).head.over.map((p) => p.image);
+    expect(over.indexOf('/equipment/fl_hair.svg')).toBeLessThan(over.findIndex((u) => u.includes('crown_flame')));
+    // 不管配装里写的先后，发型都排在头部装备前面
+    const swapped = buildEquipView([...items].reverse()).head.over.map((p) => p.image);
+    expect(swapped.indexOf('/equipment/fl_hair.svg')).toBeLessThan(swapped.findIndex((u) => u.includes('crown_flame')));
+  });
+});

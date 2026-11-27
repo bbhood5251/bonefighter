@@ -3,7 +3,7 @@ import { Rng } from '../ai/rng';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { KITS } from '../data/kits';
 import type { Stats } from '../logic/build';
-import type { EquipItem, EquipSlot, Loadout } from '../equipment/types';
+import { COSMETIC_SLOTS, type EquipItem, type EquipSlot, type Loadout } from '../equipment/types';
 
 // 爬塔（Roguelike）：15 层，每层 2~3 个节点，节点连向上一层的 1~2 个节点。
 // 地图、敌人、掉落全部由这一局的种子决定（同一个种子同样的选择得到同样的结果）。
@@ -228,7 +228,8 @@ export interface Drop {
 export function nodeLoot(seed: string, node: TowerNode | null): Drop[] {
   if (node && node.kind === 'rest') return [];
   const rng = new Rng(`${seed}#${node?.id ?? 'start'}#loot`);
-  const pool = [...BUILTIN_ITEMS];
+  // 外观部位（发型、身体外观）不掉落
+  const pool = BUILTIN_ITEMS.filter((it) => !COSMETIC_SLOTS.has(it.slot));
   const out: Drop[] = [];
   const f = node?.floor ?? 0;
   while (out.length < 3 && pool.length) {
