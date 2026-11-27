@@ -9,13 +9,15 @@
 //   POST   /api/shares        {kind, title, payload}   → {code}
 //   GET    /api/shares/:code                           → {code, kind, title, owner, payload, created, views}
 //   DELETE /api/shares/:code                           → {}
+//   /api/assets…                                        在线素材库，见 assets.mjs
 //
 // 登录后请求头带 Authorization: Bearer <token>。密码用 scrypt 加盐哈希；令牌只存哈希。
 
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import { createAssets } from './assets.mjs';
 
 const scrypt = promisify(scryptCb);
 
@@ -124,7 +126,7 @@ const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
  * 创建 API 处理函数：handle(req, res) 处理了这个请求就返回 true。
  * file 为 null 时只存内存（测试用）。
  */
-export function createApi({ file = null, now = () => Date.now() } = {}) {
+export function createApi({ file = null, now = () => Date.now(), admins = [], reserved = [] } = {}) {
   const store = new Store(file);
   const db = store.db;
   const loginThrottle = new Throttle(10, 10 * 60 * 1000);
@@ -227,11 +229,30 @@ export function createApi({ file = null, now = () => Date.now() } = {}) {
     },
   };
 
+  const assets = createAssets({
+    db,
+    save: () => store.save(),
+    dir: file ? join(dirname(file), 'assets') : null,
+    userOf,
+    fail: (status, message) => {
+      throw new HttpError(status, message);
+    },
+    now,
+    admins,
+    reserved,
+  });
+  routes['GET /api/me'] = async (req) => {
+    const u = userOf(req);
+    return { name: u.name, data: u.data, updated: u.updated, admin: assets.isAdmin(u) };
+  };
+
   const shareRoute = /^\/api\/shares\/([A-Za-z0-9]{4,12})$/;
 
   async function dispatch(req, path, ip) {
     const key = `${req.method} ${path}`;
     if (routes[key]) return routes[key](req, req.method === 'GET' ? {} : await readBody(req), ip);
+    const viaAssets = await assets.dispatch(req, path, () => readBody(req));
+    if (viaAssets !== undefined) return viaAssets;
     const m = shareRoute.exec(path);
     if (m) {
       const code = m[1].toUpperCase();
@@ -257,6 +278,21 @@ export function createApi({ file = null, now = () => Date.now() } = {}) {
   async function handle(req, res) {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     if (!path.startsWith('/api/')) return false;
+    // 素材图片：二进制，地址里带版本号，可以长期缓存
+    const img = assets.image(req.method, path);
+    if (img) {
+      if (!img.body) res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found');
+      else {
+        res.writeHead(200, {
+          'content-type': img.type,
+          'content-length': img.body.length,
+          'cache-control': 'public, max-age=31536000, immutable',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(img.body);
+      }
+      return true;
+    }
     const ip = req.socket.remoteAddress ?? '?';
     let status = 200;
     let out;

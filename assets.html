@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>素材工作台 · Bone Fighter</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #0d0e14; color: #d8d8e0; font: 13px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+      header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #2a2d3a; background: #12131b; }
+      header h1 { font-size: 16px; margin: 0 12px 0 0; color: #ffd166; }
+      header .spacer { flex: 1; }
+      main { display: grid; grid-template-columns: 230px minmax(420px, 1fr) 380px; gap: 14px; padding: 14px; max-width: 1500px; margin: 0 auto; }
+      @media (max-width: 1150px) { main { grid-template-columns: 1fr; } }
+      .panel { background: #14151e; border: 1px solid #2a2d3a; border-radius: 8px; padding: 12px; min-width: 0; }
+      .panel h2 { font-size: 14px; margin: 0 0 8px; color: #ffd166; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+      .row > label { display: flex; gap: 4px; align-items: center; }
+      .hint { color: #8b8fa3; font-size: 12px; }
+      .muted { color: #6b6f80; }
+      a { color: #7cc8ff; }
+      input, select { font: inherit; color: #e8e8f0; background: #1c1e28; border: 1px solid #3a3d4a; border-radius: 4px; padding: 2px 6px; }
+      input[type="number"] { width: 62px; }
+      input[type="range"] { flex: 1; min-width: 80px; }
+      input.wide { flex: 1; min-width: 100px; }
+      button { font: inherit; color: #e8e8f0; background: #2a2d3a; border: 1px solid #454a5c; border-radius: 5px; padding: 3px 10px; cursor: pointer; }
+      button:hover { background: #343848; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.danger { color: #ff9a9a; }
+      button.on { background: #3b4a6b; border-color: #6b86c4; }
+      .fields { display: grid; grid-template-columns: 64px 1fr; gap: 6px 8px; align-items: center; }
+      .fields > span { color: #9aa0b4; }
+      #list { display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow: auto; }
+      .asset-row { display: grid; grid-template-columns: 38px 1fr; gap: 8px; align-items: center; text-align: left; padding: 4px 6px; }
+      .asset-row img { max-width: 38px; max-height: 38px; justify-self: center; }
+      .asset-row small { display: block; color: #8b8fa3; }
+      .views { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+      @media (max-width: 700px) { .views { grid-template-columns: 1fr; } }
+      .view h3 { font-size: 13px; margin: 0 0 6px; color: #cfd3e6; }
+      .view canvas { width: 100%; display: block; border-radius: 6px; cursor: grab; touch-action: none;
+        background: repeating-conic-gradient(#262838 0% 25%, #1c1e28 0% 50%) 50% / 16px 16px; }
+      .view canvas:active { cursor: grabbing; }
+      #rig { width: 100%; aspect-ratio: 1; display: block; border-radius: 6px; background: #1b1d2a; }
+      #toast { position: fixed; right: 16px; bottom: 16px; background: #2f8f6f; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 60vw; }
+      #toast.show { opacity: 1; }
+      #toast.err { background: #b8322a; }
+      details { margin-top: 8px; }
+      summary { cursor: pointer; color: #9aa0b4; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>素材工作台</h1>
+      <span class="hint">上传画好的图 → 去底色、拖到模板上对位 → 挂在角色身上看效果 → 保存到在线素材库</span>
+      <span class="spacer"></span>
+      <span id="account"></span>
+      <a href="./editor.html">装备编辑器</a>
+      <a href="./index.html">主菜单</a>
+    </header>
+    <main>
+      <section class="panel">
+        <h2>在线素材库</h2>
+        <div class="row">
+          <button id="new" class="primary">新建素材</button>
+          <label><input id="mine" type="checkbox" /> 只看我的</label>
+        </div>
+        <div id="list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>素材</h2>
+        <div class="fields">
+          <span title="小写字母开头，只用小写字母、数字、下划线。和内置装备的图同名 = 替换那张图（只有管理员能保存）">素材名</span>
+          <div class="row" style="margin:0"><input id="f-id" class="wide" placeholder="例如 flame_glove_v2" maxlength="40" /><span id="id-note" class="hint"></span></div>
+          <span>显示名</span><input id="f-name" maxlength="40" placeholder="炎纹拳套 v2" />
+          <span>部位</span>
+          <div class="row" style="margin:0"><select id="f-bone"></select><span id="bone-note" class="hint"></span></div>
+          <span>风格</span><input id="f-style" maxlength="20" placeholder="手绘 / 像素 / …（素材选择器按它筛选）" />
+          <span>标签</span><input id="f-tags" placeholder="搜索用，逗号分隔" />
+          <span title="导出的图是画布的几倍。越大越清楚，文件也越大">倍数</span>
+          <div class="row" style="margin:0">
+            <select id="f-res"><option>2</option><option>3</option><option selected>4</option><option>6</option><option>8</option></select>
+            <span id="out-size" class="hint"></span>
+          </div>
+        </div>
+        <details>
+          <summary>画布和挂点（武器、特别大的装备才需要改）</summary>
+          <div class="row">
+            <label>画布宽 <input id="f-w" type="number" min="4" max="400" /></label>
+            <label>高 <input id="f-h" type="number" min="4" max="400" /></label>
+            <label>挂点 x <input id="f-px" type="number" step="0.5" /></label>
+            <label>y <input id="f-py" type="number" step="0.5" /></label>
+            <button id="f-reset">恢复这个部位的默认值</button>
+          </div>
+          <p class="hint">单位是游戏像素。挂点是图上对准关节的那个点（青色十字）。</p>
+        </details>
+
+        <div class="views" style="margin-top:12px">
+          <div class="view" data-view="side">
+            <h3>侧面图 <span class="hint" data-info></span></h3>
+            <canvas data-canvas></canvas>
+            <div class="row">
+              <button data-upload class="primary">上传图片…</button><input data-file type="file" accept="image/*" hidden />
+              <button data-fit title="把图缩放到刚好放进画布">适配画布</button>
+              <button data-flip>水平翻转</button>
+              <button data-clear class="danger">清空</button>
+            </div>
+            <div class="row"><label style="flex:1">旋转 <input data-rot type="range" min="-180" max="180" step="1" value="0" /><span data-rot-v class="hint">0°</span></label></div>
+            <div class="row"><label style="flex:1" title="把和四个角颜色接近的像素变透明（绘图模型出的图常带纯色底）"><input data-key type="checkbox" /> 去底色 <input data-tol type="range" min="4" max="120" step="1" value="36" /></label></div>
+          </div>
+          <div class="view" data-view="quarter">
+            <h3>45 度图 <span class="hint" data-info></span></h3>
+            <canvas data-canvas></canvas>
+            <div class="row">
+              <button data-upload class="primary">上传图片…</button><input data-file type="file" accept="image/*" hidden />
+              <button data-fit>适配画布</button>
+              <button data-flip>水平翻转</button>
+              <button data-clear class="danger">清空</button>
+            </div>
+            <div class="row"><label style="flex:1">旋转 <input data-rot type="range" min="-180" max="180" step="1" value="0" /><span data-rot-v class="hint">0°</span></label></div>
+            <div class="row"><label style="flex:1"><input data-key type="checkbox" /> 去底色 <input data-tol type="range" min="4" max="120" step="1" value="36" /></label></div>
+            <div class="row"><button id="copy-layout" title="把侧面图的位置、大小、旋转照搬过来（两张图是同一套图里裁出来的时候用）">照侧面图的摆法</button></div>
+          </div>
+        </div>
+        <p class="hint">拖动 = 移动，滚轮 = 缩放。灰蓝色是身体本身的轮廓，装备要盖住它；红色虚线是画布边界，出界的部分会被裁掉。两张图画的是同一件东西，位置要对得上。没有 45 度图也能保存，角色斜对镜头时会一直用侧面图。</p>
+      </section>
+
+      <section class="panel">
+        <h2>挂在角色身上的效果</h2>
+        <canvas id="rig" width="760" height="760"></canvas>
+        <div class="row">
+          <label>体型 <select id="p-body"></select></label>
+          <label>动作 <select id="p-clip"></select></label>
+          <label><input id="p-play" type="checkbox" checked /> 播放</label>
+        </div>
+        <div class="row"><label style="flex:1">转身 <input id="p-yaw" type="range" min="0" max="360" step="1" value="0" /><span id="p-yaw-v" class="hint">0°</span></label></div>
+        <div class="row">
+          <button id="save" class="primary">保存到在线素材库</button>
+          <button id="delete" class="danger">删除</button>
+        </div>
+        <div class="row">
+          <button id="dl-files" title="下载 side.png、quarter.png、asset.json，放进仓库的 public/gear-assets/<素材名>/ 就是一份仓库素材">下载素材文件</button>
+          <button id="dl-template" title="这个部位的模板（PNG），给画师或绘图模型当底图">下载模板 PNG</button>
+        </div>
+        <p id="status" class="hint"></p>
+        <p class="hint">保存后，所有人的装备编辑器「从素材库选…」里都能看到这份素材（☁）。素材名和内置装备的图同名时，保存就是替换那张图，刷新页面后全站生效——只有管理员能这样做。</p>
+      </section>
+    </main>
+    <div id="toast"></div>
+    <script type="module" src="/src/entries/assets.ts"></script>
+  </body>
+</html>

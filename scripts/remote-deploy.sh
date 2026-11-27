@@ -90,11 +90,11 @@ start_server() {
   local dir; dir=$(readlink -f "$REMOTE_DIR/current")
   cd "$dir"
   if use_pm2; then
-    PORT="$PORT" DATA_FILE="$DATA_FILE" pm2 start server/server.mjs --name "$NAME" --update-env --time >/dev/null
+    PORT="$PORT" DATA_FILE="$DATA_FILE" ADMINS="${ADMINS:-}" pm2 start server/server.mjs --name "$NAME" --update-env --time >/dev/null
     pm2 save >/dev/null 2>&1 || true
     say "已用 pm2 启动（$NAME）"
   else
-    PORT="$PORT" DATA_FILE="$DATA_FILE" nohup node server/server.mjs >>"$LOG" 2>&1 &
+    PORT="$PORT" DATA_FILE="$DATA_FILE" ADMINS="${ADMINS:-}" nohup node server/server.mjs >>"$LOG" 2>&1 &
     echo $! >"$PIDFILE"
     say "已用 nohup 启动（pid $(cat "$PIDFILE")，日志 $LOG）"
   fi

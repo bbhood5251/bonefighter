@@ -12,10 +12,13 @@ const img = (name: string) => `/equipment/${name}.svg`;
 // 换一件装备的图 = 往素材库放一份同名素材，这个文件不用改
 function part(slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}): EquipPart {
   const asset = libraryAsset(name);
-  if (asset && asset.bone === boneKey(slot)) {
+  // 握在手上的武器（slot 'hand'）用哪个部位的素材都行：背上背的和手里拿的常常是同一张图
+  if (asset && (asset.bone === boneKey(slot) || slot === 'hand')) {
     // 喷口位置是照原版图标的，换了图就用素材自己的（asset.json 的 thrusters）
-    const { thrusters: _old, ...rest } = extra;
-    return { ...assetPart(asset), slot, ...rest };
+    const { thrusters: _old, scale = 1, ...rest } = extra;
+    const base = assetPart(asset);
+    // 这里写的 scale 是「在原大小上再放大 / 缩小多少」，和高清图缩回去的倍数相乘
+    return { ...base, slot, ...rest, scale: base.scale * scale };
   }
   return { slot, image: img(name), image45: img(`${name}_q`), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...extra };
 }

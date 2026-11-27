@@ -38,16 +38,59 @@ export interface GearAsset {
   author?: string;
   tags: string[];
   thrusters?: [number, number][];
-  /** library = 素材库里的；generated = scripts/gen-gear.cjs 画的原版图 */
-  source?: 'library' | 'generated';
+  /** library = 仓库素材库里的；online = 在线上传的；generated = scripts/gen-gear.cjs 画的原版图 */
+  source?: 'library' | 'online' | 'generated';
+  /** 在线素材：谁传的、什么时候改的 */
+  owner?: string;
+  updated?: number;
 }
 
+/** 仓库里的素材（随版本发布） */
 export const LIBRARY: readonly GearAsset[] = (manifest as unknown as { assets: GearAsset[] }).assets.map((a) => ({ ...a, source: 'library' }));
 
-const BY_ID = new Map(LIBRARY.map((a) => [a.id, a]));
+let online: GearAsset[] = [];
+let byId = new Map(LIBRARY.map((a) => [a.id, a]));
+
+const ONLINE_IMAGE = /^\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?$/;
+const pairOf = (v: unknown): v is [number, number] => Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n));
+
+/**
+ * 登记在线素材（服务器 /api/assets 返回的，或者上次缓存的）。只收格式对、图片地址是本站素材接口的；
+ * 和仓库素材同名时在线的优先（那是管理员特意传上去替换的）。要在装备数据（data/equipment.ts）加载之前调用
+ */
+export function setOnlineAssets(raw: unknown): void {
+  const list: GearAsset[] = [];
+  for (const r of Array.isArray(raw) ? (raw as Record<string, unknown>[]) : []) {
+    if (!r || typeof r !== 'object') continue;
+    const { id, bone, side, quarter, px, size, pivot } = r;
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9_]{1,39}$/.test(id) || typeof bone !== 'string' || !GEAR_SLOTS[bone]) continue;
+    if (typeof side !== 'string' || !ONLINE_IMAGE.test(side) || !pairOf(px) || !pairOf(size) || !pairOf(pivot) || px[0] <= 0 || size[0] <= 0) continue;
+    list.push({
+      id, bone, side,
+      name: typeof r.name === 'string' ? r.name.slice(0, 40) : id,
+      ...(typeof quarter === 'string' && ONLINE_IMAGE.test(quarter) ? { quarter } : {}),
+      px, size, pivot,
+      style: typeof r.style === 'string' ? r.style.slice(0, 20) : '未分类',
+      ...(typeof r.author === 'string' ? { author: r.author.slice(0, 32) } : {}),
+      tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string').slice(0, 12) : [],
+      ...(Array.isArray(r.thrusters) && r.thrusters.every(pairOf) ? { thrusters: r.thrusters.slice(0, 4) as [number, number][] } : {}),
+      source: 'online',
+      ...(typeof r.owner === 'string' ? { owner: r.owner } : {}),
+      ...(typeof r.updated === 'number' ? { updated: r.updated } : {}),
+    });
+  }
+  online = list;
+  byId = new Map([...LIBRARY, ...online].map((a) => [a.id, a]));
+}
+
+/** 全部素材：在线的在前，然后是仓库里的（同名的只留在线那份） */
+export function library(): GearAsset[] {
+  const ids = new Set(online.map((a) => a.id));
+  return [...online, ...LIBRARY.filter((a) => !ids.has(a.id))];
+}
 
 export function libraryAsset(id: string): GearAsset | undefined {
-  return BY_ID.get(id);
+  return byId.get(id);
 }
 
 /** 同一个骨骼的左右两侧算一个插槽 */
@@ -60,9 +103,11 @@ export const boneKey = (slot: string): string => slot.replace(/_L$/, '_R');
 export function assetPart(a: GearAsset, extra: Partial<EquipPart> = {}): EquipPart {
   const spec = GEAR_SLOTS[boneKey(a.bone)];
   const k = a.px[0] / a.size[0];
+  // 武器不是骨骼：预览 / 选用时挂在手上
+  const slot = a.bone === 'weapon' ? 'hand_R' : a.bone;
   const px = (p: readonly [number, number]): [number, number] => [p[0] * k, p[1] * k];
   return {
-    slot: a.bone,
+    slot,
     image: a.side,
     ...(a.quarter ? { image45: a.quarter } : {}),
     pivot: px(a.pivot),
@@ -81,19 +126,20 @@ export function assetPart(a: GearAsset, extra: Partial<EquipPart> = {}): EquipPa
  * 同一张图只出现一次；素材库里和原版图同名的，已经把原版图顶掉了，所以原版那张不再列出
  */
 export function allAssets(items: readonly EquipItem[]): GearAsset[] {
-  const out: GearAsset[] = [...LIBRARY];
+  const out: GearAsset[] = library();
   const seen = new Set(out.map((a) => a.side));
   for (const it of items) {
     for (const p of [...it.parts, ...(it.wield ?? [])]) {
       if (seen.has(p.image) || !p.image.startsWith('/equipment/')) continue;
       seen.add(p.image);
       const id = p.image.split('/').pop()!.replace(/\.svg$/, '');
-      if (BY_ID.has(id)) continue;
+      if (byId.has(id)) continue;
       const spec = GEAR_SLOTS[boneKey(p.slot)];
       out.push({
         id,
         name: `${it.name}${it.parts.length > 1 ? ` · ${spec?.name ?? p.slot}` : ''}`,
-        bone: boneKey(p.slot),
+        // 握在手上的武器（slot 'hand'）不是骨骼，归到「武器」
+        bone: p.slot === 'hand' ? 'weapon' : boneKey(p.slot),
         side: p.image,
         ...(p.image45 ? { quarter: p.image45 } : {}),
         // 原版图是 1:1 画的，尺寸要等图片加载了才知道；选的时候用部件自己的挂点和缩放

@@ -169,7 +169,7 @@ export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: str
   return itemsBuild(loadoutItems(l), undefined, quick, stance, body);
 }
 
-const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp))$/;
+const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;
 const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet']);
 
 /**

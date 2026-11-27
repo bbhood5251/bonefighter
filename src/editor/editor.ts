@@ -461,7 +461,7 @@ function openAssetPicker(slot: string, pick: (a: GearAsset) => void): void {
       <button id="ap-close">关闭</button>
     </div>
     <div id="ap-grid" class="ap-grid"></div>
-    <p class="hint">素材库在 <code>public/gear-assets/</code>，加新素材见 <code>docs/gear-assets.md</code>。带 ★ 的是素材库里的，其余是内置装备的原版图。</p>`;
+    <p class="hint">素材库在 <code>public/gear-assets/</code>，加新素材见 <code>docs/gear-assets.md</code>。☁ 是在线上传的（<a href="/assets.html">素材工作台</a>），★ 是仓库素材库里的，其余是内置装备的原版图。</p>`;
   document.body.appendChild(dlg);
   const q = <T extends HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
   const boneSel = q<HTMLSelectElement>('ap-bone');
@@ -488,7 +488,7 @@ function openAssetPicker(slot: string, pick: (a: GearAsset) => void): void {
       b.className = 'ap-item';
       b.title = `${a.id}${a.author ? ` · ${a.author}` : ''}${a.px[0] ? ` · ${a.px[0]}×${a.px[1]}` : ''}`;
       b.innerHTML = `<span class="ap-thumbs"><img src="${a.side}" alt="" />${a.quarter ? `<img src="${a.quarter}" alt="" />` : ''}</span>
-        <span class="ap-name">${a.source === 'library' ? '★ ' : ''}${a.name}</span>
+        <span class="ap-name">${a.source === 'library' ? '★ ' : a.source === 'online' ? '☁ ' : ''}${a.name}</span>
         <span class="muted">${GEAR_SLOTS[a.bone]?.name ?? a.bone} · ${a.style}</span>`;
       b.addEventListener('click', () => {
         close();

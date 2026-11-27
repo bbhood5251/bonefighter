@@ -66,6 +66,8 @@ function loadConfig() {
     remoteDir: String(c.remoteDir).replace(/\/+$/, ''),
     port,
     dataFile: c.dataFile ? String(c.dataFile) : '',
+    // 管理员用户名：能在线替换内置装备的图（见 docs/gear-assets.md）
+    admins: (Array.isArray(c.admins) ? c.admins : []).map(String).filter((n) => /^[\p{L}\p{N}_]{2,16}$/u.test(n)),
     process: ['auto', 'pm2', 'nohup'].includes(c.process) ? c.process : 'auto',
     freePort: !!c.freePort,
     keepReleases: Math.max(2, Number(c.keepReleases ?? 3)),
@@ -96,6 +98,7 @@ function remote(c, mode, extra = {}) {
     REMOTE_DIR: c.remoteDir,
     PORT: c.port,
     DATA_FILE: c.dataFile || `${c.remoteDir}/shared/db.json`,
+    ADMINS: c.admins.join(','),
     PROC: c.process,
     FREE_PORT: c.freePort ? 1 : 0,
     KEEP: c.keepReleases,

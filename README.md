@@ -528,6 +528,8 @@ followUp: { after: ['sp_clawrush'], button: 'K', on: 'hit' }   // 裂爪突打�
 - **换内置装备的图**：往 `public/gear-assets/` 放一份和原图同名的素材（比如 `gauntlet_flame/`），运行 `npm run assets`；删掉文件夹再跑一次就换回原版。
 - **设计装备时选素材**：装备编辑器里选中部件 →「从素材库选…」，按部位 / 风格筛选，点一张，图、挂点、缩放都自动填好。
 - **给画师的模板**在 `gear-templates/`（每个部位一张，标了画布、挂点和身体轮廓）。
+- **在线上传和编辑**：`assets.html`「素材工作台」——上传图、去底色、在模板上拖动对位、挂在角色身上预览，保存到服务器上的在线素材库，立刻全站可选，不用发版。管理员（`deploy.config.json` 的 `admins`）用和内置图相同的素材名保存 = 在线替换那件装备的图。
+- 原版图（`public/equipment/`，脚本画的）保留作底：没有同名素材时用它。
 - `npm run assets` 检查全部素材（比例、两张图是否一样大、透明通道、倍数）并更新清单 `src/data/gearAssets.json`；清单过期测试会失败。
 
 ## 招式编辑器（`moves.html`）
@@ -623,6 +625,7 @@ tests/
   exorcist.test.ts 银誓驱魔士套装：重型件数、大剑系解锁；破魔升斩的范围；圣痕突的能量、蓄力停帧、蓄满不能防
   gearAssets.test.mjs  素材库的检查脚本、清单是否过期、模板
   gearLibrary.test.ts  素材 → 部件的换算、编辑器能选的素材、联机放行
+  onlineAssets.test.ts 在线素材库：上传 / 权限 / 取图、客户端登记、工作台的摆图和去底色
   throws.test.ts  指令投的抓住阶段：炎缚的距离 / 延迟 / 烧半秒、抱摔换边、碎岳投扔到版边
   mage.test.ts    魔法属性；法师和炎拳的区分；炎柱追打、火焰地雷、魔法护盾、瞬身、炎缚
   bodies.test.ts  体型：属性修正、参与技能门槛、不传体型时和以前一样、对局中生效
