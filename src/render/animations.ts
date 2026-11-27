@@ -252,20 +252,23 @@ const REARSWEEP: Pose = {
   ...CROUCH, torso: -78, neck: -6, thigh_R: 20, shin_R: 150, foot_R: -170, thigh_L: 12, shin_L: 6, foot_L: -25,
   upper_arm_R: 140, forearm_R: -60, upper_arm_L: 205, forearm_L: -40, rootX: -10,
 };
-/** 忍者 · 下劈：前手笔直朝下劈，身子缩着 */
+/** 忍者 · 下劈：整个人缩成一团往前歪，两个膝盖收到胸前，只有劈下去的那只手笔直朝下——拳头是全身最低的地方 */
 const AIRCHOP: Pose = {
-  ...JUMP, torso: -78, neck: -22, upper_arm_R: 168, forearm_R: -4, hand_R: 0, upper_arm_L: 150, forearm_L: -135,
+  ...JUMP, torso: -34, neck: -40, head: 6, upper_arm_R: 124, forearm_R: 0, hand_R: 0, upper_arm_L: 112, forearm_L: -155,
+  thigh_R: -78, shin_R: 162, foot_R: -70, thigh_L: -62, shin_L: 160, foot_L: -80,
 };
-/** 忍者 · 斜掌：整个身子斜着往下扎，前手顺着身子伸直出掌，两条腿甩在身后 */
+/** 忍者 · 斜掌：整个人头朝下斜着扎下去，出掌的手臂顺着身子伸得笔直，另一只手和两条腿都收拢 */
 const DIVEPALM: Pose = {
-  ...JUMP, torso: -34, neck: -34, head: 10, upper_arm_R: 78, forearm_R: -2, hand_R: -35, upper_arm_L: 215, forearm_L: -30,
-  thigh_R: 150, shin_R: 25, foot_R: -40, thigh_L: 172, shin_L: 45, foot_L: -40,
+  ...JUMP, torso: 18, neck: -42, head: 8, upper_arm_R: 22, forearm_R: 0, hand_R: -30, upper_arm_L: 150, forearm_L: -150,
+  thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
 };
-/** 忍者 · 上踢：上身后仰，一条腿往斜上方踢直，另一条腿折着 */
-const UPKICK: Pose = {
-  ...JUMP, torso: -118, neck: 18, upper_arm_R: 150, forearm_R: -70, upper_arm_L: 205, forearm_L: -40,
-  thigh_R: -34, shin_R: 0, foot_R: -20, thigh_L: 80, shin_L: 110, foot_L: -140,
+/** 忍者 · 飞膝：前腿提膝、小腿折到底，膝盖顶在身前；另一条腿收在身下，双手收在胸前 */
+const AIRKNEE: Pose = {
+  ...JUMP, torso: -70, neck: -14, upper_arm_R: 150, forearm_R: -125, upper_arm_L: 162, forearm_L: -135,
+  thigh_R: -26, shin_R: 142, foot_R: -60, thigh_L: 96, shin_L: 104, foot_L: -140,
 };
+/** 忍者起跳的筋斗：抱成一团 */
+const FLIP_TUCK: Pose = { ...TUCK, torso: -50, neck: -30 };
 /** 重装 · 双腿蹬：身子往后躺，两条腿并拢朝前蹬直（上下错开一点），脚掌立起来 */
 const AIRSTOMP: Pose = {
   ...JUMP, torso: -150, neck: 30, head: 15, upper_arm_R: 95, forearm_R: -30, upper_arm_L: 115, forearm_L: -40,
@@ -527,29 +530,38 @@ export const CLIPS: Record<string, Clip> = {
     [20, JUMP],
   ]),
   // ---------------- 忍者的空中三招
-  /** 下劈：手从头顶劈到正下方 */
+  /** 下劈：手举过头顶，身子一缩，劈到正下方 */
   j_lp_ninja: clip(16, false, [
     [0, JUMP],
-    [2, { ...JUMP, torso: -86, upper_arm_R: 20, forearm_R: -30 }],
+    [2, { ...JUMP, torso: -70, upper_arm_R: 30, forearm_R: -40, thigh_R: -30, shin_R: 130, thigh_L: -10, shin_L: 130 }],
     [3, AIRCHOP],
     [11, AIRCHOP],
     [16, JUMP],
   ]),
-  /** 斜掌：身子翻下来，斜着往下出掌 */
+  /** 斜掌：收手、身子翻下来，斜着往下出掌 */
   j_hp_ninja: clip(19, false, [
     [0, JUMP],
-    [3, { ...JUMP, torso: -60, neck: -20, upper_arm_R: 140, forearm_R: -120, thigh_R: 60, shin_R: 100, thigh_L: 90, shin_L: 90 }],
+    [3, { ...JUMP, torso: -30, neck: -30, upper_arm_R: 120, forearm_R: -140, upper_arm_L: 150, forearm_L: -150, thigh_R: 90, shin_R: 120, thigh_L: 110, shin_L: 120 }],
     [6, DIVEPALM],
     [13, DIVEPALM],
     [19, JUMP],
   ]),
-  /** 上踢：收膝，往斜上方踢出去 */
-  j_hk_ninja: clip(18, false, [
+  /** 飞膝：提膝撞出去，一直顶着 */
+  j_hk_ninja: clip(21, false, [
     [0, JUMP],
-    [3, { ...JUMP, torso: -100, thigh_R: -50, shin_R: 120, foot_R: -60, thigh_L: 70, shin_L: 100, foot_L: -140 }],
-    [5, UPKICK],
-    [10, UPKICK],
-    [18, JUMP],
+    [2, { ...JUMP, torso: -78, thigh_R: 10, shin_R: 130, foot_R: -60, thigh_L: 90, shin_L: 100, foot_L: -140 }],
+    [4, AIRKNEE],
+    [15, AIRKNEE],
+    [21, JUMP],
+  ]),
+  /** 忍者起跳的筋斗：抱成一团往前翻一整圈（骨盆转 360°，每段 120° 保证插值方向一致），翻完展开 */
+  jump_flip: clip(30, false, [
+    [0, { ...JUMP, pelvis: 0 }],
+    [4, { ...FLIP_TUCK, pelvis: 0 }],
+    [10, { ...FLIP_TUCK, pelvis: 120 }],
+    [16, { ...FLIP_TUCK, pelvis: 240 }],
+    [22, { ...FLIP_TUCK, pelvis: 360 }],
+    [30, { ...JUMP, pelvis: 360 }],
   ]),
   // ---------------- 重装的跳重脚
   /** 双腿蹬：两个膝盖一起收到胸前，再并拢蹬直，一直保持到快落地 */
@@ -1379,7 +1391,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hk_karate: { ref: 'stand', strike: 'leg_R' },
   j_lp_ninja: { ref: 'stand', strike: 'arm_R' },
   j_hp_ninja: { ref: 'stand', strike: 'arm_R' },
-  j_hk_ninja: { ref: 'stand', strike: 'leg_R' },
+  // 飞膝用的是膝盖不是脚尖，不做对准（判定框就按动作里膝盖的位置定的）
+  j_hk_ninja: { ref: 'stand' },
+  jump_flip: { ref: 'stand', override: ['pelvis'] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
   j_hk_waltz: { ref: 'stand', strike: 'leg_R', trail: true },
   j_hp_waltz: { ref: 'stand', strike: 'arm_L' },

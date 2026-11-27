@@ -346,25 +346,25 @@ const list: MoveData[] = [
     hurtExtend: { x: 20, y: 0, w: 74, h: 26 },
     damage: 92, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
   },
-  // 忍者的空中三招：轻拳往正下方劈（跳过头顶也打得到，对手要换方向防）、重拳身子斜着往下扎、重脚往斜上方踢（空对空）
+  // 忍者的空中三招：轻拳缩着身子往正下方劈（跳过头顶也打得到，对手要换方向防）、重拳整个人斜着往下扎、重脚提膝撞（贴身、留得久）
   {
     id: 'j_lp_ninja', name: '下劈', stance: 'air', ...LIGHT,
     startup: 4, active: 9, recovery: 4,
-    hitboxes: [{ x: -18, y: 30, w: 56, h: 46 }],
+    hitboxes: [{ x: -16, y: 12, w: 72, h: 48 }],
     damage: 36, hitstun: 14, blockstun: 10, level: 'high',
   },
   {
     id: 'j_hp_ninja', name: '斜掌', stance: 'air', ...HEAVY, hitstop: 9,
     startup: 7, active: 8, recovery: 5,
-    hitboxes: [{ x: 30, y: 14, w: 46, h: 44 }],
+    hitboxes: [{ x: 50, y: 0, w: 62, h: 52 }],
     damage: 75, hitstun: 17, blockstun: 13, level: 'high',
   },
   {
-    // 上踢：往斜上方踢，判定在身前偏高的地方，打跳在空中的对手；对站在地上的人基本够不着
-    id: 'j_hk_ninja', name: '上踢', stance: 'air', ...HEAVY, hitstop: 9,
-    startup: 6, active: 6, recovery: 7,
-    hitboxes: [{ x: 30, y: 78, w: 50, h: 50 }],
-    damage: 85, hitstun: 19, blockstun: 14, level: 'high',
+    // 飞膝：提膝撞出去。够不远，但出得快、判定留得久，位置偏高，空对空好用
+    id: 'j_hk_ninja', name: '飞膝', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 5, active: 12, recovery: 5,
+    hitboxes: [{ x: 12, y: 62, w: 48, h: 48 }],
+    damage: 80, hitstun: 19, blockstun: 14, level: 'high',
   },
   {
     // 重装的跳重脚：两条腿并拢伸直蹬出去，判定一直留到快落地

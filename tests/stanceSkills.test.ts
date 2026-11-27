@@ -8,7 +8,8 @@ import { IN } from '../src/logic/input';
 import { activeHitboxes, createGame, step } from '../src/logic/sim';
 import { SUB } from '../src/logic/fixed';
 import { CLIPS, CLIP_META } from '../src/render/animations';
-import { STANCES } from '../src/render/stances';
+import { animate } from '../src/render/animator';
+import { STANCES, stanceById } from '../src/render/stances';
 import { formatCheck } from '../src/ui/skillText';
 
 // 站姿参与技能解锁：和装备标签一样是解锁条件，结果进构建（联机双方必须一致）。
@@ -283,32 +284,48 @@ describe('各站姿空中的招', () => {
     return { seen, jumps, s };
   }
 
-  it('忍者：会翻身二段跳；别的站姿（没有翅膀）不会', () => {
-    expect(build('ninja').passives).toContain('double_jump');
-    for (const st of STANCES.filter((x) => x.id !== 'ninja')) expect(build(st.id).passives, st.id).not.toContain('double_jump');
-    expect(jumpAttack('ninja', 0, { again: true }).jumps).toBe(2);
-    expect(jumpAttack('karate', 0, { again: true }).jumps).toBe(1);
+  it('忍者：起跳带一个筋斗，只是动作——不会二段跳', () => {
+    for (const st of STANCES) expect(build(st.id).passives, st.id).not.toContain('double_jump');
+    expect(jumpAttack('ninja', 0, { again: true }).jumps).toBe(1);
+    // 筋斗：只有忍者站姿有，骨盆转一整圈
+    expect(STANCES.filter((x) => x.jump).map((x) => x.id)).toEqual(['ninja']);
+    const flip = CLIPS[stanceById('ninja').jump!];
+    expect(flip.keys[0].pose.pelvis).toBe(0);
+    expect(flip.keys[flip.keys.length - 1].pose.pelvis).toBe(360);
+    expect(CLIP_META.jump_flip.override).toContain('pelvis');
+    // 离地后播筋斗；这一跳出过招之后回到普通的收腿姿势；别的站姿一直是普通的
+    const air = { ...createGame().fighters[0], state: 'air' as const, stateFrame: 8, y: 50 * SUB };
+    const rates = { fwd: 1, back: 1, run: 1, backdash: 1 };
+    expect(animate(air, rates, build('ninja'), undefined, stanceById('ninja').jump)).toMatchObject({ clip: 'jump_flip', frame: 8 });
+    expect(animate({ ...air, airActionUsed: true }, rates, build('ninja'), undefined, stanceById('ninja').jump).clip).toBe('jump');
+    expect(animate(air, rates, build('karate'), undefined, stanceById('karate').jump).clip).toBe('jump');
   });
 
-  it('忍者：轻拳往正下方劈，判定伸到身后（跳过头顶也打得到）；重拳斜着往下；重脚打斜上方，够不着地面的人', () => {
+  it('忍者：轻拳往正下方劈，判定伸到身后（跳过头顶也打得到）；重拳斜着往下、够得远；重脚是飞膝，贴身、偏高、留得久', () => {
     const b = build('ninja');
     const lp = MOVES[b.normals.air.LP].hitboxes[0];
     expect(lp.x).toBeLessThan(0);
     expect(lp.x + lp.w).toBeGreaterThan(20);
-    const hp = MOVES[b.normals.air.HP].hitboxes[0];
-    expect(hp.y).toBeLessThan(MOVES.j_hp.hitboxes[0].y);
-    expect(MOVES[b.normals.air.HP].active).toBeGreaterThan(MOVES.j_hp.active);
-    const hk = MOVES[b.normals.air.HK].hitboxes[0];
-    expect(hk.y).toBeGreaterThan(MOVES.j_hk.hitboxes[0].y + MOVES.j_hk.hitboxes[0].h);
-    // 默认的跳重脚的判定最低到 36，上踢最低也在 78：站着的人（头顶 156）要跳得很低才蹭得到
-    expect(hk.y).toBeGreaterThanOrEqual(70);
+    expect(lp.y).toBeLessThan(MOVES.j_lp.hitboxes[0].y);
+    const hp = MOVES[b.normals.air.HP];
+    expect(hp.hitboxes[0].y).toBeLessThan(MOVES.j_hp.hitboxes[0].y);
+    expect(hp.hitboxes[0].x + hp.hitboxes[0].w).toBeGreaterThan(MOVES.j_hp.hitboxes[0].x + MOVES.j_hp.hitboxes[0].w);
+    expect(hp.active).toBeGreaterThan(MOVES.j_hp.active);
+    const hk = MOVES[b.normals.air.HK];
+    expect(hk.name).toBe('飞膝');
+    expect(hk.startup).toBeLessThan(MOVES.j_hk.startup);
+    expect(hk.active).toBeGreaterThanOrEqual(2 * MOVES.j_hk.active);
+    expect(hk.hitboxes[0].x + hk.hitboxes[0].w).toBeLessThan(MOVES.j_hk.hitboxes[0].x + MOVES.j_hk.hitboxes[0].w);
+    expect(hk.hitboxes[0].y).toBeGreaterThan(MOVES.j_hk.hitboxes[0].y);
+    // 膝盖不是肢体末端，不做对准：判定框是照动作里膝盖的位置定的
+    expect(CLIP_META.j_hk_ninja.strike).toBeUndefined();
   });
 
   it('重装：跳重脚是双腿蹬，出手慢，判定留得比谁都久', () => {
     const m = MOVES[build('heavy').normals.air.HK];
     expect(m.id).toBe('j_hk_heavy');
     expect(m.startup).toBeGreaterThan(MOVES.j_hk.startup);
-    for (const st of STANCES.filter((x) => x.id !== 'heavy' && x.id !== 'ironwaltz')) {
+    for (const st of STANCES.filter((x) => x.id !== 'heavy' && x.id !== 'ironwaltz' && x.id !== 'ninja')) {
       const o = build(st.id);
       for (const k of ['LP', 'HP', 'LK', 'HK'] as const) expect(m.active, `${st.id} ${k}`).toBeGreaterThan(MOVES[o.normals.air[k]].active);
     }

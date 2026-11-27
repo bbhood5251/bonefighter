@@ -27,6 +27,8 @@ export interface Stance {
    * 替换片段照着原招式的帧数据写，并在 CLIP_META 里用 timing 注明是哪一招
    */
   clips?: Partial<Record<string, string>>;
+  /** 起跳的动作片段（不写 = 默认的收腿跳）。从离地那一帧播起，播完停在最后一帧。纯外观 */
+  jump?: string;
 }
 
 const BONE_NAMES = BONES.map((b) => b.name);
@@ -83,6 +85,8 @@ export const STANCES: readonly Stance[] = [
     // 蹲下：标准的蹲姿腿，上身压低，手的架势不变
     crouch: { ...REF_POSES.crouch, torso: -58, neck: -22, upper_arm_R: 104, forearm_R: -64, hand_R: -12, upper_arm_L: 184, forearm_L: -80 },
     idleRate: 1.2, idleAmp: 1, yaw: 24,
+    // 起跳翻一个筋斗（和羽翼二段跳的前空翻一样的转法，只是动作，不多跳一次）
+    jump: 'jump_flip',
   }),
   stance({
     id: 'heavy', name: '重装', desc: '宽站姿、沉肩，呼吸起伏慢而大',

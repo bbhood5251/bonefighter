@@ -30,7 +30,7 @@ export interface FighterPose {
 
 /** force：不看逻辑状态，直接播这个片段（胜利动作用） */
 export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?: { clip: string; frame: number }): FighterPose {
-  const a = force && CLIPS[force.clip] ? { ...force, grounded: true, move: false } : animate(f, walkRates(st, build), build, st.clips);
+  const a = force && CLIPS[force.clip] ? { ...force, grounded: true, move: false } : animate(f, walkRates(st, build), build, st.clips, st.jump);
   let pose = stancePose(st, a.clip, a.frame);
   let sk = solvePose(pose);
   const px = pose.rootX ?? 0;

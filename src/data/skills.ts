@@ -149,25 +149,20 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '空手道站姿：下重脚用后面那条腿往前扫，远一点、慢一帧',
     requires: { stance: ['karate'] },
   },
-  // 空中的招：忍者三招、重装的跳重脚、铁舞三招（拳击、剑客用默认的）
-  {
-    id: 'st_ninja_jump', name: '翻身二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
-    desc: '忍者站姿：空中再按一次上，翻一个筋斗再跳一次',
-    requires: { stance: ['ninja'] },
-  },
+  // 空中的招：忍者三招、重装的跳重脚、铁舞三招（拳击、剑客用默认的）。忍者起跳还带一个筋斗（纯动作，见 render/stances.ts 的 jump）
   {
     id: 'st_ninja_jlp', name: '下劈', kind: 'normal', grants: 'j_lp_ninja', replaces: 'air.LP',
-    desc: '忍者站姿：跳轻拳变成往正下方的一劈，跳过对手头顶也打得到（对手要换方向防）',
+    desc: '忍者站姿：跳轻拳变成缩着身子往正下方的一劈，拳头在全身最下面，跳过对手头顶也打得到（对手要换方向防）',
     requires: { stance: ['ninja'] },
   },
   {
     id: 'st_ninja_jhp', name: '斜掌', kind: 'normal', grants: 'j_hp_ninja', replaces: 'air.HP',
-    desc: '忍者站姿：跳重拳变成身子斜着往下扎的一掌，判定留得久',
+    desc: '忍者站姿：跳重拳变成整个人头朝下斜着扎下去的一掌，手臂伸直，判定留得久',
     requires: { stance: ['ninja'] },
   },
   {
-    id: 'st_ninja_jhk', name: '上踢', kind: 'normal', grants: 'j_hk_ninja', replaces: 'air.HK',
-    desc: '忍者站姿：跳重脚变成往斜上方的一踢，专打跳在空中的对手，对地面够不着',
+    id: 'st_ninja_jhk', name: '飞膝', kind: 'normal', grants: 'j_hk_ninja', replaces: 'air.HK',
+    desc: '忍者站姿：跳重脚变成提膝撞出去，判定贴身、偏高，出得快、留得久，空对空好用',
     requires: { stance: ['ninja'] },
   },
   {
