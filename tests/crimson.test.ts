@@ -41,7 +41,8 @@ function run(s: GameState, inputs: number[], frames: number, p2 = 0): HitEvent[]
 
 describe('绯红法师套装', () => {
   it('七个部位齐全，五件带火、三件带布，手是掌不是拳套', () => {
-    const items = loadoutItems(kit.loadout);
+    // 外观（身体、发型）不算装备
+    const items = loadoutItems(kit.loadout).filter((it) => it.slot !== 'skin' && it.slot !== 'hair');
     expect(items.map((it) => it.slot).sort()).toEqual(['arms', 'back', 'feet', 'hands', 'head', 'legs', 'torso']);
     expect(items.filter((it) => it.tags.includes('fire'))).toHaveLength(5);
     expect(items.filter((it) => it.tags.includes('cloth'))).toHaveLength(3);

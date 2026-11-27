@@ -352,6 +352,8 @@ export interface Enemy {
   seed: string;
   difficulty: Difficulty;
   items: EquipItem[];
+  /** 外观（身体、发型）：照着某套装备穿的对手，样子也是那一套的。不算装备、不带属性 */
+  looks: EquipItem[];
 }
 
 const DIFF_BY_FLOOR: Difficulty[] = ['easy', 'easy', 'easy', 'normal', 'normal', 'normal', 'normal', 'hard', 'hard', 'hard', 'hard', 'hard', 'master', 'master', 'master'];
@@ -368,11 +370,15 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
   const kit = KITS[rng.int(0, KITS.length - 1)];
   const mk = (base: string, tier: number) => toEquip({ uid: `en_${base}`, base, tier: Math.min(MAX_TIER, tier) })!;
 
+  // 套装里的外观（身体、发型）不算装备：单独拿出来，不强化、不占件数
+  const kitItems = Object.values(kit.loadout).map((id) => BUILTIN_ITEMS.find((b) => b.id === id)!);
+  const gearIds = kitItems.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => it.id);
+  let looks = kitItems.filter((it) => COSMETIC_SLOTS.has(it.slot));
   let items: EquipItem[];
   let name: string;
   if (node.kind === 'boss' || node.kind === 'elite' || node.kind === 'lord') {
     const tier = node.kind === 'boss' ? 2 : f >= 9 ? 2 : 1;
-    items = Object.values(kit.loadout).map((id) => mk(id!, tier));
+    items = gearIds.map((id) => mk(id, tier));
     name = node.kind === 'boss' ? `塔顶守卫 · ${kit.name}` : node.kind === 'lord' ? `首领 · ${kit.name}` : `精英 · ${kit.name}`;
     // 首领穿满全身：套装没有的部位也补上强化装备
     if (node.kind === 'lord') {
@@ -386,11 +392,8 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
     const count = Math.min(7, 1 + Math.floor(f / 2));
     const tier = f >= 11 ? 1 : 0;
     const themed = rng.chance(0.5);
-    items = themed
-      ? Object.values(kit.loadout)
-          .slice(0, count)
-          .map((id) => mk(id!, tier))
-      : [];
+    items = themed ? gearIds.slice(0, count).map((id) => mk(id, tier)) : [];
+    if (!themed) looks = [];
     name = themed ? `${kit.name}学徒` : '流浪拾荒者';
     // 不够的部位随便捡（照套装穿的穿满了套装也一样）
     const slots = SLOTS.filter((sl) => !items.some((it) => it.slot === sl));
@@ -400,5 +403,5 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
       items.push(mk(pool[rng.int(0, pool.length - 1)].id, tier));
     }
   }
-  return { name, seed: `${run.seed}#${node.id}`, difficulty, items };
+  return { name, seed: `${run.seed}#${node.id}`, difficulty, items, looks };
 }

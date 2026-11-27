@@ -317,3 +317,41 @@ describe('重做过的套装「炎拳」', () => {
     expect(swapped.indexOf('/equipment/fl_hair.svg')).toBeLessThan(swapped.findIndex((u) => u.includes('crown_flame')));
   });
 });
+
+describe('九套套装都重做过', () => {
+  it('每套都有自己的身体外观（九段、四张表情、立绘），体型规格写法规范；外观不改属性', async () => {
+    const { KITS, kitLook } = await import('../src/data/kits');
+    const { itemsArt, loadoutItems, loadoutStats } = await import('../src/equipment/registry');
+    const { bodySpec } = await import('../src/data/bodies');
+    const skins = new Set<string>();
+    for (const kit of KITS) {
+      const items = loadoutItems(kit.loadout);
+      const skinItem = items.find((i) => i.slot === 'skin');
+      expect(skinItem, kit.id).toBeDefined();
+      skins.add(skinItem!.id);
+      expect(skinItem!.parts.map((p) => p.slot), kit.id).toEqual(SKIN_BONES);
+      expect(Object.keys(skinItem!.parts[0].faces!).sort(), kit.id).toEqual(['attack', 'down', 'hurt', 'win']);
+      expect(itemsArt(items), kit.id).toBe(skinItem!.art);
+      const body = bodyById(kitLook(kit).body);
+      expect(bodySpec(body.base, body.size, body.girth), kit.id).toBe(kitLook(kit).body);
+      // 脱掉外观和发型，属性一点不变
+      const gearOnly = Object.fromEntries(Object.entries(kit.loadout).filter(([slot]) => slot !== 'skin' && slot !== 'hair'));
+      expect(loadoutStats(kit.loadout, kitLook(kit).body), kit.id).toEqual(loadoutStats(gearOnly, kitLook(kit).body));
+    }
+    expect(skins.size).toBe(KITS.length);
+  });
+
+  it('爬塔：照着套装穿的对手样子也是那一套的，外观不算装备件数、不强化', async () => {
+    const { enemyOf } = await import('../src/tower/run');
+    const run = { seed: 'looks' } as never;
+    let themed = 0;
+    for (let i = 0; i < 40; i++) {
+      const e = enemyOf(run, { id: `n${i}`, floor: 1 + (i % 15), kind: i % 5 === 0 ? 'elite' : 'fight' } as never);
+      expect(e.items.every((it) => it.slot !== 'skin' && it.slot !== 'hair')).toBe(true);
+      expect(e.looks.every((it) => it.slot === 'skin' || it.slot === 'hair')).toBe(true);
+      expect(e.looks.every((it) => !it.id.startsWith('en_'))).toBe(true);
+      if (e.looks.length) themed++;
+    }
+    expect(themed).toBeGreaterThan(5);
+  });
+});
