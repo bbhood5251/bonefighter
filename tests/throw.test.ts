@@ -8,7 +8,7 @@ import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState } from '../src/logic/types';
 import { CLIPS, CLIP_META } from '../src/render/animations';
-import { animate } from '../src/render/animator';
+import { animate, grabCarry } from '../src/render/animator';
 
 // 投技：轻拳 + 轻脚，防御挡不住，只能在被抓后的窗口内拆；打空破绽大。
 
@@ -194,25 +194,52 @@ describe('后投的动作', () => {
     return { clips, s };
   }
 
-  it('抓到了：投出去之后换成转身甩出去的片段，转过去就不再转回来', () => {
+  it('抓到了：抓住的那几帧里就转过身去（对手跟着抡到身后），投出去之后一直朝着那边', () => {
     const { clips, s } = clipsOf(at(60), (t) => (t === 0 ? L | THROW : 0));
-    // 先是伸手、抓住（和前投一样），投出去之后才转身
-    expect(clips[0]).toBe('throw_f');
-    expect(clips).toContain('throw_b');
-    const first = clips.indexOf('throw_b');
-    expect(clips.slice(0, first).every((c) => c === 'throw_f')).toBe(true);
-    expect(clips.slice(first).every((c) => c === 'throw_b')).toBe(true);
+    // 伸手（和前投一样）→ 抓住期间的转身片段 → 投出去之后转过身的片段，中间不再回到朝前的片段
+    const order = clips.filter((c, i) => c !== clips[i - 1]);
+    expect(order).toEqual(['throw_f', 'throw_b_hold', 'throw_b']);
+    // 转身片段正好占满拆投窗口，外加投出去那一下的命中顿帧（停在最后一帧）
+    expect(clips.filter((c) => c === 'throw_b_hold').length).toBeGreaterThanOrEqual(CHAR.throwTech);
+    expect(CLIPS.throw_b_hold.length).toBe(CHAR.throwTech);
     // 对手被扔到了身后，招式结束后 P1 翻面朝着他
     expect(s.fighters[1].x).toBeLessThan(s.fighters[0].x);
     expect(s.fighters[0].facing).toBe(-1);
-    // 片段：帧数和前投一样，抓住之前的姿势一样；之后一路转过去，最后停在转过身的角度
-    expect(CLIPS.throw_b.length).toBe(CLIPS.throw_f.length);
-    expect(CLIPS.throw_b.keys[1].pose).toEqual(CLIPS.throw_f.keys[1].pose);
-    const yaws = CLIPS.throw_b.keys.map((k) => k.pose.yaw ?? 0);
-    for (let i = 1; i < yaws.length; i++) expect(yaws[i]).toBeGreaterThanOrEqual(yaws[i - 1]);
+    // 转身片段：从朝前一路转到背后那一边；投出去之后的片段从一开始就是转过去的
+    const yaws = CLIPS.throw_b_hold.keys.map((k) => k.pose.yaw ?? 0);
+    expect(yaws[0]).toBe(0);
+    for (let i = 1; i < yaws.length; i++) expect(yaws[i]).toBeGreaterThan(yaws[i - 1]);
     expect(yaws[yaws.length - 1]).toBeGreaterThan(120);
+    const after = MOVES.throw_b.startup + MOVES.throw_b.active - 1;
+    for (const k of CLIPS.throw_b.keys.filter((x) => x.f >= after)) expect(k.pose.yaw).toBe(yaws[yaws.length - 1]);
     expect(CLIP_META.throw_b).toMatchObject({ turned: true, timing: 'throw_f' });
+    expect(CLIP_META.throw_b_hold.turned).toBe(true);
     expect(CLIP_META.throw_f.backThrow).toBe('throw_b');
+  });
+
+  it('被投的一方：抓住期间从身前经头顶抡到身后，落点和投出去的位置对得上', () => {
+    const carry = CLIP_META.throw_f.backHold!.carry;
+    expect(carry[0].slice(0, 3)).toEqual([0, CHAR.throwHold, 0]);
+    const last = carry[carry.length - 1];
+    expect(last.slice(0, 3)).toEqual([CHAR.throwTech, -CHAR.throwHold, 0]);
+    expect(Math.max(...carry.map((k) => k[2]))).toBeGreaterThan(50);
+    // 对局里：抓住期间按轨迹画；刚抓住在身前，窗口快结束时已经到了身后、还举在空中
+    const s = at(60);
+    const seen: { x: number; y: number }[] = [];
+    for (let t = 0; t < 30; t++) {
+      step(s, [t === 0 ? L | THROW : 0, 0]);
+      const c = grabCarry(s.fighters[0], s.fighters[1], s.builds[0]);
+      if (c && s.fighters[1].state === 'thrown') seen.push({ x: c.x, y: c.y });
+    }
+    expect(seen.length).toBe(CHAR.throwTech);
+    expect(seen[0].x).toBeGreaterThan(30);
+    expect(seen[seen.length - 1].x).toBeLessThan(-20);
+    expect(Math.max(...seen.map((p) => p.y))).toBeGreaterThan(50);
+    // 前投没有这条轨迹：照常站在身前
+    const f = at(60);
+    for (let t = 0; t < 8; t++) step(f, [t === 0 ? THROW : 0, 0]);
+    expect(f.fighters[1].state).toBe('thrown');
+    expect(grabCarry(f.fighters[0], f.fighters[1], f.builds[0])).toBeNull();
   });
 
   it('没抓到：照旧播前投的片段，不转身', () => {

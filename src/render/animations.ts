@@ -1205,19 +1205,26 @@ export const CLIPS: Record<string, Clip> = {
     [29, GUARD],
   ]),
   /**
-   * 后投投出去之后：抓着人拧过身去（转到背后那一边），双手从头顶抡过去甩出，然后就朝着那边站定——
-   * 对手被扔到了身后，招式结束逻辑上正好翻面，所以这里转过去之后不再转回来。
-   * 帧号和 throw_f 一样（前 7 帧就是它的伸手和抓住），只在抓到人、投出去之后才播（没抓到照旧播 throw_f，不转身）。
+   * 后投抓住的那几帧（拆投窗口，帧数 = CHAR.throwTech）：把人往怀里一带、举过头顶，拧身转到背后那一边，
+   * 转完正好是投出去的那一刻。被投方跟着从身前经头顶抡到身后（CLIP_META.throw_f 的 backHold.carry）。
    * 转到 140° 而不是 180°：站姿平时就朝镜头转开二十来度，翻面之后的站姿正好接得上
+   */
+  throw_b_hold: clip(8, false, [
+    [0, { ...GUARD, torso: -66, neck: -20, upper_arm_R: 82, forearm_R: -30, upper_arm_L: 92, forearm_L: -35, rootX: 8, yaw: 0 }],
+    [3, { ...GUARD, torso: -92, neck: 0, upper_arm_R: 20, forearm_R: -50, upper_arm_L: 30, forearm_L: -55, ...legs(55, 40, 110, 20), rootX: 2, yaw: 70 }],
+    [6, { ...GUARD, torso: -70, neck: -12, upper_arm_R: 55, forearm_R: -20, upper_arm_L: 66, forearm_L: -24, ...legs(45, 46, 118, 12), rootX: 4, yaw: 130 }],
+    [8, { ...GUARD, torso: -62, neck: -18, upper_arm_R: 70, forearm_R: -6, upper_arm_L: 82, forearm_L: -8, ...legs(42, 48, 120, 10), rootX: 4, yaw: 140 }],
+  ]),
+  /**
+   * 后投投出去之后（只播判定结束以后的那一段，前面几帧用不到，照着 throw_f 写）：已经转过身了，
+   * 双手朝新的前方甩直，然后收回来，就朝着那边站定——招式结束逻辑上正好翻面，不再转回来
    */
   throw_b: clip(29, false, [
     [0, GUARD],
     [3, { ...GUARD, torso: -68, neck: -20, upper_arm_R: 78, forearm_R: -8, upper_arm_L: 88, forearm_L: -10, rootX: 6 }],
-    [7, { ...GUARD, torso: -66, neck: -20, upper_arm_R: 82, forearm_R: -30, upper_arm_L: 92, forearm_L: -35, rootX: 8, yaw: 0 }],
-    // 拧身：把人往怀里一带，双手举过头顶，身子转到正对镜头
-    [10, { ...GUARD, torso: -92, neck: 0, upper_arm_R: 20, forearm_R: -50, upper_arm_L: 30, forearm_L: -55, ...legs(55, 40, 110, 20), rootX: 2, yaw: 75 }],
-    // 甩出去：已经转过身，双手朝（新的）前方甩直，上身前压
-    [13, { ...GUARD, torso: -62, neck: -18, upper_arm_R: 70, forearm_R: -6, upper_arm_L: 82, forearm_L: -8, ...legs(42, 48, 120, 10), rootX: 4, yaw: 140 }],
+    [6, { ...GUARD, torso: -66, neck: -20, upper_arm_R: 82, forearm_R: -30, upper_arm_L: 92, forearm_L: -35, rootX: 8, yaw: 0 }],
+    [7, { ...GUARD, torso: -62, neck: -18, upper_arm_R: 70, forearm_R: -6, upper_arm_L: 82, forearm_L: -8, ...legs(42, 48, 120, 10), rootX: 4, yaw: 140 }],
+    [12, { ...GUARD, torso: -58, neck: -20, upper_arm_R: 78, forearm_R: -4, upper_arm_L: 90, forearm_L: -6, ...legs(40, 50, 122, 8), rootX: 6, yaw: 140 }],
     [20, { ...GUARD, torso: -76, upper_arm_R: 120, forearm_R: -80, upper_arm_L: 140, forearm_L: -100, yaw: 140 }],
     [29, { ...GUARD, yaw: 140 }],
   ]),
@@ -1405,6 +1412,8 @@ export interface ClipMeta {
   strikeSteps?: readonly { from: number; limb: Limb }[];
   /** 后投（grab.back）抓到人、投出去之后改播这个片段（帧号一样）。没抓到照旧播自己 */
   backThrow?: string;
+  /** 后投（grab.back）抓住期间怎么演，格式和 grabHold 一样。没写就用 grabHold */
+  backHold?: ClipMeta['grabHold'];
   /** 片段播完时人已经转过身去了（招式结束逻辑上正好翻面）：渲染器不再另外播翻面的转身过场 */
   turned?: boolean;
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
@@ -1472,7 +1481,12 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lp_palm: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
   s_lk_flick: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
-  throw_f: { ref: 'stand', override: ARMS, backThrow: 'throw_b' },
+  throw_f: {
+    ref: 'stand', override: ARMS, backThrow: 'throw_b',
+    // 后投：抓住的那几帧拧身转过去，被投方从身前（+52）经头顶抡到身后（-52），和 landThrow 把人放到身后的位置对上
+    backHold: { clip: 'throw_b_hold', carry: [[0, 52, 0, 0], [3, 26, 56, 70], [5, -16, 66, 130], [8, -52, 0, 170]] },
+  },
+  throw_b_hold: { ref: 'stand', override: ARMS, turned: true },
   throw_b: { ref: 'stand', override: ARMS, timing: 'throw_f', turned: true },
   sp_flamegrab: {
     ref: 'stand', override: ARMS,

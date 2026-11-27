@@ -2,7 +2,7 @@ import { CHAR } from '../data/character';
 import { MOVES, type MoveData } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import type { Fighter } from '../logic/types';
-import { CLIPS, clipMeta } from './animations';
+import { CLIPS, clipMeta, type ClipMeta } from './animations';
 
 export interface AnimFrame {
   clip: string;
@@ -62,14 +62,8 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'attack': {
       // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段
       const m = moveOf(build, f.move!.id);
-      // 后投抓到人、投出去之后：换成转身甩出去的片段（没抓到不转身）
-      if (m.grab?.back && f.move!.hit) {
-        const r = mv(true);
-        const back = clipMeta(r.clip).backThrow;
-        if (back && CLIPS[back]) return { ...r, clip: back };
-      }
       if (m.grab && f.move!.contact) {
-        const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
+        const hold = grabHoldOf(m, swaps);
         if (hold && CLIPS[hold.clip]) {
           const total = m.grab.hold ?? CHAR.throwTech;
           // 还没投出去：抓住片段按定住的进度播
@@ -79,7 +73,9 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
           // 之后接招式片段「判定结束之后」的部分。招式帧停在抓到的那一帧（还在判定帧里），
           // 直接照它播会先闪回扑上去的姿势、再把举 / 摔的动作做第二遍
           const r = mv(true);
-          return { ...r, frame: Math.max(r.frame, m.startup + m.active - 1) };
+          // 后投：抓住的时候已经转过身了，之后接转过身的那个片段（没抓到的走不到这里，照旧播朝前的）
+          const back = m.grab.back ? clipMeta(r.clip).backThrow : undefined;
+          return { ...r, clip: back && CLIPS[back] ? back : r.clip, frame: Math.max(r.frame, m.startup + m.active - 1) };
         }
       }
       return mv(true);
@@ -116,6 +112,12 @@ export function moveAnim(m: MoveData, frame: number, swaps?: ClipSwaps): { clip:
   return { clip, frame: ref ? retime(frame, m, ref) : frame };
 }
 
+/** 这一招抓住期间怎么演（投方播的片段 + 被投方的轨迹）：后投用片段的 backHold，其余用 grabHold */
+export function grabHoldOf(m: MoveData, swaps?: ClipSwaps): ClipMeta['grabHold'] {
+  const meta = clipMeta(moveAnim(m, 0, swaps).clip);
+  return (m.grab?.back ? meta.backHold : undefined) ?? meta.grabHold;
+}
+
 /**
  * 被抓住的一方现在该画在哪：投方这一招有 grabHold 时，按抓住后经过的帧数在 carry 关键帧之间插值。
  * 返回相对投方的位置（x 朝投方面朝方向为正）和绕骨盆转的角度；没有就是 null（照常站在身前）
@@ -127,7 +129,7 @@ export function grabCarry(thrower: Fighter, victim: Fighter, build: FighterBuild
   if (victim.state !== 'thrown' && !released) return null;
   const m = moveOf(build, thrower.move.id);
   if (!m.grab) return null;
-  const hold = clipMeta(moveAnim(m, 0, swaps).clip).grabHold;
+  const hold = grabHoldOf(m, swaps);
   if (!hold) return null;
   const t = released ? Infinity : (m.grab.hold ?? CHAR.throwTech) - victim.stun;
   const ks = hold.carry;
