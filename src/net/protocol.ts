@@ -2,7 +2,7 @@ import type { CustomMove } from '../data/customMoves';
 import type { EquipItem } from '../equipment/types';
 
 /** 协议版本：双方不一致时拒绝连接（逻辑或数据有改动时递增） */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 38;
 
 export type NetMessage =
   /** 握手：各自的配装（装备定义含图片，供对方显示外观）、配装用到的自定义招式与站姿 */

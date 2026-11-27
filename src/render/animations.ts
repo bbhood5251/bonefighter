@@ -274,14 +274,13 @@ const AIRSTOMP: Pose = {
   ...JUMP, torso: -150, neck: 30, head: 15, upper_arm_R: 95, forearm_R: -30, upper_arm_L: 115, forearm_L: -40,
   thigh_R: 6, shin_R: 0, foot_R: -80, thigh_L: -6, shin_L: 0, foot_L: -80,
 };
-/**
- * 铁舞 · 旋踵：整个身子带着腿一起顺时针转。leg = 伸直的那条腿指的方向（-88 正上方 → 0 正前方 → 88 正下方），
- * torso = 上身的方向（起手往后仰到几乎躺平，一路转到微微前倾）。头跟着上身往后仰，另一条腿折着贴在身上跟着转，双手张开
- */
-const spinKick = (leg: number, torso: number, head: number): Pose => ({
-  ...JUMP, torso, neck: head, head: head / 2, upper_arm_R: 205, forearm_R: -25, upper_arm_L: 150, forearm_L: -40,
-  thigh_R: leg, shin_R: 0, foot_R: -25, thigh_L: leg + 118, shin_L: 138, foot_L: -120,
-});
+/** 铁舞 · 翻身双踢：两条腿并拢、朝斜下方蹬直（上下错开一点，两只脚都看得见），身子往后仰和腿成一条斜线，双手举过头顶顺着身子伸出去 */
+const TWINSTOMP: Pose = {
+  ...JUMP, torso: -138, neck: 22, head: 10, upper_arm_R: 14, forearm_R: -8, upper_arm_L: 32, forearm_L: -14,
+  thigh_R: 42, shin_R: 0, foot_R: -40, thigh_L: 51, shin_L: 0, foot_L: -40,
+};
+/** 翻身双踢前面那一圈：抱成一团 */
+const STOMP_TUCK: Pose = { ...TUCK, torso: -46, neck: -34 };
 /**
  * 铁舞 · 回天掌：和忍者的斜掌一样头朝下斜着扎、手臂伸直，up = 整个身子逆时针往上扬了多少度（0 → 45），
  * 腿收着跟身子一起转
@@ -581,17 +580,15 @@ export const CLIPS: Record<string, Clip> = {
     [31, JUMP],
   ]),
   // ---------------- 铁舞的空中三招
-  /** 旋踵：头往后一仰、腿指着正上方，整个身子带着腿顺时针转过去，转到腿指着正下方，然后一直保持 */
-  j_hk_waltz: clip(69, false, [
-    [0, JUMP],
-    [3, { ...JUMP, torso: -128, neck: 30, head: 12, thigh_R: -70, shin_R: 110, foot_R: -40, thigh_L: 60, shin_L: 130, foot_L: -130 }],
-    [5, spinKick(-88, -162, 42)],
-    [8, spinKick(-45, -136, 32)],
-    [11, spinKick(-2, -110, 20)],
-    [14, spinKick(44, -82, 6)],
-    [17, spinKick(88, -56, -12)],
-    [64, spinKick(88, -56, -12)],
-    [69, JUMP],
+  /** 翻身双踢：抱团往前翻一整圈（骨盆转 360°，每段不超过 120° 保证方向一致），翻过来两条腿一起蹬出去，一直保持到落地 */
+  j_hk_waltz: clip(56, false, [
+    [0, { ...JUMP, pelvis: 0 }],
+    [2, { ...STOMP_TUCK, pelvis: 50 }],
+    [4, { ...STOMP_TUCK, pelvis: 160 }],
+    [6, { ...STOMP_TUCK, pelvis: 270 }],
+    [8, { ...TWINSTOMP, pelvis: 360 }],
+    [51, { ...TWINSTOMP, pelvis: 360 }],
+    [56, { ...JUMP, pelvis: 360 }],
   ]),
   /** 回天掌：收手、身子翻下来斜着出掌，再整个身子往上扬 */
   j_hp_waltz: clip(21, false, [
@@ -1405,7 +1402,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hk_ninja: { ref: 'stand' },
   jump_flip: { ref: 'stand', override: ['pelvis'] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
-  j_hk_waltz: { ref: 'stand', strike: 'leg_R', trail: true },
+  j_hk_waltz: { ref: 'stand', strike: 'leg_R', override: ['pelvis'], trail: true },
   j_hp_waltz: { ref: 'stand', strike: 'arm_R', trail: true },
   j_lk_waltz: { ref: 'stand', strike: 'leg_R', strikeSteps: [{ from: 8, limb: 'leg_L' }] },
   cmd_elbow: { ref: 'stand', strike: 'arm_R' },

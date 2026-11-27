@@ -356,19 +356,14 @@ const list: MoveData[] = [
     hitboxes: [{ x: 34, y: 28, w: 62, h: 38 }],
     damage: 110, hitstun: 20, blockstun: 15, level: 'high',
   },
-  // 铁舞的空中三招都带旋转
+  // 铁舞的空中三招：重脚先翻一圈再双脚蹬，重拳扎下去再往上扬，轻脚踢两下
   {
-    // 旋踵：起手头往后仰、一条腿指着正上方，然后整个身子带着腿顺时针转过去，腿转到正下方；没落地就一直指着下面，判定一直在
-    id: 'j_hk_waltz', name: '旋踵', stance: 'air', ...HEAVY, hitstop: 9,
-    startup: 6, active: 60, recovery: 4,
-    hitboxes: [{ x: -12, y: 126, w: 44, h: 56 }],
-    boxSteps: [
-      { from: 8, boxes: [{ x: 26, y: 100, w: 52, h: 52 }] },
-      { from: 11, boxes: [{ x: 40, y: 50, w: 56, h: 40 }] },
-      { from: 14, boxes: [{ x: 28, y: 6, w: 52, h: 48 }] },
-      { from: 17, boxes: [{ x: -12, y: -14, w: 44, h: 54 }] },
-    ],
-    damage: 78, hitstun: 18, blockstun: 14, level: 'high',
+    // 翻身双踢：先抱成一团往前翻一圈，翻过来的那一刻两条腿并拢、朝斜下方一起蹬出去，身子往后仰成一条斜线；
+    // 没落地就一直蹬着，判定一直在。出手慢（要先翻完）
+    id: 'j_hk_waltz', name: '翻身双踢', stance: 'air', ...HEAVY, hitstop: 10,
+    startup: 9, active: 44, recovery: 4,
+    hitboxes: [{ x: 28, y: -10, w: 58, h: 54 }],
+    damage: 88, hitstun: 19, blockstun: 14, level: 'high',
     sound: { swing: 'whoosh_light' },
   },
   {
