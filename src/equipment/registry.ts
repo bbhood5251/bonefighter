@@ -57,6 +57,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(typeof p.image45 === 'string' && p.image45 ? { image45: p.image45 } : {}),
     ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
+    ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }

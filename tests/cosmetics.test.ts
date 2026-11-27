@@ -11,10 +11,10 @@ vi.mock('../src/render/images', () => {
 });
 
 import { BODIES, bodyById } from '../src/data/bodies';
-import { buildEquipView, cosmeticItems, itemsBuild, itemsStats, sanitizeItem, sanitizeRemoteItems } from '../src/equipment/registry';
+import { buildEquipView, cosmeticItems, getAllItems, itemsBuild, itemsStats, sanitizeItem, sanitizeRemoteItems } from '../src/equipment/registry';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, GEAR_SLOT_LIST, type EquipItem, type EquipPart } from '../src/equipment/types';
 import type { Fighter } from '../src/logic/types';
-import { PALETTES, drawRig, skinFit } from '../src/render/rig';
+import { PALETTES, drawRig, hangAxis, skinFit, swayAngle } from '../src/render/rig';
 import { moodOf } from '../src/render/renderer';
 import { solvePose } from '../src/render/skeleton';
 import { stanceById, stancePose } from '../src/render/stances';
@@ -209,5 +209,61 @@ describe('画外观', () => {
     expect(moodOf(f('knockdown'))).toBe('down');
     expect(moodOf(f('ko'))).toBe('down');
     expect(moodOf(f('idle'), true)).toBe('win');
+  });
+});
+
+describe('飘动（软的部件）', () => {
+  it('往哪边垂：挂点往外伸得最远的那一边', () => {
+    expect(hangAxis(54, 84, [40, 22])).toBe(3);
+    expect(hangAxis(50, 50, [25, 45])).toBe(2);
+    expect(hangAxis(80, 20, [4, 10])).toBe(1);
+    expect(hangAxis(80, 20, [76, 10])).toBe(0);
+  });
+
+  it('朝下垂的披风：往前跑往后飘，往后退往前飘，风顺着垂的方向不弯；弯不过上限', () => {
+    // 垂的方向朝下（骨架坐标 +y），面朝 +x。往前跑 = 风往 -x 吹
+    const down = (wind: [number, number], sway = 1) => swayAngle(3, 0, 1, 1, 0, wind, sway);
+    expect(down([-1, 0])).toBeGreaterThan(30);
+    expect(down([1, 0])).toBeLessThan(-30);
+    expect(down([0, 1])).toBeCloseTo(0);
+    expect(down([0, 0])).toBeCloseTo(0);
+    expect(Math.abs(down([-9, 0]))).toBeLessThanOrEqual(62);
+    expect(Math.abs(down([-9, 0], 0.5))).toBeLessThanOrEqual(31);
+    expect(Math.abs(down([-0.5, 0], 0.5))).toBeLessThan(Math.abs(down([-0.5, 0], 1)));
+    // 正的角度 = 画布顺时针：朝下的东西往 -x 摆
+    const a = (down([-1, 0]) * Math.PI) / 180;
+    expect(-Math.sin(a)).toBeLessThan(0);
+  });
+
+  it('图怎么转、骨骼怎么转都按骨架坐标系算；骨骼翻了面，本地的转向反过来', () => {
+    // 图上是朝右伸的（轴 1），部件转了 90° 之后在骨架里朝下：和直接朝下的一样
+    expect(swayAngle(1, 90, 1, 1, 0, [-1, 0], 1)).toBeCloseTo(swayAngle(3, 0, 1, 1, 0, [-1, 0], 1));
+    // 骨骼转 90°：图上朝右的在骨架里朝下
+    expect(swayAngle(1, 0, 1, 1, 90, [-1, 0], 1)).toBeCloseTo(swayAngle(3, 0, 1, 1, 0, [-1, 0], 1));
+    // 朝上竖着的头发：往前跑时发梢往后倒，转向和朝下垂的相反
+    expect(Math.sign(swayAngle(2, 0, 1, 1, 0, [-1, 0], 1))).toBe(-Math.sign(swayAngle(3, 0, 1, 1, 0, [-1, 0], 1)));
+    // 翻面（lateral = -1）：朝下垂的方向没变，世界里还是往后飘，本地角度取反
+    expect(swayAngle(1, 0, 1, -1, 90, [-1, 0], 1)).toBeCloseTo(-swayAngle(1, 0, 1, 1, 90, [-1, 0], 1));
+  });
+
+  it('画的时候：有风就切成几条逐段弯，没风 / 不飘的照常画一整张', () => {
+    const cape = item('custom_cape', 'back', [part('back', '/equipment/cape.svg', { layer: 'behind', rotation: -90, pivot: [40, 22], sway: 1 })]);
+    const stiff = item('custom_pack', 'back', [part('back', '/equipment/pack.svg', { layer: 'behind', rotation: -90, pivot: [40, 22] })]);
+    expect(draw([cape]).images.length).toBe(1);
+    expect(draw([cape], { wind: [0, 0] }).images.length).toBe(1);
+    expect(draw([cape], { wind: [-1, 0] }).images.length).toBe(7);
+    expect(draw([stiff], { wind: [-1, 0] }).images.length).toBe(1);
+  });
+
+  it('数据：sway 夹到 0~1，0 和乱写的去掉；内置的披风会飘', () => {
+    const s = (v: unknown) => sanitizeItem(item('custom_c', 'back', [part('back', '/equipment/c.svg', { sway: v as number })])).parts[0].sway;
+    expect(s(0.6)).toBe(0.6);
+    expect(s(5)).toBe(1);
+    expect(s(0)).toBeUndefined();
+    expect(s(-1)).toBeUndefined();
+    expect(s('x')).toBeUndefined();
+    for (const id of ['cape_wind', 'cm_cape']) expect(getAllItems().find((i) => i.id === id)!.parts[0].sway, id).toBe(1);
+    expect(getAllItems().find((i) => i.id === 'sword_back')!.parts[0].sway).toBeUndefined();
+    expect(sanitizeRemoteItems([getAllItems().find((i) => i.id === 'cape_wind')!])[0].parts[0].sway).toBe(1);
   });
 });

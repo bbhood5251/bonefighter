@@ -65,6 +65,11 @@ export interface RigOptions {
   body?: BodyShape;
   /** 表情：部件写了这个表情的图就换上（见 EquipPart.faces） */
   mood?: Mood;
+  /**
+   * 「风」：角色身上软的部件（EquipPart.sway）往哪边飘、飘多少。骨架自己的坐标系（+x 面朝的方向、+y 朝下），
+   * 长度 1 左右算是跑起来那么大的风。渲染器按角色的移动算出来（带一点回弹），不给 = 不飘
+   */
+  wind?: readonly [number, number];
 }
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
@@ -87,7 +92,7 @@ export function drawRig(
   const noHair = helmet || headParts.some((p) => p.hair);
   const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
     if (p.hair && helmet) return;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -184,7 +189,7 @@ function waistScale(d: number): number {
  * quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit。
  * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number]): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -223,7 +228,80 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
       const k = waistScale((pivot[1] - (y + rows / 2)) * up * p.scale) * (fit.girth ?? 1);
       ctx.drawImage(src, 0, y, w, rows, -pivot[0] * k, y - pivot[1], w * k, rows + 0.5);
     }
+  } else if (p.sway && wind && (wind[0] || wind[1])) {
+    // 飘动：算出这张图在骨架坐标系里往哪边垂，风把它往自己的方向吹弯
+    const along = 'along' in b ? b.along : 1;
+    const lateral = 'lateral' in b ? b.lateral : 1;
+    const bend = swayAngle(hangAxis(w, h, pivot), p.rotation, along * fit.along, lateral * fit.across, b.angle, wind, p.sway);
+    drawBent(ctx, src, w, h, pivot, bend);
   } else ctx.drawImage(src, -pivot[0], -pivot[1], w, h);
+  ctx.restore();
+}
+
+/** 一张图从挂点往哪边伸得最远：0 左、1 右、2 上、3 下（图片坐标）。软的部件就沿这个方向垂着 */
+export function hangAxis(w: number, h: number, pivot: readonly [number, number]): 0 | 1 | 2 | 3 {
+  const ext = [pivot[0], w - pivot[0], pivot[1], h - pivot[1]];
+  return ext.indexOf(Math.max(...ext)) as 0 | 1 | 2 | 3;
+}
+
+const AXIS_DIR: readonly (readonly [number, number])[] = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+/** 最多弯多少度（sway = 1 时） */
+const SWAY_MAX = 62;
+
+/**
+ * 软的部件该弯多少度（图片自己的坐标系里的角度，正 = 画布的顺时针）。
+ * 先把「垂的方向」换到骨架坐标系（过部件的旋转、骨骼的缩放 / 翻面、骨骼的角度），再看风从哪边吹：
+ * 垂的方向和风的叉积越大弯得越多；垂的方向已经顺着风就不弯。骨骼翻了面（转身）时本地的转向要反过来
+ */
+export function swayAngle(axis: 0 | 1 | 2 | 3, partRot: number, sx: number, sy: number, boneAngle: number, wind: readonly [number, number], sway: number): number {
+  const [ux, uy] = AXIS_DIR[axis];
+  const r1 = partRot * RAD;
+  const x1 = (ux * Math.cos(r1) - uy * Math.sin(r1)) * sx;
+  const y1 = (ux * Math.sin(r1) + uy * Math.cos(r1)) * sy;
+  const r2 = boneAngle * RAD;
+  const dx = x1 * Math.cos(r2) - y1 * Math.sin(r2);
+  const dy = x1 * Math.sin(r2) + y1 * Math.cos(r2);
+  const len = Math.hypot(dx, dy) || 1;
+  const cross = (dx * wind[1] - dy * wind[0]) / len;
+  const max = SWAY_MAX * Math.min(1, Math.max(0, sway));
+  const world = Math.max(-max, Math.min(max, cross * max));
+  return sx * sy < 0 ? -world : world;
+}
+
+/** 把一张图从挂点往外逐段弯过去（一共弯 deg 度）：靠挂点的两成不动，剩下的切成几条，每条比前一条多转一点 */
+function drawBent(ctx: CanvasRenderingContext2D, src: CanvasImageSource & { width: number }, w: number, h: number, pivot: readonly [number, number], deg: number): void {
+  const k = ('naturalWidth' in src ? (src as HTMLImageElement).naturalWidth : src.width) / w;
+  const axis = hangAxis(w, h, pivot);
+  const vertical = axis >= 2;
+  const sign = axis % 2 === 1 ? 1 : -1;
+  const origin = vertical ? pivot[1] : pivot[0];
+  const size = vertical ? h : w;
+  const len = [pivot[0], w - pivot[0], pivot[1], h - pivot[1]][axis];
+  const N = 6;
+  const start = len * 0.2;
+  const step = (len - start) / N;
+  const dr = (deg / N) * RAD;
+  // a0..a1：沿垂的方向离挂点多远的那一条
+  const slice = (a0: number, a1: number) => {
+    const lo = Math.max(0, Math.min(origin + sign * a0, origin + sign * a1));
+    const hi = Math.min(size, Math.max(origin + sign * a0, origin + sign * a1));
+    if (hi <= lo) return;
+    if (vertical) ctx.drawImage(src, 0, lo * k, w * k, (hi - lo) * k, 0, lo, w, hi - lo);
+    else ctx.drawImage(src, lo * k, 0, (hi - lo) * k, h * k, lo, 0, hi - lo, h);
+  };
+  ctx.save();
+  ctx.translate(-pivot[0], -pivot[1]);
+  // 挂点另一侧的全部 + 靠挂点的两成：不动
+  slice(-size, start + 0.5);
+  for (let i = 0; i < N; i++) {
+    const a = start + i * step;
+    const cx = vertical ? pivot[0] : origin + sign * a;
+    const cy = vertical ? origin + sign * a : pivot[1];
+    ctx.translate(cx, cy);
+    ctx.rotate(dr);
+    ctx.translate(-cx, -cy);
+    slice(a, a + step + (i < N - 1 ? 0.6 : 0));
+  }
   ctx.restore();
 }
 

@@ -95,6 +95,8 @@ export class Renderer {
   private cam: Camera | null;
   /** 翻面过场用：每个角色上次看到的朝向、翻面发生在哪一帧 */
   private turns: { facing: number; start: number }[] = [];
+  /** 每个角色身上的「风」（软的部件往哪飘）：跟着移动走、带回弹。纯表现 */
+  private winds: { x: number; y: number; vx: number; vy: number; px: number; py: number; frame: number }[] = [];
 
   /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
   constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
@@ -252,6 +254,7 @@ export class Renderer {
     }
     const equip = equipFor(f, s.builds[idx], look);
     const mood = moodOf(f, won);
+    const wind = this.windOf(s, f, idx);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
@@ -265,7 +268,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw, body: look.body, mood });
+      drawRig(g, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw, body: look.body, mood, wind });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -279,8 +282,32 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood });
+    drawRig(ctx, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind });
     ctx.restore();
+  }
+
+  /**
+   * 角色身上的「风」：往前跑，披风往后飘；起跳往下坠、下落往上扬；停下来晃两下回正；站着也有一点点微风。
+   * 用一个带阻尼的弹簧跟着「这一帧挪了多少」走，每个模拟帧更新一次（暂停、逐帧时不乱飘）。骨架坐标系：+x 面朝的方向、+y 朝下
+   */
+  private windOf(s: GameState, f: Fighter, idx: number): readonly [number, number] {
+    const w = (this.winds[idx] ??= { x: 0, y: 0, vx: 0, vy: 0, px: f.x, py: f.y, frame: s.frame });
+    if (s.frame !== w.frame) {
+      // 回滚、重开、换边时位置会跳一大截：当成没动
+      const jump = Math.abs(s.frame - w.frame) > 4 || Math.abs(f.x - w.px) > 60 * SUB;
+      const dx = jump ? 0 : ((f.x - w.px) * f.facing) / SUB;
+      const dy = jump ? 0 : (f.y - w.py) / SUB;
+      const tx = Math.max(-1.6, Math.min(1.6, -dx / 6)) + Math.sin(s.frame * 0.07 + idx * 2) * 0.05;
+      const ty = Math.max(-1.4, Math.min(1.4, dy / 12));
+      w.vx += (tx - w.x) * 0.14 - w.vx * 0.3;
+      w.vy += (ty - w.y) * 0.14 - w.vy * 0.3;
+      w.x += w.vx;
+      w.y += w.vy;
+      w.px = f.x;
+      w.py = f.y;
+      w.frame = s.frame;
+    }
+    return [w.x, w.y];
   }
 
   /**

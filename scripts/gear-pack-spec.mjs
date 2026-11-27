@@ -134,6 +134,7 @@ export function checkPack(raw, slots, sizeOf) {
       if (!pair(pivot)) problems.push(`${at}：pivot 要是 [x, y]`);
       if (part.layer !== undefined && !LAYERS.includes(part.layer)) problems.push(`${at}：layer 只能是 ${LAYERS.join(' / ')}`);
       if (part.offset !== undefined && !pair(part.offset)) problems.push(`${at}：offset 要是 [x, y]`);
+      if (part.sway !== undefined && !(typeof part.sway === 'number' && part.sway >= 0 && part.sway <= 1)) problems.push(`${at}：sway（飘动）要是 0~1 的数`);
       if (part.thrusters !== undefined && !(Array.isArray(part.thrusters) && part.thrusters.length <= 4 && part.thrusters.every(pair))) problems.push(`${at}：thrusters 要是 [[x, y], ...]，最多 4 个`);
 
       let px = null;
@@ -195,6 +196,7 @@ export function checkPack(raw, slots, sizeOf) {
           // 外观的部件默认是「代替这一段身体」
           ...(LAYERS.includes(part.layer) ? { layer: part.layer } : it.slot === 'skin' ? { layer: 'body' } : {}),
           ...(pair(part.offset) ? { offset: [...part.offset] } : {}),
+          ...(typeof part.sway === 'number' && part.sway > 0 && part.sway <= 1 ? { sway: part.sway } : {}),
         },
         ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
         ...(faces.length ? { faces } : {}),

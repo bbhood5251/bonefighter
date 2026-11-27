@@ -32,7 +32,7 @@ export interface PackPart {
   pivot: [number, number];
   custom: boolean;
   px: [number, number] | null;
-  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number] };
+  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number]; sway?: number };
   thrusters?: [number, number][];
   /** 表情图（只有头）：表情、文件名或内嵌的 data URL、上传时用的素材名 */
   faces?: { mood: 'attack' | 'hurt' | 'down' | 'win'; ref: string; assetId: string }[];

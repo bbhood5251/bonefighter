@@ -85,6 +85,11 @@ export interface EquipPart {
   hidesHair?: boolean;
   /** 推进器喷口（图片像素坐标）：喷射跳时从这些点往图片下方喷火 */
   thrusters?: [number, number][];
+  /**
+   * 飘动（0~1，不写 = 不飘）：披风、长发、尾巴、飘带这类软的东西。角色移动、起跳、落下时，
+   * 这张图从挂点往外逐段弯向「风」吹的方向，停下来晃两下回正。纯表现，不进模拟。1 = 最软
+   */
+  sway?: number;
   /** 表情图：角色处在这个状态时用它代替 image / image45（画布、挂点和 image 一样）。一般只有头用 */
   faces?: Partial<Record<Mood, string>>;
   /** 这是发型部位的部件（整理绘制数据时标上，不用自己写）：戴了罩住整个头的头盔就不画 */

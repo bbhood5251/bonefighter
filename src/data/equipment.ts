@@ -30,6 +30,8 @@ const torso = (name: string, pivot: [number, number]) => part('torso', name, piv
 // back 骨骼局部 +y 指向身体后方，offset 的 y 分量可把装备挪离脊柱
 const back = (name: string, pivot: [number, number], rotation = -90, offset: [number, number] = [0, 0]) =>
   part('back', name, pivot, { rotation, offset, layer: 'behind' });
+/** 披风：背在身后的布，会跟着动作飘 */
+const cape = (name: string, pivot: [number, number]): EquipPart => ({ ...back(name, pivot), sway: 1 });
 const pair = (slot: string, name: string, pivot: [number, number]) => part(slot, name, pivot, { symmetric: true });
 
 export const BUILTIN_ITEMS: EquipItem[] = [
@@ -44,7 +46,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'robe_blood', name: '血纹战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['blood', 'cloth'], parts: [torso('robe_blood', [26, 56])] },
   { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3, mag: 1 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
 
-  { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [back('cape_wind', [40, 22])] },
+  { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [cape('cape_wind', [40, 22])] },
   { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [back('wings', [62, 44])] },
   {
     id: 'sword_back', name: '背负大剑', slot: 'back', stats: { str: 6, agi: -2, end: 0, wgt: 10 }, tags: ['metal', 'heavy', 'blade'],
@@ -104,7 +106,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
     // 下摆单独一张贴在胯上，盖住默认的裤腰
     parts: [torso('cm_tunic', [26, 56]), part('pelvis', 'cm_hips', [20, 13])],
   },
-  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 1, end: 2, wgt: 2, mag: 3 }, tags: ['fire', 'cloth'], parts: [back('cm_cape', [40, 22])] },
+  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 1, end: 2, wgt: 2, mag: 3 }, tags: ['fire', 'cloth'], parts: [cape('cm_cape', [40, 22])] },
   { id: 'cm_pauldron', name: '绯红法师·黑曜肩甲', slot: 'arms', stats: { str: 0, agi: -1, end: 2, wgt: 3, mag: 2 }, tags: ['fire'], parts: [pair('upper_arm_R', 'cm_pauldron', [9, 16])] },
   { id: 'cm_gloves', name: '绯红法师·咒文手套', slot: 'hands', stats: { str: -1, agi: 0, end: 0, wgt: 1, mag: 5 }, tags: ['fire', 'palm'], parts: [pair('hand_R', 'cm_gloves', [4, 10])] },
   {
@@ -124,9 +126,9 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   {
     id: 'ex_sword', name: '驱魔大剑', slot: 'back', stats: { str: 5, agi: 0, end: 0, wgt: 7 }, tags: ['metal', 'heavy', 'blade'],
     // 白披风和大剑都挂在背上；剑的挂点和背负大剑一样
-    parts: [back('ex_cape', [40, 22]), back('ex_sword', [11, 50], -118, [-4, 16])],
+    parts: [cape('ex_cape', [40, 22]), back('ex_sword', [11, 50], -118, [-4, 16])],
     // 拔剑的招式：剑到手上，披风留在背上
-    wield: [back('ex_cape', [40, 22]), part('hand', 'ex_sword', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+    wield: [cape('ex_cape', [40, 22]), part('hand', 'ex_sword', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
   },
   { id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] },
   { id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] },
