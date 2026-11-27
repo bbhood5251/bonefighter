@@ -50,7 +50,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 **规则顺序有意义**：
 - `normal`：多条规则替换同一位置时，排在前面的生效，后面的显示为被覆盖。
 - 同一搓招指令有多招时（如三招都是 `236236P`），排在前面的优先；能量/条件不够就往后落。所以更强、条件更苛刻的放前面。
-- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换腿法那几招（直踢、冲天踢、后腿扫、侧身飞踢）；空中的招忍者三个、重装一个、铁舞三个。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
+- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换下重脚（后腿扫）和跳重脚（侧身飞踢）；铁舞的站重拳、蹲重拳是腿（直踢、冲天踢）；空中的招忍者三个、重装一个、铁舞三个。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
 - `modifier`：在替换之后按顺序叠加；`modify.moves` 可以按招式 id 修正必杀技（例如「需先能用升龙」的炎龙拳）。
 - 必杀技之间按 `MOTIONS` 里指令的顺序排优先级（长指令优先）。
 
@@ -78,7 +78,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `motion: { input: '236', button: 'P', window }`：`input` 必须在 `MOTIONS` 里；`window` 用 `motionWindow(input)` 的值（3 位 12，4~5 位 18，6 位 28）。新增指令要加进 `MOTIONS`（顺序 = 优先级）并检查 `logic/input.ts` 的输入历史长度。
 - `command: { dir: 6, button: 'HP' }`：特殊技。
 - 一键连招（连按重拳，`sim.ts` 的 `autoNext` / `autoEnder`）会自动挑招：中间用发生最快的连携小技，收尾从 `build.specials` 里挑（超必杀优先，其次够得着、发生 ≤ 小技命中硬直、伤害高）。新的必杀技不用做任何事就会被考虑；空中技、当身、闪避、投技不会被选。
-- `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，空手道、剑客只有垫步踢，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
+- `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
 - `boxSteps: [{ from, boxes }]`：判定框按招式帧切换（从第 `from` 帧起换成 `boxes`），例如忍者双段扫的「先近再远」。模拟、IK、电脑的距离估计、站姿测试都通过 `hitboxesAt(m, frame)` 读判定框，新代码也要这样读。

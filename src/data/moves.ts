@@ -312,25 +312,8 @@ const list: MoveData[] = [
   //   剑客 —— 打得远、出手慢：重拳是居合斩，轻脚是滑步扫下段，轻拳接不了几下
   //   忍者 —— 最快最轻，会往前蹿：重拳带突进，没有霸体
   //   重装 —— 最慢最疼：轻攻击都偏慢，轻脚是踩脚背的下段，重脚踏下去直接踢倒，重攻击有霸体
-  //   铁舞 —— 收招短、边打边滑：轻脚能连点，重攻击都带滑步
-  // 空手道 —— 稳重的腿法：重拳的位置是直踢，蹲重拳是把腿笔直踢过头顶的冲天踢，下重脚用后面那条腿往前扫，跳重脚是侧过身子蹬出去的飞踢。
-  // 轻攻击和站重脚用默认的那套（各项居中）
-  {
-    // 直踢：提膝、把脚平着蹬出去。比别人的重拳远一点、慢一帧，有霸体，能接必杀技
-    id: 's_hp_karate', name: '直踢', stance: 'stand', ...HEAVY, push: 900,
-    startup: 9, active: 4, recovery: 15,
-    hitboxes: [{ x: 48, y: 88, w: 58, h: 30 }],
-    hurtExtend: { x: 20, y: 84, w: 70, h: 32 },
-    damage: 92, hitstun: 22, blockstun: 18, level: 'mid', specialCancel: true, armor: true,
-  },
-  {
-    // 冲天踢：从蹲姿起身，一条腿笔直踢过头顶（一字马），对空
-    id: 'c_hp_karate', name: '冲天踢', stance: 'crouch', ...HEAVY,
-    startup: 7, active: 5, recovery: 20,
-    hitboxes: [{ x: -2, y: 112, w: 42, h: 80 }],
-    hurtExtend: { x: 0, y: 96, w: 40, h: 80 },
-    damage: 88, hitstun: 20, blockstun: 16, level: 'mid', specialCancel: true,
-  },
+  //   铁舞 —— 收招短、腿法花：轻脚能连点，重拳的位置是直踢，蹲重拳是把腿笔直踢过头顶的冲天踢，站重脚带滑步
+  // 空手道 —— 稳重：站着的四招和蹲重拳都是默认的那套（各项居中），下重脚用后面那条腿往前扫，跳重脚是侧过身子蹬出去的飞踢
   {
     // 侧身飞踢：身子往后倒成一条线，脚刀横着蹬出去。比别人的跳重脚远、慢一帧
     id: 'j_hk_karate', name: '侧身飞踢', stance: 'air', ...HEAVY,
@@ -375,7 +358,7 @@ const list: MoveData[] = [
   },
   // 铁舞的空中三招都带旋转
   {
-    // 旋踵：一条腿伸直，从正上方顺时针抡到正下方；没落地就一直指着下面，判定一直在
+    // 旋踵：起手头往后仰、一条腿指着正上方，然后整个身子带着腿顺时针转过去，腿转到正下方；没落地就一直指着下面，判定一直在
     id: 'j_hk_waltz', name: '旋踵', stance: 'air', ...HEAVY, hitstop: 9,
     startup: 6, active: 60, recovery: 4,
     hitboxes: [{ x: -12, y: 126, w: 44, h: 56 }],
@@ -389,11 +372,16 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_light' },
   },
   {
-    // 旋身拳：转一整圈，顺势把后手那一拳抡出去
-    id: 'j_hp_waltz', name: '旋身拳', stance: 'air', ...HEAVY, hitstop: 9,
-    startup: 8, active: 5, recovery: 5,
-    hitboxes: [{ x: 32, y: 42, w: 48, h: 42 }],
+    // 回天掌：先像忍者的斜掌那样头朝下斜着扎，然后整个身子逆时针往上扬 45°，掌从斜下方扫到正前方（判定跟着走）
+    id: 'j_hp_waltz', name: '回天掌', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 7, active: 10, recovery: 5,
+    hitboxes: [{ x: 50, y: 0, w: 62, h: 52 }],
+    boxSteps: [
+      { from: 10, boxes: [{ x: 60, y: 30, w: 60, h: 52 }] },
+      { from: 13, boxes: [{ x: 60, y: 68, w: 60, h: 52 }] },
+    ],
     damage: 82, hitstun: 18, blockstun: 14, level: 'high',
+    sound: { swing: 'whoosh_light' },
   },
   {
     // 二连踢：两条腿各踢一下
@@ -551,13 +539,20 @@ const list: MoveData[] = [
     cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
   },
   {
-    // 滑身掌：滑进去一掌，收招短，能接重脚
-    id: 's_hp_waltz', name: '滑身掌', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp',
-    startup: 7, active: 4, recovery: 12,
-    advance: { from: 2, to: 7, vx: 400 },
-    hitboxes: [{ x: 50, y: 96, w: 46, h: 28 }],
-    hurtExtend: { x: 30, y: 96, w: 58, h: 28 },
-    damage: 72, hitstun: 20, blockstun: 16, level: 'mid', cancelInto: ['stand.HK'], specialCancel: true,
+    // 直踢：提膝、把脚平着蹬出去。比别人的重拳远，收招短，能接重脚，没有霸体
+    id: 's_hp_waltz', name: '直踢', stance: 'stand', ...HEAVY, hitstop: 9,
+    startup: 8, active: 4, recovery: 13,
+    hitboxes: [{ x: 48, y: 88, w: 58, h: 30 }],
+    hurtExtend: { x: 20, y: 84, w: 70, h: 32 },
+    damage: 80, hitstun: 21, blockstun: 16, level: 'mid', cancelInto: ['stand.HK'], specialCancel: true,
+  },
+  {
+    // 冲天踢：从蹲姿起身，一条腿笔直踢过头顶（一字马），对空，出手快、收招短
+    id: 'c_hp_waltz', name: '冲天踢', stance: 'crouch', ...HEAVY, hitstop: 9,
+    startup: 6, active: 5, recovery: 16,
+    hitboxes: [{ x: -2, y: 112, w: 42, h: 80 }],
+    hurtExtend: { x: 0, y: 96, w: 40, h: 80 },
+    damage: 82, hitstun: 20, blockstun: 15, level: 'mid', specialCancel: true,
   },
   {
     // 弹踢：能自己连点
