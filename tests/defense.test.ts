@@ -126,6 +126,52 @@ describe('招架', () => {
     expect(ev.some((e) => e.kind === 'hit' && e.attacker === 1)).toBe(false);
   });
 
+  it('空中的招被化解：被弹落、落地倒地，不会停在半空里', () => {
+    // 2P 朝 1P 跳过来、下落时出跳重脚，1P 在不同的时机用化劲：找出接住了的那些情况，每一种都检查
+    let caught = 0;
+    for (let press = 16; press <= 30; press += 2) {
+      for (let guard = press - 6; guard <= press + 8; guard += 2) {
+        const s = fight(deflector(), build(), 150);
+        let parried = -1;
+        let floated = false;
+        let landed = false;
+        const states: string[] = [];
+        for (let t = 0; t < 200; t++) {
+          const p1 = [L, D, D | L | IN.LK][t - guard] ?? 0;
+          const p2 = (t === 0 ? IN.UP | L : 0) | (t === press ? IN.HK : 0);
+          step(s, [p1, p2]);
+          const f = s.fighters[1];
+          if (parried < 0 && s.events.some((e) => e.kind === 'parry' && e.attacker === 1) && f.y > 0) parried = t;
+          if (parried >= 0) {
+            states.push(f.state);
+            // 在空中只能是「被打飞」；不能是站着 / 走着 / 地面硬直这类地上的状态
+            if (f.y > 0 && f.state !== 'airHit') floated = true;
+            if (f.y === 0 && t > parried) landed = true;
+          }
+        }
+        if (parried < 0) continue;
+        caught++;
+        expect(floated, `press ${press} guard ${guard}: ${[...new Set(states)].join(' → ')}`).toBe(false);
+        expect(landed, `press ${press} guard ${guard}`).toBe(true);
+        expect(states).toContain('knockdown');
+        expect(s.fighters[1].y).toBe(0);
+        // 起来之后能正常行动
+        expect(['idle', 'walkF', 'walkB', 'crouch']).toContain(s.fighters[1].state);
+      }
+    }
+    expect(caught).toBeGreaterThan(0);
+  });
+
+  it('地面的招被化解：还是原来的地面硬直', () => {
+    const s = fight(deflector());
+    let stunned = false;
+    for (let t = 0; t < 30; t++) {
+      step(s, [qcbK(t), t === 2 ? IN.HP : 0]);
+      if (s.events.some((e) => e.kind === 'parry')) stunned = s.fighters[1].state === 'hitstun' && s.fighters[1].y === 0;
+    }
+    expect(stunned).toBe(true);
+  });
+
   it('化劲接不住下段', () => {
     const s = fight(deflector());
     const ev = run(s, 40, qcbK, at(2, D | IN.LK));

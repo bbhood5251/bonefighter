@@ -1281,10 +1281,20 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.hitstop = 14;
     if (!projectile) {
       a.move = null;
-      enter(a, 'hitstun');
       a.crouching = false;
-      a.stun = CHAR.parryStun;
       a.hitstop = 14;
+      if (a.y > 0) {
+        // 空中的招被化解：直接被弹落——往后小小地弹一下再掉下去，落地倒地。
+        // （不能进地面的受击硬直：那个状态不下落，硬直完了人就站在半空里能走来走去）
+        enter(a, 'airHit');
+        a.combo = 0;
+        a.vx = -a.facing * CHAR.parryAirVx;
+        a.vy = CHAR.parryAirVy;
+        a.jetDash = 0;
+      } else {
+        enter(a, 'hitstun');
+        a.stun = CHAR.parryStun;
+      }
     }
     s.events.push({ kind: 'parry', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, move: m.id });
     return;

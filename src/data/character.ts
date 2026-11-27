@@ -44,6 +44,9 @@ export const CHAR = {
   throwTech: 8,
   /** 被当身弹开后的硬直 */
   parryStun: 26,
+  /** 空中的招被当身化解：被弹落时往后 / 往上的初速（子像素/帧），之后照常下落、落地倒地 */
+  parryAirVx: 250,
+  parryAirVy: 400,
   /** 闪避成功攒的能量 */
   evadeMeter: 120,
   /** 精准格挡：开始按后之后这么多帧内挡住才算 */
