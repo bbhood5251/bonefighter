@@ -57,7 +57,8 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
       const have = input.stats[stat] ?? 0;
       checks.push({ kind: 'stat', stat, have, need, ok: have >= need });
     }
-    if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: !!input.stance && r.stance.includes(input.stance) });
+    // 没给站姿 = 默认的空手道（游戏里总有一个站姿；只有测试和工具页会不传）
+    if (r.stance) checks.push({ kind: 'stance', stances: r.stance, ok: r.stance.includes(input.stance || 'karate') });
     return { rule, ok: checks.every((c) => c.ok), checks };
   });
   const unlocked = report.filter((r) => r.ok).map((r) => r.rule);

@@ -145,10 +145,12 @@ describe('普通技数值修正', () => {
 
   for (const st of STANCES) {
     it(`${st.name}：拔剑横斩时剑尖在判定框里，手停在框前`, () => {
-      const build = modded([GREATSWORD]);
-      const m = moveOf(build, 's_hp');
+      // 每个站姿用它自己的站重拳（背着大剑：再加长、拔出剑来）
+      const build = itemsBuild([getAllItems().find((it) => it.id === 'sword_back')!], [], undefined, st.id);
+      const m = moveOf(build, build.normals.stand.HP);
+      expect(m.wield, st.id).toBe(true);
       const box = m.hitboxes[0];
-      const f = { ...createGame().fighters[0], state: 'attack' as const, move: { id: 's_hp', frame: m.startup - 1, contact: false, hit: false, armored: false } };
+      const f = { ...createGame().fighters[0], state: 'attack' as const, move: { id: m.id, frame: m.startup - 1, contact: false, hit: false, armored: false } };
       const fp = poseFighter(f, build, st);
       const hand = limbTip(fp.sk, 'arm_L');
       const x = hand.x + fp.px;

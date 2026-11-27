@@ -121,35 +121,111 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '轻拳的判定沿爪尖延长',
     requires: { slotTags: { hands: ['claw'] } },
   },
-  // ---------------- 站姿流派：每个站姿（默认的空手道除外）给一招普通技一点取舍，不改判定框
+  // ---------------- 站姿流派：每个站姿（默认的空手道除外）有自己的一套站立普通技——不只是动作，帧数据、距离、连段关系都不同
+  // （招式在 data/moves.ts「站姿专属的站立普通技」）。排在装备的替换规则后面：装备换掉的位置以装备为准
   {
-    id: 'st_boxing', name: '快拳', kind: 'modifier',
-    modify: { targets: ['stand.HP'], startup: -2, damage: -10 },
-    desc: '拳击站姿：站重拳出手更快，伤害略低',
+    id: 'st_boxing_lp', name: '刺拳', kind: 'normal', grants: 's_lp_boxing', replaces: 'stand.LP',
+    desc: '拳击站姿：站轻拳变成刺拳：全场最快的普通技，伤害最低',
     requires: { stance: ['boxing'] },
   },
   {
-    id: 'st_sword', name: '居合', kind: 'modifier',
-    modify: { targets: ['stand.HP'], reach: 10, weapon: 0, recovery: 2 },
-    desc: '剑客低架：站重拳打得更远，收招略慢',
+    id: 'st_boxing_hp', name: '摆拳', kind: 'normal', grants: 's_hp_boxing', replaces: 'stand.HP',
+    desc: '拳击站姿：站重拳变成摆拳：快两帧、近一截，打中能接后手直拳',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_boxing_lk', name: '前蹬', kind: 'normal', grants: 's_lk_boxing', replaces: 'stand.LK',
+    desc: '拳击站姿：站轻脚变成前蹬：伤害很低，把人蹬开一大截，接不了别的招',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_boxing_hk', name: '后手直拳', kind: 'normal', grants: 's_hk_boxing', replaces: 'stand.HK',
+    desc: '拳击站姿：站重脚变成踏步的后手直拳：有霸体，能接必杀技',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_boxing_chp', name: '上勾拳', kind: 'normal', grants: 'c_hp_boxing', replaces: 'crouch.HP',
+    desc: '拳击站姿：蹲重拳变成上勾拳：对空，出手更快',
+    requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'st_sword_lp', name: '柄刺', kind: 'normal', grants: 's_lp_sword', replaces: 'stand.LP',
+    desc: '剑客低架站姿：站轻拳变成柄刺：更远、慢一帧，不能连点，只接重拳和下重脚',
     requires: { stance: ['sword'] },
   },
   {
-    id: 'st_ninja', name: '疾步', kind: 'modifier',
-    modify: { targets: ['stand.LK'], startup: -1, damage: -5 },
-    desc: '忍者站姿：站轻脚出手更快，伤害略低',
+    id: 'st_sword_hp', name: '居合斩', kind: 'normal', grants: 's_hp_sword', replaces: 'stand.HP',
+    desc: '剑客低架站姿：站重拳变成居合斩：最远的重拳，出手和收招都慢',
+    requires: { stance: ['sword'] },
+  },
+  {
+    id: 'st_sword_lk', name: '滑步扫', kind: 'normal', grants: 's_lk_sword', replaces: 'stand.LK',
+    desc: '剑客低架站姿：站轻脚变成滑进去扫小腿的下段',
+    requires: { stance: ['sword'] },
+  },
+  {
+    id: 'st_sword_hk', name: '踏步横踢', kind: 'normal', grants: 's_hk_sword', replaces: 'stand.HK',
+    desc: '剑客低架站姿：站重脚更远、更慢，把人踢得更开',
+    requires: { stance: ['sword'] },
+  },
+  {
+    id: 'st_ninja_lp', name: '手刀', kind: 'normal', grants: 's_lp_ninja', replaces: 'stand.LP',
+    desc: '忍者站姿：站轻拳变成手刀：和刺拳一样快，近一点',
     requires: { stance: ['ninja'] },
   },
   {
-    id: 'st_heavy', name: '沉劲', kind: 'modifier',
-    modify: { targets: ['stand.HK'], damage: 15, startup: 2 },
-    desc: '重装站姿：站重脚伤害更高，出手更慢',
+    id: 'st_ninja_hp', name: '突掌', kind: 'normal', grants: 's_hp_ninja', replaces: 'stand.HP',
+    desc: '忍者站姿：站重拳变成往前蹿一步的突掌：快、轻，没有霸体',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_ninja_lk', name: '旋踢', kind: 'normal', grants: 's_lk_ninja', replaces: 'stand.LK',
+    desc: '忍者站姿：站轻脚更快，还能接站重脚',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_ninja_hk', name: '回旋踢', kind: 'normal', grants: 's_hk_ninja', replaces: 'stand.HK',
+    desc: '忍者站姿：站重脚出手和收招都快，伤害低，没有霸体',
+    requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_heavy_lp', name: '锤击', kind: 'normal', grants: 's_lp_heavy', replaces: 'stand.LP',
+    desc: '重装站姿：站轻拳变成锤击：轻拳里最慢最疼的，只接得上重拳',
     requires: { stance: ['heavy'] },
   },
   {
-    id: 'st_ironwaltz', name: '滑步', kind: 'modifier',
-    modify: { targets: ['stand.HK'], recovery: -3, damage: -10 },
-    desc: '铁舞站姿：站重脚收招更快，伤害略低',
+    id: 'st_heavy_hp', name: '重炮拳', kind: 'normal', grants: 's_hp_heavy', replaces: 'stand.HP',
+    desc: '重装站姿：站重拳更慢、更疼，推得更远，有霸体',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_heavy_lk', name: '踩踏', kind: 'normal', grants: 's_lk_heavy', replaces: 'stand.LK',
+    desc: '重装站姿：站轻脚变成踩脚背的下段，够不远',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_heavy_hk', name: '震地踏', kind: 'normal', grants: 's_hk_heavy', replaces: 'stand.HK',
+    desc: '重装站姿：站重脚变成震地踏：出手最慢，有霸体，打中直接踢倒',
+    requires: { stance: ['heavy'] },
+  },
+  {
+    id: 'st_waltz_lp', name: '探掌', kind: 'normal', grants: 's_lp_waltz', replaces: 'stand.LP',
+    desc: '铁舞站姿：站轻拳变成探掌：远一点，收招短',
+    requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_waltz_hp', name: '滑身掌', kind: 'normal', grants: 's_hp_waltz', replaces: 'stand.HP',
+    desc: '铁舞站姿：站重拳变成滑进去的一掌：收招短，能接重脚，没有霸体',
+    requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_waltz_lk', name: '弹踢', kind: 'normal', grants: 's_lk_waltz', replaces: 'stand.LK',
+    desc: '铁舞站姿：站轻脚变成能自己连点的弹踢',
+    requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_waltz_hk', name: '滑步踢', kind: 'normal', grants: 's_hk_waltz', replaces: 'stand.HK',
+    desc: '铁舞站姿：站重脚边滑边踢，收招短，没有霸体',
     requires: { stance: ['ironwaltz'] },
   },
   // 下重脚按站姿换成不同的招（不只是动作，帧数据、距离、段数都不同）。空手道、剑客用原来的扫堂腿
@@ -423,20 +499,20 @@ export const SKILL_RULES: readonly SkillRule[] = [
     desc: '一格能量：人人都会的超必杀，冲上去连打四拳、第五拳打倒',
     requires: {},
   },
-  // ---------------- 连携小技：人人都有（没有解锁条件）。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
+  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞三个都会。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
   {
     id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
-    desc: '连携小技：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
-    requires: {},
+    desc: '连携小技（空手道、忍者、铁舞会）：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
+    requires: { stance: ['karate', 'ninja', 'ironwaltz'] },
   },
   {
     id: 'stepkick', name: '垫步踢', kind: 'move', grants: 'cmd_stepkick', notation: '6LK',
-    desc: '连携小技：垫一步踢出去，比顶肘远、伤害高一点，同样可以接必杀技',
-    requires: {},
+    desc: '连携小技（忍者、剑客、铁舞会）：垫一步踢出去，比顶肘远、伤害高一点，同样可以接必杀技',
+    requires: { stance: ['ninja', 'sword', 'ironwaltz'] },
   },
   {
     id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6HP',
-    desc: '连携小技：最慢最疼，接在重攻击后面，再接必杀技',
-    requires: {},
+    desc: '连携小技（空手道、拳击、铁舞会）：最慢最疼，接在重攻击后面，再接必杀技',
+    requires: { stance: ['karate', 'boxing', 'ironwaltz'] },
   },
 ];

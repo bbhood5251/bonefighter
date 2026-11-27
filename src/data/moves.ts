@@ -306,6 +306,187 @@ const list: MoveData[] = [
     damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true,
     sound: { swing: 'whoosh_light' },
   },
+  // ---------------- 站姿专属的站立普通技（data/skills.ts 里按站姿替换；空手道用上面那套默认的，是各项居中的基准）
+  // 动作借用已有的片段（anim），帧数据、判定框、连段关系各不相同。设计思路：
+  //   拳击 —— 手快脚弱，贴身压制：拳出得最快、能互相接，重脚位置是一记踏步的后手直拳；轻脚只是把人蹬开
+  //   剑客 —— 打得远、出手慢：重拳是居合斩，轻脚是滑步扫下段，轻拳接不了几下
+  //   忍者 —— 最快最轻，会往前蹿：重拳带突进，没有霸体
+  //   重装 —— 最慢最疼：轻攻击都偏慢，轻脚是踩脚背的下段，重脚踏下去直接踢倒，重攻击有霸体
+  //   铁舞 —— 收招短、边打边滑：轻脚能连点，重攻击都带滑步
+  {
+    id: 's_lp_boxing', name: '刺拳', stance: 'stand', hitstop: 6, push: 400, anim: 's_lp_jab',
+    startup: 3, active: 2, recovery: 6,
+    hitboxes: [{ x: 44, y: 104, w: 42, h: 24 }],
+    hurtExtend: { x: 28, y: 106, w: 48, h: 22 },
+    damage: 22, hitstun: 12, blockstun: 10, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 摆拳：比别人的重拳快两帧、近一截，打中能接后手直拳（重脚位置）
+    id: 's_hp_boxing', name: '摆拳', stance: 'stand', ...HEAVY, anim: 's_hp_hook',
+    startup: 6, active: 3, recovery: 14,
+    hitboxes: [{ x: 40, y: 98, w: 48, h: 28 }],
+    hurtExtend: { x: 26, y: 98, w: 52, h: 28 },
+    damage: 78, hitstun: 21, blockstun: 17, level: 'mid', cancelInto: ['stand.HK'], specialCancel: true,
+  },
+  {
+    // 前蹬：伤害很低，把人蹬开一大截，接不了别的
+    id: 's_lk_boxing', name: '前蹬', stance: 'stand', hitstop: 7, push: 1000, anim: 's_lk_push',
+    startup: 6, active: 3, recovery: 13,
+    hitboxes: [{ x: 44, y: 44, w: 50, h: 28 }],
+    hurtExtend: { x: 20, y: 44, w: 58, h: 30 },
+    damage: 25, hitstun: 13, blockstun: 12, level: 'mid',
+  },
+  {
+    // 后手直拳：拳击手的重脚位置是拳。踏一步打出去，有霸体，能接必杀技
+    id: 's_hk_boxing', name: '后手直拳', stance: 'stand', ...HEAVY, push: 900, anim: 's_hp',
+    startup: 10, active: 3, recovery: 18,
+    advance: { from: 3, to: 10, vx: 500 },
+    hitboxes: [{ x: 50, y: 98, w: 54, h: 28 }],
+    hurtExtend: { x: 30, y: 98, w: 60, h: 28 },
+    damage: 105, hitstun: 23, blockstun: 18, level: 'mid', specialCancel: true, armor: true,
+  },
+  {
+    id: 'c_hp_boxing', name: '上勾拳', stance: 'crouch', ...HEAVY, anim: 'c_hp_upper',
+    startup: 5, active: 4, recovery: 17,
+    hitboxes: [{ x: 4, y: 104, w: 44, h: 72 }],
+    hurtExtend: { x: 4, y: 96, w: 40, h: 66 },
+    damage: 80, hitstun: 20, blockstun: 15, level: 'mid', specialCancel: true,
+  },
+  {
+    // 柄刺：比别人的轻拳远、慢一帧，只接得上重拳和下重脚（不能轻拳连点）
+    id: 's_lp_sword', name: '柄刺', stance: 'stand', ...LIGHT, anim: 's_lp_thrust',
+    startup: 5, active: 3, recovery: 9,
+    hitboxes: [{ x: 46, y: 102, w: 52, h: 24 }],
+    hurtExtend: { x: 28, y: 104, w: 56, h: 22 },
+    damage: 34, hitstun: 14, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 居合斩：最远的重拳，出手和收招都慢，没有霸体
+    id: 's_hp_sword', name: '居合斩', stance: 'stand', ...HEAVY, anim: 's_hp_draw',
+    startup: 10, active: 4, recovery: 19,
+    hitboxes: [{ x: 54, y: 92, w: 62, h: 34 }],
+    hurtExtend: { x: 30, y: 94, w: 68, h: 30 },
+    damage: 100, hitstun: 23, blockstun: 19, level: 'mid', specialCancel: true,
+  },
+  {
+    // 滑步扫：滑进去扫小腿，下段
+    id: 's_lk_sword', name: '滑步扫', stance: 'stand', ...LIGHT, anim: 's_lk_slide',
+    startup: 6, active: 3, recovery: 12,
+    advance: { from: 2, to: 6, vx: 500 },
+    hitboxes: [{ x: 42, y: 0, w: 54, h: 28 }],
+    hurtExtend: { x: 18, y: 0, w: 60, h: 32 },
+    damage: 30, hitstun: 14, blockstun: 11, level: 'low',
+    cancelInto: ['stand.HP'], specialCancel: true,
+  },
+  {
+    id: 's_hk_sword', name: '踏步横踢', stance: 'stand', ...HEAVY, push: 1000, anim: 's_hk',
+    startup: 12, active: 4, recovery: 20,
+    hitboxes: [{ x: 48, y: 96, w: 58, h: 44 }],
+    hurtExtend: { x: 18, y: 84, w: 66, h: 56 },
+    damage: 105, hitstun: 23, blockstun: 18, level: 'mid',
+  },
+  {
+    id: 's_lp_ninja', name: '手刀', stance: 'stand', hitstop: 6, push: 450, anim: 's_lp_chop',
+    startup: 3, active: 3, recovery: 6,
+    hitboxes: [{ x: 42, y: 104, w: 36, h: 26 }],
+    hurtExtend: { x: 28, y: 106, w: 44, h: 22 },
+    damage: 24, hitstun: 12, blockstun: 10, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 突掌：往前蹿一步打出去，快、轻，没有霸体
+    id: 's_hp_ninja', name: '突掌', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp',
+    startup: 7, active: 3, recovery: 13,
+    advance: { from: 2, to: 7, vx: 600 },
+    hitboxes: [{ x: 48, y: 96, w: 44, h: 28 }],
+    hurtExtend: { x: 28, y: 96, w: 54, h: 28 },
+    damage: 68, hitstun: 20, blockstun: 15, level: 'mid', specialCancel: true,
+  },
+  {
+    id: 's_lk_ninja', name: '旋踢', stance: 'stand', ...LIGHT, anim: 's_lk_spin',
+    startup: 4, active: 3, recovery: 9,
+    hitboxes: [{ x: 44, y: 40, w: 50, h: 28 }],
+    hurtExtend: { x: 20, y: 40, w: 58, h: 30 },
+    damage: 30, hitstun: 14, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    id: 's_hk_ninja', name: '回旋踢', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hk',
+    startup: 8, active: 4, recovery: 14,
+    hitboxes: [{ x: 42, y: 108, w: 46, h: 44 }],
+    hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
+    damage: 80, hitstun: 20, blockstun: 15, level: 'mid',
+  },
+  {
+    // 锤击：轻拳里最慢最疼的，只接得上重拳
+    id: 's_lp_heavy', name: '锤击', stance: 'stand', hitstop: 8, push: 700, anim: 's_lp_hammer',
+    startup: 6, active: 3, recovery: 10,
+    hitboxes: [{ x: 40, y: 100, w: 42, h: 32 }],
+    hurtExtend: { x: 26, y: 100, w: 46, h: 28 },
+    damage: 45, hitstun: 15, blockstun: 12, level: 'mid',
+    cancelInto: ['stand.HP'], specialCancel: true,
+  },
+  {
+    id: 's_hp_heavy', name: '重炮拳', stance: 'stand', hitstop: 13, push: 1100, anim: 's_hp',
+    startup: 11, active: 4, recovery: 20,
+    hitboxes: [{ x: 52, y: 94, w: 50, h: 32 }],
+    hurtExtend: { x: 30, y: 94, w: 62, h: 30 },
+    damage: 118, hitstun: 24, blockstun: 20, level: 'mid', specialCancel: true, armor: true,
+  },
+  {
+    // 踩踏：踩脚背，下段，够不远
+    id: 's_lk_heavy', name: '踩踏', stance: 'stand', hitstop: 8, push: 500, anim: 's_lk_stamp',
+    startup: 7, active: 3, recovery: 12,
+    hitboxes: [{ x: 34, y: 0, w: 44, h: 30 }],
+    hurtExtend: { x: 14, y: 0, w: 54, h: 34 },
+    damage: 48, hitstun: 15, blockstun: 12, level: 'low',
+    cancelInto: ['stand.HP'], specialCancel: true,
+  },
+  {
+    // 震地踏：出手最慢的普通技，有霸体，打中直接踢倒
+    id: 's_hk_heavy', name: '震地踏', stance: 'stand', hitstop: 13, push: 1000, anim: 's_hk_stomp',
+    startup: 14, active: 4, recovery: 22,
+    hitboxes: [{ x: 40, y: 100, w: 50, h: 56 }],
+    hurtExtend: { x: 16, y: 84, w: 58, h: 60 },
+    damage: 125, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, armor: true,
+  },
+  {
+    id: 's_lp_waltz', name: '探掌', stance: 'stand', ...LIGHT, anim: 's_lp_palm',
+    startup: 4, active: 3, recovery: 6,
+    hitboxes: [{ x: 46, y: 102, w: 42, h: 26 }],
+    hurtExtend: { x: 28, y: 104, w: 48, h: 22 },
+    damage: 26, hitstun: 13, blockstun: 10, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 滑身掌：滑进去一掌，收招短，能接重脚
+    id: 's_hp_waltz', name: '滑身掌', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp',
+    startup: 7, active: 4, recovery: 12,
+    advance: { from: 2, to: 7, vx: 400 },
+    hitboxes: [{ x: 50, y: 96, w: 46, h: 28 }],
+    hurtExtend: { x: 30, y: 96, w: 58, h: 28 },
+    damage: 72, hitstun: 20, blockstun: 16, level: 'mid', cancelInto: ['stand.HK'], specialCancel: true,
+  },
+  {
+    // 弹踢：能自己连点
+    id: 's_lk_waltz', name: '弹踢', stance: 'stand', ...LIGHT, anim: 's_lk_flick',
+    startup: 4, active: 2, recovery: 8,
+    hitboxes: [{ x: 46, y: 40, w: 50, h: 26 }],
+    hurtExtend: { x: 20, y: 40, w: 58, h: 28 },
+    damage: 28, hitstun: 14, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.LK', 'stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 滑步踢：边滑边踢，收招短，没有霸体
+    id: 's_hk_waltz', name: '滑步踢', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hk_glide',
+    startup: 9, active: 4, recovery: 15,
+    advance: { from: 3, to: 9, vx: 600 },
+    hitboxes: [{ x: 44, y: 108, w: 48, h: 44 }],
+    hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
+    damage: 85, hitstun: 21, blockstun: 16, level: 'mid',
+  },
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {
     id: 'c_lp_claw', name: '低爪撩', stance: 'crouch', ...LIGHT,

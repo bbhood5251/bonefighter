@@ -27,15 +27,15 @@ function hold(s: GameState, inputs: Inputs, frames: number): void {
   for (let i = 0; i < frames; i++) step(s, inputs);
 }
 
-/** 人人都有的连携小技（规则排在最后） */
-const CHAIN = ['cmd_elbow', 'cmd_stepkick', 'cmd_palm'];
+/** 默认的空手道站姿会的连携小技（规则排在最后；连携小技按站姿分，见 stanceSkills.test.ts） */
+const CHAIN = ['cmd_elbow', 'cmd_palm'];
 
 describe('技能规则引擎', () => {
   const unlocked = (items: { slot: string; tags: string[] }[], stats = BASE_STATS) =>
     evaluateSkills({ stats, items }).skills;
 
-  it('无装备只有人人都有的超必杀和连携小技', () => {
-    // 没装备只有人人都有的超必杀「爆裂拳」和三个连携小技
+  it('无装备只有人人都有的超必杀和空手道的连携小技', () => {
+    // 没装备只有人人都有的超必杀「爆裂拳」和空手道的两个连携小技
     expect(unlocked([])).toEqual({ moves: ['su_burst', ...CHAIN], passives: ['quick_slot'], normals: {}, mods: [], moveDefs: {} });
   });
 

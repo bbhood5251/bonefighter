@@ -87,15 +87,21 @@ describe('站姿专属动作', () => {
   });
 
   it('只在自己的站姿下换动作；装备换的动作（anim）优先于站姿', () => {
-    expect(moveAnim(MOVES.s_hp, 0, stanceById('boxing').clips).clip).toBe('s_hp_hook');
+    // 现在各站姿的普通技是独立的招式（自己写 anim），替换表这个机制还在，拿一张现成的表来验
+    const swaps = { s_hp: 's_hp_hook' };
+    expect(moveAnim(MOVES.s_hp, 0, swaps).clip).toBe('s_hp_hook');
     expect(moveAnim(MOVES.s_hp, 0, stanceById('karate').clips).clip).toBe('s_hp');
-    expect(moveAnim({ ...MOVES.s_hp, anim: 's_lp_claw' }, 0, stanceById('boxing').clips).clip).toBe('s_lp_claw');
+    expect(moveAnim({ ...MOVES.s_hp, anim: 's_lp_claw' }, 0, swaps).clip).toBe('s_lp_claw');
+    // 拳击的摆拳自己带着动作
+    expect(moveAnim(MOVES.s_hp_boxing, 0, stanceById('boxing').clips).clip).toBe('s_hp_hook');
   });
 
   it('招式帧数被修正后，专属动作照样对齐到判定帧', () => {
     // 大剑：站重拳发生 +3。勾拳片段的出拳姿势在第 7 帧，应该落在新的第一个判定帧上
     const slow = { ...MOVES.s_hp, startup: MOVES.s_hp.startup + 3 };
-    expect(moveAnim(slow, slow.startup - 1, stanceById('boxing').clips)).toEqual({ clip: 's_hp_hook', frame: MOVES.s_hp.startup - 1 });
+    expect(moveAnim(slow, slow.startup - 1, { s_hp: 's_hp_hook' })).toEqual({ clip: 's_hp_hook', frame: MOVES.s_hp.startup - 1 });
+    // 独立的招式借用片段也一样：摆拳发生 6 帧，片段是照 8 帧的站重拳写的
+    expect(moveAnim(MOVES.s_hp_boxing, MOVES.s_hp_boxing.startup - 1)).toEqual({ clip: 's_hp_hook', frame: MOVES.s_hp.startup - 1 });
   });
 });
 

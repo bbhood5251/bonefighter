@@ -23,6 +23,7 @@ export interface Stance {
   yaw: number;
   /**
    * 专属动作：这个站姿下用哪个片段代替默认片段（默认片段名 → 替换片段名）。纯外观，判定框和帧数据不变；
+   * 现在各站姿的站立普通技都是独立的招式（data/skills.ts 按站姿替换，招式自己写 anim），这里目前没有站姿在用；
    * 替换片段照着原招式的帧数据写，并在 CLIP_META 里用 timing 注明是哪一招
    */
   clips?: Partial<Record<string, string>>;
@@ -60,7 +61,6 @@ export const STANCES: readonly Stance[] = [
       ...legs(75, 25, 105, 15),
     },
     idleRate: 1.7, idleAmp: 1.8, yaw: 28,
-    clips: { s_lp: 's_lp_jab', s_lk: 's_lk_push', s_hp: 's_hp_hook', c_hp: 'c_hp_upper' },
   }),
   stance({
     // 居合架势：剑在腰间鞘里，不拿在手上。后手握住刀柄随时拔刀，前手攥拳压在鞘口、肘贴肋下，直接就能打出去
@@ -71,7 +71,6 @@ export const STANCES: readonly Stance[] = [
       ...legs(40, 50, 110, 30),
     },
     idleRate: 0.7, idleAmp: 0.6, yaw: 14,
-    clips: { s_lp: 's_lp_thrust', s_lk: 's_lk_slide', s_hp: 's_hp_draw' },
   }),
   stance({
     // 低身侧立：重心压在后腿，前手立掌探在身前，后手收在腰后（原来那种趴着、双手甩在身后的姿势很别扭）
@@ -84,7 +83,6 @@ export const STANCES: readonly Stance[] = [
     // 蹲下：标准的蹲姿腿，上身压低，手的架势不变
     crouch: { ...REF_POSES.crouch, torso: -58, neck: -22, upper_arm_R: 104, forearm_R: -64, hand_R: -12, upper_arm_L: 184, forearm_L: -80 },
     idleRate: 1.2, idleAmp: 1, yaw: 24,
-    clips: { s_lp: 's_lp_chop', s_lk: 's_lk_spin' },
   }),
   stance({
     id: 'heavy', name: '重装', desc: '宽站姿、沉肩，呼吸起伏慢而大',
@@ -94,7 +92,6 @@ export const STANCES: readonly Stance[] = [
       ...legs(50, 30, 115, 10),
     },
     idleRate: 0.6, idleAmp: 1.4, yaw: 32,
-    clips: { s_lp: 's_lp_hammer', s_lk: 's_lk_stamp', s_hk: 's_hk_stomp' },
   }),
   stance({
     id: 'ironwaltz', name: '铁舞', desc: '轻身前倾、膝盖微曲像在滑行，前手张掌探出读招，后手护颌',
@@ -104,7 +101,6 @@ export const STANCES: readonly Stance[] = [
       ...legs(45, 55, 115, 15),
     },
     idleRate: 1.5, idleAmp: 0.8, yaw: 24,
-    clips: { s_lp: 's_lp_palm', s_lk: 's_lk_flick', s_hk: 's_hk_glide' },
   }),
 ];
 

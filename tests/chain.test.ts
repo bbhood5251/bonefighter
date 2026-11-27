@@ -45,10 +45,14 @@ function combo(s: GameState, script: number[][]): { hits: string[]; dropped: boo
 
 describe('连携小技', () => {
   const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
+  /** 垫步踢空手道不会：用三个小技都会的铁舞站姿（站重拳是滑身掌） */
+  const waltz = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ironwaltz');
 
-  it('人人都有，但不进一键技能槽', () => {
+  it('按站姿分（空手道：顶肘 + 崩掌；铁舞三个都会），不进一键技能槽', () => {
     const b = itemsBuild([], []);
-    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
+    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_palm']));
+    expect(b.commands).not.toContain('cmd_stepkick');
+    expect(waltz().commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
     expect(quickCandidates(b)).not.toContain('cmd_elbow');
     expect(quickCandidates(fire())).toContain('sp_spinkick');
   });
@@ -60,8 +64,8 @@ describe('连携小技', () => {
   });
 
   it('站重拳 → 垫步踢 → 升龙', () => {
-    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [R, D, D | R | IN.HP]]);
-    expect(hits).toEqual(['s_hp', 'cmd_stepkick', 'sp_uppercut']);
+    const { hits, dropped } = combo(fight(waltz()), [[IN.HP], [R | IN.LK], [R, D, D | R | IN.HP]]);
+    expect(hits).toEqual(['s_hp_waltz', 'cmd_stepkick', 'sp_uppercut']);
     expect(dropped).toBe(false);
   });
 
@@ -117,6 +121,8 @@ describe('连携小技', () => {
 
 describe('一键连招（连按重拳）', () => {
   const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
+  /** 垫步踢空手道不会：用三个小技都会的铁舞站姿（站重拳是滑身掌） */
+  const waltz = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ironwaltz');
   const BAR = 1000;
 
   /** 每 6 帧按一下重拳，返回依次打中的招式和造成的总伤害 */
@@ -170,8 +176,8 @@ describe('一键连招（连按重拳）', () => {
   });
 
   it('手动接的小技后面也能按重拳收尾', () => {
-    const { hits } = combo(fight(fire()), [[IN.HP], [R | IN.LK], [IN.HP]]);
-    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_stepkick']);
+    const { hits } = combo(fight(waltz()), [[IN.HP], [R | IN.LK], [IN.HP]]);
+    expect(hits.slice(0, 2)).toEqual(['s_hp_waltz', 'cmd_stepkick']);
     expect(MOVES[hits[2]].special).toBe(true);
   });
 
