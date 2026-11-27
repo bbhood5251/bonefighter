@@ -22,6 +22,7 @@ import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
 import { loadColors, paletteFor, saveColors } from './render/colors';
+import { autoStage, loadStagePref } from './render/stage';
 import { loadVictories, saveVictories } from './render/victory';
 import { bodyById, loadBodies, saveBodies } from './data/bodies';
 import { mountInfoToggles } from './ui/infoToggles';
@@ -200,6 +201,9 @@ const VICTORY_KEY = dataKey('bf.victory');
 let victories = loadVictories(VICTORY_KEY);
 let shownVictories: [string, string] = [...victories];
 
+// 舞台（纯外观）：这台设备上选的，'auto' = 按双方的配装挑；联机时一律自动，两边看到的才一样
+let stagePref = loadStagePref();
+
 // 配色（纯外观）：身体几种主要颜色，本地配置存浏览器，联机时用双方交换来的
 const COLORS_KEY = dataKey('bf.colors');
 let colors = loadColors(COLORS_KEY);
@@ -344,6 +348,9 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   },
   onBody(bd) {
     shownBodies = bd;
+  },
+  onStage(id) {
+    stagePref = id;
   },
   onColors(c) {
     colors = c;
@@ -601,6 +608,7 @@ function uiState(): UiState {
 
 function draw(): void {
   // 两边配色一模一样（同一套装打镜像）时，2P 退回它那一侧默认的配色，不然分不清谁是谁
+  renderer.setStage(stagePref === 'auto' || net ? autoStage(state.builds) : stagePref);
   const mirror = !!shownColors[0] && shownColors[0] === shownColors[1];
   renderer.draw(state, fx, uiState(), [
     { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },

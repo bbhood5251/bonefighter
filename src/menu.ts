@@ -8,6 +8,7 @@ import { Fx } from './render/fx';
 import { Renderer, type FighterLook } from './render/renderer';
 import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
 import { paletteFor } from './render/colors';
+import { STAGES } from './render/stage';
 import { VICTORIES } from './render/victory';
 import { BODIES, bodyById } from './data/bodies';
 import { loadCpuConfig } from './ui/cpuPanel';
@@ -85,6 +86,8 @@ try {
 
 const canvas = document.getElementById('bg') as HTMLCanvasElement;
 const renderer = new Renderer(canvas);
+// 主菜单背景的实况：每次打开随机一个舞台
+renderer.setStage(STAGES[Math.floor(Math.random() * STAGES.length)].id);
 let fx = new Fx();
 
 interface Side {

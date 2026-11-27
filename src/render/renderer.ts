@@ -19,7 +19,7 @@ import { grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { PALETTES, drawRig, type Palette } from './rig';
-import { Stage } from './stage';
+import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
 import type { BodyShape } from '../data/bodies';
@@ -207,6 +207,11 @@ export class Renderer {
   }
 
   // ---------------------------------------------------------------- 场景
+
+  /** 换舞台主题（render/stage.ts 的 STAGES）。纯表现 */
+  setStage(id: string): void {
+    this.stage.setTheme(stageById(id));
+  }
 
   private drawStage(): void {
     this.stage.draw(this.ctx, performance.now());

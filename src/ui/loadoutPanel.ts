@@ -9,6 +9,7 @@ import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
 import { COLOR_KEYS, cleanColors, colorSpec, paletteFor, parseColors, type ColorKey } from '../render/colors';
+import { STAGES, loadStagePref, saveStagePref } from '../render/stage';
 import { VICTORIES, victoryById } from '../render/victory';
 import { BODIES, FRAME_RANGE, bodyById, bodySpec } from '../data/bodies';
 import { formatCheck, ruleHow, tagName } from './skillText';
@@ -24,6 +25,8 @@ export interface LoadoutPanelHandlers {
   onClose(): void;
   /** 换了胜利动作（纯外观，立刻生效并保存，不用重开） */
   onVictory?(victories: [string, string]): void;
+  /** 舞台改了（'auto' 或主题 id；纯外观，立刻生效） */
+  onStage?(id: string): void;
   /** 配色改了（纯外观，改了立刻生效并保存） */
   onColors?(colors: [string, string]): void;
   /** 换了体型：外观立刻预览；属性要「应用并重开」后才生效 */
@@ -87,7 +90,15 @@ export class LoadoutPanel {
       <div class="lp-actions">
         <button data-act="apply" class="primary">应用并重开</button>
         <button data-act="close">关闭（6）</button>
+        <label class="lp-stage" title="对战的舞台，只是好看，换了立刻生效。自动 = 按双方的配装挑一个（联机时双方一致）">舞台 <select data-stage>
+          <option value="auto">自动</option>${STAGES.map((s) => `<option value="${s.id}"${s.id === loadStagePref() ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
+        </select></label>
       </div>`;
+    this.root.querySelector<HTMLSelectElement>('select[data-stage]')?.addEventListener('change', (e) => {
+      const id = (e.target as HTMLSelectElement).value;
+      saveStagePref(id);
+      this.handlers.onStage?.(id);
+    });
 
     this.root.querySelectorAll<HTMLSelectElement>('select[data-p]').forEach((sel) => {
       sel.addEventListener('change', () => {
