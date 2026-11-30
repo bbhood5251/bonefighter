@@ -55,6 +55,9 @@ export interface UiState {
   notice?: string;
 }
 
+/** 躺在地上时，地面以下还画这么多像素（身体的描边、影子那一圈） */
+const LYING_SINK = 3;
+
 /** 发光（霸体/当身）用的离屏图层：以脚底为原点、够装下整个角色（含武器、翅膀、倒地） */
 const GLOW_W = 520;
 const GLOW_H = 440;
@@ -305,6 +308,12 @@ export class Renderer {
     }
     const turn = this.turnFlip(s, f, idx);
     ctx.save();
+    // 躺在地上：压在身下的背包、翅膀、剑会画到地面以下，把地面以下的裁掉（不然像是被背包垫起来、陷进地里）
+    if (!carry && (f.state === 'knockdown' || (f.state === 'ko' && f.y === 0 && f.vy === 0))) {
+      ctx.beginPath();
+      ctx.rect(x - 400, GROUND_Y - 600, 800, 600 + LYING_SINK);
+      ctx.clip();
+    }
     ctx.translate(x, y - turn.hop);
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);

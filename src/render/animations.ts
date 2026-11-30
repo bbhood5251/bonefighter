@@ -45,7 +45,8 @@ const JUMP: Pose = {
 
 const DOWN: Pose = {
   pelvis: 0, torso: 180, neck: -5, head: -5, rootX: 0,
-  upper_arm_R: -170, forearm_R: 10, hand_R: 0,
+  // 近侧的手臂平放在身边（不能往下垂：整个人按最低点贴地，手垂下去身体和腿就悬空了）
+  upper_arm_R: -179, forearm_R: 2, hand_R: 0,
   upper_arm_L: 170, forearm_L: -10, hand_L: 0,
   thigh_R: -8, shin_R: 20, foot_R: -102,
   thigh_L: 0, shin_L: 6, foot_L: -96,
