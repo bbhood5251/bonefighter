@@ -18,6 +18,7 @@ import { clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
+import { REGION_HEIGHT, SLOT_WEAR, hashText, hitRegion, newWear, seeded, trackWear, wearMap, type WearMap, type WearState } from './wear';
 import { LIMB_CHAINS, limbTip } from './ik';
 import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
 import { PALETTES, drawRig, type Palette } from './rig';
@@ -105,6 +106,11 @@ export class Renderer {
   private winds: { x: number; y: number; vx: number; vy: number; px: number; py: number; frame: number }[] = [];
   /** 每个角色出招那只手 / 脚（或剑尖）最近几帧划过的位置：画成一道光弧。纯表现 */
   private streaks: { pts: StreakPoint[]; frame: number }[] = [];
+  /** 每个角色各部位的装备挨了多少打（部位破坏，纯表现） */
+  private wears: WearState[] = [];
+  /** 装备坏的那一下崩出来的碎片 */
+  private debris: { x: number; y: number; vx: number; vy: number; rot: number; vr: number; size: number; life: number; color: string }[] = [];
+  private debrisFrame = -1;
 
   /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
   constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
@@ -180,6 +186,7 @@ export class Renderer {
       if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
     }
+    this.drawDebris(s);
     for (const p of s.projectiles) this.drawProjectile(s, p);
     if (ui.debug) {
       s.fighters.forEach((f, i) => this.drawBoxes(f, s.builds[i]));
@@ -275,6 +282,7 @@ export class Renderer {
     const pal = look.palette ?? PALETTES[idx];
     // 属性色描边：平时淡淡一圈，判定生效的那几帧、能量攒满时亮起来
     const rim = rimLevel(f, s.builds[idx], s.frame);
+    const wear = this.wearOf(s, f, idx, look);
     this.trackStreak(s, f, idx, look, carry ? null : { sk, px, py, x, y, size });
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
@@ -285,7 +293,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame });
+      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -300,9 +308,90 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame });
+    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
+  }
+
+  /**
+   * 部位破坏：这个角色各部位的装备坏到哪一步。每个模拟帧看一次——掉了多少血、这一帧打在多高的地方，
+   * 记到头 / 身上 / 腿脚三段里；哪个部位坏得更厉害了就从那儿崩出几块碎片
+   */
+  private wearOf(s: GameState, f: Fighter, idx: number, look: FighterLook): WearMap {
+    const build = s.builds[idx];
+    const w = (this.wears[idx] ??= newWear(f.hp, s.round, s.frame));
+    const size = build.sizePct / 100;
+    const hits = s.events
+      .filter((e) => (e.kind === 'hit' || e.kind === 'armor') && e.attacker !== idx && e.damage > 0)
+      .map((e) => ({ region: hitRegion((e.y - f.y / SUB) / size), damage: e.damage }));
+    const broke = trackWear(w, { hp: f.hp, maxHp: build.maxHp, round: s.round, frame: s.frame, hits });
+    for (const b of broke) {
+      // 这个部位没穿装备就没东西可崩
+      const part = Object.values(look.equip).flatMap((l) => [...l.behind, ...l.under, ...l.over, ...l.front]).find((p) => p.gear === b.slot);
+      if (!part) continue;
+      const rnd = seeded(hashText(part.image) + s.frame);
+      const n = b.stage === 2 ? 11 : 5;
+      for (let i = 0; i < n; i++) {
+        const a = -Math.PI * (0.15 + rnd() * 0.7);
+        const v = 2.5 + rnd() * (b.stage === 2 ? 5 : 3.5);
+        this.debris.push({
+          x: f.x / SUB + (rnd() - 0.5) * 30,
+          y: GROUND_Y - f.y / SUB - REGION_HEIGHT[SLOT_WEAR[b.slot].region] * size + (rnd() - 0.5) * 24,
+          vx: Math.cos(a) * v * (rnd() < 0.5 ? 1 : -1) - f.facing * 1.2,
+          vy: Math.sin(a) * v,
+          rot: rnd() * 6.28, vr: (rnd() - 0.5) * 0.7,
+          size: 2.5 + rnd() * (b.stage === 2 ? 5 : 3),
+          life: 34 + Math.floor(rnd() * 20),
+          color: i % 3 === 0 && part.rim ? part.rim : ['#8d94a3', '#5b6170', '#c9cfda'][i % 3],
+        });
+      }
+      if (this.debris.length > 80) this.debris.splice(0, this.debris.length - 80);
+    }
+    return wearMap(w, build.maxHp);
+  }
+
+  /** 碎片：每个模拟帧飞一步（落地弹一下），画成带深色边的小三角 */
+  private drawDebris(s: GameState): void {
+    if (!this.debris.length) return;
+    if (s.frame !== this.debrisFrame) {
+      // 回滚、重开：帧号往回跳了就全清掉
+      if (s.frame < this.debrisFrame) this.debris.length = 0;
+      this.debrisFrame = s.frame;
+      for (const d of this.debris) {
+        d.x += d.vx;
+        d.y += d.vy;
+        d.vy += 0.45;
+        d.rot += d.vr;
+        if (d.y > GROUND_Y - 2 && d.vy > 0) {
+          d.y = GROUND_Y - 2;
+          d.vy *= -0.35;
+          d.vx *= 0.6;
+          d.vr *= 0.5;
+        }
+        d.life--;
+      }
+      this.debris = this.debris.filter((d) => d.life > 0);
+    }
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#0b0a10';
+    for (const d of this.debris) {
+      ctx.globalAlpha = Math.min(1, d.life / 12);
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = d.rot + k * 2.2;
+        const r = d.size * (k === 1 ? 0.6 : 1);
+        if (k) ctx.lineTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
+        else ctx.moveTo(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /**
@@ -440,7 +529,7 @@ export class Renderer {
       ctx.translate(x - (f.facing * adv) / SUB, y);
       ctx.scale(f.facing * size, size);
       ctx.translate(g.px, -g.py);
-      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body });
+      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body, wear: this.wears[idx] ? wearMap(this.wears[idx], build.maxHp) : undefined });
       ctx.restore();
     }
   }

@@ -354,6 +354,20 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
       if (part.fps !== undefined && !(Number.isInteger(part.fps) && part.fps >= 1 && part.fps <= 30)) problems.push(`${at}：fps（动图每秒几帧）要是 1~30 的整数，不写就是 8`);
       else if (part.fps !== undefined && !frames.length) warnings.push(`${at}：写了 fps 但没有 frames（动图）`);
 
+      // 破损图 / 崩坏图：这个部位挨打多了以后换上的图，每张和侧面图一样大。外观（脸、发型、躯体）不会坏，不能写
+      const worn = [];
+      for (const [key, label, suffix] of [['damaged', '破损图', 'd1'], ['broken', '崩坏图', 'd2']]) {
+        if (part[key] === undefined) continue;
+        if (cosmetic) {
+          problems.push(`${at}：${key}（${label}）只有装备能写，脸、发型、躯体不会坏`);
+          continue;
+        }
+        const d = typeof part[key] === 'string' && part[key] ? sizeOf(part[key]) : null;
+        if (!d) problems.push(`${at}：找不到${label} ${typeof part[key] === 'string' && !part[key].startsWith('data:') ? part[key] : ''}`);
+        else if (px && (d.w !== px[0] || d.h !== px[1])) problems.push(`${at}：${label}是 ${d.w}×${d.h}，侧面图是 ${px[0]}×${px[1]}，要一样大`);
+        else worn.push({ key, ref: part[key], assetId: `${packAssetId(id, bone, it.slot)}_${suffix}` });
+      }
+
       parts.push({
         bone,
         assetId: packAssetId(id, bone, it.slot),
@@ -373,6 +387,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
         },
         ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
         ...(faces.length ? { faces } : {}),
+        ...(worn.length ? { worn } : {}),
         ...(frames.length ? { frames, ...(Number.isInteger(part.fps) ? { fps: part.fps } : {}) } : {}),
       });
     }
@@ -430,6 +445,7 @@ export function packImageRefs(raw) {
       for (const k of ['side', 'quarter']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);
       if (p?.faces && typeof p.faces === 'object') for (const v of Object.values(p.faces)) if (typeof v === 'string' && v) out.add(v);
       if (Array.isArray(p?.frames)) for (const v of p.frames) if (typeof v === 'string' && v) out.add(v);
+      for (const k of ['damaged', 'broken']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);
     }
   }
   return [...out];

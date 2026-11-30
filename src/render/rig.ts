@@ -1,7 +1,8 @@
 import type { EquipPart, EquipView, Mood } from '../equipment/types';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
-import { getImage, getRimImage, getShadedImage } from './images';
+import { getImage, getRimImage, getShadedImage, getWornImage } from './images';
+import type { WearMap } from './wear';
 import { SLOTS, SLOTS_TURNED, projectSkeleton, yawView, type Attachment, type BoneView, type BoneWorld, type Paint, type SolvedSkeleton, type YawView } from './skeleton';
 
 // 角色绘制（游戏与装备编辑器共用）：
@@ -77,6 +78,8 @@ export interface RigOptions {
   rim?: number;
   /** 现在是第几帧（60 帧 / 秒）：带动图的部件（EquipPart.frames）按它播。渲染器给模拟帧号，不给 = 停在第一帧 */
   tick?: number;
+  /** 部位破坏：每个部位的装备坏到哪一步（render/wear.ts）。破损的换成有裂纹缺角的图，崩坏的缺一大块、不再发光。不给 = 都完好 */
+  wear?: Partial<WearMap>;
 }
 
 /** 描边有多宽（游戏里的像素；装备图自己有缩放时按缩放换算回图片像素） */
@@ -102,7 +105,8 @@ export function drawRig(
   const noHair = helmet || headParts.some((p) => p.hair);
   const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
     if (p.hair && helmet) return;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick);
+    const stage = p.gear && opts.wear ? (opts.wear[p.gear as keyof WearMap] ?? 0) : 0;
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -200,9 +204,10 @@ function waistScale(d: number): number {
  * quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit。
  * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）。
  * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）。
- * tick：第几帧，带动图的部件按它选播到哪一张
+ * tick：第几帧，带动图的部件按它选播到哪一张。
+ * wear：这个部件坏到哪一步（1 破损、2 崩坏）：有自己的破损图 / 崩坏图就用，没有就用游戏啃出来的；崩坏的不描边
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -220,11 +225,17 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
     const i = frameAt(tick, p.frames.length + 1, p.fps);
     if (!face && !use45 && i > 0 && getImage(p.frames[i - 1])) anim = p.frames[i - 1];
   }
-  const image = face ?? anim ?? (use45 ? p.image45! : p.image);
-  const pivot = use45 ? (p.pivot45 ?? p.pivot) : p.pivot;
-  const img = face || anim ? getImage(image) : use45 ? q : getImage(p.image);
+  // 自己画的破损图 / 崩坏图：提前加载；坏了就用它（只有崩坏图没有破损图时，破损阶段用游戏啃出来的）
+  if (p.damaged) getImage(p.damaged);
+  if (p.broken) getImage(p.broken);
+  const own = wear === 2 ? (p.broken ?? p.damaged) : wear === 1 ? p.damaged : undefined;
+  const ownOk = own && getImage(own) ? own : undefined;
+  const image = ownOk ?? face ?? anim ?? (use45 ? p.image45! : p.image);
+  const pivot = use45 && !ownOk ? (p.pivot45 ?? p.pivot) : p.pivot;
+  const img = ownOk || face || anim ? getImage(image) : use45 ? q : getImage(p.image);
   if (!img) return;
-  const src = far ? getShadedImage(image, FAR_SHADE) : img;
+  // 没有自己的破损图：在当前这张图上啃出裂纹缺口（远侧的顺便压暗）
+  const src: (CanvasImageSource & { width: number }) | null = wear && !ownOk ? getWornImage(image, wear, far ? FAR_SHADE : 1) : far ? getShadedImage(image, FAR_SHADE) : img;
   if (!src) return;
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -261,7 +272,9 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
     } else if (bend !== null) drawBent(ctx, s, sw, sh, pv, bend);
     else ctx.drawImage(s, -pv[0], -pv[1], sw, sh);
   };
-  if (rim > 0 && p.rim) {
+  // 崩坏的装备不再发光；破损的暗一些
+  if (rim > 0 && p.rim && wear < 2) {
+    if (wear) rim *= 0.6;
     const r = getRimImage(image, p.rim, RIM_WIDTH / (p.scale || 1));
     if (r) {
       const a = ctx.globalAlpha;

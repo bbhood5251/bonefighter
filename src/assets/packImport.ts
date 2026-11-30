@@ -307,7 +307,7 @@ export function openPackImport(onDone: () => void): void {
         const s = loaded.get(p.side)!;
         const qv = p.quarter ? loaded.get(p.quarter) : undefined;
         return localAsset(p, s.img.src, qv?.img.src ?? null, [s.info.w, s.info.h]);
-      }, (p) => Object.fromEntries((p.faces ?? []).filter((f) => loaded.has(f.ref)).map((f) => [f.mood, loaded.get(f.ref)!.img.src])), undefined, (p) => (p.frames ?? []).filter((f) => loaded.has(f.ref)).map((f) => loaded.get(f.ref)!.img.src));
+      }, (p) => Object.fromEntries((p.faces ?? []).filter((f) => loaded.has(f.ref)).map((f) => [f.mood, loaded.get(f.ref)!.img.src])), undefined, (p) => (p.frames ?? []).filter((f) => loaded.has(f.ref)).map((f) => loaded.get(f.ref)!.img.src), (p) => Object.fromEntries((p.worn ?? []).filter((f) => loaded.has(f.ref)).map((f) => [f.key, loaded.get(f.ref)!.img.src])));
       render(res.problems, res.warnings);
     } catch (e) {
       body.hidden = true;
@@ -405,18 +405,19 @@ export function openPackImport(onDone: () => void): void {
           }, 30000);
           faceUrls.set(f.assetId, r.asset.side);
         }
-        // 动图的每一帧：和表情图一样烘成侧面图那么大，各传成一份素材
-        for (const [i, f] of (part.frames ?? []).entries()) {
+        // 动图的每一帧、破损图 / 崩坏图：和表情图一样烘成侧面图那么大，各传成一份素材
+        const extras = [...(part.frames ?? []).map((f, i) => ({ ...f, label: `动图 ${i + 2}`, tag: 'frame' })), ...(part.worn ?? []).map((f) => ({ ...f, label: f.key === 'damaged' ? '破损' : '崩坏', tag: 'worn' }))];
+        for (const f of extras) {
           const img = bake(loaded.get(f.ref)!.img, baked.px[0], baked.px[1]);
           if (!logged) {
             faceUrls.set(f.assetId, img);
             continue;
           }
           const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${f.assetId}`, {
-            name: `${it.name} · 动图 ${i + 2}`,
+            name: `${it.name} · ${f.label}`,
             bone: part.bone,
             style: p0.style || p0.name,
-            tags: [p0.id, 'frame'],
+            tags: [p0.id, f.tag],
             ...(part.custom ? { size: part.size, pivot: part.pivot } : {}),
             side: img,
             quarter: null,
@@ -460,7 +461,7 @@ export function openPackImport(onDone: () => void): void {
           art = r.asset.side;
         }
       }
-      const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])), art, (p) => (p.frames ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => faceUrls.get(f.assetId)!));
+      const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])), art, (p) => (p.frames ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => faceUrls.get(f.assetId)!), (p) => Object.fromEntries((p.worn ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.key, faceUrls.get(f.assetId)!])));
       try {
         savePackItems(items, packMoves(p0));
       } catch {

@@ -78,6 +78,8 @@ export interface PackPart {
   faces?: { mood: 'attack' | 'hurt' | 'down' | 'win'; ref: string; assetId: string }[];
   /** 动图：接在侧面图后面循环播的几帧 */
   frames?: { ref: string; assetId: string }[];
+  /** 破损图 / 崩坏图 */
+  worn?: { key: 'damaged' | 'broken'; ref: string; assetId: string }[];
   /** 动图每秒几帧（不写 = 8） */
   fps?: number;
 }

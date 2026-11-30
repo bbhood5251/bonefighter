@@ -64,6 +64,8 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
+    ...(typeof p.damaged === 'string' && p.damaged ? { damaged: p.damaged } : {}),
+    ...(typeof p.broken === 'string' && p.broken ? { broken: p.broken } : {}),
     ...(frameList(p.frames).length ? { frames: frameList(p.frames), ...(Number.isFinite(Number(p.fps)) && Number(p.fps) > 0 ? { fps: Math.max(1, Math.min(30, Math.round(Number(p.fps)))) } : {}) } : {}),
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
@@ -283,6 +285,13 @@ function safe45(part: EquipPart): EquipPart {
     const { faces: _faces, ...rest } = p;
     p = Object.keys(ok).length ? { ...rest, faces: ok } : rest;
   }
+  // 破损图 / 崩坏图：不合格的去掉（退回游戏自己啃出来的）
+  for (const k of ['damaged', 'broken'] as const) {
+    if (p[k] && !SAFE_IMAGE.test(p[k]!)) {
+      const { [k]: _drop, ...rest } = p;
+      p = rest as EquipPart;
+    }
+  }
   if (p.frames) {
     // 动图的每一帧也一样：有一帧不合格就整个不要（缺帧的动图会跳）
     if (!p.frames.every((url) => SAFE_IMAGE.test(url))) {
@@ -334,7 +343,8 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
     // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
     // 装备按主属性标上描边的颜色（外观不描）
     const rim = COSMETIC_SLOTS.has(it.slot) ? undefined : rimColor(it.stats);
-    const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : rim ? src.map((p) => ({ ...p, rim })) : src;
+    // 装备的部件标上属于哪个部位（部位破坏用）；有主属性的再标上描边颜色
+    const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : COSMETIC_SLOTS.has(it.slot) ? src : src.map((p) => ({ ...p, gear: it.slot, ...(rim ? { rim } : {}) }));
     for (const p of parts) {
       add(p.slot, p);
       const m = p.symmetric ? mirrorSlot(p.slot) : null;

@@ -109,6 +109,14 @@ export interface EquipPart {
   hair?: boolean;
   /** 属性色描边的颜色（整理绘制数据时按装备的主属性标上，不用自己写，见 equipment/rim.ts） */
   rim?: string;
+  /** 这个部件属于哪个部位的装备（整理绘制数据时标上，不用自己写；外观没有）：部位破坏按它找该换哪张图 */
+  gear?: EquipSlot;
+  /**
+   * 破损图 / 崩坏图（可选，画布、挂点和 image 一样）：这个部位挨打多了以后用它代替 image。
+   * 不写就由游戏自己在原图上啃出裂纹和缺口。纯表现，见 render/wear.ts
+   */
+  damaged?: string;
+  broken?: string;
 }
 
 export interface ItemBio {
