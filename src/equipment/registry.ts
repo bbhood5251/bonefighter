@@ -43,6 +43,10 @@ function faces(raw: unknown): EquipPart['faces'] | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** 动图最多几帧（不算 image 本身） */
+export const MAX_FRAMES = 7;
+const frameList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((u): u is string => typeof u === 'string' && !!u).slice(0, MAX_FRAMES) : []);
+
 export function sanitizeItem(raw: EquipItem): EquipItem {
   const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
   const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -60,6 +64,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
+    ...(frameList(p.frames).length ? { frames: frameList(p.frames), ...(Number.isFinite(Number(p.fps)) && Number(p.fps) > 0 ? { fps: Math.max(1, Math.min(30, Math.round(Number(p.fps)))) } : {}) } : {}),
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
       : {}),
@@ -277,6 +282,13 @@ function safe45(part: EquipPart): EquipPart {
     const ok = Object.fromEntries(Object.entries(p.faces).filter(([, url]) => SAFE_IMAGE.test(url)));
     const { faces: _faces, ...rest } = p;
     p = Object.keys(ok).length ? { ...rest, faces: ok } : rest;
+  }
+  if (p.frames) {
+    // 动图的每一帧也一样：有一帧不合格就整个不要（缺帧的动图会跳）
+    if (!p.frames.every((url) => SAFE_IMAGE.test(url))) {
+      const { frames: _frames, fps: _fps, ...rest } = p;
+      p = rest;
+    }
   }
   if (!p.image45 || SAFE_IMAGE.test(p.image45)) return p;
   const { image45: _drop, pivot45: _pivot, ...rest } = p;

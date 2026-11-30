@@ -119,6 +119,10 @@ node scripts/gen-gear.cjs public/equipment
 
 画完要在游戏里看：`npm run dev`，打开 `editor.html` 载入这件装备逐帧检查各动画，或在 `play.html` 按 `6` 配装看实战效果。
 
+## 会动的小零件
+
+部件可以带**动图**（`frames: ['/equipment/<名字>_a1.svg', ...]`，`fps`）：接在 `image` 后面循环播的几帧，画布、挂点和原图一样，只画会动的那一小块不一样。在 `gen-gear.cjs` 里加 `items.<名字>_a1`、`_a2`，在 `equipment.ts` 里写 `{ ...head('crown_flame', [22, 40]), frames: [...], fps: 9 }`（现成的例子：炎冠的火苗）。只在侧面播，斜对镜头时停在 45 度图上。部件也可以带**状态图**（`faces: { attack, hurt, down, win }`，头上的就是表情）。都是纯表现，不进模拟、不用升协议版本。
+
 ## 声音（可选）
 
 优先级：装备 `sounds` 指定 > 装备标签材质（`MATERIALS`）> 招式自带 `sound` > 默认。

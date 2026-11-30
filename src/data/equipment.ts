@@ -109,7 +109,7 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
   { id: 'tac_visor', name: '战术目镜', slot: 'head', stats: { str: 0, agi: 2, end: 1, wgt: 1 }, tags: ['tech'], parts: [head('tac_visor', [20, 36])] },
-  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['fire'], parts: [head('crown_flame', [22, 40])] },
+  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['fire'], parts: [{ ...head('crown_flame', [22, 40]), frames: ['/equipment/crown_flame_a1.svg', '/equipment/crown_flame_a2.svg'], fps: 9 }] },
 
   { id: 'chest_iron', name: '铁胸甲', slot: 'torso', stats: { str: 0, agi: -2, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('chest_iron', [24, 56])] },
   { id: 'vest_leather', name: '皮甲', slot: 'torso', stats: { str: 1, agi: 1, end: 4, wgt: 4 }, tags: ['leather'], parts: [torso('vest_leather', [24, 56])] },

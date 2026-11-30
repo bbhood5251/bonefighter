@@ -89,9 +89,10 @@ export function pngAlpha(head: Uint8Array): boolean | undefined {
 /**
  * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）；
  * facesOf 给出部件的表情图地址（没有表情图的包不用传）；art 是立绘的地址，挂在脸上，没有脸就挂在躯体上、再没有挂在身体上，再没有就挂在第一件上。
+ * framesOf 给出部件动图各帧的地址（按顺序；没有动图的包不用传）。
  * 包里带了招式时，每件装备（不含外观）多一个这一套共有的标签（packSetTag），招式靠它解锁；包的名字、定位、简介和立绘挂在同一件上
  */
-export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset, facesOf?: (part: PackPart) => EquipPart['faces'], art?: string): EquipItem[] {
+export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset, facesOf?: (part: PackPart) => EquipPart['faces'], art?: string, framesOf?: (part: PackPart) => string[]): EquipItem[] {
   const artSlot = (pack.items.find((it) => it.slot === 'face') ?? pack.items.find((it) => it.slot === 'skin') ?? pack.items.find((it) => it.slot === 'torso') ?? pack.items[0])?.slot;
   const setTag = pack.moves?.length ? packSetTag(pack.id) : '';
   const bio = pack.tagline || pack.blurb ? { name: pack.name, ...(pack.tagline ? { tagline: pack.tagline } : {}), ...(pack.blurb ? { blurb: pack.blurb } : {}) } : null;
@@ -103,7 +104,10 @@ export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset
     tags: setTag && !COSMETIC_SLOTS.has(it.slot) && !it.tags.includes(setTag) ? [...it.tags, setTag] : [...it.tags],
     parts: it.parts.map((p) => {
       const faces = p.faces?.length ? facesOf?.(p) : undefined;
-      return assetPart(assetOf(p), { ...p.extra, ...(faces && Object.keys(faces).length ? { faces } : {}) });
+      // 动图：每一帧的地址都拿得到才挂上（缺帧的动图会跳）
+      const frames = p.frames?.length ? (framesOf?.(p) ?? []) : [];
+      const anim = p.frames?.length && frames.length === p.frames.length ? { frames, ...(p.fps ? { fps: p.fps } : {}) } : {};
+      return assetPart(assetOf(p), { ...p.extra, ...(faces && Object.keys(faces).length ? { faces } : {}), ...anim });
     }),
     ...(art && it.slot === artSlot ? { art } : {}),
     ...(bio && it.slot === artSlot ? { bio } : {}),

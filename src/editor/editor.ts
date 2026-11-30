@@ -123,6 +123,7 @@ function drawPreview(): void {
     yaw,
     body: bodyById($<HTMLSelectElement>('body').value).shape,
     rim: 0.55,
+    tick: (performance.now() * 60) / 1000,
   });
   pctx.restore();
 }

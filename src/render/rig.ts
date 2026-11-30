@@ -75,6 +75,8 @@ export interface RigOptions {
    * 渲染器给：平时淡淡的一圈，出招打中的那几帧、能量攒满时亮起来。不给 / 0 = 不描
    */
   rim?: number;
+  /** 现在是第几帧（60 帧 / 秒）：带动图的部件（EquipPart.frames）按它播。渲染器给模拟帧号，不给 = 停在第一帧 */
+  tick?: number;
 }
 
 /** 描边有多宽（游戏里的像素；装备图自己有缩放时按缩放换算回图片像素） */
@@ -100,7 +102,7 @@ export function drawRig(
   const noHair = helmet || headParts.some((p) => p.hair);
   const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
     if (p.hair && helmet) return;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -197,9 +199,10 @@ function waistScale(d: number): number {
 /**
  * quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit。
  * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）。
- * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）
+ * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）。
+ * tick：第几帧，带动图的部件按它选播到哪一张
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -210,9 +213,16 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
     if (want && getImage(want)) face = want;
   }
   const use45 = !face && quarter && !!q;
-  const image = face ?? (use45 ? p.image45! : p.image);
+  // 动图：所有帧提前加载；侧面（或者没有 45 度图）时按时间轮着播，哪一帧还没加载完就先用第一张
+  let anim: string | undefined;
+  if (p.frames?.length) {
+    for (const url of p.frames) getImage(url);
+    const i = frameAt(tick, p.frames.length + 1, p.fps);
+    if (!face && !use45 && i > 0 && getImage(p.frames[i - 1])) anim = p.frames[i - 1];
+  }
+  const image = face ?? anim ?? (use45 ? p.image45! : p.image);
   const pivot = use45 ? (p.pivot45 ?? p.pivot) : p.pivot;
-  const img = face ? getImage(face) : use45 ? q : getImage(p.image);
+  const img = face || anim ? getImage(image) : use45 ? q : getImage(p.image);
   if (!img) return;
   const src = far ? getShadedImage(image, FAR_SHADE) : img;
   if (!src) return;
@@ -262,6 +272,16 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   }
   blit(src, w, h, pivot);
   ctx.restore();
+}
+
+/** 动图不写 fps 时每秒几帧 */
+export const DEFAULT_FPS = 8;
+
+/** 动图现在播到第几张（0 = image 本身）：count 张轮着来，每秒 fps 张，tick 是 60 帧 / 秒的帧号 */
+export function frameAt(tick: number, count: number, fps: number = DEFAULT_FPS): number {
+  if (count <= 1) return 0;
+  const rate = Math.max(1, Math.min(30, fps || DEFAULT_FPS));
+  return Math.floor((Math.max(0, tick) * rate) / 60) % count;
 }
 
 /** 一张图从挂点往哪边伸得最远：0 左、1 右、2 上、3 下（图片坐标）。软的部件就沿这个方向垂着 */

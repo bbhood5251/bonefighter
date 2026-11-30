@@ -140,15 +140,16 @@ describe('外观部位：发型、身体外观、表情图', () => {
     expect(r.pack.total.wgt).toBe(10);
   });
 
-  it('表情图：只有头能写、表情名要认识、图要找得到、和侧面图一样大', () => {
+  it('表情图 / 状态图：表情名要认识、图要找得到、和侧面图一样大', () => {
     const bad = (pack) => checkPack(pack, SLOTS, sizes(HEAD)).problems.join();
     expect(bad(skinPack({ faces: { hurt: 'small.png' } }))).toMatch(/要一样大/);
     expect(bad(skinPack({ faces: { hurt: 'nope.png' } }))).toMatch(/找不到「挨打」的表情图/);
     expect(bad(skinPack({ faces: { angry: 'hurt.png' } }))).toMatch(/不认识/);
     expect(bad(skinPack({ faces: ['hurt.png'] }))).toMatch(/faces 要写成/);
+    // 别的部件也能写（状态图）：一样要找得到图
     const onArm = skinPack();
-    onArm.items[0].parts[2].faces = { hurt: 'arm.png' };
-    expect(bad(onArm)).toMatch(/只有头上的部件能写/);
+    onArm.items[0].parts[2].faces = { hurt: 'nope.png' };
+    expect(bad(onArm)).toMatch(/找不到「挨打」的表情图/);
     // 头上的装备（面具）也能带表情
     const mask = { format: PACK_FORMAT, id: 'mask', name: '面具', items: [{ slot: 'head', name: '面具', stats: { wgt: 1 }, tags: [], parts: [{ bone: 'head', side: 'h.png', quarter: 'h_q.png', faces: { hurt: 'hurt.png' } }] }] };
     expect(checkPack(mask, SLOTS, sizes(HEAD))).toMatchObject({ problems: [], pack: { items: [{ parts: [{ faces: [{ assetId: 'pk_mask_head_hurt' }] }] }] } });

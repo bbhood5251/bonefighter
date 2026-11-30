@@ -285,7 +285,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim });
+      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -300,7 +300,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim });
+    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
   }

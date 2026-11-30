@@ -203,6 +203,21 @@ items.crown_flame = svg(44, 48,
   line('M14 15 V21 M24 15 V21', O, 0.8) +
   dot(31, 18, 1.4, FIRE) + rivet(9, 18) + rivet(19, 18));
 
+// 炎冠的动图：火苗另外两种形状（冠本身不变），游戏里三张轮着播
+const crownFlame = (flame, core) => svg(44, 48,
+  lg('f', FLAME) + lg('b', GUN),
+  P(flame, 'url(#f)', 1.1) +
+  `<path d="${core}" fill="#fff3a8" opacity="0.75"/>` +
+  P('M6 15 L38 15 L38 21 L6 21 Z', 'url(#b)', 1.4) +
+  line('M14 15 V21 M24 15 V21', O, 0.8) +
+  dot(31, 18, 1.4, FIRE) + rivet(9, 18) + rivet(19, 18));
+items.crown_flame_a1 = crownFlame(
+  'M8 17 Q4 10 8 4 Q11 10 15 12 Q15 5 19 1 Q22 8 26 11 Q28 5 32 1 Q33 9 36 17 Z',
+  'M13 17 Q12 12 14 9 Q17 13 21 13 Q21 8 23 6 Q26 12 31 17 Z');
+items.crown_flame_a2 = crownFlame(
+  'M8 17 Q6 9 13 3 Q12 10 18 12 Q18 6 24 2 Q24 9 28 11 Q32 7 37 5 Q33 11 36 17 Z',
+  'M13 17 Q14 11 17 9 Q18 13 23 12 Q24 8 28 6 Q27 12 31 17 Z');
+
 // 战术目镜：头带 + 前方一块发光的护目镜片 + 后脑的天线
 items.tac_visor = svg(44, 44,
   lg('m', GUN) + lg('g', [[0, '#bff8ff'], [0.4, CYAN], [1, '#0a5a70']]),

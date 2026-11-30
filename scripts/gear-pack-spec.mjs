@@ -57,6 +57,8 @@ export const packItemId = (packId, slot) => `custom_${packId}_${slot}`;
 
 // ---------------------------------------------------------------- 这一套自带的招式、配色、胜利动作、舞台、简介
 
+/** 一个部件的动图最多几帧（不算侧面图本身） */
+export const MAX_PART_FRAMES = 7;
 /** 一个方案包最多带几个招式 */
 export const MAX_PACK_MOVES = 6;
 /** 招式在包里的短名字：小写字母开头，只含小写字母和数字，最多 8 个字符 */
@@ -316,11 +318,10 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
         }
       } else warnings.push(`${at}：没有 45 度图，角色斜对镜头时（平时就是这样站的）会一直用侧面图`);
 
-      // 表情图：只有头能写；每张和侧面图一样大
+      // 状态图（头上的就是表情图）：哪个部件都能写；每张和侧面图一样大
       const faces = [];
       if (part.faces !== undefined) {
         if (!part.faces || typeof part.faces !== 'object' || Array.isArray(part.faces)) problems.push(`${at}：faces 要写成 { "hurt": "文件名", ... }`);
-        else if (bone !== 'head') problems.push(`${at}：faces（表情图）只有头上的部件能写`);
         else {
           for (const [mood, ref] of Object.entries(part.faces)) {
             if (!Object.hasOwn(MOOD_SUFFIX, mood)) {
@@ -336,6 +337,22 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
           }
         }
       }
+
+      // 动图：接在侧面图后面循环播的几帧，每张和侧面图一样大
+      const frames = [];
+      if (part.frames !== undefined) {
+        if (!Array.isArray(part.frames) || !part.frames.length || part.frames.length > MAX_PART_FRAMES) problems.push(`${at}：frames（动图）要写成 1~${MAX_PART_FRAMES} 个文件名的数组（不算侧面图本身）`);
+        else {
+          part.frames.forEach((ref, i) => {
+            const d = typeof ref === 'string' && ref ? sizeOf(ref) : null;
+            if (!d) problems.push(`${at}：找不到动图的第 ${i + 2} 帧 ${typeof ref === 'string' && !ref.startsWith('data:') ? ref : ''}`);
+            else if (px && (d.w !== px[0] || d.h !== px[1])) problems.push(`${at}：动图的第 ${i + 2} 帧是 ${d.w}×${d.h}，侧面图是 ${px[0]}×${px[1]}，要一样大`);
+            else frames.push({ ref, assetId: `${packAssetId(id, bone, it.slot)}_a${i + 1}` });
+          });
+        }
+      }
+      if (part.fps !== undefined && !(Number.isInteger(part.fps) && part.fps >= 1 && part.fps <= 30)) problems.push(`${at}：fps（动图每秒几帧）要是 1~30 的整数，不写就是 8`);
+      else if (part.fps !== undefined && !frames.length) warnings.push(`${at}：写了 fps 但没有 frames（动图）`);
 
       parts.push({
         bone,
@@ -356,6 +373,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
         },
         ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
         ...(faces.length ? { faces } : {}),
+        ...(frames.length ? { frames, ...(Number.isInteger(part.fps) ? { fps: part.fps } : {}) } : {}),
       });
     }
     if (!parts.length) problems.push(`${where}：至少要有一个部件（parts）`);
@@ -411,6 +429,7 @@ export function packImageRefs(raw) {
     for (const p of Array.isArray(it?.parts) ? it.parts : []) {
       for (const k of ['side', 'quarter']) if (typeof p?.[k] === 'string' && p[k]) out.add(p[k]);
       if (p?.faces && typeof p.faces === 'object') for (const v of Object.values(p.faces)) if (typeof v === 'string' && v) out.add(v);
+      if (Array.isArray(p?.frames)) for (const v of p.frames) if (typeof v === 'string' && v) out.add(v);
     }
   }
   return [...out];

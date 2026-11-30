@@ -14,6 +14,7 @@ export const STANCE_IDS: string[];
 export const STAT_KEYS: string[];
 export const MIN_RES: number;
 export const MAX_PACK_MOVES: number;
+export const MAX_PART_FRAMES: number;
 export const MOVE_KEY: RegExp;
 export function packMoveId(packId: string, key: string): string;
 export function packSetTag(packId: string): string;
@@ -73,8 +74,12 @@ export interface PackPart {
   px: [number, number] | null;
   extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number]; sway?: number };
   thrusters?: [number, number][];
-  /** 表情图（只有头）：表情、文件名或内嵌的 data URL、上传时用的素材名 */
+  /** 状态图（头上的就是表情图）：状态、文件名或内嵌的 data URL、上传时用的素材名 */
   faces?: { mood: 'attack' | 'hurt' | 'down' | 'win'; ref: string; assetId: string }[];
+  /** 动图：接在侧面图后面循环播的几帧 */
+  frames?: { ref: string; assetId: string }[];
+  /** 动图每秒几帧（不写 = 8） */
+  fps?: number;
 }
 
 export interface PackItem {
