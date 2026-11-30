@@ -489,7 +489,7 @@ function connect(opts: NetConnectOptions): void {
     },
   };
   const me = look(0);
-  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors);
+  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors, opts.cap);
 }
 
 function backToLocal(msg: string): void {

@@ -5,7 +5,8 @@ import { getSession } from '../account/session';
 import { openLoginDialog } from '../account/ui';
 import { BODIES, bodyById, bodySpec, frameLabel } from '../data/bodies';
 import { GEAR_SLOTS, type GearAsset } from '../equipment/assets';
-import { buildEquipView, itemsSkills, itemsStats } from '../equipment/registry';
+import { buildEquipView, itemsBuild, itemsSkills, itemsStats } from '../equipment/registry';
+import { POWER_BASE, powerOf, powerTip } from '../logic/power';
 import { COSMETIC_SLOTS, type EquipItem } from '../equipment/types';
 import { CLIPS } from '../render/animations';
 import { PALETTES, drawRig } from '../render/rig';
@@ -228,7 +229,11 @@ export function openPackImport(onDone: () => void): void {
     p1.textContent = `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`;
     const p2 = document.createElement('div');
     p2.textContent = names.length ? `解锁的招式（${names.length}）：${names.join('、')}` : '这一套没有解锁任何招式（看标签和属性够不够）';
-    q('[data-stats]').append(p1, p2);
+    const pw = powerOf(itemsBuild(preview, [], undefined, pack.stance, bodyOf()));
+    const p3 = document.createElement('div');
+    p3.textContent = `战力 ${pw.total}（${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}；光着身子的标准角色是 ${POWER_BASE}）`;
+    p3.title = powerTip(pw);
+    q('[data-stats]').append(p1, p2, p3);
   }
 
   async function load(inputs: PackInput[]): Promise<void> {

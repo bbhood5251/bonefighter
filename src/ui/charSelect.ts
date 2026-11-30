@@ -1,3 +1,5 @@
+import { loadoutBuild } from '../equipment/registry';
+import { powerOf, powerTip } from '../logic/power';
 import { bodyById, frameLabel } from '../data/bodies';
 import { KITS, kitLook, type Kit, type KitLook } from '../data/kits';
 import { drawPortrait } from '../render/portrait';
@@ -121,11 +123,13 @@ export class CharSelect {
       const look = this.lookOf(card, side);
       const who = seat === 'cpu' ? '电脑' : `P${side + 1}`;
       const status = seat === 'cpu' ? '随机对手' : this.done[side] ? '已确定' : '选择中…';
+      const pw = powerOf(loadoutBuild(look.loadout, undefined, look.stance, look.body));
       el.innerHTML = `
         <div class="cs-who"><b>${who}</b><em class="${this.done[side] ? 'ok' : ''}">${status}</em></div>
         <canvas width="200" height="236"></canvas>
         <h3>${esc(card ? card.name : '我的配装')}</h3>
         <p class="cs-tagline">${esc(card ? card.tagline ?? '' : '配装面板里自己配的装备、站姿和体型')}</p>
+        <p class="cs-power" title="${esc(powerTip(pw))}">战力<b>${pw.total}</b></p>
         <dl>
           <dt>站姿</dt><dd>${esc(name(STANCES, look.stance))}</dd>
           <dt>体型</dt><dd>${esc([bodyById(look.body).name, frameLabel(bodyById(look.body))].filter(Boolean).join(' · '))}</dd>

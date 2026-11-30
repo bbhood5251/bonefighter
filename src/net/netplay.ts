@@ -2,6 +2,7 @@ import { sanitizeRemoteMoves, type CustomMove } from '../data/customMoves';
 import { itemsBuild, sanitizeRemoteItems, usedCustomMoves } from '../equipment/registry';
 import { cleanColors } from '../render/colors';
 import type { EquipItem } from '../equipment/types';
+import { cleanCap, mergeCaps, powerScore } from '../logic/power';
 import { createGame } from '../logic/sim';
 import { PROTOCOL_VERSION, type NetMessage } from './protocol';
 import { RollbackSession } from './session';
@@ -23,6 +24,18 @@ export interface NetStart {
   bodies: [string, string];
   /** 双方的配色（纯外观） */
   colors: [string, string];
+}
+
+/**
+ * 有战力上限时能不能开局：都没超 = null；有人超了 = [房主这边显示的话, 发给对方显示的话]。
+ * host / guest = 房主和对方的战力
+ */
+export function capVerdict(cap: number, host: number, guest: number): [string, string] | null {
+  if (!cap || (host <= cap && guest <= cap)) return null;
+  const mine = (v: number) => `你的战力 ${v} 超过了房间上限 ${cap}，换一套配装再来`;
+  const theirs = (v: number) => `对方的战力 ${v} 超过了房间上限 ${cap}`;
+  if (host > cap && guest > cap) return [`双方战力（${host} / ${guest}）都超过了房间上限 ${cap}`, `双方战力（${guest} / ${host}）都超过了房间上限 ${cap}`];
+  return host > cap ? [mine(host), theirs(host)] : [theirs(guest), mine(guest)];
 }
 
 const cleanStance = (s: unknown): string => (typeof s === 'string' ? s.slice(0, 24) : '');
@@ -52,12 +65,14 @@ export class Netplay {
     private localWin = '',
     private localBody = '',
     private localColors = '',
+    /** 这一边想要的战力上限（0 = 不限）。两边设的不一样时取更严的那个 */
+    private localCap = 0,
   ) {
     this.localMoves = usedCustomMoves(localItems);
     transport.onPeer = (role) => {
       this.role = role;
       ev.onStatus(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`);
-      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors });
+      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap) });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
@@ -72,7 +87,7 @@ export class Netplay {
 
   private handle(m: NetMessage): void {
     if (this.ended) return;
-    if (m.t === 'bye') return this.end('对方已离开');
+    if (m.t === 'bye') return this.end(typeof m.why === 'string' && m.why ? m.why.slice(0, 80) : '对方已离开');
     if (this.session) return this.session.receive(m);
 
     if (m.t === 'hello') {
@@ -89,6 +104,16 @@ export class Netplay {
       const wins: [string, string] = [cleanStance(this.localWin), cleanStance(m.win)];
       const bodies: [string, string] = [cleanStance(this.localBody), cleanStance(m.body)];
       const colors: [string, string] = [cleanColors(this.localColors), cleanColors(m.colors)];
+      // 战力上限：两边各自设的合起来（取更严的），谁超了都开不了局
+      const cap = mergeCaps(this.localCap, cleanCap(m.cap));
+      if (cap) {
+        const power = [0, 1].map((i) => powerScore(itemsBuild(items[i], moves[i], quick[i], stances[i], bodies[i])));
+        const over = capVerdict(cap, power[0], power[1]);
+        if (over) {
+          this.transport.send({ t: 'bye', why: over[1] });
+          return this.end(over[0]);
+        }
+      }
       this.transport.send({ t: 'start', items, moves, stances, quick, wins, bodies, colors });
       this.begin(items, moves, stances, 0, quick, wins, bodies, colors);
     } else if (m.t === 'start' && this.role === 'guest') {

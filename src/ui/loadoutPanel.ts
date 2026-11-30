@@ -1,3 +1,4 @@
+import { powerOf, powerTip } from '../logic/power';
 import { RIM_COLORS } from '../equipment/rim';
 import { getSession } from '../account/session';
 import { kitPayload } from '../account/share';
@@ -282,6 +283,7 @@ export class LoadoutPanel {
 
     const st = loadoutStats(l, body.id);
     const b = computeBuild(st, undefined, undefined, body);
+    const pw = powerOf(loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p]));
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
     const over = st.wgt > WEIGHT_LIMIT;
     const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
@@ -290,6 +292,7 @@ export class LoadoutPanel {
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）">分享这套</button></h3>
         <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
         ${colorRow}
+        <div class="lp-power" title="${esc(powerTip(pw))}">战力 <b>${pw.total}</b><small>${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}</small></div>
         <div class="lp-stats">
           <span title="主要加力的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.str}">力</i> <b>${st.str}</b></span><span title="主要加敏的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.agi}">敏</i> <b>${st.agi}</b></span><span title="主要加耐的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.end}">耐</i> <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.mag}">魔</i> <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>

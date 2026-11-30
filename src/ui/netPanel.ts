@@ -1,3 +1,5 @@
+import { POWER_CAPS } from '../logic/power';
+
 // 联机面板（DOM）：选择连接方式、房间号、输入延迟，以及本机测试用的模拟网络条件。
 
 export interface NetConnectOptions {
@@ -5,6 +7,8 @@ export interface NetConnectOptions {
   url: string;
   room: string;
   inputDelay: number;
+  /** 战力上限（0 = 不限） */
+  cap: number;
   lag: { latencyMs: number; jitterMs: number; loss: number };
 }
 
@@ -68,6 +72,11 @@ export class NetPanel {
           <select class="np-delay">${[0, 1, 2, 3, 4].map((d) => `<option value="${d}" ${d === p.inputDelay ? 'selected' : ''}>${d} 帧</option>`).join('')}</select>
           <span class="lp-hint">越大回滚越少但手感越迟钝，局域网 1–2 帧即可</span>
         </div>
+        <span>战力上限</span>
+        <div class="np-row">
+          <select class="np-cap">${POWER_CAPS.map((c) => `<option value="${c}" ${c === p.cap ? 'selected' : ''}>${c ? c : '不限'}</option>`).join('')}</select>
+          <span class="lp-hint">双方配装的战力（配装面板里看）都不能超过它；两边设的不一样时按更严的算</span>
+        </div>
         <span>模拟网络</span>
         <div class="np-row">
           延迟 <input class="np-lat" type="number" min="0" max="500" value="${p.lag.latencyMs}" style="width:60px" /> ms
@@ -89,6 +98,7 @@ export class NetPanel {
         url: q<HTMLInputElement>('.np-url').value.trim(),
         room: q<HTMLInputElement>('.np-room').value.trim() || '1',
         inputDelay: Number(q<HTMLSelectElement>('.np-delay').value),
+        cap: Number(q<HTMLSelectElement>('.np-cap').value) || 0,
         lag: {
           latencyMs: clampNum(q<HTMLInputElement>('.np-lat').value, 0, 500),
           jitterMs: clampNum(q<HTMLInputElement>('.np-jit').value, 0, 200),
@@ -116,6 +126,7 @@ function loadPrefs(): NetConnectOptions {
     url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname || 'localhost'}:${import.meta.env.DEV ? 8787 : location.port || (location.protocol === 'https:' ? 443 : 80)}`,
     room: String(1000 + Math.floor(Math.random() * 9000)),
     inputDelay: 2,
+    cap: 0,
     lag: { latencyMs: 0, jitterMs: 0, loss: 0 },
   };
   try {
