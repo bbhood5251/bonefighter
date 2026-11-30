@@ -140,21 +140,22 @@ export const BUILTIN_ITEMS: EquipItem[] = [
 
   { id: 'boots_iron', name: '铁靴', slot: 'feet', stats: { str: 3, agi: -1, end: 2, wgt: 6 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'boots_iron', [5, 11])] },
   { id: 'boots_wind', name: '疾风靴', slot: 'feet', stats: { str: 0, agi: 5, end: 0, wgt: 1 }, tags: ['wind', 'kick'], parts: [pair('foot_R', 'boots_wind', [8, 15])] },
-  // ---------------- 钢誓动力甲：一整套重甲（全套重量 40，加上本身 10 正好到超重线 50）。背包带 jet 标签，能二段跳
-  { id: 'pa_helm', name: '动力甲·头盔', slot: 'head', stats: { str: 0, agi: 0, end: 5, wgt: 5 }, tags: ['metal', 'heavy'], parts: [head('pa_helm', [20, 39], true)] },
-  { id: 'pa_chest', name: '动力甲·胸甲', slot: 'torso', stats: { str: 1, agi: -1, end: 10, wgt: 10 }, tags: ['metal', 'heavy'], parts: [torso('pa_chest', [27, 58])] },
+  // ---------------- 钢誓动力甲：一整套重甲。背包带 jet 标签（喷射跳）和助力 30%：其余六件重 45，减 13，
+  // 加背包 8、本身 10 正好到超重线 50；不背背包是 55（超重）。轻装背它只会更重（其他装备重量约 27 以上才划算）
+  { id: 'pa_helm', name: '动力甲·头盔', slot: 'head', stats: { str: 0, agi: 0, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('pa_helm', [20, 39], true)] },
+  { id: 'pa_chest', name: '动力甲·胸甲', slot: 'torso', stats: { str: 1, agi: -1, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('pa_chest', [27, 58])] },
   {
-    id: 'pa_pauldron', name: '动力甲·肩甲', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 5 }, tags: ['metal', 'heavy'],
+    id: 'pa_pauldron', name: '动力甲·肩甲', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 7 }, tags: ['metal', 'heavy'],
     parts: [pair('upper_arm_R', 'pa_pauldron', [9, 16]), pair('forearm_R', 'pa_vambrace', [1, 10])],
   },
-  { id: 'pa_gauntlet', name: '动力拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'pa_gauntlet', [5, 14])] },
+  { id: 'pa_gauntlet', name: '动力拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 6 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'pa_gauntlet', [5, 14])] },
   {
-    id: 'pa_greaves', name: '动力甲·腿甲', slot: 'legs', stats: { str: 0, agi: 0, end: 5, wgt: 5 }, tags: ['metal', 'heavy'],
+    id: 'pa_greaves', name: '动力甲·腿甲', slot: 'legs', stats: { str: 0, agi: 0, end: 5, wgt: 7 }, tags: ['metal', 'heavy'],
     parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), pair('shin_R', 'pa_greaves', [5, 11])],
   },
-  { id: 'pa_boots', name: '动力甲·战靴', slot: 'feet', stats: { str: 2, agi: 0, end: 2, wgt: 5 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'pa_boots', [6, 12])] },
+  { id: 'pa_boots', name: '动力甲·战靴', slot: 'feet', stats: { str: 2, agi: 0, end: 2, wgt: 7 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'pa_boots', [6, 12])] },
   {
-    id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 5 }, tags: ['metal', 'jet'],
+    id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 8 }, tags: ['metal', 'jet'], carry: 30,
     parts: [{ ...back('pa_jumppack', [38, 18]), thrusters: [[10, 57], [26, 57]] }],
   },
   // ---------------- 铁舞竞速义体：高速轮滑格斗用的轻型义体（义体 ×6，敏捷很高）。配合「铁舞术」系列技能

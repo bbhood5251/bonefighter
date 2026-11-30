@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveSound } from '../src/audio/resolve';
 import { KITS } from '../src/data/kits';
 import { WEIGHT_LIMIT } from '../src/logic/build';
-import { getAllItems, itemsBuild, loadoutBuild, loadoutItems } from '../src/equipment/registry';
+import { carryRelief, getAllItems, itemsBuild, itemsStats, loadoutBuild, loadoutItems, sanitizeItem } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
@@ -22,6 +22,37 @@ describe('钢誓动力甲', () => {
     expect(b.passives).toEqual(expect.arrayContaining(['jet_jump', 'armor', 'regen']));
     // 背包是喷射跳，不是羽翼的翻身二段跳
     expect(b.passives).not.toContain('double_jump');
+  });
+
+  describe('动力背包的助力：减其他装备 30% 的重量', () => {
+    const byId = (id: string) => getAllItems().find((it) => it.id === id)!;
+    const withBack = (ids: (string | undefined)[], back?: string) => {
+      const items = ids.filter((x): x is string => !!x).map(byId).filter((it) => it.slot !== 'back');
+      return back ? [...items, byId(back)] : items;
+    };
+    const kitIds = (id: string) => Object.values(KITS.find((k) => k.id === id)!.loadout);
+
+    it('全套动力甲：背上背包正好 50，不背反而超重', () => {
+      const ids = kitIds('power');
+      expect(itemsStats(withBack(ids)).wgt).toBeGreaterThan(WEIGHT_LIMIT);
+      expect(itemsStats(withBack(ids, 'pa_jumppack')).wgt).toBe(WEIGHT_LIMIT);
+      expect(carryRelief(withBack(ids, 'pa_jumppack'))).toBe(13);
+    });
+
+    it('轻装背动力背包只会更重；在所有成套配装里，动力甲背它减得最多', () => {
+      const gain = (id: string) => itemsStats(withBack(kitIds(id))).wgt - itemsStats(withBack(kitIds(id), 'pa_jumppack')).wgt;
+      const gains = KITS.map((k) => [k.id, gain(k.id)] as const);
+      const best = Math.max(...gains.map(([, g]) => g));
+      expect(gain('power')).toBe(best);
+      expect(gain('power')).toBeGreaterThan(0);
+      expect(itemsStats([byId('boots_wind'), byId('pa_jumppack')]).wgt).toBeGreaterThan(itemsStats([byId('boots_wind')]).wgt);
+    });
+
+    it('自定义装备的助力有上限，负数丢掉', () => {
+      const pack = byId('pa_jumppack');
+      expect(sanitizeItem({ ...pack, carry: 999 }).carry).toBe(50);
+      expect(sanitizeItem({ ...pack, carry: -5 }).carry).toBeUndefined();
+    });
   });
 
   it('只穿动力背包也能喷射跳；空中再按上真的再跳一次，比羽翼的二段跳略高', () => {

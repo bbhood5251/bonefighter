@@ -260,7 +260,7 @@ function sideHtml(run: TowerRun): string {
 
 function statLine(e: EquipItem): string {
   const s = e.stats;
-  return [s.str && `力${s.str > 0 ? '+' : ''}${s.str}`, s.agi && `敏${s.agi > 0 ? '+' : ''}${s.agi}`, s.end && `耐${s.end > 0 ? '+' : ''}${s.end}`, s.wgt && `重${s.wgt}`, s.mag && `魔+${s.mag}`]
+  return [s.str && `力${s.str > 0 ? '+' : ''}${s.str}`, s.agi && `敏${s.agi > 0 ? '+' : ''}${s.agi}`, s.end && `耐${s.end > 0 ? '+' : ''}${s.end}`, s.wgt && `重${s.wgt}`, s.mag && `魔+${s.mag}`, e.carry && `助力${e.carry}%`]
     .filter(Boolean)
     .join(' ');
 }

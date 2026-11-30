@@ -143,6 +143,11 @@ export interface EquipItem {
    * slot 写 'hand' 表示「出招的那只手」，绘制时换成 hand_R 或 hand_L。
    */
   wield?: EquipPart[];
+  /**
+   * 助力（%）：穿着它时，全身**其他**装备的重量合计减这么多（向零取整，只减正的重量）。
+   * 动力背包靠它：本身很重，背在一身重甲上反而更轻，背在轻装上只会更重。多件带助力时取最大的一件
+   */
+  carry?: number;
   /** 玩家在编辑器里创建的装备 */
   custom?: boolean;
   /**

@@ -8,7 +8,7 @@ import { kitPayload } from '../account/share';
 import { openShareDialog } from '../account/ui';
 import { KITS } from '../data/kits';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
-import { findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
+import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -238,7 +238,7 @@ export class LoadoutPanel {
       const opts = slotItems(slot.id)
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
-          return `<option value="${esc(it.id)}"${sel}>${it.custom ? '★ ' : ''}${esc(it.name)}${COSMETIC_SLOTS.has(slot.id) ? '' : `　${statLine(it.stats)}`}</option>`;
+          return `<option value="${esc(it.id)}"${sel}>${it.custom ? '★ ' : ''}${esc(it.name)}${COSMETIC_SLOTS.has(slot.id) ? '' : `　${statLine(it.stats)}${it.carry ? ` 助力${it.carry}%` : ''}`}</option>`;
         })
         .join('');
       // 外观部位：只改样子。没有内置的，从素材工作台导入方案包，或者在装备编辑器里自己做
@@ -290,6 +290,7 @@ export class LoadoutPanel {
     const pw = powerOf(full);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
     const over = st.wgt > WEIGHT_LIMIT;
+    const relief = carryRelief(loadoutItems(l));
     const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
     return `
       <section class="lp-col">
@@ -300,7 +301,7 @@ export class LoadoutPanel {
         ${gearRow(full.gear)}
         <div class="lp-stats">
           <span title="主要加力的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.str}">力</i> <b>${st.str}</b></span><span title="主要加敏的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.agi}">敏</i> <b>${st.agi}</b></span><span title="主要加耐的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.end}">耐</i> <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.mag}">魔</i> <b>${st.mag}</b></span>
-          <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
+          <span${relief ? ' title="带助力的装备减掉了其他装备的一部分重量"' : ''}>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}${relief ? `<small>（助力 −${relief}）</small>` : ''}</span>
         </div>
         <div class="lp-derived">
           <span>体力 <b>${b.maxHp}</b></span>
@@ -383,7 +384,7 @@ export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: stri
   const base = names(without);
   const gained = [...names(l)].filter((n) => !base.has(n));
   const tags = it.tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || '<em>无标签</em>';
-  return `${head}<p>${statLine(it.stats)}</p><div class="lp-tags">${tags}</div><p class="lp-card-skills">${
+  return `${head}<p>${statLine(it.stats)}${it.carry ? `　<span title="穿着它时，其他装备的重量合计减这么多">助力 ${it.carry}%</span>` : ''}</p><div class="lp-tags">${tags}</div><p class="lp-card-skills">${
     gained.length ? `这件带来的招式：${gained.map(esc).join('、')}` : '脱掉它不会少招式（它的标签 / 属性没有凑成别的条件）'
   }</p>`;
 }

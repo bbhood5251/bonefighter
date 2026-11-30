@@ -95,6 +95,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
     parts: (raw.parts ?? []).map(part),
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
+    ...(int(raw.carry) > 0 ? { carry: Math.min(CARRY_MAX, int(raw.carry)) } : {}),
     ...(sanitizeSounds(raw.sounds) ? { sounds: sanitizeSounds(raw.sounds) } : {}),
     ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
     ...(cleanBio(raw.bio) ? { bio: cleanBio(raw.bio) } : {}),
@@ -170,10 +171,29 @@ export function loadoutStats(l: Loadout, body?: string): Stats {
   return itemsStats(loadoutItems(l), body);
 }
 
-/** 总属性 = 角色本身 + 体型的修正 + 全身装备。body 不传 = 标准体型 */
+/** 装备「助力」最多减其他装备多少 % 的重量 */
+export const CARRY_MAX = 50;
+
+/**
+ * 助力减掉的重量：带助力（carry）最大的那件，按 % 减全身其他装备的正重量合计（向零取整）。
+ * 没有带助力的装备 = 0
+ */
+export function carryRelief(items: readonly EquipItem[]): number {
+  const gear = items.filter((it) => !COSMETIC_SLOTS.has(it.slot));
+  let src: EquipItem | undefined;
+  for (const it of gear) if ((it.carry ?? 0) > (src?.carry ?? 0)) src = it;
+  if (!src) return 0;
+  const pct = Math.min(CARRY_MAX, Math.trunc(src.carry!));
+  const others = gear.reduce((n, it) => (it === src ? n : n + Math.max(0, Math.trunc(it.stats.wgt))), 0);
+  return Math.trunc((others * pct) / 100);
+}
+
+/** 总属性 = 角色本身 + 体型的修正 + 全身装备 − 助力减掉的重量。body 不传 = 标准体型 */
 export function itemsStats(items: readonly EquipItem[], body?: string): Stats {
   // 外观部位（发型、身体外观）不带属性：就算数据里写了也不算
-  return addStats(BASE_STATS, bodyStats(body), ...items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => it.stats));
+  const s = addStats(BASE_STATS, bodyStats(body), ...items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => it.stats));
+  s.wgt -= carryRelief(items);
+  return s;
 }
 
 /**
