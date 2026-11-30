@@ -1,3 +1,6 @@
+import { GEAR_SLOTS } from '../logic/gear';
+import type { GearWear } from '../logic/build';
+import { SLOT_SHORT } from '../render/wear';
 import { powerOf, powerTip } from '../logic/power';
 import { RIM_COLORS } from '../equipment/rim';
 import { getSession } from '../account/session';
@@ -283,7 +286,8 @@ export class LoadoutPanel {
 
     const st = loadoutStats(l, body.id);
     const b = computeBuild(st, undefined, undefined, body);
-    const pw = powerOf(loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p]));
+    const full = loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p]);
+    const pw = powerOf(full);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
     const over = st.wgt > WEIGHT_LIMIT;
     const pct = (v: number) => `<b class="${v > 100 ? 'up' : v < 100 ? 'down' : ''}">${v}%</b>`;
@@ -293,6 +297,7 @@ export class LoadoutPanel {
         <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
         ${colorRow}
         <div class="lp-power" title="${esc(powerTip(pw))}">战力 <b>${pw.total}</b><small>${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}</small></div>
+        ${gearRow(full.gear)}
         <div class="lp-stats">
           <span title="主要加力的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.str}">力</i> <b>${st.str}</b></span><span title="主要加敏的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.agi}">敏</i> <b>${st.agi}</b></span><span title="主要加耐的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.end}">耐</i> <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.mag}">魔</i> <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
@@ -390,4 +395,11 @@ function statLine(s: { str: number; agi: number; end: number; wgt: number; mag?:
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** 装备耐久：每个穿了装备的部位能挨多少（越重、耐越高越抗打）。带 ★ 的部位绑着技能，被打坏了会丢招 */
+function gearRow(g: GearWear | undefined): string {
+  if (!g) return '';
+  const cells = GEAR_SLOTS.map((slot, i) => (g.max[i] > 0 ? `<span${g.bound.includes(slot) ? ' class="bound" title="这个部位绑着技能：被打坏了那些招就用不了"' : ''}>${SLOT_SHORT[slot]}${g.bound.includes(slot) ? '★' : ''} <b>${g.max[i]}</b></span>` : '')).join('');
+  return `<div class="lp-gear" title="装备耐久：挨打（按打在多高）和防御（站防磨手臂、蹲防磨腿）都会扣，扣完就被打坏。打坏了属性不变，但这个部位绑着的技能失效，整场比赛不恢复">耐久 ${cells}</div>`;
 }

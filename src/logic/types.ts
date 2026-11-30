@@ -106,7 +106,9 @@ export interface Projectile {
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
 export interface HitEvent {
-  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel';
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel' | 'break';
+  /** kind = 'break'：被打坏的是哪个部位的装备（attacker 是打坏它的人） */
+  slot?: string;
   /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */
   move?: string;
   attacker: 0 | 1;
@@ -139,8 +141,10 @@ export interface GameState {
   /** 本回合胜者，-1 为平局/未定 */
   winner: -1 | 0 | 1;
   fighters: [Fighter, Fighter];
-  /** 由装备算出的战斗参数，对局中不变 */
+  /** 由装备算出的战斗参数。装备被打坏、丢了绑定的技能时会换成少了那些招的构成（logic/gear.ts） */
   builds: [FighterBuild, FighterBuild];
+  /** 双方各部位装备剩下的耐久（按 GEAR_SLOTS 的顺序）。整场比赛不恢复，换回合也带着 */
+  gear: [number[], number[]];
   projectiles: Projectile[];
   adv: AdvantageTracker;
   training: { p2AutoBlock: boolean; fullMeter?: boolean };

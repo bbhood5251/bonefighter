@@ -4,6 +4,7 @@ import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customM
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
+import { GEAR, GEAR_SLOTS, gearDurability } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
 import { rimColor } from './rim';
@@ -185,9 +186,10 @@ export function itemsSkills(
   customs: readonly CustomMove[] = activeCustomMoves(),
   stance?: string,
   body?: string,
+  broken?: readonly string[],
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
-    { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance },
+    { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance, ...(broken?.length ? { broken } : {}) },
     [...customs.map(customRule), ...SKILL_RULES],
   );
 }
@@ -201,7 +203,26 @@ export function itemsBuild(
   body?: string,
 ): FighterBuild {
   const { size, girth } = bodyById(body);
-  return computeBuild(itemsStats(items, body), itemsSkills(items, customs, stance, body).skills, quick, { size, girth });
+  const stats = itemsStats(items, body);
+  const base = itemsSkills(items, customs, stance, body);
+  const build = computeBuild(stats, base.skills, quick, { size, girth });
+  // 装备耐久：每个穿了装备的部位一个上限
+  const max = GEAR_SLOTS.map((slot) => {
+    const it = items.find((x) => x.slot === slot);
+    return it ? gearDurability(slot, it.stats) : 0;
+  });
+  if (max.every((v) => v === 0)) return build;
+  // 带绑定技能的部位：有条件满足的规则是按这个部位判断的。这些部位坏了会丢招，把各种坏法的构成预先算好
+  const bound = GEAR_SLOTS.filter((slot, i) => max[i] > 0 && base.report.some((r) => r.ok && r.rule.requires.slotTags && Object.hasOwn(r.rule.requires.slotTags, slot))).slice(0, GEAR.maxBound);
+  const variants: FighterBuild[] = [build];
+  for (let mask = 1; mask < 1 << bound.length; mask++) {
+    const broken = bound.filter((_, k) => mask & (1 << k));
+    variants.push(computeBuild(stats, itemsSkills(items, customs, stance, body, broken).skills, quick, { size, girth }));
+  }
+  // 先转成文本再挂上去：文本里的构成都不带 gear
+  const text = JSON.stringify(variants);
+  build.gear = { max, bound, variants: text };
+  return build;
 }
 
 /** 这套装备实际用上的自定义招式（联机时只需把这些发给对方） */

@@ -18,7 +18,8 @@ import { clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
-import { REGION_HEIGHT, SLOT_WEAR, hashText, hitRegion, newWear, seeded, trackWear, wearMap, type WearMap, type WearState } from './wear';
+import { GEAR_SLOTS } from '../logic/gear';
+import { SLOT_SHORT, hashText, seeded, slotHeight, wearFrom, wearRises, type WearMap } from './wear';
 import { LIMB_CHAINS, limbTip } from './ik';
 import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
 import { PALETTES, drawRig, type Palette } from './rig';
@@ -107,7 +108,7 @@ export class Renderer {
   /** 每个角色出招那只手 / 脚（或剑尖）最近几帧划过的位置：画成一道光弧。纯表现 */
   private streaks: { pts: StreakPoint[]; frame: number }[] = [];
   /** 每个角色各部位的装备挨了多少打（部位破坏，纯表现） */
-  private wears: WearState[] = [];
+  private wears: { map: WearMap; frame: number }[] = [];
   /** 装备坏的那一下崩出来的碎片 */
   private debris: { x: number; y: number; vx: number; vy: number; rot: number; vr: number; size: number; life: number; color: string }[] = [];
   private debrisFrame = -1;
@@ -314,17 +315,17 @@ export class Renderer {
   }
 
   /**
-   * 部位破坏：这个角色各部位的装备坏到哪一步。每个模拟帧看一次——掉了多少血、这一帧打在多高的地方，
-   * 记到头 / 身上 / 腿脚三段里；哪个部位坏得更厉害了就从那儿崩出几块碎片
+   * 部位破坏：这个角色各部位的装备坏到哪一步（看逻辑层的耐久，logic/gear.ts）。
+   * 哪个部位比上一帧坏得更厉害了，就从那儿崩出几块碎片
    */
   private wearOf(s: GameState, f: Fighter, idx: number, look: FighterLook): WearMap {
     const build = s.builds[idx];
-    const w = (this.wears[idx] ??= newWear(f.hp, s.round, s.frame));
     const size = build.sizePct / 100;
-    const hits = s.events
-      .filter((e) => (e.kind === 'hit' || e.kind === 'armor') && e.attacker !== idx && e.damage > 0)
-      .map((e) => ({ region: hitRegion((e.y - f.y / SUB) / size), damage: e.damage }));
-    const broke = trackWear(w, { hp: f.hp, maxHp: build.maxHp, round: s.round, frame: s.frame, hits });
+    const map = wearFrom(s.gear[idx], build.gear?.max);
+    const last = this.wears[idx];
+    // 帧号往回跳（重开、回滚）时不崩碎片，只把状态对上
+    const broke = last && s.frame > last.frame ? wearRises(last.map, map) : [];
+    this.wears[idx] = { map, frame: s.frame };
     for (const b of broke) {
       // 这个部位没穿装备就没东西可崩
       const part = Object.values(look.equip).flatMap((l) => [...l.behind, ...l.under, ...l.over, ...l.front]).find((p) => p.gear === b.slot);
@@ -336,7 +337,7 @@ export class Renderer {
         const v = 2.5 + rnd() * (b.stage === 2 ? 5 : 3.5);
         this.debris.push({
           x: f.x / SUB + (rnd() - 0.5) * 30,
-          y: GROUND_Y - f.y / SUB - REGION_HEIGHT[SLOT_WEAR[b.slot].region] * size + (rnd() - 0.5) * 24,
+          y: GROUND_Y - f.y / SUB - slotHeight(b.slot) * size + (rnd() - 0.5) * 24,
           vx: Math.cos(a) * v * (rnd() < 0.5 ? 1 : -1) - f.facing * 1.2,
           vy: Math.sin(a) * v,
           rot: rnd() * 6.28, vr: (rnd() - 0.5) * 0.7,
@@ -347,7 +348,53 @@ export class Renderer {
       }
       if (this.debris.length > 80) this.debris.splice(0, this.debris.length - 80);
     }
-    return wearMap(w, build.maxHp);
+    return map;
+  }
+
+  /**
+   * 装备耐久：名字旁边一排小格子，一个部位一格（没穿装备的不画）。格子里的底色是剩下的耐久；
+   * 剩一半以下变琥珀色，打坏了变红并划掉。带绑定技能的部位（坏了会丢招）底下多一道霓虹色的线
+   */
+  private drawGearHud(s: GameState, idx: number, x: number, y: number, left: boolean, neon: string): void {
+    const g = s.builds[idx].gear;
+    if (!g) return;
+    const ctx = this.ctx;
+    const W = 17;
+    const H = 15;
+    let k = 0;
+    ctx.save();
+    ctx.font = `bold 11px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    GEAR_SLOTS.forEach((slot, i) => {
+      if (g.max[i] <= 0) return;
+      const px = left ? x + k * (W + 3) : x - (k + 1) * (W + 3) + 3;
+      k++;
+      const leftHp = Math.max(0, s.gear[idx][i]);
+      const broken = leftHp <= 0;
+      const color = broken ? '#ff3b5c' : leftHp * 2 <= g.max[i] ? '#ffb21f' : '#aeb7c8';
+      ctx.fillStyle = 'rgba(8,6,12,0.82)';
+      ctx.fillRect(px, y, W, H);
+      ctx.fillStyle = hexAlpha(color, broken ? 0.18 : 0.38);
+      const fill = broken ? H : Math.max(1, Math.round((leftHp / g.max[i]) * H));
+      ctx.fillRect(px, y + H - fill, W, fill);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, y + 0.5, W - 1, H - 1);
+      ctx.fillStyle = broken ? hexAlpha(color, 0.7) : '#f2f4ff';
+      ctx.fillText(SLOT_SHORT[slot], px + W / 2, y + H / 2 + 0.5);
+      if (broken) {
+        ctx.beginPath();
+        ctx.moveTo(px + 2, y + H - 2);
+        ctx.lineTo(px + W - 2, y + 2);
+        ctx.stroke();
+      }
+      if (g.bound.includes(slot)) {
+        ctx.fillStyle = broken ? hexAlpha(neon, 0.25) : neon;
+        ctx.fillRect(px, y + H + 1, W, 2);
+      }
+    });
+    ctx.restore();
   }
 
   /** 碎片：每个模拟帧飞一步（落地弹一下），画成带深色边的小三角 */
@@ -529,7 +576,7 @@ export class Renderer {
       ctx.translate(x - (f.facing * adv) / SUB, y);
       ctx.scale(f.facing * size, size);
       ctx.translate(g.px, -g.py);
-      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body, wear: this.wears[idx] ? wearMap(this.wears[idx], build.maxHp) : undefined });
+      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body, wear: this.wears[idx]?.map });
       ctx.restore();
     }
   }
@@ -883,6 +930,7 @@ export class Renderer {
       ctx.strokeText(name, left ? x : x + barW, top + barH + 24);
       ctx.fillStyle = '#f2f4ff';
       ctx.fillText(name, left ? x : x + barW, top + barH + 24);
+      this.drawGearHud(s, i, left ? x + 96 : x + barW - 96, top + barH + 9, left, neon);
       this.drawMeter(f.meter, left ? x : x + barW, top + barH + 38, left, neon);
       // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {

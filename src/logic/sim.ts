@@ -5,6 +5,7 @@ import {
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
 import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, type FighterBuild } from './build';
+import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
 import { FPS, SUB } from './fixed';
 import {
   BUFFER_FRAMES,
@@ -61,10 +62,47 @@ export function createGame(builds: [FighterBuild, FighterBuild] = [BASE_BUILD, B
       newFighter(START_X[0], 1, 0, builds[0].maxHp),
       newFighter(START_X[1], -1, 0, builds[1].maxHp),
     ],
-    builds: [structuredClone(builds[0]), structuredClone(builds[1])],
+    // 上一场被打坏、丢了招的构成换回完好的
+    builds: [freshBuild(builds[0]), freshBuild(builds[1])],
+    gear: [gearFull(builds[0]), gearFull(builds[1])],
     projectiles: [],
     adv: newAdv(), training: { p2AutoBlock: false }, events: [], freeze: 0,
   };
+}
+
+/** 开局时各部位的耐久：满的。构成没带耐久数据（测试、没穿装备）就全是 0 */
+function gearFull(b: FighterBuild): number[] {
+  return b.gear ? [...b.gear.max] : GEAR_SLOTS.map(() => 0);
+}
+
+/**
+ * 装备挨打：按打在多高扣那一段各部位的耐久（防住了只磨防御的部位）。
+ * 有部位耐久归零 = 被打坏：发一个 break 事件；坏的是带绑定技能的部位时，构成换成少了那些招的（属性不变）
+ */
+function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: boolean): void {
+  const di = ai === 0 ? 1 : 0;
+  const b = s.builds[di];
+  const g = b.gear;
+  if (!g) return;
+  const d = s.fighters[di];
+  const left = s.gear[di];
+  const height = Math.trunc(((h.y - Math.trunc(d.y / SUB)) * 100) / b.sizePct);
+  let broke = false;
+  for (const [i, cut] of gearCuts(height, amount, blocked, d.crouching)) {
+    if (g.max[i] <= 0 || left[i] <= 0) continue;
+    left[i] = Math.max(0, left[i] - cut);
+    if (left[i] > 0) continue;
+    broke = true;
+    s.events.push({ kind: 'break', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, slot: GEAR_SLOTS[i] });
+  }
+  if (!broke) return;
+  const next = brokenBuild(g, brokenMask(g, left));
+  if (!next) return;
+  next.gear = g;
+  // 正在出的招、还在飞的飞行道具可能正是刚丢掉的（自定义招式的数据只在构成里）：这一下还让它打完
+  const keep = [d.move?.id, ...s.projectiles.filter((p) => p.owner === di).map((p) => p.moveId)];
+  for (const id of keep) if (id && b.moveData[id] && !next.moveData[id]) next.moveData[id] = b.moveData[id];
+  s.builds[di] = next;
 }
 
 function resetRound(s: GameState): void {
@@ -1332,6 +1370,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.calm = 0;
     drain(s, ai, dmg);
     s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
+    wearGear(s, ai, h, dmg, false);
     if (d.hp > 0) return;
     d.move = null;
     launch(s, di, h.dir, CHAR.airHitVy);
@@ -1355,6 +1394,8 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (base * 6 * s.builds[ai].meterPct) / 1000);
     gainMeter(s, di, (base * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
     s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
+    // 防住了也磨装备：站着防磨手臂，蹲着防磨腿（精准格挡不磨）
+    if (!just) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true);
     startAdv(s, ai, 'block');
     return;
   }
@@ -1407,6 +1448,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     applyPush(s, ai, h, projectile);
   }
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
+  wearGear(s, ai, h, dmg, false);
   startAdv(s, ai, 'hit');
 }
 

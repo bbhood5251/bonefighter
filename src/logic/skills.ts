@@ -10,6 +10,8 @@ export interface SkillInput {
   items: readonly { slot: string; tags: readonly string[] }[];
   /** 站姿 id；不传 = 没有站姿，要求站姿的规则都不解锁 */
   stance?: string;
+  /** 已经被打坏的部位：按部位判断的条件（slotTags）一律不满足；按件数算的标签、属性照旧 */
+  broken?: readonly string[];
 }
 
 export type Check =
@@ -52,7 +54,7 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
       checks.push({ kind: 'tag', tag, have, need, ok: have >= need });
     }
     for (const [slot, tags] of Object.entries(r.slotTags ?? {})) {
-      const ok = input.items.some((it) => it.slot === slot && it.tags.some((t) => tags.includes(t)));
+      const ok = !input.broken?.includes(slot) && input.items.some((it) => it.slot === slot && it.tags.some((t) => tags.includes(t)));
       checks.push({ kind: 'slot', slot, tags, ok });
     }
     for (const [stat, need] of Object.entries(r.stats ?? {}) as [keyof Stats, number][]) {

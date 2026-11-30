@@ -58,6 +58,10 @@ export class SoundDirector {
         case 'armor':
           this.player.play('armor', { pan });
           break;
+        case 'break':
+          // 装备被打坏：一声金属碎裂
+          this.player.play('clash', { pan });
+          break;
         case 'clash':
           this.player.play('clash', { pan });
           break;

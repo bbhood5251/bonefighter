@@ -94,6 +94,23 @@ export interface FighterBuild {
   normals: NormalTable;
   /** 自定义招式与被装备修正过的招式（招式 id → 实际数据），其余招式用 MOVES */
   moveData: Record<string, MoveData>;
+  /** 装备耐久（logic/gear.ts）：由装备算出来（equipment/registry.ts 的 itemsBuild）；没有 = 这个角色的装备不会坏 */
+  gear?: GearWear;
+}
+
+/** 会坏的装备部位 */
+export type GearSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet';
+
+export interface GearWear {
+  /** 各部位的耐久上限（按 GEAR_SLOTS 的顺序；0 = 这个部位没穿装备） */
+  max: number[];
+  /** 带绑定技能的部位：坏了会丢招 */
+  bound: GearSlot[];
+  /**
+   * 坏了之后的构成：一段 JSON 文本，内容是数组，下标 = 坏了哪些绑定部位的位掩码（按 bound 的顺序），0 号是装备都完好时的构成；里面的构成都不带 gear。
+   * 存成文本是因为状态每帧都要整份复制（回滚快照），文本复制起来几乎不花时间
+   */
+  variants: string;
 }
 
 /** 这个角色实际使用的招式数据 */

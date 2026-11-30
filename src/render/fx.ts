@@ -49,6 +49,7 @@ const CALLOUTS: Partial<Record<HitEvent['kind'], [string, string]>> = {
   justguard: ['精准！', '#ffffff'],
   guardcancel: ['防反！', '#4fd8ff'],
   parry: ['招架！', '#9ff4ff'],
+  break: ['破甲！', '#ffb21f'],
 };
 
 export class Fx {
@@ -337,6 +338,8 @@ export class Fx {
   private spawn(e: HitEvent): void {
     const call = CALLOUTS[e.kind];
     if (call) this.callouts.push({ x: e.x, y: Math.max(e.y, 150) + 20, text: call[0], color: call[1], t: 40 });
+    // 装备被打坏：只要字，火花和震屏是打中的那一下自己带的
+    if (e.kind === 'break') return;
     if (e.kind === 'evade') {
       // 一道横向拉开的残影线
       for (let i = 0; i < 12; i++) {

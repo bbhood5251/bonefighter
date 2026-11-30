@@ -83,7 +83,7 @@ export function getRimImage(src: string, color: string, width: number): RimImage
 const worn = new Map<string, HTMLCanvasElement>();
 
 /**
- * 破损的图片副本：在原图上啃出裂纹和缺角（stage 1），或者缺一大块、整体熏黑（stage 2）。
+ * 破损的图片副本：在原图上啃出裂纹和缺角（stage 1），或者满是裂纹、边上崩掉几个小角、整体熏黑（stage 2）。
  * 缺在哪儿由图片地址算出来的种子决定，所以同一件装备每次坏的样子一样。shade < 1 时顺便压暗（远侧肢体）。
  * 和别的副本一样只生成一次
  */
@@ -111,14 +111,14 @@ export function getWornImage(src: string, stage: 1 | 2, shade = 1): HTMLCanvasEl
   };
   // 熏黑：只盖在不透明的地方
   g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = `rgba(12,8,6,${stage === 2 ? 0.4 : 0.2})`;
+  g.fillStyle = `rgba(12,8,6,${stage === 2 ? 0.26 : 0.1})`;
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < (stage === 2 ? 4 : 2); i++) {
-    const r = dim * (0.18 + rnd() * 0.2);
+  for (let i = 0; i < (stage === 2 ? 3 : 1); i++) {
+    const r = dim * (0.15 + rnd() * 0.15);
     const x = rnd() * w;
     const y = rnd() * h;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, 'rgba(8,5,4,0.5)');
+    grad.addColorStop(0, 'rgba(8,5,4,0.38)');
     grad.addColorStop(1, 'rgba(8,5,4,0)');
     g.fillStyle = grad;
     g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -142,8 +142,8 @@ export function getWornImage(src: string, stage: 1 | 2, shade = 1): HTMLCanvasEl
   // 缺口：从边上往里挪一点的一个锯齿多边形，茬口一圈发白
   const bite = (radius: number) => {
     const [ex, ey] = edge();
-    const cx = ex + (w / 2 - ex) * 0.3;
-    const cy = ey + (h / 2 - ey) * 0.3;
+    const cx = ex + (w / 2 - ex) * 0.12;
+    const cy = ey + (h / 2 - ey) * 0.12;
     const n = 7 + Math.floor(rnd() * 4);
     const pts: [number, number][] = [];
     for (let i = 0; i < n; i++) {
@@ -155,7 +155,7 @@ export function getWornImage(src: string, stage: 1 | 2, shade = 1): HTMLCanvasEl
       g.beginPath();
       pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.closePath();
-    }, 'rgba(232,236,244,0.85)', Math.max(2, dim * 0.07), true);
+    }, 'rgba(232,236,244,0.85)', Math.max(1.5, dim * 0.035), true);
   };
   // 裂纹：从边上往里折几下的细线，两边一道黑
   const crack = (len: number, width: number) => {
@@ -172,15 +172,14 @@ export function getWornImage(src: string, stage: 1 | 2, shade = 1): HTMLCanvasEl
     cut(() => {
       g.beginPath();
       pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
-    }, 'rgba(6,4,4,0.8)', width * 2.6, false, width);
+    }, 'rgba(6,4,4,0.75)', width * 2.2, false, width);
   };
+  // 以裂纹为主，只在边上掉小角：挖掉的面积大了，厚的装备（翅膀、动力甲）会像碎片悬在空中
   if (stage === 1) {
-    for (let i = 0; i < 3; i++) bite(dim * 0.19);
-    for (let i = 0; i < 4; i++) crack(dim * 0.6, Math.max(1.5, dim * 0.05));
+    for (let i = 0; i < 3; i++) crack(dim * 0.5, Math.max(1, dim * 0.018));
   } else {
-    for (let i = 0; i < 3; i++) bite(dim * (0.3 + rnd() * 0.12));
-    for (let i = 0; i < 2; i++) bite(dim * 0.14);
-    for (let i = 0; i < 5; i++) crack(dim * 0.7, Math.max(1, dim * 0.045));
+    for (let i = 0; i < 2; i++) bite(dim * 0.08);
+    for (let i = 0; i < 5; i++) crack(dim * (0.55 + rnd() * 0.25), Math.max(1.2, dim * 0.024));
   }
   if (shade < 1) {
     g.globalCompositeOperation = 'source-atop';
