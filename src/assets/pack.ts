@@ -1,8 +1,13 @@
-import { normRef, type GearPack, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { normRef, packSetTag, type GearPack, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { sanitizeCustomMove, type CustomMove } from '../data/customMoves';
+import { MOVES, type MoveData } from '../data/moves';
+import { loadColors, saveColors } from '../render/colors';
+import { saveStagePref } from '../render/stage';
+import { loadVictories, saveVictories } from '../render/victory';
 import { dataKey, noteLocalChange } from '../account/session';
 import { bodyById, bodySpec, loadBodies, saveBodies } from '../data/bodies';
 import { assetPart, type GearAsset } from '../equipment/assets';
-import { loadLoadouts, saveCustomItem, saveLoadouts } from '../equipment/registry';
+import { loadLoadouts, saveCustomItem, saveCustomMove, saveLoadouts } from '../equipment/registry';
 import { COSMETIC_SLOTS, type EquipItem, type EquipPart, type Loadout } from '../equipment/types';
 import { unzip } from './zip';
 
@@ -83,21 +88,25 @@ export function pngAlpha(head: Uint8Array): boolean | undefined {
 
 /**
  * 方案包 → 自制装备。assetOf 给出每个部件对应的素材（上传到在线素材库后的那条，或者本机内嵌图片的临时素材）；
- * facesOf 给出部件的表情图地址（没有表情图的包不用传）；art 是立绘的地址，挂在脸上，没有脸就挂在躯体上、再没有挂在身体上，再没有就挂在第一件上
+ * facesOf 给出部件的表情图地址（没有表情图的包不用传）；art 是立绘的地址，挂在脸上，没有脸就挂在躯体上、再没有挂在身体上，再没有就挂在第一件上。
+ * 包里带了招式时，每件装备（不含外观）多一个这一套共有的标签（packSetTag），招式靠它解锁；包的名字、定位、简介和立绘挂在同一件上
  */
 export function packItems(pack: GearPack, assetOf: (part: PackPart) => GearAsset, facesOf?: (part: PackPart) => EquipPart['faces'], art?: string): EquipItem[] {
   const artSlot = (pack.items.find((it) => it.slot === 'face') ?? pack.items.find((it) => it.slot === 'skin') ?? pack.items.find((it) => it.slot === 'torso') ?? pack.items[0])?.slot;
+  const setTag = pack.moves?.length ? packSetTag(pack.id) : '';
+  const bio = pack.tagline || pack.blurb ? { name: pack.name, ...(pack.tagline ? { tagline: pack.tagline } : {}), ...(pack.blurb ? { blurb: pack.blurb } : {}) } : null;
   return pack.items.map((it) => ({
     id: it.id,
     name: it.name,
     slot: it.slot,
     stats: { ...it.stats },
-    tags: [...it.tags],
+    tags: setTag && !COSMETIC_SLOTS.has(it.slot) && !it.tags.includes(setTag) ? [...it.tags, setTag] : [...it.tags],
     parts: it.parts.map((p) => {
       const faces = p.faces?.length ? facesOf?.(p) : undefined;
       return assetPart(assetOf(p), { ...p.extra, ...(faces && Object.keys(faces).length ? { faces } : {}) });
     }),
     ...(art && it.slot === artSlot ? { art } : {}),
+    ...(bio && it.slot === artSlot ? { bio } : {}),
     custom: true,
   }));
 }
@@ -111,12 +120,42 @@ export function localAsset(part: PackPart, side: string, quarter: string | null,
   };
 }
 
-/** 存进装备库。存不下（浏览器空间不够）会抛错 */
-export function savePackItems(items: readonly EquipItem[]): void {
-  for (const it of items) saveCustomItem(it);
+/**
+ * 包里自带的招式 → 自定义招式：拿 like 指的内置招式当底（动作、没写的数值都用它的），盖上包里改的数值，
+ * 换上包里写的出招方式；解锁条件 = 穿了这一套里的 pieces 件（靠 packSetTag）+ 属性门槛。
+ * 和招式编辑器做出来的一样要过 sanitizeCustomMove，数值夹在同一套范围里；like 不认识的丢掉
+ */
+export function packMoves(pack: GearPack): CustomMove[] {
+  const out: CustomMove[] = [];
+  for (const pm of pack.moves ?? []) {
+    const tpl = MOVES[pm.like];
+    if (!tpl) continue;
+    const move: MoveData = { ...structuredClone(tpl), ...(pm.over as Partial<MoveData>), id: pm.id, name: pm.name, anim: tpl.anim ?? tpl.id };
+    // 出招方式用包里写的，不用内置招式自己的
+    delete move.motion;
+    delete move.command;
+    delete move.special;
+    delete move.followUp;
+    if (!pm.over.super) delete move.super;
+    const c = sanitizeCustomMove({
+      id: pm.id,
+      move,
+      bind: pm.bind,
+      requires: { tags: { [packSetTag(pack.id)]: pm.pieces }, ...(Object.keys(pm.stats).length ? { stats: pm.stats } : {}) },
+      desc: pm.desc,
+    });
+    if (c) out.push(c);
+  }
+  return out;
 }
 
-/** 穿到 1P 身上：配装换成这一套（方案里没有的装备部位空着；没带发型 / 外观的，玩家原来的留着），体型、站姿换成方案建议的 */
+/** 存进装备库（装备）和招式库（包里自带的招式）。存不下（浏览器空间不够）会抛错 */
+export function savePackItems(items: readonly EquipItem[], moves: readonly CustomMove[] = []): void {
+  for (const it of items) saveCustomItem(it);
+  for (const m of moves) saveCustomMove(m);
+}
+
+/** 穿到 1P 身上：配装换成这一套（方案里没有的装备部位空着；没带发型 / 外观的，玩家原来的留着），体型、站姿、配色、胜利动作、舞台换成方案建议的（没写的不动） */
 export function equipPack(pack: GearPack): void {
   const loadout: Loadout = {};
   const cur = loadLoadouts()[0];
@@ -140,5 +179,14 @@ export function equipPack(pack: GearPack): void {
       /* 站姿存不了就算了 */
     }
   }
+  if (pack.colors) {
+    const key = dataKey('bf.colors');
+    saveColors([pack.colors, loadColors(key)[1]], key);
+  }
+  if (pack.victory) {
+    const key = dataKey('bf.victory');
+    saveVictories([pack.victory, loadVictories(key)[1]], key);
+  }
+  if (pack.stage) saveStagePref(pack.stage);
   noteLocalChange();
 }

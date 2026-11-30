@@ -15,6 +15,8 @@ import { COSMETIC_BONES, PACK_FORMAT, PACK_ID, SLOT_BONES, SLOT_NAMES, checkPack
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const KIT_DIR = path.join(ROOT, 'public', 'gear-pack');
+/** 内置招式表（从游戏数据导出，tests/moveRef.test.mjs 保证没过期）：方案包里的招式照着其中一个改 */
+export const MOVE_REF = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'move-ref.json'), 'utf8'));
 export const SKILL_FILE = path.join(ROOT, '.claude', 'skills', 'gear-pack', 'SKILL.md');
 const MIME = { png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml' };
 /** 方案包里用得到的骨骼（武器不在方案包里） */
@@ -61,7 +63,7 @@ export function readPack(dir) {
     if (d) files.set(name, buf);
     return d;
   };
-  return { raw, files, ...checkPack(raw, SLOTS, sizeOf) };
+  return { raw, files, ...checkPack(raw, SLOTS, sizeOf, MOVE_REF) };
 }
 
 /** 打成一个文件：pack.json 的内容 + files（文件名 → data URL） */
@@ -83,6 +85,13 @@ function report(r) {
   const t = r.pack.total;
   console.log(`  全套属性（含角色本身的 10）：力 ${t.str} / 敏 ${t.agi} / 耐 ${t.end} / 魔 ${t.mag} / 重量 ${t.wgt}`);
   if (r.pack.missing.length) console.log(`  没做的部位：${r.pack.missing.map((s) => SLOT_NAMES[s]).join('、')}`);
+  for (const m of r.pack.moves ?? []) {
+    const how = m.bind.kind === 'motion' ? `${m.bind.input}${m.bind.button}` : m.bind.kind === 'command' ? `${m.bind.dir}${m.bind.button}` : `换掉 ${m.bind.slot}`;
+    const need = [`穿 ${m.pieces} 件`, ...Object.entries(m.stats).map(([k, v]) => `${k} ≥ ${v}`)].join('、');
+    console.log(`  招式「${m.name}」：${how}，照着 ${m.like}（${MOVE_REF[m.like]?.name ?? '?'}）改，${need}`);
+  }
+  const look = [r.pack.tagline && `定位「${r.pack.tagline}」`, r.pack.colors && `配色 ${r.pack.colors}`, r.pack.victory && `胜利动作 ${r.pack.victory}`, r.pack.stage && `舞台 ${r.pack.stage}`].filter(Boolean);
+  if (look.length) console.log(`  ${look.join('，')}`);
 }
 
 function cmdCheck([dir]) {
@@ -228,6 +237,14 @@ export function exampleFiles() {
     note: '说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一张脸（带四张表情图）+ 一个发型 + 一套躯体（木头人偶）+ 一张立绘。照这个结构换成自己画的图。',
     body: 'standard',
     stance: 'karate',
+    tagline: '刚进道场的新人',
+    blurb: '一身训练服的木头人偶。会一招自己琢磨出来的「训练飞踢」，别的全靠基本功。',
+    colors: { neon: '#9d7bff' },
+    victory: 'bow',
+    stage: 'dawn',
+    moves: [
+      { id: 'kick', name: '训练飞踢', desc: '助跑两步飞身踢出去，比飞身蹬轻一些', like: 'sp_dropkick', input: '41236K', pieces: 3, stats: { agi: 14 }, damage: 70 },
+    ],
     items: Object.entries(SLOT_BONES).map(([slot, bones]) => ({
       slot,
       name: `示例·${def[slot][0]}`,
@@ -285,6 +302,7 @@ export function exampleFiles() {
 export function kitFiles() {
   const out = {};
   out['SKILL.md'] = fs.readFileSync(SKILL_FILE, 'utf8').replace(/\r\n/g, '\n');
+  out['moves.json'] = JSON.stringify(MOVE_REF, null, 1) + '\n';
   out['slots.json'] = JSON.stringify(Object.fromEntries(BONES.map((b) => [b, SLOTS[b]])), null, 2) + '\n';
   for (const bone of BONES) out[`templates/${bone}.svg`] = templateSvg(bone, 8);
   const example = exampleFiles();

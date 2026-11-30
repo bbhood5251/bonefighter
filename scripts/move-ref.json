@@ -1,0 +1,1235 @@
+{
+ "s_lp": {
+  "name": "站轻拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 4,
+  "active": 3,
+  "recovery": 7,
+  "damage": 30,
+  "level": "mid"
+ },
+ "s_hp": {
+  "name": "站重拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 8,
+  "active": 4,
+  "recovery": 16,
+  "damage": 90,
+  "level": "mid",
+  "flags": [
+   "armor"
+  ]
+ },
+ "s_lk": {
+  "name": "站轻脚",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 10,
+  "damage": 35,
+  "level": "mid"
+ },
+ "s_hk": {
+  "name": "站重脚",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 4,
+  "recovery": 18,
+  "damage": 100,
+  "level": "mid",
+  "flags": [
+   "armor"
+  ]
+ },
+ "c_lp": {
+  "name": "蹲轻拳",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 4,
+  "active": 2,
+  "recovery": 7,
+  "damage": 25,
+  "level": "mid"
+ },
+ "c_hp": {
+  "name": "蹲重拳（对空）",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 6,
+  "active": 5,
+  "recovery": 18,
+  "damage": 85,
+  "level": "mid"
+ },
+ "c_lk": {
+  "name": "蹲轻脚",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 8,
+  "damage": 25,
+  "level": "low"
+ },
+ "c_hk": {
+  "name": "扫堂腿",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 9,
+  "active": 4,
+  "recovery": 22,
+  "damage": 90,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "j_lk": {
+  "name": "跳轻脚",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 5,
+  "active": 10,
+  "recovery": 4,
+  "damage": 50,
+  "level": "high"
+ },
+ "j_hp": {
+  "name": "跳重拳",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 8,
+  "active": 5,
+  "recovery": 6,
+  "damage": 85,
+  "level": "high"
+ },
+ "j_lp": {
+  "name": "跳轻拳",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 4,
+  "active": 8,
+  "recovery": 4,
+  "damage": 40,
+  "level": "high"
+ },
+ "j_hk": {
+  "name": "跳重脚",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 9,
+  "active": 5,
+  "recovery": 6,
+  "damage": 95,
+  "level": "high"
+ },
+ "c_hk_ninja": {
+  "name": "双段扫",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 7,
+  "active": 12,
+  "recovery": 18,
+  "damage": 60,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "c_hk_boxing": {
+  "name": "下潜扫拳",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 7,
+  "active": 4,
+  "recovery": 17,
+  "damage": 80,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "c_hk_heavy": {
+  "name": "撑地横踢",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 12,
+  "active": 5,
+  "recovery": 30,
+  "damage": 105,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "c_hk_waltz": {
+  "name": "回旋扫腿",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 8,
+  "active": 5,
+  "recovery": 15,
+  "damage": 80,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "j_hk_karate": {
+  "name": "侧身飞踢",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 10,
+  "active": 5,
+  "recovery": 6,
+  "damage": 100,
+  "level": "high"
+ },
+ "c_hk_karate": {
+  "name": "后腿扫",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 10,
+  "active": 4,
+  "recovery": 22,
+  "damage": 92,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "j_lp_ninja": {
+  "name": "下劈",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 4,
+  "active": 9,
+  "recovery": 4,
+  "damage": 36,
+  "level": "high"
+ },
+ "j_hp_ninja": {
+  "name": "斜掌",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 7,
+  "active": 8,
+  "recovery": 5,
+  "damage": 75,
+  "level": "high"
+ },
+ "j_hk_ninja": {
+  "name": "飞膝",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 5,
+  "active": 12,
+  "recovery": 5,
+  "damage": 80,
+  "level": "high"
+ },
+ "j_hk_heavy": {
+  "name": "双腿蹬",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 10,
+  "active": 18,
+  "recovery": 4,
+  "damage": 110,
+  "level": "high"
+ },
+ "j_hk_waltz": {
+  "name": "翻身双踢",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 5,
+  "active": 48,
+  "recovery": 4,
+  "damage": 88,
+  "level": "high"
+ },
+ "j_hp_waltz": {
+  "name": "回天掌",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 7,
+  "active": 10,
+  "recovery": 5,
+  "damage": 82,
+  "level": "high"
+ },
+ "j_lk_waltz": {
+  "name": "二连踢",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 4,
+  "active": 9,
+  "recovery": 4,
+  "damage": 30,
+  "level": "high"
+ },
+ "s_lp_boxing": {
+  "name": "刺拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 3,
+  "active": 2,
+  "recovery": 6,
+  "damage": 22,
+  "level": "mid"
+ },
+ "s_hp_boxing": {
+  "name": "摆拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 14,
+  "damage": 78,
+  "level": "mid"
+ },
+ "s_lk_boxing": {
+  "name": "前蹬",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 13,
+  "damage": 25,
+  "level": "mid"
+ },
+ "s_hk_boxing": {
+  "name": "后手直拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 3,
+  "recovery": 18,
+  "damage": 105,
+  "level": "mid",
+  "flags": [
+   "armor"
+  ]
+ },
+ "c_hp_boxing": {
+  "name": "上勾拳",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 5,
+  "active": 4,
+  "recovery": 17,
+  "damage": 80,
+  "level": "mid"
+ },
+ "s_lp_sword": {
+  "name": "柄刺",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 9,
+  "damage": 34,
+  "level": "mid"
+ },
+ "s_hp_sword": {
+  "name": "居合斩",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 4,
+  "recovery": 19,
+  "damage": 100,
+  "level": "mid"
+ },
+ "s_lk_sword": {
+  "name": "滑步扫",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 12,
+  "damage": 30,
+  "level": "low"
+ },
+ "s_hk_sword": {
+  "name": "踏步横踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 12,
+  "active": 4,
+  "recovery": 20,
+  "damage": 105,
+  "level": "mid"
+ },
+ "s_lp_ninja": {
+  "name": "手刀",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 3,
+  "active": 3,
+  "recovery": 6,
+  "damage": 24,
+  "level": "mid"
+ },
+ "s_hp_ninja": {
+  "name": "突掌",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 7,
+  "active": 3,
+  "recovery": 13,
+  "damage": 68,
+  "level": "mid"
+ },
+ "s_lk_ninja": {
+  "name": "旋踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 4,
+  "active": 3,
+  "recovery": 9,
+  "damage": 30,
+  "level": "mid"
+ },
+ "s_hk_ninja": {
+  "name": "回旋踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 8,
+  "active": 4,
+  "recovery": 14,
+  "damage": 80,
+  "level": "mid"
+ },
+ "s_lp_heavy": {
+  "name": "锤击",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 10,
+  "damage": 45,
+  "level": "mid"
+ },
+ "s_hp_heavy": {
+  "name": "重炮拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 11,
+  "active": 4,
+  "recovery": 20,
+  "damage": 118,
+  "level": "mid",
+  "flags": [
+   "armor"
+  ]
+ },
+ "s_lk_heavy": {
+  "name": "踩踏",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 7,
+  "active": 3,
+  "recovery": 12,
+  "damage": 48,
+  "level": "low"
+ },
+ "s_hk_heavy": {
+  "name": "震地踏",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 14,
+  "active": 4,
+  "recovery": 22,
+  "damage": 125,
+  "level": "mid",
+  "flags": [
+   "knockdown",
+   "armor"
+  ]
+ },
+ "s_lp_waltz": {
+  "name": "探掌",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 4,
+  "active": 3,
+  "recovery": 6,
+  "damage": 26,
+  "level": "mid"
+ },
+ "s_hp_waltz": {
+  "name": "直踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 8,
+  "active": 4,
+  "recovery": 13,
+  "damage": 80,
+  "level": "mid"
+ },
+ "c_hp_waltz": {
+  "name": "冲天踢",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 6,
+  "active": 5,
+  "recovery": 16,
+  "damage": 82,
+  "level": "mid"
+ },
+ "s_lk_waltz": {
+  "name": "弹踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 4,
+  "active": 2,
+  "recovery": 8,
+  "damage": 28,
+  "level": "mid"
+ },
+ "s_hk_waltz": {
+  "name": "滑步踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 9,
+  "active": 4,
+  "recovery": 15,
+  "damage": 85,
+  "level": "mid"
+ },
+ "c_hp_sword": {
+  "name": "下砍",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 9,
+  "active": 4,
+  "recovery": 21,
+  "damage": 100,
+  "level": "mid",
+  "flags": [
+   "weapon"
+  ]
+ },
+ "j_hp_sword": {
+  "name": "空中下劈",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 8,
+  "active": 6,
+  "recovery": 6,
+  "damage": 95,
+  "level": "high",
+  "flags": [
+   "weapon"
+  ]
+ },
+ "c_lp_sword": {
+  "name": "下扫",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 10,
+  "damage": 38,
+  "level": "low",
+  "flags": [
+   "weapon"
+  ]
+ },
+ "c_lp_claw": {
+  "name": "低爪撩",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 9,
+  "damage": 30,
+  "level": "low"
+ },
+ "s_lk_low": {
+  "name": "低扫踢",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 6,
+  "active": 3,
+  "recovery": 12,
+  "damage": 40,
+  "level": "low"
+ },
+ "throw_f": {
+  "name": "投技",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 22,
+  "damage": 120,
+  "level": "mid",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
+ "throw_b": {
+  "name": "后投",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 22,
+  "damage": 120,
+  "level": "mid",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
+ "cmd_elbow": {
+  "name": "顶肘",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 6,
+  "active": 3,
+  "recovery": 13,
+  "damage": 40,
+  "level": "mid",
+  "input": "6LP"
+ },
+ "cmd_stepkick": {
+  "name": "垫步踢",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 9,
+  "active": 3,
+  "recovery": 16,
+  "damage": 55,
+  "level": "mid",
+  "input": "6LK"
+ },
+ "cmd_palm": {
+  "name": "崩掌",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 11,
+  "active": 3,
+  "recovery": 18,
+  "damage": 65,
+  "level": "mid",
+  "input": "6HP"
+ },
+ "cmd_overhead": {
+  "name": "重锤（中段）",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 20,
+  "active": 3,
+  "recovery": 14,
+  "damage": 70,
+  "level": "high",
+  "input": "6HP",
+  "flags": [
+   "armor"
+  ]
+ },
+ "sp_fireball": {
+  "name": "波动",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 12,
+  "active": 1,
+  "recovery": 30,
+  "damage": 60,
+  "level": "mid",
+  "input": "236P",
+  "flags": [
+   "magic",
+   "projectile"
+  ]
+ },
+ "sp_uppercut": {
+  "name": "升龙",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 4,
+  "active": 10,
+  "recovery": 26,
+  "damage": 120,
+  "level": "mid",
+  "input": "623P",
+  "flags": [
+   "launch"
+  ]
+ },
+ "sp_spinkick": {
+  "name": "旋风腿",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 14,
+  "recovery": 14,
+  "damage": 90,
+  "level": "mid",
+  "input": "214K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_dropkick": {
+  "name": "飞身蹬",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 13,
+  "active": 6,
+  "recovery": 26,
+  "damage": 130,
+  "level": "mid",
+  "input": "623K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_handspin": {
+  "name": "撑地回旋",
+  "stance": "crouch",
+  "kind": "special",
+  "startup": 9,
+  "active": 10,
+  "recovery": 20,
+  "damage": 80,
+  "level": "low",
+  "input": "236K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_clawrush": {
+  "name": "裂爪突",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 9,
+  "active": 6,
+  "recovery": 20,
+  "damage": 75,
+  "level": "mid",
+  "input": "236K"
+ },
+ "fu_claw_chase": {
+  "name": "追爪",
+  "stance": "stand",
+  "kind": "followup",
+  "startup": 6,
+  "active": 3,
+  "recovery": 15,
+  "damage": 50,
+  "level": "mid"
+ },
+ "fu_claw_rend": {
+  "name": "裂空爪",
+  "stance": "stand",
+  "kind": "followup",
+  "startup": 5,
+  "active": 6,
+  "recovery": 24,
+  "damage": 80,
+  "level": "mid",
+  "flags": [
+   "launch"
+  ]
+ },
+ "dg_sidestep": {
+  "name": "闪身",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 1,
+  "active": 14,
+  "recovery": 8,
+  "damage": 0,
+  "level": "mid",
+  "input": "4LK",
+  "flags": [
+   "evade"
+  ]
+ },
+ "dg_roll": {
+  "name": "翻滚",
+  "stance": "crouch",
+  "kind": "command",
+  "startup": 1,
+  "active": 18,
+  "recovery": 10,
+  "damage": 0,
+  "level": "mid",
+  "input": "6LK",
+  "flags": [
+   "evade"
+  ]
+ },
+ "pr_deflect": {
+  "name": "化劲",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 2,
+  "active": 12,
+  "recovery": 20,
+  "damage": 0,
+  "level": "mid",
+  "input": "421K",
+  "flags": [
+   "parry"
+  ]
+ },
+ "pr_deflect_hit": {
+  "name": "卸力掌",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 4,
+  "active": 3,
+  "recovery": 16,
+  "damage": 110,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "gc_repel": {
+  "name": "防反",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 4,
+  "active": 4,
+  "recovery": 24,
+  "damage": 60,
+  "level": "mid",
+  "input": "6HP",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_wheelrush": {
+  "name": "疾轮突",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 7,
+  "active": 8,
+  "recovery": 18,
+  "damage": 70,
+  "level": "mid",
+  "input": "41236K"
+ },
+ "fu_wheelspin": {
+  "name": "回旋刃踢",
+  "stance": "stand",
+  "kind": "followup",
+  "startup": 5,
+  "active": 6,
+  "recovery": 20,
+  "damage": 85,
+  "level": "mid",
+  "flags": [
+   "launch"
+  ]
+ },
+ "sp_heeldrop": {
+  "name": "落雷踵",
+  "stance": "air",
+  "kind": "special",
+  "startup": 5,
+  "active": 40,
+  "recovery": 4,
+  "damage": 80,
+  "level": "high",
+  "input": "214K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "pr_readpalm": {
+  "name": "见势掌",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 2,
+  "active": 10,
+  "recovery": 18,
+  "damage": 0,
+  "level": "mid",
+  "input": "4HP",
+  "flags": [
+   "parry"
+  ]
+ },
+ "pr_shockpalm": {
+  "name": "震掌",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 3,
+  "active": 3,
+  "recovery": 16,
+  "damage": 95,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "dg_afterimage": {
+  "name": "残影步",
+  "stance": "crouch",
+  "kind": "command",
+  "startup": 1,
+  "active": 14,
+  "recovery": 8,
+  "damage": 0,
+  "level": "mid",
+  "input": "3LK",
+  "flags": [
+   "evade"
+  ]
+ },
+ "su_thousand": {
+  "name": "千刃舞",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 4,
+  "active": 14,
+  "recovery": 30,
+  "damage": 125,
+  "level": "mid",
+  "input": "236236K",
+  "flags": [
+   "launch"
+  ]
+ },
+ "sp_sword_rise": {
+  "name": "破魔升斩",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 7,
+  "active": 10,
+  "recovery": 34,
+  "damage": 130,
+  "level": "mid",
+  "input": "623P",
+  "flags": [
+   "launch",
+   "weapon"
+  ]
+ },
+ "sp_sword_thrust": {
+  "name": "圣痕突",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 14,
+  "active": 6,
+  "recovery": 24,
+  "damage": 120,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "su_burst": {
+  "name": "爆裂拳",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 5,
+  "active": 14,
+  "recovery": 26,
+  "damage": 110,
+  "level": "mid",
+  "input": "236236P",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "su_inferno": {
+  "name": "炎龙·灭世",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 4,
+  "active": 12,
+  "recovery": 34,
+  "damage": 170,
+  "level": "mid",
+  "input": "236236P",
+  "flags": [
+   "launch"
+  ]
+ },
+ "su_ultimate": {
+  "name": "灭杀·极",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 3,
+  "active": 16,
+  "recovery": 36,
+  "damage": 195,
+  "level": "mid",
+  "input": "236236P",
+  "flags": [
+   "launch"
+  ]
+ },
+ "su_clawstorm": {
+  "name": "千刃裂空",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 5,
+  "active": 10,
+  "recovery": 30,
+  "damage": 150,
+  "level": "mid",
+  "input": "236236K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "su_tempest": {
+  "name": "风神斩",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 10,
+  "active": 1,
+  "recovery": 26,
+  "damage": 210,
+  "level": "mid",
+  "input": "214214P",
+  "flags": [
+   "projectile",
+   "knockdown"
+  ]
+ },
+ "su_meteor": {
+  "name": "流星坠",
+  "stance": "air",
+  "kind": "super",
+  "startup": 6,
+  "active": 40,
+  "recovery": 6,
+  "damage": 230,
+  "level": "high",
+  "input": "236236K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "su_grave": {
+  "name": "碎岳投",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 4,
+  "active": 4,
+  "recovery": 40,
+  "damage": 330,
+  "level": "mid",
+  "input": "214214P",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
+ "sp_flamepillar": {
+  "name": "炎柱",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 19,
+  "active": 7,
+  "recovery": 19,
+  "damage": 80,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "magic",
+   "launch"
+  ]
+ },
+ "sp_firemine": {
+  "name": "火焰地雷",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 14,
+  "active": 1,
+  "recovery": 20,
+  "damage": 70,
+  "level": "low",
+  "input": "214K",
+  "flags": [
+   "magic",
+   "projectile",
+   "launch"
+  ]
+ },
+ "sp_shield": {
+  "name": "魔法护盾",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 10,
+  "active": 1,
+  "recovery": 16,
+  "damage": 0,
+  "level": "mid",
+  "input": "421P"
+ },
+ "dg_blink": {
+  "name": "瞬身",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 1,
+  "active": 12,
+  "recovery": 12,
+  "damage": 0,
+  "level": "mid",
+  "input": "6LK",
+  "flags": [
+   "evade"
+  ]
+ },
+ "dg_blink_back": {
+  "name": "瞬身·退",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 1,
+  "active": 12,
+  "recovery": 14,
+  "damage": 0,
+  "level": "mid",
+  "input": "4LK",
+  "flags": [
+   "evade"
+  ]
+ },
+ "sp_flamegrab": {
+  "name": "炎缚",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 13,
+  "active": 3,
+  "recovery": 30,
+  "damage": 140,
+  "level": "mid",
+  "input": "63214P",
+  "flags": [
+   "magic",
+   "launch",
+   "grab"
+  ]
+ },
+ "su_flare": {
+  "name": "陨炎弹",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 9,
+  "active": 1,
+  "recovery": 28,
+  "damage": 210,
+  "level": "mid",
+  "input": "214214K",
+  "flags": [
+   "magic",
+   "projectile",
+   "knockdown"
+  ]
+ },
+ "su_quake": {
+  "name": "铁山崩",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 6,
+  "active": 6,
+  "recovery": 34,
+  "damage": 290,
+  "level": "mid",
+  "input": "214214K",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_windblade": {
+  "name": "风刃",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 9,
+  "active": 1,
+  "recovery": 24,
+  "damage": 45,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_divekick": {
+  "name": "鹰落踢",
+  "stance": "air",
+  "kind": "special",
+  "startup": 6,
+  "active": 40,
+  "recovery": 4,
+  "damage": 70,
+  "level": "high",
+  "input": "236K"
+ },
+ "sp_parry": {
+  "name": "铁壁",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 2,
+  "active": 16,
+  "recovery": 18,
+  "damage": 0,
+  "level": "mid",
+  "input": "421P",
+  "flags": [
+   "parry"
+  ]
+ },
+ "sp_suplex": {
+  "name": "抱摔",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 6,
+  "active": 3,
+  "recovery": 36,
+  "damage": 190,
+  "level": "mid",
+  "input": "63214P",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
+ "cmd_slide": {
+  "name": "滑铲",
+  "stance": "crouch",
+  "kind": "command",
+  "startup": 8,
+  "active": 10,
+  "recovery": 18,
+  "damage": 70,
+  "level": "low",
+  "input": "3HK",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "cmd_shoulder": {
+  "name": "铁山靠",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 14,
+  "active": 5,
+  "recovery": 16,
+  "damage": 95,
+  "level": "mid",
+  "input": "6HK",
+  "flags": [
+   "armor"
+  ]
+ }
+}

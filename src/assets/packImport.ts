@@ -12,9 +12,13 @@ import { CLIPS } from '../render/animations';
 import { PALETTES, drawRig } from '../render/rig';
 import { lowestPoint, solvePose } from '../render/skeleton';
 import { STANCES, stanceById, stancePose, stanceTurn } from '../render/stances';
-import { tagName } from '../ui/skillText';
+import { formatCheck, formatNotation, tagName } from '../ui/skillText';
+import { bindNotation } from '../data/customMoves';
+import { MOVES, type MoveData } from '../data/moves';
+import { STAGES as STAGES_LIST } from '../render/stage';
+import { VICTORIES } from '../render/victory';
 import { dataUrlBytes } from './bake';
-import { equipPack, localAsset, packFile, packItems, pngAlpha, readPackSource, savePackItems, type PackInput, type PackSource } from './pack';
+import { equipPack, localAsset, packFile, packItems, packMoves, pngAlpha, readPackSource, savePackItems, type PackInput, type PackSource } from './pack';
 
 // 导入装备方案包的界面：选文件 → 检查 + 穿在角色身上预览 → 导入（登录了就把图传到在线素材库）。
 
@@ -103,6 +107,14 @@ function bakeArt(img: HTMLImageElement, maxW: number): string {
 let open = false;
 
 /** 打开导入方案包的窗口。onDone：导入完成后（装备库 / 在线素材库变了） */
+/** 两个招式是不是同一个指令（同样的搓招 + 键，或同样的方向 + 键），而且都是地上 / 都是空中的 */
+export function sameInput(a: MoveData, b: MoveData | undefined): boolean {
+  if (!b || (a.stance === 'air') !== (b.stance === 'air')) return false;
+  if (a.motion && b.motion) return a.motion.input === b.motion.input && a.motion.button === b.motion.button;
+  if (a.command && b.command) return a.command.dir === b.command.dir && a.command.button === b.command.button;
+  return false;
+}
+
 export function openPackImport(onDone: () => void): void {
   if (open) return;
   open = true;
@@ -223,17 +235,40 @@ export function openPackImport(onDone: () => void): void {
   function renderStats(): void {
     if (!pack) return;
     const s = itemsStats(preview, bodyOf());
-    const names = [...new Set(itemsSkills(preview, [], pack.stance, bodyOf()).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name))];
+    const own = packMoves(pack);
+    const report = itemsSkills(preview, own, pack.stance, bodyOf()).report;
+    const names = [...new Set(report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name))];
     q('[data-stats]').innerHTML = '';
     const p1 = document.createElement('div');
     p1.textContent = `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`;
     const p2 = document.createElement('div');
     p2.textContent = names.length ? `解锁的招式（${names.length}）：${names.join('、')}` : '这一套没有解锁任何招式（看标签和属性够不够）';
-    const pw = powerOf(itemsBuild(preview, [], undefined, pack.stance, bodyOf()));
+    const pw = powerOf(itemsBuild(preview, own, undefined, pack.stance, bodyOf()));
     const p3 = document.createElement('div');
     p3.textContent = `战力 ${pw.total}（${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}；光着身子的标准角色是 ${POWER_BASE}）`;
     p3.title = powerTip(pw);
     q('[data-stats]').append(p1, p2, p3);
+    // 这一套自带的招式：怎么出、要穿几件、现在解锁了没有
+    if (own.length) {
+      const p4 = document.createElement('div');
+      p4.textContent = `自带招式（${own.length}）：${own
+        .map((c) => {
+          const r = report.find((x) => x.rule.id === c.id);
+          const pm = pack!.moves!.find((m) => m.id === c.id)!;
+          const how = c.bind.kind === 'slot' ? `换掉 ${c.bind.slot}` : formatNotation(bindNotation(c.bind));
+          // 和这一套本来会的招指令一样：两个只出得来一个，提醒换一个
+          const clash = report.find((x) => x.ok && !x.shadowedBy && x.rule.id !== c.id && x.rule.grants && sameInput(c.move, own.find((o) => o.id === x.rule.grants)?.move ?? MOVES[x.rule.grants]));
+          return `${c.move.name}（${how}，穿 ${pm.pieces} 件${r?.ok ? '' : '，现在还没解锁：' + r?.checks.filter((k) => !k.ok).map(formatCheck).join('、')}${clash ? `，⚠ 和「${clash.rule.name}」的指令一样，换一个 input` : ''}）`;
+        })
+        .join('；')}`;
+      q('[data-stats]').append(p4);
+    }
+    const extra = [pack.tagline && `定位：${pack.tagline}`, pack.colors && `配色：${pack.colors}`, pack.victory && `胜利动作：${VICTORIES.find((v) => v.id === pack!.victory)?.name}`, pack.stage && `舞台：${STAGES_LIST.find((s) => s.id === pack!.stage)?.name}`].filter(Boolean);
+    if (extra.length || pack.blurb) {
+      const p5 = document.createElement('div');
+      p5.textContent = [...extra, pack.blurb && `简介：${pack.blurb}`].filter(Boolean).join(' · ');
+      q('[data-stats]').append(p5);
+    }
   }
 
   async function load(inputs: PackInput[]): Promise<void> {
@@ -262,7 +297,7 @@ export function openPackImport(onDone: () => void): void {
           }
         }),
       );
-      const res = checkPack(next.raw, GEAR_SLOTS, (ref) => got.get(ref)?.info ?? null);
+      const res = checkPack(next.raw, GEAR_SLOTS, (ref) => got.get(ref)?.info ?? null, MOVES);
       src = next;
       loaded = got;
       pack = res.pack;
@@ -409,7 +444,7 @@ export function openPackImport(onDone: () => void): void {
       }
       const items = packItems(p0, (p) => assets.get(p.assetId)!, (p) => Object.fromEntries((p.faces ?? []).filter((f) => faceUrls.has(f.assetId)).map((f) => [f.mood, faceUrls.get(f.assetId)!])), art);
       try {
-        savePackItems(items);
+        savePackItems(items, packMoves(p0));
       } catch {
         throw new Error(logged ? '装备存不下：浏览器存储空间不足' : '装备存不下：浏览器存储空间不足。登录后再导入（图片传到服务器，装备里只存地址）');
       }

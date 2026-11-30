@@ -7,6 +7,27 @@
   "note": "说明格式用的样本：每个部件只是几块颜色。7 件装备 + 一张脸（带四张表情图）+ 一个发型 + 一套躯体（木头人偶）+ 一张立绘。照这个结构换成自己画的图。",
   "body": "standard",
   "stance": "karate",
+  "tagline": "刚进道场的新人",
+  "blurb": "一身训练服的木头人偶。会一招自己琢磨出来的「训练飞踢」，别的全靠基本功。",
+  "colors": {
+    "neon": "#9d7bff"
+  },
+  "victory": "bow",
+  "stage": "dawn",
+  "moves": [
+    {
+      "id": "kick",
+      "name": "训练飞踢",
+      "desc": "助跑两步飞身踢出去，比飞身蹬轻一些",
+      "like": "sp_dropkick",
+      "input": "41236K",
+      "pieces": 3,
+      "stats": {
+        "agi": 14
+      },
+      "damage": 70
+    }
+  ],
   "items": [
     {
       "slot": "head",

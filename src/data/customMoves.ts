@@ -181,6 +181,8 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
   if (src.knockdown) m.knockdown = true;
   if (src.launch) m.launch = true;
   if (src.armor) m.armor = true;
+  // 魔法招式：伤害看魔不看力
+  if (src.magic) m.magic = true;
   if (src.wield) m.wield = true;
   if (src.weapon !== undefined) {
     const w = int(src.weapon, LIMITS.weapon);

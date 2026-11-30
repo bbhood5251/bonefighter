@@ -14,7 +14,8 @@ const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '
 const ARROWS: Record<string, string> = { '1': '↙', '2': '↓', '3': '↘', '4': '←', '6': '→', '7': '↖', '8': '↑', '9': '↗' };
 const BUTTONS: Record<string, string> = { P: '拳', K: '脚', LP: '轻拳', HP: '重拳', LK: '轻脚', HK: '重脚' };
 
-export const tagName = (t: string) => TAG_NAMES[t] ?? t;
+/** 标签的中文名；方案包的套装标签（set_<包 id>）显示成「本套装备」 */
+export const tagName = (t: string) => TAG_NAMES[t] ?? (t.startsWith('set_') ? '本套装备' : t);
 
 /** 小键盘记法 → 箭头，例如 236P → ↓↘→ + 拳（面朝右时） */
 export function formatNotation(n: string | undefined): string {

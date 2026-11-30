@@ -7,7 +7,7 @@ import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } fro
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
 import { rimColor } from './rim';
-import { COSMETIC_SLOTS, MOODS, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
+import { COSMETIC_SLOTS, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -75,6 +75,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
       tags: [],
       parts: (raw.parts ?? []).map(part),
       ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
+      ...(cleanBio(raw.bio) ? { bio: cleanBio(raw.bio) } : {}),
       custom: raw.custom,
     };
   }
@@ -88,8 +89,19 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
     ...(sanitizeSounds(raw.sounds) ? { sounds: sanitizeSounds(raw.sounds) } : {}),
     ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
+    ...(cleanBio(raw.bio) ? { bio: cleanBio(raw.bio) } : {}),
     custom: raw.custom,
   };
+}
+
+/** 角色简介：只留名字、定位、简介三段短文字 */
+export function cleanBio(raw: unknown): ItemBio | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const s = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const name = s(r.name, 32);
+  if (!name) return undefined;
+  return { name, ...(s(r.tagline, 30) ? { tagline: s(r.tagline, 30) } : {}), ...(s(r.blurb, 120) ? { blurb: s(r.blurb, 120) } : {}) };
 }
 
 export function getCustomItems(): EquipItem[] {
@@ -128,6 +140,15 @@ export function itemsArt(items: readonly EquipItem[]): string | undefined {
   for (const slot of ART_ORDER) {
     const art = items.find((it) => it.slot === slot)?.art;
     if (art) return art;
+  }
+  return undefined;
+}
+
+/** 这一身的角色简介：和立绘同一个找法，第一件带简介的 */
+export function itemsBio(items: readonly EquipItem[]): ItemBio | undefined {
+  for (const slot of ART_ORDER) {
+    const bio = items.find((it) => it.slot === slot)?.bio;
+    if (bio) return bio;
   }
   return undefined;
 }

@@ -101,6 +101,15 @@ export interface EquipPart {
   rim?: string;
 }
 
+export interface ItemBio {
+  /** 角色叫什么 */
+  name: string;
+  /** 一句话的定位 */
+  tagline?: string;
+  /** 简介 */
+  blurb?: string;
+}
+
 export interface EquipItem {
   id: string;
   name: string;
@@ -118,6 +127,11 @@ export interface EquipItem {
   wield?: EquipPart[];
   /** 玩家在编辑器里创建的装备 */
   custom?: boolean;
+  /**
+   * 角色简介（方案包带来的）：穿着这件时，选人界面上「我的配装」显示这个名字、定位和简介。
+   * 和立绘一样只挂在一件上（脸 / 躯体 / 身体）
+   */
+  bio?: ItemBio;
   /**
    * 立绘：这一套角色的高清全身 / 半身图（3:4 竖图），选人界面和胜利画面上代替游戏里画出来的头像。
    * 只是一张展示用的图，和骨骼无关。全身哪件装备带了就用哪件的（先看外观，再看身体，然后按部位顺序）
