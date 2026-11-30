@@ -79,7 +79,7 @@ function gearFull(b: FighterBuild): number[] {
  * 装备挨打：按打在多高扣那一段各部位的耐久（防住了只磨防御的部位）。
  * 有部位耐久归零 = 被打坏：发一个 break 事件；坏的是带绑定技能的部位时，构成换成少了那些招的（属性不变）
  */
-function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: boolean): void {
+function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: boolean, projectile: boolean): void {
   const di = ai === 0 ? 1 : 0;
   const b = s.builds[di];
   const g = b.gear;
@@ -87,8 +87,12 @@ function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: 
   const d = s.fighters[di];
   const left = s.gear[di];
   const height = Math.trunc(((h.y - Math.trunc(d.y / SUB)) * 100) / b.sizePct);
+  // 从背后挨打（才扣后背）：飞行道具看它往哪飞（顺着挨打的人面朝的方向飞 = 从背后来）；
+  // 拳脚看出招的人站在哪一边（在挨打的人身后 = 背后，正好重叠时看击退方向）
+  const side = s.fighters[ai].x - d.x;
+  const fromBehind = projectile || side === 0 ? h.dir === d.facing : Math.sign(side) === -d.facing;
   let broke = false;
-  for (const [i, cut] of gearCuts(height, amount, blocked, d.crouching)) {
+  for (const [i, cut] of gearCuts(height, amount, blocked, d.crouching, fromBehind)) {
     if (g.max[i] <= 0 || left[i] <= 0) continue;
     left[i] = Math.max(0, left[i] - cut);
     if (left[i] > 0) continue;
@@ -1370,7 +1374,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.calm = 0;
     drain(s, ai, dmg);
     s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
-    wearGear(s, ai, h, dmg, false);
+    wearGear(s, ai, h, dmg, false, projectile);
     if (d.hp > 0) return;
     d.move = null;
     launch(s, di, h.dir, CHAR.airHitVy);
@@ -1395,7 +1399,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     gainMeter(s, di, (base * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
     s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
     // 防住了也磨装备：站着防磨手臂，蹲着防磨腿（精准格挡不磨）
-    if (!just) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true);
+    if (!just) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
     startAdv(s, ai, 'block');
     return;
   }
@@ -1448,7 +1452,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     applyPush(s, ai, h, projectile);
   }
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
-  wearGear(s, ai, h, dmg, false);
+  wearGear(s, ai, h, dmg, false, projectile);
   startAdv(s, ai, 'hit');
 }
 

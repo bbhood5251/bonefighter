@@ -2,6 +2,7 @@ import type { FighterBuild, GearSlot, Stats } from './build';
 
 // 装备耐久与部位破坏（逻辑层，全部整数）：
 // 每件装备有一个耐久值（越重、耐力加得越多越抗打），挨打时按打在多高扣到那一段的装备上，防住的只磨防御用的部位。
+// 后背只有从背后挨打才扣（打在身体靠后的一半上：被绕到身后、出招 / 挨打 / 在空中来不及转身时），正面打不掉。
 // 耐久归零 = 破坏：这个部位绑定的技能（规则里按部位判断的那些：后背的翅膀 / 喷射 / 剑，手上的拳套 / 爪，脚上的踢 / 轮……）失效。
 // 属性和按件数算的主题技能不受影响。整场比赛不恢复。
 
@@ -29,12 +30,15 @@ export const GEAR = {
   maxBound: 4,
 } as const;
 
-/** 每个部位算哪一段、这一段的伤害按百分之多少扣它的耐久（小的、靠后的部位吃得少） */
-export const SLOT_HIT: Record<GearSlot, { region: GearRegion; pct: number }> = {
+/**
+ * 每个部位算哪一段、这一段的伤害按百分之多少扣它的耐久（小的部位吃得少）。
+ * behind = 只有从背后挨打才扣（后背：正面打不到它，背后打中整个吃）
+ */
+export const SLOT_HIT: Record<GearSlot, { region: GearRegion; pct: number; behind?: boolean }> = {
   head: { region: 'high', pct: 100 },
   torso: { region: 'mid', pct: 100 },
   arms: { region: 'mid', pct: 80 },
-  back: { region: 'mid', pct: 70 },
+  back: { region: 'mid', pct: 100, behind: true },
   hands: { region: 'mid', pct: 60 },
   legs: { region: 'low', pct: 100 },
   feet: { region: 'low', pct: 70 },
@@ -58,16 +62,21 @@ export function hitRegion(height: number): GearRegion {
 
 /**
  * 一次打击扣哪些部位、各扣多少。blocked = 防住了：只磨防御的那个部位（crouching 决定手臂还是腿），按 blockPct 打折。
+ * fromBehind = 打在身体靠后的一半上（只有这时才扣后背）。
  * 返回 [部位下标, 扣多少]（不看这个部位还有没有耐久）
  */
-export function gearCuts(height: number, amount: number, blocked: boolean, crouching: boolean): [number, number][] {
+export function gearCuts(height: number, amount: number, blocked: boolean, crouching: boolean, fromBehind = false): [number, number][] {
   if (amount <= 0) return [];
   if (blocked) {
     const slot = crouching ? GUARD_SLOT.crouch : GUARD_SLOT.stand;
     return [[GEAR_SLOTS.indexOf(slot), Math.max(1, Math.trunc((amount * GEAR.blockPct) / 100))]];
   }
   const region = hitRegion(height);
-  return GEAR_SLOTS.map((s, i): [number, number] => [i, SLOT_HIT[s].region === region ? Math.max(1, Math.trunc((amount * SLOT_HIT[s].pct) / 100)) : 0]).filter(([, cut]) => cut > 0);
+  return GEAR_SLOTS.map((s, i): [number, number] => {
+    const h = SLOT_HIT[s];
+    const hit = h.region === region && (!h.behind || fromBehind);
+    return [i, hit ? Math.max(1, Math.trunc((amount * h.pct) / 100)) : 0];
+  }).filter(([, cut]) => cut > 0);
 }
 
 /** 哪些带绑定技能的部位已经坏了 → 位掩码（按 build.gear.bound 的顺序） */

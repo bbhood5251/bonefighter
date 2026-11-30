@@ -33,6 +33,13 @@ function run(s: GameState, frames: number, p1: (t: number) => number, p2: (t: nu
   return ev;
 }
 const at = (t0: number, v: number) => (t: number) => (t === t0 ? v : 0);
+/** P2 背对 P1、在硬直里转不过身：接下来 P1 的攻击打在它背后 */
+function turnAway(s: GameState): void {
+  const d = s.fighters[1];
+  d.facing = s.fighters[0].x < d.x ? 1 : -1;
+  d.state = 'hitstun';
+  d.stun = 60;
+}
 
 describe('耐久上限', () => {
   it('越重、耐加得越多越抗打；负的耐不倒扣；再轻也有保底', () => {
@@ -70,9 +77,12 @@ describe('打在哪儿扣哪儿', () => {
     expect(hitRegion(GEAR.low - 1)).toBe('low');
   });
 
-  it('打中：那一段的部位按各自的比例扣（身体全吃，手臂、后背、手依次少一些）', () => {
+  it('打中：那一段的部位按各自的比例扣（身体全吃，手臂、手少一些）；后背只有从背后打中才扣，扣全额', () => {
     const cuts = Object.fromEntries(gearCuts(95, 100, false, false).map(([i, c]) => [GEAR_SLOTS[i], c]));
-    expect(cuts).toEqual({ torso: 100, back: 70, arms: 80, hands: 60 });
+    expect(cuts).toEqual({ torso: 100, arms: 80, hands: 60 });
+    expect(Object.fromEntries(gearCuts(95, 100, false, false, true).map(([i, c]) => [GEAR_SLOTS[i], c]))).toEqual({ torso: 100, back: 100, arms: 80, hands: 60 });
+    // 从背后打到头 / 腿，后背也不扣
+    expect(gearCuts(150, 100, false, false, true).map(([i]) => GEAR_SLOTS[i])).toEqual(['head']);
     expect(Object.fromEntries(gearCuts(150, 100, false, false).map(([i, c]) => [GEAR_SLOTS[i], c]))).toEqual({ head: 100 });
     expect(Object.fromEntries(gearCuts(20, 100, false, false).map(([i, c]) => [GEAR_SLOTS[i], c]))).toEqual({ legs: 100, feet: 70 });
     for (const s of GEAR_SLOTS) expect(SLOT_HIT[s].pct).toBeGreaterThan(0);
@@ -191,6 +201,18 @@ describe('对局里', () => {
     expect(s.gear[1][idx('legs')]).toBe(before[idx('legs')]);
   });
 
+  it('后背：正面打中不掉，从背后打中按伤害全扣', () => {
+    const front = fight(build(), build('wings', 'chest_iron'));
+    const full = front.gear[1][idx('back')];
+    expect(run(front, 40, at(1, IN.HP)).some((e) => e.kind === 'hit')).toBe(true);
+    expect(front.gear[1][idx('back')]).toBe(full);
+    const behind = fight(build(), build('wings', 'chest_iron'));
+    turnAway(behind);
+    const hit = run(behind, 40, at(1, IN.HP)).find((e) => e.kind === 'hit')!;
+    expect(hit).toBeDefined();
+    expect(full - behind.gear[1][idx('back')]).toBe(hit.damage);
+  });
+
   it('下段打中腿脚的装备', () => {
     const s = fight(build(), build('chest_iron', 'greaves_iron'));
     const before = [...s.gear[1]];
@@ -216,6 +238,7 @@ describe('对局里', () => {
     expect(s.builds[1].passives).toContain('double_jump');
     const maxHp = s.builds[1].maxHp;
     s.gear[1][idx('back')] = 5;
+    turnAway(s);
     const ev = run(s, 40, at(1, IN.HP));
     const br = ev.filter((e) => e.kind === 'break');
     expect(br).toHaveLength(1);
@@ -244,6 +267,7 @@ describe('对局里', () => {
     const s = fight(build(), build('wings'));
     s.gear[1][idx('back')] = 5;
     s.fighters[1].hp = 20;
+    turnAway(s);
     run(s, 40, at(1, IN.HP));
     expect(s.fighters[1].hp).toBe(0);
     // 等到下一回合开始
