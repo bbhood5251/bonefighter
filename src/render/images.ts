@@ -27,6 +27,57 @@ export function preloadImages(srcs: readonly string[]): Promise<void> {
   ).then(() => undefined);
 }
 
+export interface RimImage {
+  canvas: HTMLCanvasElement;
+  /** 四周比原图多出来多少（图片像素） */
+  pad: number;
+}
+
+const rims = new Map<string, RimImage>();
+
+/**
+ * 描边图：这张图的轮廓往外扩一圈、染成 color 的副本（中间挖空），画在原图下面就是一圈彩色的边。
+ * width = 边有多宽（图片像素）。和变暗的副本一样只生成一次，之后每帧只多一次 drawImage
+ */
+export function getRimImage(src: string, color: string, width: number): RimImage | null {
+  const wd = Math.max(1, Math.min(12, Math.round(width * 2) / 2));
+  const key = `${src}|${color}|${wd}`;
+  const hit = rims.get(key);
+  if (hit) return hit;
+  const img = getImage(src);
+  if (!img) return null;
+  // 大的位图（方案包里的图）本来就够细，不用再放大
+  const res = Math.max(img.naturalWidth, img.naturalHeight) > 160 ? 1 : SHADE_RES;
+  const pad = Math.ceil(wd) + 1;
+  const w = Math.ceil((img.naturalWidth + pad * 2) * res);
+  const h = Math.ceil((img.naturalHeight + pad * 2) * res);
+  // 先做一张纯色的剪影
+  const sil = document.createElement('canvas');
+  sil.width = w;
+  sil.height = h;
+  const sg = sil.getContext('2d')!;
+  sg.drawImage(img, pad * res, pad * res, img.naturalWidth * res, img.naturalHeight * res);
+  sg.globalCompositeOperation = 'source-in';
+  sg.fillStyle = color;
+  sg.fillRect(0, 0, w, h);
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  // 朝 12 个方向各挪一个边宽叠起来 = 往外扩一圈
+  const r = wd * res;
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    g.drawImage(sil, Math.cos(a) * r, Math.sin(a) * r);
+  }
+  // 中间挖掉：半透明的装备（光晕、纱）不会被染色
+  g.globalCompositeOperation = 'destination-out';
+  g.drawImage(sil, 0, 0);
+  const out = { canvas: c, pad };
+  rims.set(key, out);
+  return out;
+}
+
 const shaded = new Map<string, HTMLCanvasElement>();
 const SHADE_RES = 3; // 离屏副本的分辨率倍数，保证高 DPI 下仍清晰
 

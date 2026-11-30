@@ -14,10 +14,12 @@ import {
   fullyCharged,
 } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
-import { clipMeta } from './animations';
+import { clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
+import { LIMB_CHAINS, limbTip } from './ik';
+import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
 import { PALETTES, drawRig, type Palette } from './rig';
 import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
@@ -101,6 +103,8 @@ export class Renderer {
   private turnedAt: number[] = [];
   /** 每个角色身上的「风」（软的部件往哪飘）：跟着移动走、带回弹。纯表现 */
   private winds: { x: number; y: number; vx: number; vy: number; px: number; py: number; frame: number }[] = [];
+  /** 每个角色出招那只手 / 脚（或剑尖）最近几帧划过的位置：画成一道光弧。纯表现 */
+  private streaks: { pts: StreakPoint[]; frame: number }[] = [];
 
   /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
   constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
@@ -268,6 +272,10 @@ export class Renderer {
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
     this.drawTrail(s, f, idx, look, x, y, size);
+    const pal = look.palette ?? PALETTES[idx];
+    // 属性色描边：平时淡淡一圈，判定生效的那几帧、能量攒满时亮起来
+    const rim = rimLevel(f, s.builds[idx], s.frame);
+    this.trackStreak(s, f, idx, look, carry ? null : { sk, px, py, x, y, size });
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
       // 一帧几十次，霸体期间会卡一秒左右
@@ -277,12 +285,13 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw, body: look.body, mood, wind });
+      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
       ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
       ctx.restore();
+      this.drawStreak(idx, pal.neon);
       return;
     }
     const turn = this.turnFlip(s, f, idx);
@@ -291,7 +300,76 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, look.palette ?? PALETTES[idx], equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind });
+    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim });
+    ctx.restore();
+    this.drawStreak(idx, pal.neon);
+  }
+
+  /**
+   * 光弧：出招的那只手 / 脚（拿着武器就是武器尖）在判定生效前后划过的轨迹。每个模拟帧记一个点（顿帧时不记，免得缩成一团），
+   * 招式过了就一帧一帧地收掉。at = null（被举着）时只收不记
+   */
+  private trackStreak(
+    s: GameState, f: Fighter, idx: number, look: FighterLook,
+    at: { sk: ReturnType<typeof poseFighter>['sk']; px: number; py: number; x: number; y: number; size: number } | null,
+  ): void {
+    const st = (this.streaks[idx] ??= { pts: [], frame: s.frame });
+    if (s.frame === st.frame) return;
+    // 回滚、重开：从头来
+    if (Math.abs(s.frame - st.frame) > 4) st.pts.length = 0;
+    st.frame = s.frame;
+    if (f.hitstop > 0) return;
+    const m = f.state === 'attack' && f.move ? moveOf(s.builds[idx], f.move.id) : null;
+    const a = m && f.move ? moveAnim(m, f.move.frame, look.stance.clips) : null;
+    const limb = a ? strikeLimb(clipMeta(a.clip), a.frame) : undefined;
+    if (!at || !m || !f.move || !limb || !streakLive(m, f.move.frame)) {
+      st.pts.splice(0, 2);
+      return;
+    }
+    const tip = limbTip(at.sk, limb);
+    const reach = m.weapon ?? 0;
+    const ang = (at.sk[LIMB_CHAINS[limb].end].angle * Math.PI) / 180;
+    const tx = tip.x + Math.cos(ang) * reach;
+    const ty = tip.y + Math.sin(ang) * reach;
+    const pt = { x: at.x + f.facing * at.size * (at.px + tx), y: at.y + at.size * (ty - at.py) };
+    const last = st.pts[st.pts.length - 1];
+    // 几乎没动（直拳打到位停着）：不记新的点，旧的照样收掉，光弧不会在原地抖成一团
+    if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < STREAK_MIN_STEP) {
+      st.pts.shift();
+      return;
+    }
+    st.pts.push(pt);
+    if (st.pts.length > STREAK_POINTS) st.pts.shift();
+  }
+
+  /**
+   * 把光弧画出来：过各点的中点连成一条圆滑的曲线，越新的一段越粗越亮；
+   * 外面两层宽的半透明光晕，里面一条细的亮芯（叠描边，不用模糊）
+   */
+  private drawStreak(idx: number, color: string): void {
+    const pts = this.streaks[idx]?.pts;
+    if (!pts || pts.length < 2) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    const n = pts.length - 1;
+    const mid = (a: StreakPoint, b: StreakPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    for (let i = 0; i <= n; i++) {
+      // 这一段：从上一个中点，绕过第 i 个点，到下一个中点（两头直接接到端点）
+      const from = i === 0 ? pts[0] : mid(pts[i - 1], pts[i]);
+      const to = i === n ? pts[n] : mid(pts[i], pts[i + 1]);
+      const t = (i + 0.5) / (n + 1);
+      for (const [w, alpha, c] of [[5 + 15 * t, 0.14 * t, color], [2 + 7 * t, 0.38 * t, color], [0.8 + 2.4 * t, 0.8 * t, '#ffffff']] as const) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, to.x, to.y);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 

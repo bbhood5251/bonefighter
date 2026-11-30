@@ -1,7 +1,7 @@
 import type { EquipPart, EquipView, Mood } from '../equipment/types';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
-import { getImage, getShadedImage } from './images';
+import { getImage, getRimImage, getShadedImage } from './images';
 import { SLOTS, SLOTS_TURNED, projectSkeleton, yawView, type Attachment, type BoneView, type BoneWorld, type Paint, type SolvedSkeleton, type YawView } from './skeleton';
 
 // 角色绘制（游戏与装备编辑器共用）：
@@ -70,7 +70,15 @@ export interface RigOptions {
    * 长度 1 左右算是跑起来那么大的风。渲染器按角色的移动算出来（带一点回弹），不给 = 不飘
    */
   wind?: readonly [number, number];
+  /**
+   * 属性色描边的亮度（0~1）：装备部件的轮廓外面泛一圈它主属性颜色的光（EquipPart.rim）。
+   * 渲染器给：平时淡淡的一圈，出招打中的那几帧、能量攒满时亮起来。不给 / 0 = 不描
+   */
+  rim?: number;
 }
+
+/** 描边有多宽（游戏里的像素；装备图自己有缩放时按缩放换算回图片像素） */
+export const RIM_WIDTH = 1.3;
 
 /** 调用前 ctx 原点应位于骨盆、已按朝向镜像 */
 export function drawRig(
@@ -92,7 +100,7 @@ export function drawRig(
   const noHair = helmet || headParts.some((p) => p.hair);
   const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
     if (p.hair && helmet) return;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -188,9 +196,10 @@ function waistScale(d: number): number {
 
 /**
  * quarter：角色斜对着镜头，有 45 度图的部件改用 45 度图（还没加载完就先用侧面图）。fit：见 gearFit。
- * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）
+ * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）。
+ * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number]): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -221,21 +230,37 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - pivot[0], ty - pivot[1], thrust, far);
   const w = img.naturalWidth;
   const h = img.naturalHeight;
-  if (waist) {
-    // 图上 y 小的是肩、挂点那一行是腰。每 2 行一条，各自绕挂点的 x 收窄；多画半个像素盖住接缝
-    const up = p.rotation > 0 ? 1 : -1;
-    for (let y = 0; y < h; y += 2) {
-      const rows = Math.min(2, h - y);
-      const k = waistScale((pivot[1] - (y + rows / 2)) * up * p.scale) * (fit.girth ?? 1);
-      ctx.drawImage(src, 0, y, w, rows, -pivot[0] * k, y - pivot[1], w * k, rows + 0.5);
-    }
-  } else if (p.sway && wind && (wind[0] || wind[1])) {
-    // 飘动：算出这张图在骨架坐标系里往哪边垂，风把它往自己的方向吹弯
+  // 飘动：算出这张图在骨架坐标系里往哪边垂，风把它往自己的方向吹弯
+  let bend: number | null = null;
+  if (!waist && p.sway && wind && (wind[0] || wind[1])) {
     const along = 'along' in b ? b.along : 1;
     const lateral = 'lateral' in b ? b.lateral : 1;
-    const bend = swayAngle(hangAxis(w, h, pivot), p.rotation, along * fit.along, lateral * fit.across, b.angle, wind, p.sway);
-    drawBent(ctx, src, w, h, pivot, bend);
-  } else ctx.drawImage(src, -pivot[0], -pivot[1], w, h);
+    bend = swayAngle(hangAxis(w, h, pivot), p.rotation, along * fit.along, lateral * fit.across, b.angle, wind, p.sway);
+  }
+  // 画一张和这个部件对齐的图：sw × sh 是它的大小（图片像素），pv 是它的挂点。描边图比原图四周多一圈，所以单独给
+  const blit = (s: CanvasImageSource & { width: number }, sw: number, sh: number, pv: readonly [number, number]) => {
+    if (waist) {
+      // 图上 y 小的是肩、挂点那一行是腰。每 2 行一条，各自绕挂点的 x 收窄；多画半个像素盖住接缝
+      const up = p.rotation > 0 ? 1 : -1;
+      const res = ('naturalWidth' in s ? (s as HTMLImageElement).naturalWidth : s.width) / sw;
+      for (let y = 0; y < sh; y += 2) {
+        const rows = Math.min(2, sh - y);
+        const k = waistScale((pv[1] - (y + rows / 2)) * up * p.scale) * (fit.girth ?? 1);
+        ctx.drawImage(s, 0, y * res, sw * res, rows * res, -pv[0] * k, y - pv[1], sw * k, rows + 0.5);
+      }
+    } else if (bend !== null) drawBent(ctx, s, sw, sh, pv, bend);
+    else ctx.drawImage(s, -pv[0], -pv[1], sw, sh);
+  };
+  if (rim > 0 && p.rim) {
+    const r = getRimImage(image, p.rim, RIM_WIDTH / (p.scale || 1));
+    if (r) {
+      const a = ctx.globalAlpha;
+      ctx.globalAlpha = a * Math.min(1, rim) * (far ? 0.5 : 1);
+      blit(r.canvas, w + r.pad * 2, h + r.pad * 2, [pivot[0] + r.pad, pivot[1] + r.pad]);
+      ctx.globalAlpha = a;
+    }
+  }
+  blit(src, w, h, pivot);
   ctx.restore();
 }
 

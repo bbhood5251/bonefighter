@@ -6,6 +6,7 @@ import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
+import { rimColor } from './rim';
 import { COSMETIC_SLOTS, MOODS, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
@@ -298,7 +299,9 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
     const base = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
     const src = hasFace && it.slot === 'skin' ? base.filter((p) => !(p.slot === 'head' && p.layer === 'body')) : base;
     // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
-    const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : src;
+    // 装备按主属性标上描边的颜色（外观不描）
+    const rim = COSMETIC_SLOTS.has(it.slot) ? undefined : rimColor(it.stats);
+    const parts = it.slot === 'hair' ? src.map((p) => ({ ...p, hair: true })) : rim ? src.map((p) => ({ ...p, rim })) : src;
     for (const p of parts) {
       add(p.slot, p);
       const m = p.symmetric ? mirrorSlot(p.slot) : null;

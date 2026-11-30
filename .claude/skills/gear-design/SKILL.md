@@ -68,6 +68,8 @@ description: 给 Bone Fighter 设计/新增内置装备（EquipItem）：属性�
 - 技能门槛常见 14~22（如升龙 str 16，追爪 agi 18，再生 end 34）。设计新装备时算一下：它和哪几件搭配能刚好跨过某个门槛，这就是配装的乐趣。不要让单件装备直接跨过高门槛。
 - 爬塔会在此基础上按品级加属性（`tierBonus`：主属性每级 +2，极品额外加），基础值不要做得太满。
 
+属性还决定**描边的颜色**（`src/equipment/rim.ts`）：装备轮廓外面泛一圈主属性颜色的光——力红、敏青、耐金、魔紫（正值里最大的一项，并列按 力 > 敏 > 耐 > 魔；没有正值的不描）。成套装备想要统一的光色，就让多数部件的主属性一致。
+
 ## 标签
 
 现有标签（`TAG_NAMES`）：`metal 金属, heavy 重型, wind 风, cloth 布, fire 火, leather 皮革, wings 羽翼, blade 利刃, fist 拳套, claw 爪, kick 踢, blood 血, shield 盾, tech 科技`。

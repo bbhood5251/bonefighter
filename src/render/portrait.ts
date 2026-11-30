@@ -1,4 +1,5 @@
 import { bodyById } from '../data/bodies';
+import { RIM_REST } from './light';
 import { buildEquipViews, itemsArt, loadoutBuild, loadoutItems } from '../equipment/registry';
 import type { Loadout } from '../equipment/types';
 import { createGame } from '../logic/sim';
@@ -93,7 +94,7 @@ function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side,
   ctx.translate(W / 2, H * 0.46);
   ctx.scale(scale * f.facing, scale);
   ctx.translate(-hx, -hy);
-  drawRig(ctx, sk, pal, equip, { yaw, body: bodyById(body).shape });
+  drawRig(ctx, sk, pal, equip, { yaw, body: bodyById(body).shape, rim: RIM_REST });
   ctx.restore();
 
   // 底部压暗，给名字留位置

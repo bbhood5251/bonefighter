@@ -122,6 +122,7 @@ function drawPreview(): void {
     hideBody: $<HTMLInputElement>('hide-body').checked,
     yaw,
     body: bodyById($<HTMLSelectElement>('body').value).shape,
+    rim: 0.55,
   });
   pctx.restore();
 }

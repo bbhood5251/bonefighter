@@ -1,3 +1,4 @@
+import { RIM_COLORS } from '../equipment/rim';
 import { getSession } from '../account/session';
 import { kitPayload } from '../account/share';
 import { openShareDialog } from '../account/ui';
@@ -290,7 +291,7 @@ export class LoadoutPanel {
         <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
         ${colorRow}
         <div class="lp-stats">
-          <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛">魔 <b>${st.mag}</b></span>
+          <span title="主要加力的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.str}">力</i> <b>${st.str}</b></span><span title="主要加敏的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.agi}">敏</i> <b>${st.agi}</b></span><span title="主要加耐的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.end}">耐</i> <b>${st.end}</b></span><span title="魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光"><i style="color:${RIM_COLORS.mag}">魔</i> <b>${st.mag}</b></span>
           <span>重量 <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? '（超重）' : ''}</span>
         </div>
         <div class="lp-derived">

@@ -97,6 +97,8 @@ export interface EquipPart {
   faces?: Partial<Record<Mood, string>>;
   /** 这是发型部位的部件（整理绘制数据时标上，不用自己写）：戴了罩住整个头的头盔就不画 */
   hair?: boolean;
+  /** 属性色描边的颜色（整理绘制数据时按装备的主属性标上，不用自己写，见 equipment/rim.ts） */
+  rim?: string;
 }
 
 export interface EquipItem {
