@@ -11,8 +11,8 @@ export const EN_KITS: Record<string, En> = {
   },
   ninja: {
     name: 'Gale Ninja',
-    blurb: 'Wind Blade, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
-    tagline: 'Comes and goes like the wind, dodging and harassing with wind blades',
+    blurb: 'Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
+    tagline: 'Comes and goes like the wind: shuriken on the ground, full air combos in the sky',
   },
   juggernaut: {
     name: 'Juggernaut',

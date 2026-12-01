@@ -229,6 +229,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         f.vx = dm.dive.vx * f.facing;
         f.vy = -dm.dive.vy;
       }
+      if (dm?.projectile && f.move!.frame === dm.projectile.frame) spawnProjectile(s, i, dm);
       if (f.jetDash) {
         // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
         f.x += f.vx;
@@ -307,7 +308,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
   } else if (canAct && f.state === 'attack') {
     if (!lightToThrow(s, i)) tryCancel(s, i);
   } else if (canAct && f.state === 'air' && !f.move) {
-    if (!tryDoubleJump(f, b) && !f.airActionUsed) tryAirAttack(s, f, b);
+    if (!tryDoubleJump(f, b) && canAirAct(f, b)) tryAirAttack(s, f, b);
   } else if (canAct && f.state === 'air') {
     tryAirCancel(s, i);
   }
@@ -367,6 +368,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
     enter(f, 'jumpSquat');
     // 在起跳时重置（被打落地不会经过 land()）
     f.airActionUsed = false;
+    f.airActs = 0;
     f.airJumped = false;
     // 跑动中起跳跳得更远
     f.vx = (fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
@@ -800,6 +802,7 @@ function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void 
   const f = s.fighters[i];
   f.move = { id, frame: 0, contact: false, hit: false, armored: false, ...(quick ? { quick: true } : {}) };
   f.airActionUsed = true;
+  f.airActs = (f.airActs ?? 0) + 1;
   const m = moveOf(s.builds[i], id);
   if (m.super) startSuper(s, i, m);
   if (m.cost) f.meter -= m.cost;
@@ -813,18 +816,28 @@ function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
   if (id) beginAirMove(s, i, id, false);
 }
 
+/** 这一跳还能不能再出空中攻击：平时一次；被动「风舞」一跳能出 CHAR.airDanceActs 次 */
+export function canAirAct(f: Fighter, b: FighterBuild): boolean {
+  if (!f.airActionUsed) return true;
+  return b.passives.includes('air_dance') && (f.airActs ?? 1) < CHAR.airDanceActs;
+}
+
 /**
  * 空中取消：空中普通技碰到对手（打中或被防）之后，可以取消接空中必杀技 / 空中超必杀，
- * 搓招或者技能键都行。空中必杀技本身不能再取消
+ * 搓招或者技能键都行。空中必杀技本身不能再取消。
+ * 被动「风舞」：还可以取消接别的键的空中普通技（同一个键不行），但取消也算在一跳的次数里
  */
 function tryAirCancel(s: GameState, i: 0 | 1): void {
   const f = s.fighters[i];
   const b = s.builds[i];
   const mv = f.move;
   if (!mv || !mv.contact || moveOf(b, mv.id).special) return;
+  const dance = b.passives.includes('air_dance');
+  if (dance && !canAirAct(f, b)) return;
   const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
   if (q) return beginAirMove(s, i, q, true);
-  const id = takePress(s, f, (btn, k) => airSpecial(s, i, btn, k));
+  const air = b.normals.air;
+  const id = takePress(s, f, (btn, k) => airSpecial(s, i, btn, k) ?? (dance && air[btn] && air[btn] !== mv.id ? air[btn] : null));
   if (id) beginAirMove(s, i, id, false);
 }
 
@@ -844,6 +857,7 @@ function land(f: Fighter): void {
   stopOnGround(f);
   f.move = null;
   f.airActionUsed = false;
+  f.airActs = 0;
   f.airJumped = false;
   enter(f, 'land');
 }
@@ -865,6 +879,7 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
     x: f.x + scalePx(pr.x, s.builds[i].sizePct) * SUB * f.facing,
     y: f.y + scalePx(pr.y, s.builds[i].sizePct) * SUB,
     vx: pr.vx * f.facing,
+    ...(pr.vy ? { vy: pr.vy } : {}),
     life: pr.life,
     ...(f.move?.quick ? { quick: true } : {}),
   });
@@ -891,6 +906,11 @@ function center(o: WorldBox): { x: number; y: number } {
 function updateProjectiles(s: GameState): void {
   for (const p of s.projectiles) {
     p.x += p.vx;
+    if (p.vy) {
+      p.y += p.vy;
+      // 斜着飞的碰到地面就没了
+      if (p.y <= 0) p.life = 0;
+    }
     p.life--;
   }
   const ps = s.projectiles;
@@ -1309,6 +1329,8 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   if (!projectile) {
     if (a.move) a.move.contact = true;
     a.hitstop = stop;
+    // 风舞：空中的招碰到对手，身子在空中顿一下（往上托），好接下一招
+    if (a.state === 'air' && a.move && s.builds[ai].passives.includes('air_dance')) a.vy = Math.max(a.vy, CHAR.airDanceHover);
   }
   d.hitstop = stop;
   const heavy = stop >= 10;
@@ -1451,7 +1473,12 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
       d.slide = 0;
     }
   } else if (airborne || m.knockdown || m.launch) {
-    launch(s, di, h.dir, m.launchVy ?? (airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy), m.launchVx);
+    // 风舞的空中连段：空中普通技 / 空中必杀技打中空中的对手，只把人轻轻托起、推得近，自己跟着往前飘，好接下一招
+    const dance = airborne && !projectile && a.state === 'air' && !m.knockdown && !m.launch && m.launchVy === undefined && s.builds[ai].passives.includes('air_dance');
+    if (dance) {
+      launch(s, di, h.dir, CHAR.airDanceLaunchVy, CHAR.airDanceLaunchVx);
+      a.vx = h.dir * CHAR.airDanceLaunchVx;
+    } else launch(s, di, h.dir, m.launchVy ?? (airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy), m.launchVx);
     enter(d, 'airHit');
   } else {
     enter(d, 'hitstun');

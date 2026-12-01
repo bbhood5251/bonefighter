@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -341,18 +341,23 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { feet: ['metal'] } },
   },
   {
-    id: 'windblade', name: '风刃', kind: 'move', grants: 'sp_windblade', notation: '214P',
-    desc: '又快又远的风刃，伤害低、收招短',
-    requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
+    id: 'shuriken', name: '手里剑', kind: 'move', grants: 'sp_shuriken', notation: '214P',
+    desc: '甩手打出一枚手里剑：又快又远，伤害低、收招短。绑在手上：疾风手甲被打坏就用不了',
+    requires: { slotTags: { hands: ['wind'] } },
   },
   {
-    // 排在风刃后面：同一个指令，风和火都凑齐的配装出风刃
+    id: 'shuriken_air', name: '空中手里剑', kind: 'move', grants: 'sp_shuriken_air', notation: '空中 214P',
+    desc: '空中往斜下方打一枚手里剑，压住对手的对空。空中普通技碰到对手后可以取消接。绑在手上',
+    requires: { slotTags: { hands: ['wind'] }, stats: { agi: 16 } },
+  },
+  {
+    // 排在手里剑后面：同一个指令，风和火都凑齐的配装出手里剑
     id: 'flamepillar', name: '炎柱', kind: 'move', grants: 'sp_flamepillar', notation: '214P',
     desc: '远处的地面喷出火柱，命中击飞。不是飞行道具，波动还在场上时也能放；贴身打不到，出手慢',
     requires: { tags: { fire: 4 }, stats: { mag: 18 } },
   },
   {
-    // 排在风刃、炎柱后面：同一个指令
+    // 排在手里剑、炎柱后面：同一个指令
     id: 'sword_thrust', name: '圣痕突', kind: 'move', grants: 'sp_sword_thrust', notation: '214P',
     desc: '花一格能量，拔剑旋身突刺，冲得很远、命中击倒。拉剑时按住拳键可以蓄力，蓄满 2 秒剑身卷起旋风：这一突不能防御、伤害更高。蓄力时站着不动，会被打断',
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
@@ -421,6 +426,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑ / →→ / ←←',
     desc: '空中推进器点火（每次跳跃一次）：↑ 往上冲（比二段跳略高）；→→ 向前平飞冲刺；←← 向后冲刺。冲刺途中可以出空中攻击',
     requires: { slotTags: { back: ['jet'] } },
+  },
+  {
+    id: 'air_dance', name: '风舞', kind: 'passive', grants: 'air_dance', notation: '空中连按',
+    desc: '四件风装备：一次跳跃里能出 4 次空中攻击 / 空中必杀技（平时只有 1 次）。空中普通技碰到对手后可以取消接另一个键的空中普通技，打中时身子会在空中顿一下，方便接下一招。例：跳轻拳 → 跳轻脚 → 跳重拳 → 空中手里剑 / 鹰落踢',
+    requires: { tags: { wind: 4 } },
   },
   {
     id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',
@@ -558,9 +568,9 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 14 } },
   },
   {
-    id: 'tempest', name: '风神斩', kind: 'move', grants: 'su_tempest', notation: '214214P',
-    desc: '一格能量：放出巨大的风刃，飞得快，命中击倒',
-    requires: { tags: { wind: 3 } },
+    id: 'fuma', name: '风魔手里剑', kind: 'move', grants: 'su_shuriken', notation: '214214P',
+    desc: '一格能量：甩出一人高的大手里剑，飞得快，起手无敌，命中击倒。绑在手上',
+    requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
   },
   {
     id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',

@@ -641,6 +641,15 @@ export const CLIPS: Record<string, Clip> = {
     [22, { ...FLIP_TUCK, pelvis: 360 }],
     [30, { ...JUMP, pelvis: 360 }],
   ]),
+  /** 向后跳的筋斗：同一团身，往后翻（骨盆转 -360°） */
+  jump_flip_back: clip(30, false, [
+    [0, { ...JUMP, pelvis: 0 }],
+    [4, { ...FLIP_TUCK, pelvis: 0 }],
+    [10, { ...FLIP_TUCK, pelvis: -120 }],
+    [16, { ...FLIP_TUCK, pelvis: -240 }],
+    [22, { ...FLIP_TUCK, pelvis: -360 }],
+    [30, { ...JUMP, pelvis: -360 }],
+  ]),
   // ---------------- 重装的跳重脚
   /** 双腿蹬：两个膝盖一起收到胸前，再并拢蹬直，一直保持到快落地 */
   j_hk_heavy: clip(31, false, [
@@ -807,6 +816,22 @@ export const CLIPS: Record<string, Clip> = {
       ...legs(40, 50, 125, 5), rootX: 10, rootY: 0,
     }],
     [36, GUARD],
+  ]),
+  /** 手里剑：后手抬到耳边，拧身甩出去，手停在前面（判定帧 7 出手） */
+  sp_shuriken: clip(28, false, [
+    [0, GUARD],
+    [5, { ...GUARD, torso: -96, upper_arm_R: 215, forearm_R: -75, hand_R: -40, upper_arm_L: 125, forearm_L: -60, yaw: 12, rootX: -3 }],
+    [8, { ...GUARD, torso: -72, upper_arm_R: 75, forearm_R: -5, hand_R: -20, upper_arm_L: 175, forearm_L: -100, yaw: -10, rootX: 6 }],
+    [16, { ...GUARD, torso: -74, upper_arm_R: 80, forearm_R: -10, hand_R: -20, upper_arm_L: 175, forearm_L: -100, yaw: -8, rootX: 5 }],
+    [28, GUARD],
+  ]),
+  /** 空中手里剑：空中抬手，往斜下方甩出去（判定帧 5 出手） */
+  sp_shuriken_air: clip(20, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -96, upper_arm_R: 210, forearm_R: -70, hand_R: -40, upper_arm_L: 130, forearm_L: -60 }],
+    [6, { ...JUMP, torso: -62, upper_arm_R: 50, forearm_R: 5, hand_R: -15, upper_arm_L: 170, forearm_L: -100 }],
+    [13, { ...JUMP, torso: -66, upper_arm_R: 55, forearm_R: 0, hand_R: -15, upper_arm_L: 170, forearm_L: -100 }],
+    [20, JUMP],
   ]),
   sp_fireball: clip(42, false, [
     [0, GUARD],
@@ -1193,6 +1218,13 @@ export const CLIPS: Record<string, Clip> = {
     [10, { ...JUMP, pelvis: 240 }],
     [16, { ...JUMP, pelvis: 360 }],
   ]),
+  /** 往后的二段跳：后空翻 */
+  jump2_back: clip(16, false, [
+    [0, { ...JUMP, pelvis: 0 }],
+    [5, { ...JUMP, pelvis: -120 }],
+    [10, { ...JUMP, pelvis: -240 }],
+    [16, { ...JUMP, pelvis: -360 }],
+  ]),
 
   // ---------------- 胜利动作（render/victory.ts）：播到最后一帧停住。都从站姿开始，转向镜头或者背过去
   /** 举拳：转向镜头，前手一拳举过头顶，另一只手叉腰 */
@@ -1474,6 +1506,7 @@ const WHOLE = [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'] as const;
 export const CLIP_META: Record<string, ClipMeta> = {
   crouch: { ref: 'crouch' },
   jump2: { ref: 'stand', override: ['pelvis'] },
+  jump2_back: { ref: 'stand', override: ['pelvis'] },
   dg_roll: { ref: 'absolute' },
   pr_deflect: { ref: 'stand', override: ARMS },
   s_lp: { ref: 'stand', strike: 'arm_R' },
@@ -1508,6 +1541,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   // 飞膝用的是膝盖不是脚尖，不做对准（判定框就按动作里膝盖的位置定的）
   j_hk_ninja: { ref: 'stand' },
   jump_flip: { ref: 'stand', override: ['pelvis'] },
+  jump_flip_back: { ref: 'stand', override: ['pelvis'] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
   j_hk_waltz: { ref: 'stand', strike: 'leg_R', override: ['pelvis'], trail: true },
   j_hp_waltz: { ref: 'stand', strike: 'arm_R', trail: true },
@@ -1549,6 +1583,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_grave_hold: { ref: 'absolute' },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
+  sp_shuriken: { ref: 'stand', override: ARMS },
+  sp_shuriken_air: { ref: 'stand', override: ARMS },
   sp_uppercut: { ref: 'stand', strike: 'arm_R' },
   // 腾空旋转的姿势和站姿无关：整身直接取值，起跳和落地时淡入淡出
   sp_spinkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'], overrideIn: [0, 5, 29, 35] },

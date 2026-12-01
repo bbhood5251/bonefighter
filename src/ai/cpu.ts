@@ -3,7 +3,7 @@ import { MOVES, moveTotal, type MoveData, type NormalSlot } from '../data/moves'
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import { IN, type ButtonName } from '../logic/input';
-import { STAGE_WIDTH, guardLevelOk, isActionable, moveDuration } from '../logic/sim';
+import { STAGE_WIDTH, canAirAct, guardLevelOk, isActionable, moveDuration } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import type { Controller } from './controller';
 import { dirBits } from './dirs';
@@ -198,6 +198,10 @@ export class CpuController implements Controller {
       this.queue = dive;
       return this.out(f, this.queue.shift()!);
     }
+
+    // ---- 空中层：风舞的空中连段、空中手里剑
+    const airPlay = this.queue.length ? null : this.airPlay(s, me, f, o, b, gap);
+    if (airPlay) this.queue = airPlay;
 
     if (this.queue.length) return this.out(f, this.queue.shift()!);
 
@@ -506,6 +510,46 @@ export class CpuController implements Controller {
     const st = this.p.style;
     if (!this.roll(`dive:${s.frame - f.stateFrame}`, Math.min(0.95, (0.35 + 0.5 * st.aggression) * this.p.habits.special))) return null;
     return this.press(opt);
+  }
+
+  /**
+   * 空中层（被动「风舞」/ 空中飞行道具）：
+   * - 空中的招打中了：按 轻拳 → 轻脚 → 重拳 → 重脚 的顺序取消接下一个键，键用完了接空中必杀技（手里剑、鹰落踢）；
+   * - 这一跳的招收完了、还能出：对手就在身边就再出一招；
+   * - 离得远、快到最高点：甩一枚空中手里剑。
+   * 每个时机只掷一次骰子
+   */
+  private airPlay(s: GameState, me: 0 | 1, f: Fighter, o: Fighter, b: FighterBuild, gap: number): Step[] | null {
+    if (f.state !== 'air' || !canAirAct(f, b)) return null;
+    const dance = b.passives.includes('air_dance');
+    const airSp = this.specials(b, s, me).filter((x) => x.m.stance === 'air' && !x.m.super);
+    const star = airSp.find((x) => x.m.projectile);
+    const ownShot = s.projectiles.some((p) => p.owner === me);
+    const tap = (btn: ButtonName): Step[] => [{ d: 5, b: BTN[btn] }, { d: 5, b: 0 }];
+    if (f.move) {
+      const cur = moveOf(b, f.move.id);
+      if (!dance || !f.move.hit || cur.special) return null;
+      if (!this.roll(`aircombo:${f.move.id}:${s.frame - f.move.frame}`, this.p.params.comboRate)) return null;
+      const route: ButtonName[] = ['LP', 'LK', 'HP', 'HK'];
+      const at = route.findIndex((k) => b.normals.air[k] === f.move!.id);
+      const next = at >= 0 ? route.slice(at + 1).find((k) => b.normals.air[k] && b.normals.air[k] !== f.move!.id) : undefined;
+      // 次数快用完了就拿必杀技收尾
+      const last = (f.airActs ?? 1) >= CHAR.airDanceActs - 1;
+      if (next && !last) return tap(next);
+      const ender = (!ownShot && star) || airSp.find((x) => x.m.dive);
+      return ender ? this.press(ender) : next ? tap(next) : null;
+    }
+    if (dance && f.airActionUsed && gap < 70 && (o.y > 0 || f.y < 90 * SUB)) {
+      if (this.roll(`airagain:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, 0.5 + this.p.style.aggression * 0.4)) {
+        return tap(o.y > 0 ? 'LP' : 'HK');
+      }
+      return null;
+    }
+    if (star && !ownShot && gap > 150 && f.vy <= 200 && f.y > 80 * SUB) {
+      const p = Math.min(0.9, (0.25 + this.p.style.range * 0.6) * this.p.habits.special);
+      if (this.roll(`airstar:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, p)) return this.press(star);
+    }
+    return null;
   }
 
   /** 按一个招的输入序列：搓招可能失误（漏掉中间一个方向），按完松开一帧 */

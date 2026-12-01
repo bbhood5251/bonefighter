@@ -8,7 +8,7 @@ import type { HitEvent } from '../src/logic/types';
 import { formatNotation, ruleHow } from '../src/ui/skillText';
 import { SKILL_RULES } from '../src/data/skills';
 
-// 第二批技能：风刃、鹰落踢（空中必杀技）、铁壁（当身）、抱摔（指令投）、滑铲、铁山靠、
+// 第二批技能：手里剑、鹰落踢（空中必杀技）、铁壁（当身）、抱摔（指令投）、滑铲、铁山靠、
 // 炎龙拳/爆炎波（修正必杀技）、疾风脚、吸血、再生。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
@@ -38,7 +38,7 @@ const R = IN.RIGHT;
 
 describe('解锁', () => {
   it('各技能在对应配装下解锁', () => {
-    expect(build('gloves_wind', 'hood_ninja', 'wraps_wind').specials).toContain('sp_windblade');
+    expect(build('gloves_wind').specials).toContain('sp_shuriken');
     expect(build('boots_wind', 'hood_ninja').specials).toContain('sp_divekick');
     expect(build('shield_arm').specials).toContain('sp_parry');
     expect(build('gauntlet_iron', 'chest_iron', 'helm_iron', 'sword_back').specials).toContain('sp_suplex');
@@ -69,15 +69,15 @@ describe('解锁', () => {
 });
 
 describe('招式', () => {
-  it('风刃：飞得快的月牙飞行道具', () => {
+  it('手里剑：飞得快的飞行道具', () => {
     const { s, run, events } = setup(['gloves_wind', 'hood_ninja', 'wraps_wind'], [], 500);
     run(4, seq(D, D | L, L | IN.LP));
-    expect(s.fighters[0].move?.id).toBe('sp_windblade');
+    expect(s.fighters[0].move?.id).toBe('sp_shuriken');
     run(10);
     expect(s.projectiles).toHaveLength(1);
-    expect(Math.abs(s.projectiles[0].vx)).toBe(1000);
+    expect(Math.abs(s.projectiles[0].vx)).toBe(1200);
     run(40);
-    expect(events.some((e) => e.kind === 'hit' && e.move === 'sp_windblade')).toBe(true);
+    expect(events.some((e) => e.kind === 'hit' && e.move === 'sp_shuriken')).toBe(true);
   });
 
   it('鹰落踢：只能在空中出，斜着往下冲，打站着的对手', () => {

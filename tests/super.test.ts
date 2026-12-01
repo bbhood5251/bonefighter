@@ -134,14 +134,14 @@ describe('超必杀', () => {
     const kit = (id: string) => loadoutBuild(KITS.find((k) => k.id === id)!.loadout);
     expect(kit('flame').specials).toContain('su_inferno');
     expect(kit('blood').specials).toContain('su_clawstorm');
-    expect(kit('ninja').specials).toContain('su_tempest');
+    expect(kit('ninja').specials).toContain('su_shuriken');
     expect(kit('juggernaut').specials).toContain('su_quake');
 
     const s = fight(kit('ninja'), build(), 300);
     s.fighters[0].meter = BAR;
     const ev = run(s, qcb2(IN.LP), 120);
     expect(ev.some((e) => e.kind === 'super')).toBe(true);
-    expect(ev.some((e) => e.kind === 'hit' && e.move === 'su_tempest')).toBe(true);
+    expect(ev.some((e) => e.kind === 'hit' && e.move === 'su_shuriken')).toBe(true);
   });
 
   it('起手无敌：和对手的重拳同时出，超必杀赢', () => {

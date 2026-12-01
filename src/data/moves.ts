@@ -68,7 +68,9 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star';
+    /** 竖直速度（子像素/帧，负的往下）：斜着飞的（空中手里剑）。碰到地面就没了 */
+    vy?: number;
     /** 陷阱：留在原地不动的（vx 写 0）。不占「场上只能有一个自己的飞行道具」的名额，但同一时间也只能有一个，再放就换位置 */
     trap?: boolean;
     /** 陷阱放下后多少帧才生效（之前踩上去没事） */
@@ -962,13 +964,14 @@ const list: MoveData[] = [
     sound: { hit: 'hit_claw' },
   },
   {
-    id: 'su_tempest', name: '风神斩', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 14,
+    // 风魔手里剑：一人高的大手里剑，转着飞过去。起手无敌，命中击倒。和手里剑一样绑在手上（手甲坏了就没了）
+    id: 'su_shuriken', name: '风魔手里剑', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 14,
     motion: { input: '214214', button: 'P', window: 28 },
     startup: 10, active: 1, recovery: 26,
     invuln: [0, 10],
     hitboxes: [],
-    projectile: { frame: 9, x: 70, y: 70, w: 60, h: 110, vx: 1300, life: 70, look: 'blade' },
-    damage: 210, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    projectile: { frame: 9, x: 70, y: 40, w: 90, h: 90, vx: 1200, life: 75, look: 'star' },
+    damage: 220, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_shuriken',
     sound: { projectile: 'projectile_wind' },
   },
   {
@@ -1081,13 +1084,24 @@ const list: MoveData[] = [
 
   // ---------------- 第二批：装备组合解锁。动画借用已有片段（按帧数据自动拉伸）
   {
-    id: 'sp_windblade', name: '风刃', stance: 'stand', ...LIGHT, special: true,
+    // 手里剑：甩手打出一枚，快、远、伤害低、收招短。占「场上只能有一个自己的飞行道具」的名额
+    id: 'sp_shuriken', name: '手里剑', stance: 'stand', ...LIGHT, special: true,
     motion: { input: '214', button: 'P', window: 12 },
-    startup: 9, active: 1, recovery: 24,
+    startup: 8, active: 1, recovery: 20,
     hitboxes: [],
-    projectile: { frame: 8, x: 70, y: 96, w: 26, h: 50, vx: 1000, life: 90, look: 'blade' },
-    damage: 45, hitstun: 15, blockstun: 11, level: 'mid', hitstop: 6,
-    anim: 'sp_fireball', sound: { projectile: 'projectile_wind' },
+    projectile: { frame: 7, x: 64, y: 100, w: 28, h: 28, vx: 1200, life: 80, look: 'star' },
+    damage: 40, hitstun: 15, blockstun: 10, level: 'mid', hitstop: 6,
+    sound: { projectile: 'projectile_wind' },
+  },
+  {
+    // 空中手里剑：斜着往下打一枚，落地就没了。空中普通技碰到对手后可以取消接；有「风舞」时一跳能放好几次
+    id: 'sp_shuriken_air', name: '空中手里剑', stance: 'air', ...LIGHT, special: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 6, active: 1, recovery: 14,
+    hitboxes: [],
+    projectile: { frame: 5, x: 50, y: 60, w: 26, h: 26, vx: 950, vy: -750, life: 60, look: 'star' },
+    damage: 35, hitstun: 14, blockstun: 9, level: 'mid', hitstop: 6,
+    sound: { projectile: 'projectile_wind' },
   },
   {
     id: 'sp_divekick', name: '鹰落踢', stance: 'air', ...HEAVY, special: true,

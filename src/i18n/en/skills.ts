@@ -229,9 +229,14 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Iron Boots',
     desc: 'HK deals more damage, slightly slower recovery',
   },
-  windblade: {
-    name: 'Wind Blade',
-    desc: 'A fast, long-range wind blade. Low damage, short recovery',
+  shuriken: {
+    name: 'Shuriken',
+    desc: 'Flick out a shuriken: fast and long-range, low damage, short recovery. Bound to the hands: lost if the Gale Gloves break',
+  },
+  shuriken_air: {
+    name: 'Air Shuriken',
+    notation: 'Air 214P',
+    desc: 'Throw a shuriken diagonally down from the air to beat anti-airs. Can cancel from an air normal that made contact. Bound to the hands',
   },
   flamepillar: {
     name: 'Flame Pillar',
@@ -291,6 +296,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Jet Jump',
     notation: 'Air ↑ / →→ / ←←',
     desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
+  },
+  air_dance: {
+    name: 'Wind Dance',
+    notation: 'Repeat in the air',
+    desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1). An air normal that makes contact can cancel into an air normal on a different button, and a hit makes you hang in the air for a moment so the next move connects. E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick',
   },
   armor: {
     name: 'Super Armor',
@@ -405,9 +415,9 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air 236236K',
     desc: '1-bar air Super: freeze in midair, then crash straight down. Invincible on startup, knocks down. Can be comboed into directly from an air normal',
   },
-  tempest: {
-    name: 'Wind God Slash',
-    desc: '1 bar of Meter: unleash a giant, fast-moving wind blade. Knocks down on hit',
+  fuma: {
+    name: 'Fuma Shuriken',
+    desc: '1 bar of Meter: hurl a giant shuriken as tall as a person. Fast, invincible on startup, knocks down. Bound to the hands',
   },
   quake: {
     name: 'Iron Avalanche',

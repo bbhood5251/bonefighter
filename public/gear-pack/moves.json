@@ -990,14 +990,14 @@
    "knockdown"
   ]
  },
- "su_tempest": {
-  "name": "风神斩",
+ "su_shuriken": {
+  "name": "风魔手里剑",
   "stance": "stand",
   "kind": "super",
   "startup": 10,
   "active": 1,
   "recovery": 26,
-  "damage": 210,
+  "damage": 220,
   "level": "mid",
   "input": "214214P",
   "flags": [
@@ -1150,14 +1150,28 @@
    "knockdown"
   ]
  },
- "sp_windblade": {
-  "name": "风刃",
+ "sp_shuriken": {
+  "name": "手里剑",
   "stance": "stand",
   "kind": "special",
-  "startup": 9,
+  "startup": 8,
   "active": 1,
-  "recovery": 24,
-  "damage": 45,
+  "recovery": 20,
+  "damage": 40,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_shuriken_air": {
+  "name": "空中手里剑",
+  "stance": "air",
+  "kind": "special",
+  "startup": 6,
+  "active": 1,
+  "recovery": 14,
+  "damage": 35,
   "level": "mid",
   "input": "214P",
   "flags": [

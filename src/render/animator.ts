@@ -27,6 +27,11 @@ export interface AnimRates {
 export type ClipSwaps = Partial<Record<string, string>>;
 
 /** 逻辑状态 → 动画片段与帧号。只读 Fighter，表现层不会反向影响逻辑。 */
+/** 往后跳（水平速度背着面朝方向）时换成往后翻的版本（片段名加 _back，有的话）。空中不会转身，所以整个跳跃里不会换来换去 */
+function backFlip(clip: string, f: Fighter): string {
+  return f.vx * f.facing < 0 && CLIPS[`${clip}_back`] ? `${clip}_back` : clip;
+}
+
 export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, swaps?: ClipSwaps, jumpClip?: string): AnimFrame {
   const g = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: true });
   const a = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: false });
@@ -55,9 +60,9 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
       if (f.airJumped && build.passives.includes('jet_jump')) {
         if (f.jetDir && f.stateFrame < 18) return a(f.jetDir > 0 ? 'jet_dash' : 'jet_back', f.stateFrame);
         if (!f.jetDir && f.stateFrame < 16) return a('jump_jet', f.stateFrame);
-      } else if (f.airJumped && f.stateFrame < 16) return a('jump2', f.stateFrame);
+      } else if (f.airJumped && f.stateFrame < 16) return a(backFlip('jump2', f), f.stateFrame);
       // 站姿自己的起跳动作（忍者的筋斗）：只在这一跳还没出过招、没二段跳的时候播，出完招回到普通的收腿姿势
-      if (jumpClip && CLIPS[jumpClip] && !f.airActionUsed && !f.airJumped) return a(jumpClip, f.stateFrame);
+      if (jumpClip && CLIPS[jumpClip] && !f.airActionUsed && !f.airJumped) return a(backFlip(jumpClip, f), f.stateFrame);
       return a('jump', 0);
     case 'attack': {
       // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段

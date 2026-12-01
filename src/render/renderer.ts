@@ -680,6 +680,48 @@ export class Renderer {
       }
       return;
     }
+    if (moveOf(s.builds[p.owner], p.moveId).projectile?.look === 'star') {
+      // 手里剑：转着的四角星，钢色带一圈属性色的风；沿飞行方向拖两道淡影
+      const vy = -(p.vy ?? 0);
+      const len = Math.hypot(p.vx, vy) || 1;
+      const ux = p.vx / len;
+      const uy = vy / len;
+      const spin = s.frame * 0.7 * dir;
+      for (let k = 2; k >= 0; k--) {
+        const x = cx - ux * k * r * 0.9;
+        const y = cy - uy * k * r * 0.9;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(spin - k * 0.5);
+        ctx.globalAlpha = k === 0 ? 1 : 0.28 - k * 0.08;
+        if (k === 0) {
+          ctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},0.35)`;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = k === 0 ? '#dfe7ee' : `rgb(${hue[0]},${hue[1]},${hue[2]})`;
+        ctx.strokeStyle = '#2a3038';
+        ctx.lineWidth = Math.max(1, r * 0.08);
+        ctx.beginPath();
+        for (let n = 0; n < 8; n++) {
+          const a = (n * Math.PI) / 4;
+          const rr = n % 2 === 0 ? r : r * 0.32;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        if (k === 0) {
+          ctx.stroke();
+          ctx.fillStyle = '#2a3038';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      return;
+    }
     // 拖尾
     for (let k = 4; k >= 1; k--) {
       ctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${0.12 * (5 - k)})`;
