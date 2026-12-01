@@ -629,13 +629,74 @@ async function autoFit(p: EquipPart): Promise<void> {
 
 // ---------------------------------------------------------------- 装备库
 
+// 装备列表的筛选：按部位、标签、来源（内置/我的）。选择记在浏览器里，下次打开还在
+const FILTER_KEY = 'bf.editor.gearFilter';
+type GearFilter = { slot: string; tag: string; source: '' | 'builtin' | 'custom' };
+function loadFilter(): GearFilter {
+  try {
+    const f = JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}');
+    return { slot: String(f.slot ?? ''), tag: String(f.tag ?? ''), source: f.source === 'builtin' || f.source === 'custom' ? f.source : '' };
+  } catch {
+    return { slot: '', tag: '', source: '' };
+  }
+}
+const gearFilter = loadFilter();
+const fSlot = $<HTMLSelectElement>('f-slot');
+const fTag = $<HTMLSelectElement>('f-tag');
+const fSource = $<HTMLSelectElement>('f-source');
+fSlot.innerHTML = `<option value="">全部部位</option>` + EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+
+function matchesFilter(it: EquipItem): boolean {
+  if (gearFilter.slot && it.slot !== gearFilter.slot) return false;
+  if (gearFilter.tag && !it.tags.includes(gearFilter.tag)) return false;
+  if (gearFilter.source === 'builtin' && it.custom) return false;
+  if (gearFilter.source === 'custom' && !it.custom) return false;
+  return true;
+}
+
+function refreshFilterControls(): void {
+  // 标签下拉只列当前部位/来源下真有的标签
+  const tags = new Set<string>();
+  for (const it of getAllItems()) {
+    if (gearFilter.slot && it.slot !== gearFilter.slot) continue;
+    if (gearFilter.source === 'builtin' && it.custom) continue;
+    if (gearFilter.source === 'custom' && !it.custom) continue;
+    for (const t of it.tags) tags.add(t);
+  }
+  if (gearFilter.tag) tags.add(gearFilter.tag);
+  fTag.innerHTML = `<option value="">全部标签</option>` + [...tags].sort().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  fSlot.value = gearFilter.slot;
+  fTag.value = gearFilter.tag;
+  fSource.value = gearFilter.source;
+}
+
+for (const el of [fSlot, fTag, fSource]) {
+  el.addEventListener('change', () => {
+    gearFilter.slot = fSlot.value;
+    gearFilter.tag = fTag.value;
+    gearFilter.source = fSource.value as GearFilter['source'];
+    try {
+      localStorage.setItem(FILTER_KEY, JSON.stringify(gearFilter));
+    } catch {
+      /* 存不了就只在这次有效 */
+    }
+    refreshLoadList(item.id && matchesFilter(item) ? item.id : undefined);
+  });
+}
+
 function refreshLoadList(selectId?: string): void {
+  refreshFilterControls();
   const all = getAllItems();
+  // 正在编辑的那件即使不符合筛选也留在列表里，免得保存后下拉框变空
+  const shown = all.filter((it) => matchesFilter(it) || it.id === selectId);
   const opt = (it: EquipItem) => `<option value="${it.id}">${it.custom ? '★ ' : ''}${escapeHtml(it.name)}</option>`;
+  const builtin = shown.filter((it) => !it.custom);
+  const mine = shown.filter((it) => it.custom);
+  const count = all.filter(matchesFilter).length;
   $<HTMLSelectElement>('load').innerHTML =
-    `<option value="">— 选择装备 —</option>` +
-    `<optgroup label="内置（另存为副本）">${all.filter((it) => !it.custom).map(opt).join('')}</optgroup>` +
-    `<optgroup label="我的装备">${all.filter((it) => it.custom).map(opt).join('')}</optgroup>`;
+    `<option value="">— 选择装备（${count} 件）—</option>` +
+    (builtin.length ? `<optgroup label="内置（另存为副本）">${builtin.map(opt).join('')}</optgroup>` : '') +
+    (mine.length ? `<optgroup label="我的装备">${mine.map(opt).join('')}</optgroup>` : '');
   $<HTMLSelectElement>('load').value = selectId ?? '';
 }
 
@@ -754,11 +815,10 @@ function escapeHtml(s: string): string {
 }
 
 resizePreview();
-refreshLoadList();
-const start = getAllItems().find((it) => it.id === 'crown_flame');
-if (start) {
-  loadItem(start);
-  $<HTMLSelectElement>('load').value = start.id;
-}
+// 打开时默认载入火焰王冠；它不在当前筛选里就载入筛选出的第一件
+const crown = getAllItems().find((it) => it.id === 'crown_flame');
+const start = crown && matchesFilter(crown) ? crown : (getAllItems().filter(matchesFilter)[0] ?? crown);
+if (start) loadItem(start);
+refreshLoadList(start?.id);
 $<HTMLInputElement>('frame').max = String(CLIPS.idle.length);
 requestAnimationFrame(tick);
