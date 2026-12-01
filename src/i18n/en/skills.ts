@@ -316,6 +316,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Repeat in the air',
     desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1), each move at most once per jump. An air normal that makes contact can cancel into another air normal, and a hit makes you hang in the air for a moment so the next move connects. E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick. Mashing HP chains it automatically (the air auto combo)',
   },
+  cape_drift: {
+    name: 'Wind Ride',
+    notation: 'Air ← / →',
+    desc: 'Ninja stance with a cape: hold left or right in the air to nudge your landing spot slightly that way (about 30 pixels per jump at most), to line up on the opponent or slip past an anti-air. Bound to the cape',
+  },
   armor: {
     name: 'Super Armor',
     desc: 'Standing HP / Standing HK / Hammer can absorb one hit during early startup (you still take damage)',

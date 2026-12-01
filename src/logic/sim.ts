@@ -218,8 +218,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
   switch (f.state) {
     case 'jumpSquat':
       if (f.stateFrame >= CHAR.jumpSquat) {
+        // 起跳那一帧还按着上 = 普通跳；已经松开了（轻点一下上）= 小跳
+        const hop = !(f.inputs[0] & IN.UP);
         enter(f, 'air');
-        f.vy = b.jumpVy;
+        f.vy = hop ? Math.trunc((b.jumpVy * CHAR.hopPct) / 100) : b.jumpVy;
+        f.hop = hop || undefined;
       }
       break;
     case 'air': {
@@ -234,6 +237,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         if (n >= 0) spawnProjectile(s, i, dm, n);
       }
       if (dm?.closeIn && f.move!.close) closeStep(s, i, dm.closeIn);
+      // 御风：空中按着左右微微挪动（下冲、喷射冲刺时不管）
+      if (b.passives.includes('air_drift') && !f.jetDash && !dm?.dive) {
+        const held = f.inputs[0];
+        f.x += held & IN.RIGHT ? CHAR.airDrift : held & IN.LEFT ? -CHAR.airDrift : 0;
+      }
       if (f.jetDash) {
         // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
         f.x += f.vx;

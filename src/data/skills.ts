@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -451,6 +451,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'air_dance', name: '风舞', kind: 'passive', grants: 'air_dance', notation: '空中连按',
     desc: '四件风装备：一次跳跃里能出 4 次空中攻击 / 空中必杀技（平时只有 1 次），但每一招一跳只能出一次。空中普通技碰到对手后可以取消接别的空中普通技，打中时身子会在空中顿一下，方便接下一招。例：跳轻拳 → 跳轻脚 → 跳重拳 → 空中手里剑 / 鹰落踢。也能连按重拳自动接（空中的一键连招）',
     requires: { tags: { wind: 4 } },
+  },
+  {
+    id: 'cape_drift', name: '御风', kind: 'passive', grants: 'air_drift', notation: '空中 ← / →',
+    desc: '忍者站姿披上披风：跳在空中按着左右，能把落点往那边微微挪一点（一跳最多三十来像素），用来对准对手或躲开对空。绑在披风上',
+    requires: { stance: ['ninja'], slotTags: { back: ['cloth'] } },
   },
   {
     id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',

@@ -156,14 +156,17 @@ describe('难度的效果（多个种子的统计）', () => {
       const s = fight();
       const cpu = new CpuController(makePersonality({ seed, difficulty }));
       let k = 0;
+      let jumpAt = -99;
       for (let t = 0; t < 2400; t++) {
         const f = s.fighters[0];
         let p1 = 0;
         if (isActionable(f) && t % 80 === 0) {
           f.x = s.fighters[1].x - 220 * SUB;
-          p1 = IN.UP | IN.RIGHT;
+          jumpAt = t;
           k = 0;
         }
+        // 按住上撑过起跳准备（轻点是小跳）
+        if (t - jumpAt <= 4) p1 = IN.UP | IN.RIGHT;
         if (f.state === 'air' && ++k === 26) p1 = IN.HK;
         step(s, [p1, cpu.decide(s, 1)]);
         for (const e of s.events) {

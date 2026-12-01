@@ -86,7 +86,7 @@ describe('招式', () => {
     expect(ground.s.fighters[0].move?.id).not.toBe('sp_divekick');
 
     const { s, run, events } = setup(['boots_wind', 'hood_ninja'], [], 260);
-    run(14, (t) => (t === 0 ? IN.UP | R : 0));
+    run(14, (t) => (t < 5 ? IN.UP | R : 0));
     expect(s.fighters[0].state).toBe('air');
     run(3, seq(D, D | R, R | IN.LK));
     expect(s.fighters[0].move?.id).toBe('sp_divekick');

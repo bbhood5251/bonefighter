@@ -73,6 +73,8 @@ export interface Fighter {
   airActs?: number;
   /** 这一跳用过的空中招（风舞：同一招一跳只能出一次） */
   airUsed?: string[];
+  /** 这一跳是小跳（轻点上） */
+  hop?: boolean;
   /** 本次跳跃是否已用过二段跳 */
   airJumped: boolean;
   /** 喷射冲刺剩余帧（期间悬空平飞，不受重力） */

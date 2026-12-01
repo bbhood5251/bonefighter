@@ -104,8 +104,8 @@ describe('帧数据', () => {
   it('跳攻必须站防', () => {
     const jumpIn = (p2Hold: number) => {
       const s = fightAt(160);
-      hold(s, [IN.UP | IN.RIGHT, p2Hold], 2);
-      hold(s, [0, p2Hold], 32);
+      hold(s, [IN.UP | IN.RIGHT, p2Hold], 5);
+      hold(s, [0, p2Hold], 29);
       step(s, [IN.HP, p2Hold]);
       hold(s, [0, p2Hold], 40);
       return s.fighters[1].hp;

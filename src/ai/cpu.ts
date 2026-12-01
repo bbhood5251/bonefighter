@@ -638,6 +638,8 @@ export class CpuController implements Controller {
     ];
     if (far > 140) acts.push({ score: st.mobility * 1.3 + st.aggression * 0.4, steps: () => [{ d: 6, b: 0 }, { d: 5, b: 0 }, ...hold(6, this.rng.int(10, 30))] });
     if (far < -40 && gap < 180) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }] });
+    // 起跳：按住上撑过起跳准备（轻点一下是小跳）
+    const jumpHold = (d: number) => hold(d, CHAR.jumpSquat + 1);
     // 跳入：向前跳，过了最高点按空中重攻击
     if (gap > 110 && gap < 330) {
       acts.push({
@@ -645,16 +647,23 @@ export class CpuController implements Controller {
         steps: () => {
           const btn = this.rng.chance(0.6) ? IN.HK : IN.HP;
           const delay = CHAR.jumpSquat + Math.round(26 + (gap - 200) / 20) + this.rng.int(-2, 2);
-          return [{ d: 9, b: 0 }, ...hold(5, Math.max(8, delay)), { d: 5, b: btn }];
+          return [...jumpHold(9), ...hold(5, Math.max(8, delay) - CHAR.jumpSquat), { d: 5, b: btn }];
         },
       });
     }
-    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => [{ d: this.rng.chance(0.5) ? 8 : 7, b: 0 }] });
+    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => jumpHold(this.rng.chance(0.5) ? 8 : 7) });
+    // 小跳压制：贴得比较近时轻点一下上往前小跳，过了最高点出跳轻脚 / 跳重脚（中段，逼对手站着防）
+    if (gap > 60 && gap < 150) {
+      acts.push({
+        score: (st.aggression * 0.5 + st.pressure * 0.5) * st.jumpiness * 1.2,
+        steps: () => [{ d: 9, b: 0 }, ...hold(5, CHAR.jumpSquat + 14 + this.rng.int(-1, 2)), { d: 5, b: this.rng.chance(0.6) ? IN.LK : IN.HK }],
+      });
+    }
     // 有鹰落踢：远一点也敢跳过去，空中层看准时机下冲
     if (gap > 160 && gap < 460 && b.specials.some((id) => moveOf(b, id).dive)) {
       acts.push({
         score: (0.6 + st.jumpiness + st.aggression * 0.6) * this.p.habits.special,
-        steps: () => [{ d: 9, b: 0 }, ...hold(5, 40)],
+        steps: () => [...jumpHold(9), ...hold(5, 40 - CHAR.jumpSquat)],
       });
     }
 
