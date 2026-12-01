@@ -251,6 +251,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air 236K',
     desc: 'A steep diving kick from the air that throws off the opponent\'s anti-air timing',
   },
+  crush: {
+    name: 'Crush',
+    notation: 'After a throw / Suplex knocks down: ↓ + P',
+    desc: 'Pursuit on a downed opponent: after a throw knocks them down, press ↓ + P to turn toward them, leap and slam the shield down (only hits someone lying on the ground). You recover on the same frame they get up, so neither side gains',
+  },
   shield_guard: {
     name: 'Shield Guard',
     notation: 'Block',

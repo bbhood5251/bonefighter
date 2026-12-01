@@ -1261,6 +1261,26 @@ export const CLIPS: Record<string, Clip> = {
     [28, { ...SQUAT, torso: -58, neck: -20, upper_arm_R: 80, forearm_R: -40, upper_arm_L: 125, forearm_L: -100 }],
     [39, GUARD],
   ]),
+  /**
+   * 碾压：转向倒地的对手 → 沉身蹬地跳起、盾举过头顶（第 5~10 帧）→ 第 13 帧用盾往下砸到地上，单膝跪住压着 →
+   * 慢慢站起来（收招长，和对手同时起身）。整身姿势和站姿无关（override WHOLE）
+   */
+  fu_crush: clip(57, false, [
+    [0, GUARD],
+    [4, { ...SQUAT, torso: -70, upper_arm_R: 70, forearm_R: -100, upper_arm_L: 140, forearm_L: -100 }],
+    [9, { ...JUMP, torso: -100, neck: 12, upper_arm_R: -15, forearm_R: -55, hand_R: -10, upper_arm_L: 150, forearm_L: -110, rootY: -46 }],
+    [11, { ...JUMP, torso: -88, neck: 5, upper_arm_R: -30, forearm_R: -40, hand_R: -10, upper_arm_L: 150, forearm_L: -110, rootY: -40 }],
+    [13, {
+      ...GUARD, torso: -32, neck: -40, upper_arm_R: 60, forearm_R: 10, hand_R: 0, upper_arm_L: 100, forearm_L: -60,
+      ...legs(70, 105, 155, 25), rootY: 6,
+    }],
+    [30, {
+      ...GUARD, torso: -36, neck: -38, upper_arm_R: 62, forearm_R: 8, hand_R: 0, upper_arm_L: 100, forearm_L: -60,
+      ...legs(70, 105, 155, 25), rootY: 6,
+    }],
+    [44, { ...SQUAT, torso: -62, upper_arm_R: 80, forearm_R: -60, upper_arm_L: 130, forearm_L: -100 }],
+    [57, GUARD],
+  ]),
   /** 铁壁（当身）：前臂竖起架在身前，沉腰；架势帧（1~16）保持不动 */
   sp_parry: clip(35, false, [
     [0, GUARD],
@@ -1767,6 +1787,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_parry: { ref: 'stand', override: ARMS },
   sp_shield_charge: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 60, 74] },
   fu_shield_leap: { ref: 'stand', override: WHOLE, overrideIn: [0, 2, 30, 38] },
+  fu_crush: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 46, 56] },
   block_shield: { ref: 'stand', override: ARMS },
   block_shield_crouch: { ref: 'crouch', override: ARMS },
   hit_crouch: { ref: 'crouch' },

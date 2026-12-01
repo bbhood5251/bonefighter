@@ -55,7 +55,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'jg_body', face: 'jg_face', hair: 'jg_hair', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back', hands: 'gauntlet_iron' },
   },
   {
-    id: 'bulwark', name: '盾卫', blurb: '格挡、铁壁、盾牌冲锋·冲锋滑铲·盾牌跃击、化劲、防反、再生、铁山靠、升龙',
+    id: 'bulwark', name: '盾卫', blurb: '格挡、铁壁、盾牌冲锋·冲锋滑铲·盾牌跃击、抱摔·碾压、化劲、防反、再生、铁山靠、升龙',
     stance: 'heavy', victory: 'cross', body: 'standard:110:115', tagline: '背着塔盾的铁卫：举盾硬挡、顶着盾冲锋，最难打穿的一套',
     colors: 'hair:d8d2c4,gi:2f4a6b,pants:2a3340,neon:6fb7ff',
     loadout: { skin: 'bw_body', face: 'bw_face', hair: 'bw_hair', back: 'shield_back', arms: 'bracer_iron', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },

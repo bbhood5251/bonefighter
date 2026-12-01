@@ -50,6 +50,8 @@ export interface MoveInstance {
   slip?: 1 | -1;
   /** 贴近（MoveData.closeIn）：打中后正往对手那边靠，往哪个方向；靠到了就清掉 */
   close?: 1 | -1;
+  /** 倒地追击打中后：招式改到这一帧结束（和对手同时起身），不按招式总帧数 */
+  until?: number;
 }
 
 export interface Fighter {

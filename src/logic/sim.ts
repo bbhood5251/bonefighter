@@ -277,7 +277,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
       if (m.decoy && mv.frame === m.decoy.frame) spawnDecoy(s, i, m.decoy.kind);
-      if (mv.frame >= moveDuration(m, b)) {
+      if (mv.frame >= (mv.until ?? moveDuration(m, b))) {
         f.move = null;
         enter(f, m.stance === 'crouch' ? 'crouch' : 'idle');
       }
@@ -663,6 +663,12 @@ function beginMove(s: GameState, i: 0 | 1, id: string, quick = false): void {
   startMove(s.fighters[i], b, id);
   if (quick) s.fighters[i].move!.quick = true;
   const m = moveOf(b, id);
+  // 先转身面向对手（倒地追击：抱摔把人摔到了身后）
+  if (m.faceFoe) {
+    const f = s.fighters[i];
+    const o = s.fighters[i === 0 ? 1 : 0];
+    if (o.x !== f.x) f.facing = o.x > f.x ? 1 : -1;
+  }
   if (m.super) startSuper(s, i, m);
   if (m.cost) s.fighters[i].meter -= m.cost;
 }
@@ -1312,6 +1318,9 @@ function closeStep(s: GameState, i: 0 | 1, ci: { vx: number; gap: number }): voi
   clampX(f, s.builds[i]);
 }
 
+/** 躺在地上的身体（倒地追击用）：贴着地面、前后各一大截 */
+const DOWN_BOX: Box = { x: -62, y: 0, w: 124, h: 30 };
+
 function faceOpponent(f: Fighter, o: Fighter): void {
   if (!AUTO_FACE.has(f.state) || f.x === o.x) return;
   f.facing = o.x > f.x ? 1 : -1;
@@ -1404,7 +1413,9 @@ function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
   const d = s.fighters[di];
   const hits = activeHitboxes(a, s.builds[ai]);
   if (hits.length === 0) return null;
-  const hurts = hurtboxes(d, s.builds[di]);
+  // 倒地追击只打躺在地上的人（按躺着的身体算），别的招打不到倒地的人
+  const otg = moveOf(s.builds[ai], a.move!.id).otg;
+  const hurts = otg ? (d.state === 'knockdown' && d.y === 0 ? [scaleBox(DOWN_BOX, s.builds[di].sizePct)] : []) : hurtboxes(d, s.builds[di]);
   for (const hb of hits) {
     const A = worldBox(a, hb);
     for (const hu of hurts) {
@@ -1767,6 +1778,31 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     if (!just && !s.builds[di].passives.includes('shield_guard')) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
     if (!projectile && a.move && m.endOnContact) endRun(a, m);
     startAdv(s, ai, 'block');
+    return;
+  }
+
+  // 倒地追击：对手接着躺、照常起身；自己的收招对齐到对手恢复行动的那一帧
+  if (m.otg && d.state === 'knockdown') {
+    d.combo++;
+    const scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
+    let raw = Math.trunc((base * pct) / 100);
+    if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
+    const dmg = guardCut(s, di, Math.max(1, Math.trunc((raw * scale) / 100)));
+    d.hp = Math.max(0, d.hp - dmg);
+    d.calm = 0;
+    if (a.move) {
+      a.move.hit = true;
+      a.move.until = a.move.frame + d.stun + CHAR.getup;
+    }
+    drain(s, ai, dmg);
+    gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+    gainMeter(s, di, dmg / 2);
+    s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
+    wearGear(s, ai, h, dmg, false, projectile);
+    if (d.hp === 0) {
+      enter(d, 'ko');
+      endRound(s, ai);
+    }
     return;
   }
 

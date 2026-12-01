@@ -993,6 +993,19 @@
    "weapon"
   ]
  },
+ "fu_crush": {
+  "name": "碾压",
+  "stance": "stand",
+  "kind": "followup",
+  "startup": 14,
+  "active": 4,
+  "recovery": 40,
+  "damage": 80,
+  "level": "mid",
+  "flags": [
+   "weapon"
+  ]
+ },
  "su_burst": {
   "name": "爆裂拳",
   "stance": "stand",

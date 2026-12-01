@@ -175,6 +175,13 @@ export interface MoveData {
   /** 碰到对手（打中或被防）就结束判定、直接进收招，也不再前冲（冲锋撞上了就停） */
   endOnContact?: boolean;
   /**
+   * 倒地追击：只打倒在地上的对手（knockdown 状态，按躺着的身体算判定），站着的、空中的打不到。
+   * 打中后对手接着躺、照常起身；自己的收招改成和对手同一帧恢复行动（打完一起起身，谁也不占便宜）
+   */
+  otg?: boolean;
+  /** 出招时先转身面向对手（倒地追击：抱摔把人摔到了身后） */
+  faceFoe?: boolean;
+  /**
    * 闪避：[from, to] 帧内打击和飞行道具都打不到（投技照样能抓）。
    * 这期间本来会被打中 = 闪避成功：攒一点能量，剩下的帧可以取消出任何招（反击）。
    * through = 期间不和对手互相推挤，可以从对手身边穿过去（翻滚）
@@ -997,6 +1004,17 @@ const list: MoveData[] = [
     hitboxes: [{ x: 18, y: 20, w: 64, h: 120 }],
     hurtExtend: { x: 10, y: 40, w: 60, h: 90 },
     damage: 100, hitstun: 0, blockstun: 14, level: 'high', knockdown: true, push: 1000,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_metal' },
+  },
+  {
+    // 碾压：投技 / 抱摔把人摔倒以后按 ↓ + 拳，转向倒地的对手，跳起来用盾往下砸。只打躺在地上的人；
+    // 收招自动对齐成和对手同时起身（MoveData.otg）
+    id: 'fu_crush', name: '碾压', stance: 'stand', hitstop: 12, push: 0, wield: true, faceFoe: true, otg: true,
+    followUp: { after: ['sp_suplex', 'throw_f', 'throw_b', 'su_grave'], button: 'P', dirs: [1, 2, 3] },
+    startup: 14, active: 4, recovery: 40,
+    advance: { from: 2, to: 13, vx: 400 },
+    hitboxes: [{ x: 6, y: 0, w: 118, h: 50 }],
+    damage: 80, hitstun: 0, blockstun: 0, level: 'mid',
     sound: { swing: 'whoosh_heavy', hit: 'hit_metal' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高

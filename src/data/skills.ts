@@ -391,6 +391,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { heavy: 4, shield: 1 } },
   },
   {
+    id: 'crush', name: '碾压', kind: 'move', grants: 'fu_crush', notation: '投技 / 抱摔摔倒对手后 ↓ + 拳',
+    desc: '倒地追击：把人摔倒以后按 ↓ + 拳，转向倒在地上的对手，跳起来用盾往下砸（只打躺着的人）。砸完和对手同时起身，不占便宜也不吃亏',
+    requires: { tags: { heavy: 4, shield: 1 } },
+  },
+  {
     id: 'blade_reflect', name: '刃反', kind: 'move', grants: 'sp_blade_reflect', notation: '41236P',
     desc: '重装背着大剑：双手抡剑原地转两圈（一秒），一边转一边往前挪一个身位。转着的时候碰到的飞行道具都被剑打回去，飞得更快；人碰上也挨两剑，第二剑击倒。转完收招有硬直，被防、打空都会挨打',
     requires: { stance: ['heavy'], tags: { heavy: 4 }, slotTags: { back: ['blade'] } },

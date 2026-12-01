@@ -100,6 +100,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_shield_charge: { name: 'Shield Charge' },
   fu_shield_slide: { name: 'Charge Slide' },
   fu_shield_leap: { name: 'Shield Leap' },
+  fu_crush: { name: 'Crush' },
   sp_suplex: { name: 'Suplex' },
   // 闪避 / 招架
   dg_sidestep: { name: 'Sway' },

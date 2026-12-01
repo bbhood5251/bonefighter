@@ -21,7 +21,7 @@ export const EN_KITS: Record<string, En> = {
   },
   bulwark: {
     name: 'Bulwark',
-    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Deflect, Parry, Regen, Iron Shoulder, Rising Dragon',
+    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Suplex, Crush, Deflect, Parry, Regen, Iron Shoulder, Rising Dragon',
     tagline: 'An iron guard with a tower shield on his back: blocks with it, charges behind it, the hardest kit to break through',
   },
   power: {
