@@ -522,7 +522,14 @@ export class CpuController implements Controller {
   private airPlay(s: GameState, me: 0 | 1, f: Fighter, o: Fighter, b: FighterBuild, gap: number): Step[] | null {
     if (f.state !== 'air' || !canAirAct(f, b)) return null;
     const dance = b.passives.includes('air_dance');
-    const airSp = this.specials(b, s, me).filter((x) => x.m.stance === 'air' && !x.m.super);
+    const used = (id: string) => !!f.airUsed?.includes(id);
+    const airSp = this.specials(b, s, me).filter((x) => x.m.stance === 'air' && !x.m.super && !used(x.id));
+    // 跳过对手头顶了（对手在身后、够得着）：回身踢
+    const behind = (o.x - f.x) * f.facing < 0;
+    const back = airSp.find((x) => x.m.reverse);
+    if (!f.move && back && behind && gap < 80 && f.y > 20 * SUB) {
+      if (this.roll(`backkick:${s.frame - f.stateFrame}`, Math.min(0.9, (0.4 + this.p.style.aggression * 0.4) * this.p.habits.special))) return this.press(back);
+    }
     const star = airSp.find((x) => x.m.projectile);
     const ownShot = s.projectiles.some((p) => p.owner === me);
     const tap = (btn: ButtonName): Step[] => [{ d: 5, b: BTN[btn] }, { d: 5, b: 0 }];
@@ -530,19 +537,16 @@ export class CpuController implements Controller {
       const cur = moveOf(b, f.move.id);
       if (!dance || !f.move.hit || cur.special) return null;
       if (!this.roll(`aircombo:${f.move.id}:${s.frame - f.move.frame}`, this.p.params.comboRate)) return null;
-      const route: ButtonName[] = ['LP', 'LK', 'HP', 'HK'];
-      const at = route.findIndex((k) => b.normals.air[k] === f.move!.id);
-      const next = at >= 0 ? route.slice(at + 1).find((k) => b.normals.air[k] && b.normals.air[k] !== f.move!.id) : undefined;
+      const next = (['LP', 'LK', 'HP', 'HK'] as ButtonName[]).find((k) => b.normals.air[k] && !used(b.normals.air[k]!));
       // 次数快用完了就拿必杀技收尾
       const last = (f.airActs ?? 1) >= CHAR.airDanceActs - 1;
       if (next && !last) return tap(next);
-      const ender = (!ownShot && star) || airSp.find((x) => x.m.dive);
+      const ender = (!ownShot && star) || airSp.find((x) => x.m.dive) || null;
       return ender ? this.press(ender) : next ? tap(next) : null;
     }
-    if (dance && f.airActionUsed && gap < 70 && (o.y > 0 || f.y < 90 * SUB)) {
-      if (this.roll(`airagain:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, 0.5 + this.p.style.aggression * 0.4)) {
-        return tap(o.y > 0 ? 'LP' : 'HK');
-      }
+    if (dance && f.airActionUsed && gap < 70 && !behind && (o.y > 0 || f.y < 90 * SUB)) {
+      const k = (o.y > 0 ? (['LP', 'LK', 'HP', 'HK'] as ButtonName[]) : (['HK', 'HP', 'LK', 'LP'] as ButtonName[])).find((x) => b.normals.air[x] && !used(b.normals.air[x]!));
+      if (k && this.roll(`airagain:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, 0.5 + this.p.style.aggression * 0.4)) return tap(k);
       return null;
     }
     if (star && !ownShot && gap > 150 && f.vy <= 200 && f.y > 80 * SUB) {

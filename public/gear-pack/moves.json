@@ -601,6 +601,17 @@
   "level": "mid",
   "input": "6LP"
  },
+ "cmd_phase": {
+  "name": "穿影肘",
+  "stance": "stand",
+  "kind": "command",
+  "startup": 6,
+  "active": 3,
+  "recovery": 16,
+  "damage": 45,
+  "level": "mid",
+  "input": "6LP"
+ },
  "cmd_stepkick": {
   "name": "垫步踢",
   "stance": "stand",
@@ -996,8 +1007,8 @@
   "kind": "super",
   "startup": 10,
   "active": 1,
-  "recovery": 26,
-  "damage": 220,
+  "recovery": 32,
+  "damage": 110,
   "level": "mid",
   "input": "214214P",
   "flags": [
@@ -1177,6 +1188,17 @@
   "flags": [
    "projectile"
   ]
+ },
+ "sp_backkick": {
+  "name": "回身踢",
+  "stance": "air",
+  "kind": "special",
+  "startup": 6,
+  "active": 8,
+  "recovery": 8,
+  "damage": 70,
+  "level": "high",
+  "input": "421K"
  },
  "sp_divekick": {
   "name": "鹰落踢",

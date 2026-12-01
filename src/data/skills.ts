@@ -369,6 +369,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
+    id: 'backkick', name: '回身踢', kind: 'move', grants: 'sp_backkick', notation: '空中 421K',
+    desc: '空中往身后踹一脚：跳过对手头顶以后打他背后。打中后自己转过来、对手被踢得背对你，落地可以接着打',
+    requires: { tags: { wind: 2 } },
+  },
+  {
     id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',
     desc: '空中斜向下急坠踢，打乱对手的对空时机',
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 18 } },
@@ -435,7 +440,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'air_dance', name: '风舞', kind: 'passive', grants: 'air_dance', notation: '空中连按',
-    desc: '四件风装备：一次跳跃里能出 4 次空中攻击 / 空中必杀技（平时只有 1 次）。空中普通技碰到对手后可以取消接另一个键的空中普通技，打中时身子会在空中顿一下，方便接下一招。例：跳轻拳 → 跳轻脚 → 跳重拳 → 空中手里剑 / 鹰落踢',
+    desc: '四件风装备：一次跳跃里能出 4 次空中攻击 / 空中必杀技（平时只有 1 次），但每一招一跳只能出一次。空中普通技碰到对手后可以取消接别的空中普通技，打中时身子会在空中顿一下，方便接下一招。例：跳轻拳 → 跳轻脚 → 跳重拳 → 空中手里剑 / 鹰落踢。也能连按重拳自动接（空中的一键连招）',
     requires: { tags: { wind: 4 } },
   },
   {
@@ -547,6 +552,12 @@ const RULES_ZH: SkillRule[] = [
     desc: '一格能量：滑步贴身旋身连斩四段，起手无敌，最后一下击飞',
     requires: { tags: { cyborg: 4 }, stats: { agi: 24 } },
   },
+  {
+    // 风 + 义体：替换顶肘（排在连携小技前面，同一个指令 6LP 先给它）
+    id: 'phase_elbow', name: '穿影肘', kind: 'move', grants: 'cmd_phase', notation: '6LP',
+    desc: '连携小技（替换顶肘）：和顶肘一样踏半步顶出去，打中后从对手身边穿过去绕到背后，对手背对着你，收完招接着打背后',
+    requires: { tags: { wind: 2, cyborg: 2 } },
+  },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
   {
     id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',
@@ -575,7 +586,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'fuma', name: '风魔手里剑', kind: 'move', grants: 'su_shuriken', notation: '214214P',
-    desc: '一格能量：甩出一人高的大手里剑，飞得快，起手无敌，命中击倒。绑在手上',
+    desc: '一格能量：两手轮流连甩五枚手里剑，一高一低，前四枚把人钉住，最后一枚大的打倒。起手无敌。绑在手上',
     requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
   },
   {

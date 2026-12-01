@@ -817,6 +817,58 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [36, GUARD],
   ]),
+  /** 忍者 · 突掌：后手收到腰间蓄一下，往前蹿一步拧身，后手立掌直直推出去，前手拉回胸前（判定帧 6~8） */
+  s_hp_palm: clip(22, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -88, neck: -8, upper_arm_R: 120, forearm_R: -110, hand_R: -20, upper_arm_L: 175, forearm_L: -120, hand_L: -30, ...legs(52, 45, 114, 10), rootX: -4, yaw: 12 }],
+    [6, { ...GUARD, torso: -64, neck: -20, upper_arm_R: 150, forearm_R: -140, hand_R: -10, upper_arm_L: 80, forearm_L: -44, hand_L: 0, ...legs(36, 48, 124, 4), rootX: 3, yaw: -12 }],
+    [9, { ...GUARD, torso: -66, neck: -20, upper_arm_R: 150, forearm_R: -140, hand_R: -10, upper_arm_L: 82, forearm_L: -46, hand_L: 0, ...legs(38, 48, 122, 5), rootX: 3, yaw: -10 }],
+    [22, GUARD],
+  ]),
+  /** 忍者 · 回旋踢：拧身转一整圈，转回正面时后仰、前脚高高扫到头的高度（转完之前不出判定；判定帧 7~10） */
+  s_hk_whirl: clip(25, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -86, upper_arm_R: 120, forearm_R: -100, upper_arm_L: 200, forearm_L: -60, thigh_R: 40, shin_R: 100, foot_R: -60, ...legsBack(98, 10), yaw: 150 }],
+    [6, { ...GUARD, torso: -100, neck: 6, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 215, forearm_L: -30, thigh_R: -5, shin_R: 70, foot_R: -40, ...legsBack(100, 8), yaw: 330 }],
+    [7, { ...GUARD, torso: -112, neck: 12, upper_arm_R: 160, forearm_R: -40, upper_arm_L: 225, forearm_L: -20, thigh_R: -38, shin_R: 6, foot_R: -10, ...legsBack(100, 6), rootX: 2, yaw: 360 }],
+    [10, { ...GUARD, torso: -112, neck: 12, upper_arm_R: 160, forearm_R: -40, upper_arm_L: 225, forearm_L: -20, thigh_R: -34, shin_R: 10, foot_R: -10, ...legsBack(100, 6), rootX: 2, yaw: 360 }],
+    [15, { ...GUARD, torso: -92, thigh_R: 40, shin_R: 95, foot_R: -60, ...legsBack(104, 10), yaw: 360 }],
+    [25, { ...GUARD, yaw: 360 }],
+  ]),
+  /** 风魔手里剑：两手轮流甩，一共五枚（第 9、14、19、24、29 帧出手），最后一枚整个人拧过去用力甩 */
+  su_shuriken: clip(42, false, [
+    [0, GUARD],
+    [6, { ...GUARD, torso: -96, upper_arm_R: 215, forearm_R: -75, hand_R: -40, upper_arm_L: 200, forearm_L: -80, yaw: 12, rootX: -3 }],
+    [9, { ...GUARD, torso: -74, upper_arm_R: 75, forearm_R: -5, hand_R: -20, upper_arm_L: 210, forearm_L: -80, yaw: -8, rootX: 4 }],
+    [11, { ...GUARD, torso: -80, upper_arm_R: 120, forearm_R: -60, upper_arm_L: 215, forearm_L: -75, yaw: 4, rootX: 3 }],
+    [14, { ...GUARD, torso: -74, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 85, forearm_L: -5, hand_L: -20, yaw: -12, rootX: 5 }],
+    [16, { ...GUARD, torso: -82, upper_arm_R: 215, forearm_R: -75, upper_arm_L: 140, forearm_L: -70, yaw: 6, rootX: 4 }],
+    [19, { ...GUARD, torso: -74, upper_arm_R: 75, forearm_R: -5, hand_R: -20, upper_arm_L: 200, forearm_L: -80, yaw: -8, rootX: 5 }],
+    [21, { ...GUARD, torso: -80, upper_arm_R: 120, forearm_R: -60, upper_arm_L: 215, forearm_L: -75, yaw: 4, rootX: 4 }],
+    [24, { ...GUARD, torso: -74, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 85, forearm_L: -5, hand_L: -20, yaw: -12, rootX: 6 }],
+    [27, { ...GUARD, torso: -100, upper_arm_R: 225, forearm_R: -70, hand_R: -40, upper_arm_L: 140, forearm_L: -70, yaw: 20, rootX: 2 }],
+    [29, { ...GUARD, torso: -66, upper_arm_R: 65, forearm_R: 0, hand_R: -20, upper_arm_L: 190, forearm_L: -110, ...legs(34, 48, 126, 4), yaw: -16, rootX: 10 }],
+    [34, { ...GUARD, torso: -68, upper_arm_R: 70, forearm_R: -5, hand_R: -20, upper_arm_L: 190, forearm_L: -110, ...legs(36, 48, 124, 5), yaw: -12, rootX: 9 }],
+    [42, GUARD],
+  ]),
+  /** 回身踢（空中）：身子往前一伏，后腿往身后斜下方蹬直（骡子踢），两手往前撑着平衡（判定帧 5~12） */
+  sp_backkick: clip(21, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -62, neck: 10, upper_arm_R: 80, forearm_R: -60, upper_arm_L: 90, forearm_L: -70, thigh_R: 40, shin_R: 120, foot_R: -100, thigh_L: 120, shin_L: 130, foot_L: -60 }],
+    [5, { ...JUMP, torso: -52, neck: 34, head: 12, upper_arm_R: 60, forearm_R: -50, upper_arm_L: 75, forearm_L: -60, thigh_R: 55, shin_R: 105, foot_R: -110, thigh_L: 134, shin_L: 0, foot_L: 70 }],
+    [13, { ...JUMP, torso: -55, neck: 32, head: 12, upper_arm_R: 62, forearm_R: -52, upper_arm_L: 78, forearm_L: -62, thigh_R: 55, shin_R: 105, foot_R: -110, thigh_L: 132, shin_L: 4, foot_L: 68 }],
+    [21, JUMP],
+  ]),
+  /** 穿影肘：和顶肘一样顶出去，打中后压低身子贴地滑过对手身边（滑步姿势），最后站起来 */
+  cmd_phase: clip(24, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -84, upper_arm_R: 170, forearm_R: -150, rootX: 2 }],
+    [5, ELBOW],
+    [8, ELBOW],
+    [11, { ...GLIDE, rootX: 0 }],
+    [18, { ...GLIDE, torso: -40, rootX: 0 }],
+    [24, GUARD],
+  ]),
   /** 手里剑：后手抬到耳边，拧身甩出去，手停在前面（判定帧 7 出手） */
   sp_shuriken: clip(28, false, [
     [0, GUARD],
@@ -1584,6 +1636,11 @@ export const CLIP_META: Record<string, ClipMeta> = {
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shuriken: { ref: 'stand', override: ARMS },
+  s_hp_palm: { ref: 'stand', strike: 'arm_L', override: ARMS, overrideIn: [0, 2, 14, 22], timing: 's_hp_ninja' },
+  s_hk_whirl: { ref: 'stand', strike: 'leg_R', timing: 's_hk_ninja' },
+  su_shuriken: { ref: 'stand', override: ARMS },
+  sp_backkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'] },
+  cmd_phase: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 1, 9, 12], trail: true },
   sp_shuriken_air: { ref: 'stand', override: ARMS },
   sp_uppercut: { ref: 'stand', strike: 'arm_R' },
   // 腾空旋转的姿势和站姿无关：整身直接取值，起跳和落地时淡入淡出

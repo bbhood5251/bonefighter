@@ -46,6 +46,8 @@ export interface MoveInstance {
   hitN?: number;
   nextHit?: number;
   scale?: number;
+  /** 穿身（MoveData.slipBehind）：打中后正往对手身后穿，往哪个方向（世界方向）；穿到了就清掉 */
+  slip?: 1 | -1;
 }
 
 export interface Fighter {
@@ -67,6 +69,8 @@ export interface Fighter {
   airActionUsed: boolean;
   /** 这一跳已经出了几次空中攻击 / 空中必杀技（被动「风舞」能出好几次） */
   airActs?: number;
+  /** 这一跳用过的空中招（风舞：同一招一跳只能出一次） */
+  airUsed?: string[];
   /** 本次跳跃是否已用过二段跳 */
   airJumped: boolean;
   /** 喷射冲刺剩余帧（期间悬空平飞，不受重力） */
@@ -104,6 +108,8 @@ export interface Projectile {
   vx: number;
   /** 竖直速度（斜着飞的飞行道具），没有就是平飞 */
   vy?: number;
+  /** 连投（projectile.volley）里的第几枚，从 0 数 */
+  n?: number;
   life: number;
   /** 被对手闪避过：穿过去，不再打中他 */
   dodged?: boolean;

@@ -297,10 +297,19 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air ↑ / →→ / ←←',
     desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
   },
+  backkick: {
+    name: 'Turnback Kick',
+    notation: 'Air 421K',
+    desc: 'Mule-kick behind you in the air: hit an opponent’s back after jumping over them. On hit you turn to face them and they are left facing away, so you can keep hitting after landing',
+  },
+  phase_elbow: {
+    name: 'Phase Elbow',
+    desc: 'Chain move (replaces Elbow): steps in like the Elbow; on hit you slip past to the opponent’s back, leaving them facing away, and can keep hitting their back',
+  },
   air_dance: {
     name: 'Wind Dance',
     notation: 'Repeat in the air',
-    desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1). An air normal that makes contact can cancel into an air normal on a different button, and a hit makes you hang in the air for a moment so the next move connects. E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick',
+    desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1), each move at most once per jump. An air normal that makes contact can cancel into another air normal, and a hit makes you hang in the air for a moment so the next move connects. E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick. Mashing HP chains it automatically (the air auto combo)',
   },
   armor: {
     name: 'Super Armor',
@@ -417,7 +426,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   fuma: {
     name: 'Fuma Shuriken',
-    desc: '1 bar of Meter: hurl a giant shuriken as tall as a person. Fast, invincible on startup, knocks down. Bound to the hands',
+    desc: '1 bar of Meter: hurl five shuriken in a row, alternating hands, high and low. The first four pin the opponent, the last big one knocks down. Invincible on startup. Bound to the hands',
   },
   quake: {
     name: 'Iron Avalanche',

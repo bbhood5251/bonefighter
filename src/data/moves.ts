@@ -71,6 +71,11 @@ export interface MoveData {
     frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star';
     /** 竖直速度（子像素/帧，负的往下）：斜着飞的（空中手里剑）。碰到地面就没了 */
     vy?: number;
+    /**
+     * 连投：从 frame 起每隔 gap 帧投一枚，一共 count 枚（同一招的几枚不受「场上只能有一个」限制）。
+     * 前面几枚伤害 damage、硬直 hitstun、不击倒；最后一枚用招式本身的伤害 / 击倒。dy = 单数枚往上偏多少像素
+     */
+    volley?: { count: number; gap: number; damage: number; hitstun: number; dy?: number };
     /** 陷阱：留在原地不动的（vx 写 0）。不占「场上只能有一个自己的飞行道具」的名额，但同一时间也只能有一个，再放就换位置 */
     trap?: boolean;
     /** 陷阱放下后多少帧才生效（之前踩上去没事） */
@@ -78,6 +83,15 @@ export interface MoveData {
   };
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
+  /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
+  reverse?: boolean;
+  /** 打中后：自己转过来面对对手，对手被打得背对自己（硬直结束才转回来）。可以接着打背后 */
+  turnFoe?: boolean;
+  /**
+   * 穿身：打中后（不是被防）从对手身边穿过去，每帧走 vx（子像素）、穿过推挤，直到站在对手身后 gap 像素处，
+   * 然后转身、对手背对自己（同 turnFoe）。对手贴着版边时穿不过去，就停在原地
+   */
+  slipBehind?: { vx: number; gap: number };
   /** 击飞时用的上升速度 / 水平速度（不写用 CHAR.airHitVy / airHitVx）。往上炸得高、水平推得少 = 落下来之前能追打 */
   launchVy?: number;
   launchVx?: number;
@@ -486,7 +500,7 @@ const list: MoveData[] = [
   },
   {
     // 突掌：往前蹿一步打出去，快、轻，没有霸体
-    id: 's_hp_ninja', name: '突掌', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp',
+    id: 's_hp_ninja', name: '突掌', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp_palm',
     startup: 7, active: 3, recovery: 13,
     advance: { from: 2, to: 7, vx: 600 },
     hitboxes: [{ x: 48, y: 96, w: 44, h: 28 }],
@@ -502,7 +516,7 @@ const list: MoveData[] = [
     cancelInto: ['stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
   },
   {
-    id: 's_hk_ninja', name: '回旋踢', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hk',
+    id: 's_hk_ninja', name: '回旋踢', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hk_whirl',
     startup: 8, active: 4, recovery: 14,
     hitboxes: [{ x: 42, y: 108, w: 46, h: 44 }],
     hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
@@ -654,6 +668,18 @@ const list: MoveData[] = [
     hitboxes: [{ x: 26, y: 96, w: 50, h: 30 }],
     hurtExtend: { x: 16, y: 96, w: 46, h: 28 },
     damage: 40, hitstun: 18, blockstun: 11, level: 'mid', chain: true, specialCancel: true,
+  },
+  {
+    // 穿影肘：和顶肘一样踏半步顶出去，打中后从对手身边穿过去绕到背后（对手背对自己），收完招还能接着打背后。
+    // 风 + 义体的配装替换顶肘
+    id: 'cmd_phase', name: '穿影肘', stance: 'stand', hitstop: 9, push: 150,
+    command: { dir: 6, button: 'LP' },
+    startup: 6, active: 3, recovery: 16,
+    advance: { from: 1, to: 6, vx: 700 },
+    slipBehind: { vx: 1500, gap: 48 },
+    hitboxes: [{ x: 26, y: 96, w: 50, h: 30 }],
+    hurtExtend: { x: 16, y: 96, w: 46, h: 28 },
+    damage: 45, hitstun: 30, blockstun: 11, level: 'mid', chain: true, specialCancel: true,
   },
   {
     // 垫步踢：垫一步踢出去，走得远一些，够得着被重拳推开的对手
@@ -964,14 +990,18 @@ const list: MoveData[] = [
     sound: { hit: 'hit_claw' },
   },
   {
-    // 风魔手里剑：一人高的大手里剑，转着飞过去。起手无敌，命中击倒。和手里剑一样绑在手上（手甲坏了就没了）
+    // 风魔手里剑：两手轮流连甩五枚手里剑，一高一低。起手无敌；前四枚把人钉在硬直里，最后一枚大的打倒（4×30 + 110 = 230）。
+    // 绑在手上（手甲坏了就没了）
     id: 'su_shuriken', name: '风魔手里剑', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 14,
     motion: { input: '214214', button: 'P', window: 28 },
-    startup: 10, active: 1, recovery: 26,
+    startup: 10, active: 1, recovery: 32,
     invuln: [0, 10],
     hitboxes: [],
-    projectile: { frame: 9, x: 70, y: 40, w: 90, h: 90, vx: 1200, life: 75, look: 'star' },
-    damage: 220, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_shuriken',
+    projectile: {
+      frame: 9, x: 64, y: 84, w: 34, h: 34, vx: 1300, life: 60, look: 'star',
+      volley: { count: 5, gap: 5, damage: 30, hitstun: 22, dy: 26 },
+    },
+    damage: 110, hitstun: 0, blockstun: 18, level: 'mid', knockdown: true, anim: 'su_shuriken',
     sound: { projectile: 'projectile_wind' },
   },
   {
@@ -1102,6 +1132,16 @@ const list: MoveData[] = [
     projectile: { frame: 5, x: 50, y: 60, w: 26, h: 26, vx: 950, vy: -750, life: 60, look: 'star' },
     damage: 35, hitstun: 14, blockstun: 9, level: 'mid', hitstop: 6,
     sound: { projectile: 'projectile_wind' },
+  },
+  {
+    // 回身踢：空中往身后踹一脚（跳过对手头顶之后打他背后）。打中后自己转过来、对手被踢得背对自己，落地还能接着打
+    id: 'sp_backkick', name: '回身踢', stance: 'air', ...HEAVY, special: true,
+    motion: { input: '421', button: 'K', window: 12 },
+    startup: 6, active: 8, recovery: 8,
+    hitboxes: [{ x: -100, y: 14, w: 72, h: 46 }],
+    reverse: true, turnFoe: true,
+    damage: 70, hitstun: 26, blockstun: 12, level: 'high', hitstop: 10, push: 300,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
     id: 'sp_divekick', name: '鹰落踢', stance: 'air', ...HEAVY, special: true,

@@ -87,6 +87,8 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_flamegrab: { name: 'Flame Bind' },
   sp_shuriken: { name: 'Shuriken' },
   sp_shuriken_air: { name: 'Air Shuriken' },
+  sp_backkick: { name: 'Turnback Kick' },
+  cmd_phase: { name: 'Phase Elbow' },
   sp_divekick: { name: 'Hawk Dive Kick' },
   sp_parry: { name: 'Iron Wall' },
   sp_suplex: { name: 'Suplex' },

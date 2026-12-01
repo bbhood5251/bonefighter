@@ -229,7 +229,10 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         f.vx = dm.dive.vx * f.facing;
         f.vy = -dm.dive.vy;
       }
-      if (dm?.projectile && f.move!.frame === dm.projectile.frame) spawnProjectile(s, i, dm);
+      if (dm?.projectile) {
+        const n = volleyIndex(dm, f.move!.frame);
+        if (n >= 0) spawnProjectile(s, i, dm, n);
+      }
       if (f.jetDash) {
         // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
         f.x += f.vx;
@@ -254,7 +257,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       const mv = f.move!;
       const m = moveOf(b, mv.id);
       if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
-      if (m.projectile && mv.frame === m.projectile.frame) spawnProjectile(s, i, m);
+      if (m.projectile) {
+        const n = volleyIndex(m, mv.frame);
+        if (n >= 0) spawnProjectile(s, i, m, n);
+      }
+      if (mv.slip && m.slipBehind) slipStep(s, i, m.slipBehind);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
       if (mv.frame >= moveDuration(m, b)) {
         f.move = null;
@@ -308,7 +315,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
   } else if (canAct && f.state === 'attack') {
     if (!lightToThrow(s, i)) tryCancel(s, i);
   } else if (canAct && f.state === 'air' && !f.move) {
-    if (!tryDoubleJump(f, b) && canAirAct(f, b)) tryAirAttack(s, f, b);
+    if (!tryDoubleJump(f, b) && canAirAct(f, b)) tryAirAttack(s, f);
   } else if (canAct && f.state === 'air') {
     tryAirCancel(s, i);
   }
@@ -369,6 +376,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
     // 在起跳时重置（被打落地不会经过 land()）
     f.airActionUsed = false;
     f.airActs = 0;
+    f.airUsed = [];
     f.airJumped = false;
     // 跑动中起跳跳得更远
     f.vx = (fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
@@ -736,6 +744,8 @@ function evading(f: Fighter, b: FighterBuild): boolean {
 function passing(s: GameState, i: 0 | 1): boolean {
   const f = s.fighters[i];
   if (f.state !== 'attack' || !f.move) return false;
+  // 穿身招打中后正往对手身后穿
+  if (f.move.slip) return true;
   const ev = moveOf(s.builds[i], f.move.id).evade;
   return !!ev?.through && f.move.frame >= ev.frames[0] && f.move.frame <= ev.frames[1];
 }
@@ -787,6 +797,7 @@ function airSpecial(s: GameState, i: 0 | 1, b: ButtonName, k: number): string | 
     const m = moveOf(build, sid);
     if (
       m.stance === 'air' &&
+      !f.airUsed?.includes(sid) &&
       buttonMatches(m.motion!.button, b) &&
       matchMotion(f.inputs, f.facing, m.motion!.input, k, m.motion!.window) &&
       canUseMove(s, i, sid)
@@ -803,17 +814,17 @@ function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void 
   f.move = { id, frame: 0, contact: false, hit: false, armored: false, ...(quick ? { quick: true } : {}) };
   f.airActionUsed = true;
   f.airActs = (f.airActs ?? 0) + 1;
+  f.airUsed = [...(f.airUsed ?? []), id];
   const m = moveOf(s.builds[i], id);
   if (m.super) startSuper(s, i, m);
   if (m.cost) f.meter -= m.cost;
 }
 
-function tryAirAttack(s: GameState, f: Fighter, build: FighterBuild): void {
+function tryAirAttack(s: GameState, f: Fighter): void {
   const i = s.fighters[0] === f ? 0 : 1;
-  const q = takeQuick(s, i, () => true);
+  const q = takeQuick(s, i, (id) => !f.airUsed?.includes(id));
   if (q) return beginAirMove(s, i, q, true);
-  const id = takePress(s, f, (b, k) => airSpecial(s, i, b, k) ?? build.normals.air[b]);
-  if (id) beginAirMove(s, i, id, false);
+  airPress(s, i, true);
 }
 
 /** 这一跳还能不能再出空中攻击：平时一次；被动「风舞」一跳能出 CHAR.airDanceActs 次 */
@@ -825,7 +836,7 @@ export function canAirAct(f: Fighter, b: FighterBuild): boolean {
 /**
  * 空中取消：空中普通技碰到对手（打中或被防）之后，可以取消接空中必杀技 / 空中超必杀，
  * 搓招或者技能键都行。空中必杀技本身不能再取消。
- * 被动「风舞」：还可以取消接别的键的空中普通技（同一个键不行），但取消也算在一跳的次数里
+ * 被动「风舞」：还可以取消接别的空中普通技；一跳里每一招只能出一次，取消也算在一跳的次数里
  */
 function tryAirCancel(s: GameState, i: 0 | 1): void {
   const f = s.fighters[i];
@@ -834,12 +845,58 @@ function tryAirCancel(s: GameState, i: 0 | 1): void {
   if (!mv || !mv.contact || moveOf(b, mv.id).special) return;
   const dance = b.passives.includes('air_dance');
   if (dance && !canAirAct(f, b)) return;
-  const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
+  const q = takeQuick(s, i, (id) => !!moveOf(b, id).special && !f.airUsed?.includes(id));
   if (q) return beginAirMove(s, i, q, true);
-  const air = b.normals.air;
-  const id = takePress(s, f, (btn, k) => airSpecial(s, i, btn, k) ?? (dance && air[btn] && air[btn] !== mv.id ? air[btn] : null));
-  if (id) beginAirMove(s, i, id, false);
+  airPress(s, i, dance);
 }
+
+/**
+ * 空中按键出招：搓出来的空中必杀技 > 这个键的空中普通技（normals = false 时不出普通技）。
+ * 风舞：同一招一跳只能出一次；这个键的招用过了、按的是重拳，就是空中的一键连招（airAutoNext）
+ */
+function airPress(s: GameState, i: 0 | 1, normals: boolean): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  const dance = b.passives.includes('air_dance');
+  const unused = (id: string | undefined) => (id && !f.airUsed?.includes(id) ? id : null);
+  let auto = false;
+  const id = takePress(s, f, (btn, k) => {
+    const sp = airSpecial(s, i, btn, k);
+    if (sp) return sp;
+    if (!normals) return null;
+    const n = unused(b.normals.air[btn]);
+    if (n || !dance || btn !== AUTO_BUTTON) return n;
+    const next = airAutoNext(s, i);
+    auto = !!next;
+    return next;
+  });
+  // 一键连招接出来的必杀技和地面的一样伤害打折
+  if (id) beginAirMove(s, i, id, auto && !!moveOf(b, id).special);
+}
+
+/**
+ * 空中的一键连招（风舞，连按重拳）：按 轻拳 → 轻脚 → 重拳 → 重脚 挑这一跳还没用过的空中普通技；
+ * 次数只剩最后一次（或普通技都用过了）就用空中必杀技收尾：先挑飞行道具、再挑下冲，超必杀不用
+ */
+export function airAutoNext(s: GameState, i: 0 | 1): string | null {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (!canAirAct(f, b)) return null;
+  const used = (id: string) => !!f.airUsed?.includes(id);
+  const last = (f.airActs ?? 0) >= CHAR.airDanceActs - 1;
+  const normal = AIR_ROUTE.map((k) => b.normals.air[k]).find((id) => id && !used(id)) ?? null;
+  if (normal && !last) return normal;
+  const enders = b.specials.filter((id) => {
+    const m = moveOf(b, id);
+    return m.stance === 'air' && !m.super && !m.reverse && !used(id) && canUseMove(s, i, id);
+  });
+  const score = (id: string) => (moveOf(b, id).projectile ? 2 : moveOf(b, id).dive ? 1 : 0);
+  const ender = enders.sort((x, y) => score(y) - score(x))[0] ?? null;
+  return ender ?? normal;
+}
+
+/** 空中一键连招挑普通技的顺序 */
+export const AIR_ROUTE: readonly ButtonName[] = ['LP', 'LK', 'HP', 'HK'];
 
 function airPhysics(f: Fighter, b: FighterBuild): void {
   f.x += f.vx;
@@ -858,6 +915,7 @@ function land(f: Fighter): void {
   f.move = null;
   f.airActionUsed = false;
   f.airActs = 0;
+  f.airUsed = [];
   f.airJumped = false;
   enter(f, 'land');
 }
@@ -868,16 +926,28 @@ function isTrap(s: GameState, p: Projectile): boolean {
   return !!moveOf(s.builds[p.owner], p.moveId).projectile?.trap;
 }
 
-function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData): void {
+/** 招式的第 frame 帧投出第几枚飞行道具（连投 volley 有好几枚）；这一帧不投是 -1 */
+function volleyIndex(m: MoveData, frame: number): number {
+  const pr = m.projectile!;
+  const v = pr.volley;
+  const d = frame - pr.frame;
+  if (!v) return d === 0 ? 0 : -1;
+  return d >= 0 && d % v.gap === 0 && d / v.gap < v.count ? d / v.gap : -1;
+}
+
+function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   const pr = m.projectile!;
   if (pr.trap) s.projectiles = s.projectiles.filter((p) => p.owner !== i || !isTrap(s, p));
-  else if (s.projectiles.some((p) => p.owner === i && !isTrap(s, p))) return;
+  // 同一招连投的后几枚不受「场上只能有一个」限制
+  else if (n === 0 && s.projectiles.some((p) => p.owner === i && !isTrap(s, p))) return;
   const f = s.fighters[i];
+  const dy = pr.volley && n % 2 ? (pr.volley.dy ?? 0) : 0;
   s.projectiles.push({
     owner: i,
     moveId: m.id,
     x: f.x + scalePx(pr.x, s.builds[i].sizePct) * SUB * f.facing,
-    y: f.y + scalePx(pr.y, s.builds[i].sizePct) * SUB,
+    y: f.y + scalePx(pr.y + dy, s.builds[i].sizePct) * SUB,
+    ...(pr.volley ? { n } : {}),
     vx: pr.vx * f.facing,
     ...(pr.vy ? { vy: pr.vy } : {}),
     life: pr.life,
@@ -954,7 +1024,10 @@ function updateProjectiles(s: GameState): void {
         if (o) {
           // 不动的陷阱：把人往远离主人的方向炸
           const dir = p.vx > 0 || (p.vx === 0 && d.x >= s.fighters[p.owner].x) ? 1 : -1;
-          applyHit(s, p.owner, { m: pm, ...center(o), dir, quick: p.quick }, true);
+          // 连投：前面几枚伤害低、不击倒，最后一枚才是招式本身的
+          const v = pm.projectile!.volley;
+          const hm = v && (p.n ?? 0) < v.count - 1 ? { ...pm, damage: v.damage, hitstun: v.hitstun, knockdown: false, launch: false, hitstop: Math.min(pm.hitstop, 6) } : pm;
+          applyHit(s, p.owner, { m: hm, ...center(o), dir, quick: p.quick }, true);
           p.life = 0;
           break;
         }
@@ -995,6 +1068,27 @@ function separate(a: Fighter, b: Fighter, ba: FighterBuild, bb: FighterBuild): v
   if (rest > 0) {
     if (atWall(a, ba)) b.x += dir * rest;
     else a.x -= dir * rest;
+  }
+}
+
+/** a 转过来面对 d，d 被转成背对 a（d 在硬直里不会自己转回来） */
+function faceBack(a: Fighter, d: Fighter): void {
+  if (a.x === d.x) return;
+  a.facing = d.x > a.x ? 1 : -1;
+  d.facing = a.facing;
+}
+
+/** 穿身招：往对手身后穿一帧；穿到对手身后 gap 像素（或被版边挡住）就停，穿过去了就转身、让对手背对自己 */
+function slipStep(s: GameState, i: 0 | 1, sb: { vx: number; gap: number }): void {
+  const f = s.fighters[i];
+  const o = s.fighters[i === 0 ? 1 : 0];
+  const dir = f.move!.slip!;
+  f.x += sb.vx * dir;
+  clampX(f, s.builds[i]);
+  const past = (f.x - o.x) * dir;
+  if (past >= sb.gap * SUB || atWall(f, s.builds[i])) {
+    if (past > 0) faceBack(f, o);
+    delete f.move!.slip;
   }
 }
 
@@ -1095,7 +1189,11 @@ function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
     const A = worldBox(a, hb);
     for (const hu of hurts) {
       const o = overlap(A, worldBox(d, hu));
-      if (o) return { m: moveOf(s.builds[ai], a.move!.id), ...center(o), dir: a.facing, quick: a.move!.quick };
+      if (o) {
+        const m = moveOf(s.builds[ai], a.move!.id);
+        // 身后的判定（回身踢）往自己身后打
+        return { m, ...center(o), dir: m.reverse ? (-a.facing as 1 | -1) : a.facing, quick: a.move!.quick };
+      }
     }
   }
   return null;
@@ -1485,6 +1583,11 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.crouching = wasCrouching;
     d.stun = m.hitstun;
     applyPush(s, ai, h, projectile);
+  }
+  // 打背后：回身踢打中就转过来、对手背对自己；穿身招先穿过去，到了对手身后再转（slipStep）
+  if (!projectile && a.move && d.hp > 0) {
+    if (m.turnFoe) faceBack(a, d);
+    if (m.slipBehind) a.move.slip = d.x >= a.x ? 1 : -1;
   }
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
   wearGear(s, ai, h, dmg, false, projectile);
