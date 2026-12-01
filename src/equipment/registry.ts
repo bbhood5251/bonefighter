@@ -236,7 +236,7 @@ export function itemsBuild(
   if (max.every((v) => v === 0)) return build;
   // 带绑定技能的部位：有条件满足的规则是按这个部位判断的。这些部位坏了会丢招（不限个数）。
   // 坏了之后的构成不预先算，存下算它要的输入，真坏了再现算（logic/gear.ts 的 brokenBuild）
-  const bound = GEAR_SLOTS.filter((slot, i) => max[i] > 0 && base.report.some((r) => r.ok && r.rule.requires.slotTags && Object.hasOwn(r.rule.requires.slotTags, slot)));
+  const bound = GEAR_SLOTS.filter((slot, i) => max[i] > 0 && base.report.some((r) => r.ok && !r.rule.unbreakable && r.rule.requires.slotTags && Object.hasOwn(r.rule.requires.slotTags, slot)));
   const inputs: GearInputs = {
     stats,
     items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })),

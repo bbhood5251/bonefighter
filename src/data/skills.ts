@@ -42,6 +42,11 @@ export interface SkillRule {
   move?: MoveData;
   /** 由招式编辑器创建 */
   custom?: boolean;
+  /**
+   * 不怕部位破坏：解锁之后，条件里 slotTags 写的那个部位被打坏也不失效（照旧要先穿着那件装备才能解锁）。
+   * 这个部位要是没有别的会被打掉的技能，配装面板就不给它标 ★
+   */
+  unbreakable?: boolean;
 }
 
 const RULES_ZH: SkillRule[] = [
@@ -71,6 +76,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
     desc: '边转边前进，命中击倒；蹲下可躲',
     requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
+    unbreakable: true,
   },
   {
     id: 'dropkick', name: '飞身蹬', kind: 'move', grants: 'sp_dropkick', notation: '623K',

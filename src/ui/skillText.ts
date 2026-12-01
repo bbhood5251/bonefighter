@@ -81,6 +81,11 @@ const meter = (v: number) =>
 
 /** 技能的出招方式，用于配装面板和出招表 */
 export function ruleHow(rule: SkillRule): string {
+  const how = ruleHowBase(rule);
+  return rule.unbreakable && rule.requires.slotTags ? `${how} · ${tr('不怕部位破坏', 'Survives Gear Break')}` : how;
+}
+
+function ruleHowBase(rule: SkillRule): string {
   if (rule.kind === 'normal' && rule.replaces) {
     const old = MOVES[normalAt(MOVE_TABLE, rule.replaces)].name;
     return tr(`${formatSlot(rule.replaces)}（替换${old}）`, `${formatSlot(rule.replaces)} (replaces ${old})`);

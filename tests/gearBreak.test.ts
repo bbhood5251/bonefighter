@@ -150,6 +150,18 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(broken.maxHp).toBe(b.maxHp);
   });
 
+  it('规则写了 unbreakable：部位坏了也不丢（旋风腿），同一部位别的绑定技能照丢', () => {
+    // 疾风靴：脚上的 kick，绑着旋风腿（不怕破坏）和鹰落踢（会丢）
+    const b = build('boots_wind', 'hood_ninja', 'wraps_wind');
+    expect(b.specials).toEqual(expect.arrayContaining(['sp_spinkick', 'sp_divekick']));
+    expect(b.gear!.bound).toContain('feet');
+    const broken = brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('feet'))!;
+    expect(broken.specials).toContain('sp_spinkick');
+    expect(broken.specials).not.toContain('sp_divekick');
+    // 解锁照旧要穿着：没有 kick 的脚就没有旋风腿
+    expect(build('hood_ninja', 'wraps_wind').specials).not.toContain('sp_spinkick');
+  });
+
   it('坏了哪几个绑定部位 → 位掩码；不是绑定部位的坏了不算', () => {
     const b = build('wings', 'gauntlet_flame', 'boots_wind');
     const g = b.gear!;
