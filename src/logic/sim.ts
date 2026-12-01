@@ -539,9 +539,14 @@ function pickFollowUp(s: GameState, i: 0 | 1, b: ButtonName, k: number): string 
   for (const id of build.followUps) {
     const fu = moveOf(build, id).followUp!;
     if (!fu.after.includes(mv.id)) continue;
-    if ((fu.on ?? 'hit') === 'hit' && !mv.hit) continue;
+    // 带时间窗的：那几帧里随时能接，不管打没打中；不带的要先碰到对手
+    if (fu.window) {
+      if (mv.frame < fu.window[0] || mv.frame > fu.window[1]) continue;
+    } else if (!mv.contact || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
     if (fu.button === 'P' || fu.button === 'K' ? !buttonMatches(fu.button, b) : fu.button !== b) continue;
-    if (fu.dir !== undefined && numpad(f.inputs[k], f.facing) !== fu.dir) continue;
+    const pad = numpad(f.inputs[k], f.facing);
+    if (fu.dir !== undefined && pad !== fu.dir) continue;
+    if (fu.dirs && !fu.dirs.includes(pad)) continue;
     if (!canUseMove(s, i, id)) continue;
     return id;
   }
@@ -562,12 +567,12 @@ function tryCancel(s: GameState, i: 0 | 1): void {
     if (id) beginMove(s, i, id);
     return;
   }
-  if (!mv.contact) return;
-  // 衍生技优先于普通取消
+  // 衍生技优先于普通取消（带时间窗的衍生技没碰到对手也能接）
   if (b.followUps.length) {
     const fu = takePress(s, f, (btn, k) => pickFollowUp(s, i, btn, k));
     if (fu) return beginMove(s, i, fu);
   }
+  if (!mv.contact) return;
   const cur = moveOf(b, mv.id);
   if (!cur.cancelInto && !cur.specialCancel) return;
   // 技能键也能取消：和搓招一样，只有能取消接必杀技的招才行
@@ -1688,6 +1693,22 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   // 魔法招式的伤害看魔，其余看力
   const pct = m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct;
 
+  // 举盾（盾牌冲锋）：正面来的飞行道具和轻攻击被盾弹开，不掉血、不进硬直，招式照常进行
+  const fm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
+  if (
+    fm?.frontGuard &&
+    d.move!.frame >= fm.frontGuard[0] &&
+    d.move!.frame <= fm.frontGuard[1] &&
+    h.dir !== d.facing &&
+    !m.grab &&
+    (projectile || lightAttack(s.builds[ai], m.id))
+  ) {
+    d.hitstop = Math.min(d.hitstop, 4);
+    if (!projectile && a.move && m.endOnContact) endRun(a, m);
+    s.events.push({ kind: 'block', attacker: ai, x: h.x, y: h.y, heavy: false, combo: 0, damage: 0, move: m.id });
+    return;
+  }
+
   // 魔法护盾：吃掉一下打击（只掉四分之一的血、不进硬直），护盾碎掉。投技和超必杀不管它
   if ((d.shield ?? 0) > 0 && !m.grab && !m.super) {
     d.shield = 0;
@@ -1712,7 +1733,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     s.builds[di].passives.includes('armor')
   ) {
     d.move!.armored = true;
-    const dmg = Math.max(1, Math.trunc((base * pct) / 100));
+    const dmg = guardCut(s, di, Math.max(1, Math.trunc((base * pct) / 100)));
     d.hp = Math.max(0, d.hp - dmg);
     d.calm = 0;
     drain(s, ai, dmg);
@@ -1742,8 +1763,9 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (base * 6 * s.builds[ai].meterPct) / 1000);
     gainMeter(s, di, (base * 3) / 10 + (just ? CHAR.justGuardMeter : 0));
     s.events.push({ kind: just ? 'justguard' : 'block', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: 0, move: m.id });
-    // 防住了也磨装备：站着防磨手臂，蹲着防磨腿（精准格挡不磨）
-    if (!just) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
+    // 防住了也磨装备：站着防磨手臂，蹲着防磨腿（精准格挡不磨；被动「格挡」用盾挡，也不磨）
+    if (!just && !s.builds[di].passives.includes('shield_guard')) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
+    if (!projectile && a.move && m.endOnContact) endRun(a, m);
     startAdv(s, ai, 'block');
     return;
   }
@@ -1760,11 +1782,12 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   }
   let raw = Math.trunc((base * pct) / 100);
   if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
-  const dmg = Math.max(1, Math.trunc((raw * scale) / 100));
+  const dmg = guardCut(s, di, Math.max(1, Math.trunc((raw * scale) / 100)));
   d.hp = Math.max(0, d.hp - dmg);
   d.calm = 0;
   d.move = null;
   if (!projectile && a.move) a.move.hit = true;
+  if (!projectile && a.move && m.endOnContact) endRun(a, m);
   drain(s, ai, dmg);
   // 能量：打中攒得最多（力量越高越快）；挨打的一方也攒一些。超必杀本身不攒
   if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
@@ -1813,6 +1836,22 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
   wearGear(s, ai, h, dmg, false, projectile);
   startAdv(s, ai, 'hit');
+}
+
+/** 被动「格挡」：挨打的伤害少 10%（至少 1） */
+function guardCut(s: GameState, di: 0 | 1, dmg: number): number {
+  return s.builds[di].passives.includes('shield_guard') ? Math.max(1, Math.trunc((dmg * 9) / 10)) : dmg;
+}
+
+/** 碰到就停的招（冲锋）：直接跳到收招第一帧，不再前冲 */
+function endRun(a: Fighter, m: MoveData): void {
+  a.move!.frame = Math.max(a.move!.frame, m.startup - 1 + m.active);
+}
+
+/** 轻攻击：攻击方普通技表里轻拳 / 轻脚位置上的招 */
+function lightAttack(b: FighterBuild, id: string): boolean {
+  for (const row of Object.values(b.normals)) if (row.LP === id || row.LK === id) return true;
+  return false;
 }
 
 /** 被动「吸血」：回复造成伤害的 20% */

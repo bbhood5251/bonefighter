@@ -180,22 +180,22 @@ describe('招架', () => {
     expect(ev.some((e) => e.kind === 'hit' && e.attacker === 1 && e.move === 'c_lk')).toBe(true);
   });
 
-  it('防反要臂盾：别的金属护臂不解锁', () => {
-    expect(build('shield_arm').guards).toEqual(['gc_repel']);
+  it('防反要背着盾：别的金属护臂不解锁', () => {
+    expect(build('shield_back').guards).toEqual(['gc_repel']);
     expect(build('bracer_iron').guards).toEqual([]);
     expect(kit('power').guards).toEqual([]);
   });
 
-  it('防反绑在臂盾上：臂盾被打坏就没了', () => {
-    const b = build('shield_arm');
+  it('防反绑在盾上：盾被打坏就没了', () => {
+    const b = build('shield_back');
     const gear = b.gear!;
-    const k = gear.bound.indexOf('arms');
+    const k = gear.bound.indexOf('back');
     expect(k).toBeGreaterThanOrEqual(0);
     expect(brokenBuild(gear, 1 << k)!.guards).toEqual([]);
   });
 
   it('防反只化解上段和中段：防住下段后按了也出不来', () => {
-    const guard = build('shield_arm');
+    const guard = build('shield_back');
     // P2 蹲轻脚（下段），P1 蹲防后按 → + 重拳
     const p1 = (t: number) => (t < 16 ? D | L : t === 17 ? R | IN.HP : 0);
     const s = fight(guard);
@@ -207,7 +207,7 @@ describe('招架', () => {
   });
 
   it('防反：防御硬直里 → + 重拳，扣半格能量把对手撞倒；能量不够用不出来', () => {
-    const guard = build('shield_arm');
+    const guard = build('shield_back');
     expect(guard.guards).toContain('gc_repel');
     const p1 = (t: number) => (t < 20 ? L : t === 22 ? R | IN.HP : 0);
 

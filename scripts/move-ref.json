@@ -808,7 +808,8 @@
   "level": "mid",
   "input": "6HP",
   "flags": [
-   "knockdown"
+   "knockdown",
+   "weapon"
   ]
  },
  "sp_wheelrush": {
@@ -944,6 +945,49 @@
   "damage": 60,
   "level": "mid",
   "input": "41236P",
+  "flags": [
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "sp_shield_charge": {
+  "name": "盾牌冲锋",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 50,
+  "recovery": 20,
+  "damage": 90,
+  "level": "mid",
+  "input": "41236K",
+  "flags": [
+   "launch",
+   "weapon"
+  ]
+ },
+ "fu_shield_slide": {
+  "name": "冲锋滑铲",
+  "stance": "crouch",
+  "kind": "followup",
+  "startup": 6,
+  "active": 10,
+  "recovery": 22,
+  "damage": 80,
+  "level": "low",
+  "flags": [
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "fu_shield_leap": {
+  "name": "盾牌跃击",
+  "stance": "stand",
+  "kind": "followup",
+  "startup": 16,
+  "active": 4,
+  "recovery": 20,
+  "damage": 100,
+  "level": "high",
   "flags": [
    "knockdown",
    "weapon"
@@ -1299,6 +1343,7 @@
   "level": "mid",
   "input": "421P",
   "flags": [
+   "weapon",
    "parry"
   ]
  },

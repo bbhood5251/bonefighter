@@ -251,9 +251,28 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air 236K',
     desc: 'A steep diving kick from the air that throws off the opponent\'s anti-air timing',
   },
+  shield_guard: {
+    name: 'Shield Guard',
+    notation: 'Block',
+    desc: 'Shield on your back: you block with it in hand, blocking wears no gear, and damage you take is 10% lower. Bound to the shield',
+  },
+  shield_charge: {
+    name: 'Shield Charge',
+    desc: 'Raise the shield and run forward for almost a second. Projectiles and light attacks from the front bounce off the shield (heavy attacks, specials and throws still connect); ramming the opponent launches them. Half a second into the run you can branch into a slide or a leap. Punishable on block or whiff',
+  },
+  shield_slide: {
+    name: 'Charge Slide',
+    notation: 'Shield Charge (after 0.5s) ↓ + K',
+    desc: 'Follow-up: half a second into Shield Charge, press ↓ + K to slide low on the momentum. Low, knocks down',
+  },
+  shield_leap: {
+    name: 'Shield Leap',
+    notation: 'Shield Charge (after 0.5s) ↑ + P',
+    desc: 'Follow-up: half a second into Shield Charge, press ↑ + P to leap and slam the shield down. Overhead (block standing), knocks down. With the slide it makes a high/low guess',
+  },
   parry: {
     name: 'Iron Wall',
-    desc: 'Counter: get hit the instant you raise the shield and you bounce the attacker away (works on projectiles too), leaving them in long hitstun. Very punishable if you guess wrong, and it doesn\'t stop throws',
+    desc: 'Counter: swing the shield off your back and raise it; get hit in that instant and you bounce the attacker away (works on projectiles too), leaving them in long hitstun. Very punishable if you guess wrong, and it doesn\'t stop throws. Bound to the shield',
   },
   magic_shield: {
     name: 'Magic Shield',
@@ -392,7 +411,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   guard_cancel: {
     name: 'Parry',
     notation: 'While blocking 6HP',
-    desc: 'Guard counter: after blocking a high or mid with an arm shield, press → + HP. Costs half a bar of Meter; an invincible shield bash knocks the opponent down and gets you out of pressure. Not available after blocking a low; lost if the arm shield is broken',
+    desc: 'Guard counter: after blocking a high or mid with your shield, press → + HP. Costs half a bar of Meter; an invincible shield bash knocks the opponent down and gets you out of pressure. Not available after blocking a low; lost if the shield is broken',
   },
   just_guard: {
     name: 'Just Guard',

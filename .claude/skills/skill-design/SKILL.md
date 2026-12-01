@@ -80,7 +80,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `command: { dir: 6, button: 'HP' }`：特殊技。
 - 一键连招（连按重拳，`sim.ts` 的 `autoNext` / `autoEnder`）会自动挑招：中间用发生最快的连携小技，收尾从 `build.specials` 里挑（超必杀优先，其次够得着、发生 ≤ 小技命中硬直、伤害高）。新的必杀技不用做任何事就会被考虑；空中技、当身、闪避、投技不会被选。
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
-- `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
+- `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。`dirs: [1, 2, 3]` = 方向是其中之一就行；`window: [from, to]` = 前一招那几帧里随时能接，不用碰到对手（盾牌冲锋的滑铲 / 跃击）。
+- 举盾冲锋：`frontGuard: [from, to]`（正面的飞行道具和轻攻击弹开，不掉血不硬直）+ `endOnContact: true`（撞上就停，跳到收招）。参考 `sp_shield_charge`。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
 - 打背后：`reverse: true`（判定框写在身后、击退往身后，回身踢）；`turnFoe: true`（打中后自己转过来、对手背对自己）；`slipBehind: { vx, gap }`（打中后穿过推挤滑到对手身后再转身，穿影投：投技也能用，松手后才穿）。对手背对着、在硬直里不会转回来，所以收招后能接着打背后。
 - 转身招：`turnAround: true`（一出手朝向就反过来，判定框按转过去以后写，片段从 yaw 180 转回 360，背刺）。贴近：`closeIn: { vx, gap }`（打中后往对手那边靠到 gap 像素）。空中特殊技：`stance: 'air'` + `command`，空中按键按拳 / 脚分组、方向只看左右。
@@ -93,7 +94,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
 - `parry: [from, to]`：当身。`parryLevels` 只接某些段位（`['low']` = 截下段）；`parryCounter: '<招式 id>'` 接住后直接开始这招（不需要解锁，不能是当身/超必杀）。对手吃 `CHAR.parryStun`(26) 帧硬直，反击发生 + 顿帧要在这之内。
-- `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。`guardLevels: ['high', 'mid']` 限定能化解的段位（防住的攻击段位记在 `Fighter.blockedLevel`），内置防反 `gc_repel` 就这样：要臂盾（`slotTags: { arms: ['shield'] }`），防住下段时用不出来。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
+- `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。`guardLevels: ['high', 'mid']` 限定能化解的段位（防住的攻击段位记在 `Fighter.blockedLevel`），内置防反 `gc_repel` 就这样：要背着盾（`slotTags: { back: ['shield'] }`），防住下段时用不出来。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
 - 其他机制：`projectile`（飞行道具，同时只能一发）、`invuln: [from, to]`、`advance`（前冲）、`armor`（配合霸体被动）、`grab`（投技）、`dive`（空中下冲）、`parry`（当身）、`wield`/`weapon`（手持武器）。
 - `anim`：借用现有动画片段（按帧数据自动拉伸），不写就用与招式同名的片段。
 - `sound: { swing, hit, projectile }`：招式自带声音，优先级低于装备。

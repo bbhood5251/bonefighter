@@ -72,6 +72,17 @@ const runKey = (tR: number, sR: number, tL: number, sL: number, armR: number, ar
 
 // ---- 专属动作里要保持好几帧的出招姿势
 
+/** 盾牌冲锋：上身前压，前臂竖在身前顶着盾，后手收在腰边；腿是跑步的腿 */
+const rushKey = (tR: number, sR: number, tL: number, sL: number, rootY = 0): Pose => ({
+  ...GUARD, torso: -60, neck: -18, upper_arm_R: 48, forearm_R: -88, hand_R: -10, upper_arm_L: 130, forearm_L: -100,
+  ...legs(tR, sR, tL, sL), rootY,
+});
+/** 举盾防御：前臂竖起把盾立在身前，后手扶着 */
+const SHIELD_BLOCK: Pose = {
+  ...GUARD, torso: -84, neck: 2, upper_arm_R: 58, forearm_R: -92, hand_R: -15, upper_arm_L: 120, forearm_L: -115,
+  ...legs(48, 42, 122, 18), rootX: -2,
+};
+
 /** 防反的撞击：上身前压，前臂竖在身前 */
 const SHOVE: Pose = {
   ...GUARD, torso: -52, neck: -28, upper_arm_R: 95, forearm_R: -100, upper_arm_L: 175, forearm_L: -60,
@@ -1220,6 +1231,36 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [85, { ...GUARD, yaw: 720 }],
   ]),
+  /**
+   * 盾牌冲锋：第 0~7 帧沉身把盾挂上前臂，之后顶着盾跑（跑步的腿每 10 帧一个循环），收招刹住脚、盾放低
+   */
+  sp_shield_charge: clip(77, false, [
+    [0, GUARD],
+    [6, { ...SHIELD_BLOCK, torso: -70, ...legs(50, 60, 125, 25) }],
+    ...[8, 18, 28, 38, 48].flatMap((f): [number, Pose][] => [
+      [f, rushKey(45, 30, 135, 40)],
+      [f + 3, rushKey(85, 25, 80, 115, -4)],
+      [f + 5, rushKey(135, 40, 45, 30)],
+      [f + 8, rushKey(80, 115, 85, 25, -4)],
+    ]),
+    [58, rushKey(45, 30, 135, 40)],
+    [62, { ...SHIELD_BLOCK, torso: -96, neck: 10, ...legs(30, 10, 118, 35) }],
+    [77, GUARD],
+  ]),
+  /**
+   * 盾牌跃击：蹬地跳起（第 4~12 帧往上），盾举过头顶 → 第 15 帧从上往下砸到身前，落地蹲住。
+   * 整身姿势和站姿无关（override WHOLE）
+   */
+  fu_shield_leap: clip(39, false, [
+    [0, rushKey(80, 115, 85, 25)],
+    [4, { ...SQUAT, torso: -70, upper_arm_R: 70, forearm_R: -110, upper_arm_L: 140, forearm_L: -100 }],
+    [9, { ...JUMP, torso: -98, neck: 10, upper_arm_R: -10, forearm_R: -60, hand_R: -10, upper_arm_L: 150, forearm_L: -110, rootY: -50 }],
+    [13, { ...JUMP, torso: -92, neck: 5, upper_arm_R: -25, forearm_R: -40, hand_R: -10, upper_arm_L: 150, forearm_L: -110, rootY: -58 }],
+    [15, { ...JUMP, torso: -55, neck: -25, upper_arm_R: 55, forearm_R: -30, hand_R: 0, upper_arm_L: 120, forearm_L: -90, rootY: -24 }],
+    [19, { ...SQUAT, torso: -48, neck: -28, upper_arm_R: 70, forearm_R: -25, hand_R: 0, upper_arm_L: 120, forearm_L: -90 }],
+    [28, { ...SQUAT, torso: -58, neck: -20, upper_arm_R: 80, forearm_R: -40, upper_arm_L: 125, forearm_L: -100 }],
+    [39, GUARD],
+  ]),
   /** 铁壁（当身）：前臂竖起架在身前，沉腰；架势帧（1~16）保持不动 */
   sp_parry: clip(35, false, [
     [0, GUARD],
@@ -1467,6 +1508,11 @@ export const CLIPS: Record<string, Clip> = {
   ]),
   block: clip(1, false, [
     [0, { ...GUARD, torso: -88, neck: 5, upper_arm_R: 115, forearm_R: -125, upper_arm_L: 120, forearm_L: -120, rootX: -2 }],
+  ]),
+  /** 被动「格挡」的防御：把盾立在身前 */
+  block_shield: clip(1, false, [[0, SHIELD_BLOCK]]),
+  block_shield_crouch: clip(1, false, [
+    [0, { ...CROUCH, torso: -66, neck: 0, upper_arm_R: 52, forearm_R: -92, hand_R: -15, upper_arm_L: 110, forearm_L: -115 }],
   ]),
   block_crouch: clip(1, false, [
     [0, { ...CROUCH, torso: -62, upper_arm_R: 92, forearm_R: -125, upper_arm_L: 100, forearm_L: -120 }],
@@ -1719,6 +1765,10 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lp_claw: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
   dg_afterimage: { ref: 'crouch', override: ARMS, overrideIn: [0, 2, 14, 22], trail: true },
   sp_parry: { ref: 'stand', override: ARMS },
+  sp_shield_charge: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 60, 74] },
+  fu_shield_leap: { ref: 'stand', override: WHOLE, overrideIn: [0, 2, 30, 38] },
+  block_shield: { ref: 'stand', override: ARMS },
+  block_shield_crouch: { ref: 'crouch', override: ARMS },
   hit_crouch: { ref: 'crouch' },
   block: { ref: 'stand', override: ARMS },
   block_crouch: { ref: 'crouch', override: ARMS },

@@ -201,7 +201,7 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(names(lost), `坏了 ${last}`).not.toBe(names(whole));
   });
 
-  it('七个部位全带绑定技能也行，全坏了的构成和不穿装备时的技能一样少', () => {
+  it('各部位全带绑定技能也行（手臂现在没有绑定技能：盾挪到了后背），全坏了的构成和不穿装备时的技能一样少', () => {
     const slots = ['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet'];
     const rich = slots.map((s) => {
       const its = getAllItems().filter((i) => i.slot === s);
@@ -209,7 +209,7 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     });
     const b = itemsBuild(rich, []);
     const g = b.gear!;
-    expect(g.bound.length).toBeGreaterThanOrEqual(6);
+    expect(g.bound.length).toBeGreaterThanOrEqual(5);
     const all = brokenBuild(g, (1 << g.bound.length) - 1)!;
     expect(all.moves.length).toBeLessThan(b.moves.length);
     // 只坏最后一个也算数（以前排在第四个之后的部位坏了不丢招）

@@ -76,7 +76,7 @@ describe('套用修改', () => {
   });
 
   it('改规则的解锁条件：配装立刻按新条件解锁；属性上限也能改', () => {
-    expect(itemsBuild([item('shield_arm')], []).guards).toEqual(['gc_repel']);
+    expect(itemsBuild([item('shield_back')], []).guards).toEqual(['gc_repel']);
     applyBuiltinOverrides({ moves: {}, rules: { guard_cancel: { requires: { slotTags: { arms: ['metal'] } }, desc: '新说明' } } });
     expect(SKILL_RULES.find((r) => r.id === 'guard_cancel')!.desc).toBe('新说明');
     expect(itemsBuild([item('bracer_iron')], []).guards).toEqual(['gc_repel']);

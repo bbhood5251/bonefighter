@@ -97,6 +97,9 @@ export const EN_MOVES: Record<string, { name: string }> = {
   su_phase: { name: 'Phase Throw' },
   sp_divekick: { name: 'Hawk Dive Kick' },
   sp_parry: { name: 'Iron Wall' },
+  sp_shield_charge: { name: 'Shield Charge' },
+  fu_shield_slide: { name: 'Charge Slide' },
+  fu_shield_leap: { name: 'Shield Leap' },
   sp_suplex: { name: 'Suplex' },
   // 闪避 / 招架
   dg_sidestep: { name: 'Sway' },

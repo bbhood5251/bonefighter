@@ -182,6 +182,21 @@ export class CpuController implements Controller {
       }
     }
 
+    // ---- 带时间窗的衍生技（盾牌冲锋跑起来以后的滑铲 / 跃击）：冲到跟前了就挑一个，对手蹲着防就跃击（中段）
+    if (f.state === 'attack' && f.move && !f.move.contact && this.queue.length === 0 && gap < 140) {
+      const mv = f.move;
+      const opts = b.followUps
+        .map((id) => moveOf(b, id).followUp!)
+        .filter((fu) => fu.window && fu.after.includes(mv.id) && mv.frame >= fu.window[0] && mv.frame <= fu.window[1]);
+      if (opts.length && this.roll(`window:${mv.id}:${s.frame - mv.frame}`, P.comboRate)) {
+        const low = o.crouching && o.state !== 'attack';
+        const fu = opts.find((x) => (x.dirs ?? []).includes(8) === low) ?? opts[this.rng.int(0, opts.length - 1)];
+        const bit = fu.button === 'P' ? IN.LP : fu.button === 'K' ? IN.LK : IN[fu.button];
+        const d = fu.dirs?.includes(8) ? 8 : fu.dirs?.includes(2) ? 2 : (fu.dir ?? 5);
+        this.queue = [{ d, b: bit }, { d: 5, b: 0 }];
+      }
+    }
+
     // ---- 闪避成功：马上挑一招打回去（够得着、伤害高的）
     if (f.state === 'attack' && f.move?.evaded && this.queue.length === 0) {
       if (this.roll(`evaded:${s.frame - f.move.frame}`, P.punishRate)) {

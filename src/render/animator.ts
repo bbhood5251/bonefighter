@@ -88,6 +88,8 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'hitstun':
       return g(f.crouching ? 'hit_crouch' : 'hit', f.stateFrame);
     case 'blockstun':
+      // 被动「格挡」：用盾挡
+      if (build.passives.includes('shield_guard')) return g(f.crouching ? 'block_shield_crouch' : 'block_shield', 0);
       return g(f.crouching ? 'block_crouch' : 'block', 0);
     case 'thrown':
       return g('thrown', f.stateFrame);

@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -371,6 +371,26 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
+    id: 'shield_guard', name: '格挡', kind: 'passive', grants: 'shield_guard', notation: '防御',
+    desc: '背着盾：防御时把盾挂到手上挡，防住不磨装备；挨打的伤害少 10%。绑在盾上',
+    requires: { slotTags: { back: ['shield'] } },
+  },
+  {
+    id: 'shield_charge', name: '盾牌冲锋', kind: 'move', grants: 'sp_shield_charge', notation: '41236K',
+    desc: '举起盾往前跑将近一秒：正面的飞行道具和轻攻击被盾弹开（重攻击、必杀技、投照样打得到），撞上对手把人撞飞。跑起来半秒以后可以衍生滑铲或跃击。被防、跑空都要挨打',
+    requires: { tags: { heavy: 4, shield: 1 } },
+  },
+  {
+    id: 'shield_slide', name: '冲锋滑铲', kind: 'move', grants: 'fu_shield_slide', notation: '盾牌冲锋半秒后 ↓ + 脚',
+    desc: '衍生技：冲锋跑起来半秒以后按 ↓ + 脚，借着冲劲贴地铲出去。下段，命中击倒',
+    requires: { tags: { heavy: 4, shield: 1 } },
+  },
+  {
+    id: 'shield_leap', name: '盾牌跃击', kind: 'move', grants: 'fu_shield_leap', notation: '盾牌冲锋半秒后 ↑ + 拳',
+    desc: '衍生技：冲锋跑起来半秒以后按 ↑ + 拳，跳起来举盾往下砸。中段（要站着防），命中击倒。和滑铲一上一下，让对手猜',
+    requires: { tags: { heavy: 4, shield: 1 } },
+  },
+  {
     id: 'blade_reflect', name: '刃反', kind: 'move', grants: 'sp_blade_reflect', notation: '41236P',
     desc: '重装背着大剑：双手抡剑原地转两圈（一秒），一边转一边往前挪一个身位。转着的时候碰到的飞行道具都被剑打回去，飞得更快；人碰上也挨两剑，第二剑击倒。转完收招有硬直，被防、打空都会挨打',
     requires: { stance: ['heavy'], tags: { heavy: 4 }, slotTags: { back: ['blade'] } },
@@ -399,8 +419,8 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'parry', name: '铁壁', kind: 'move', grants: 'sp_parry', notation: '421P',
-    desc: '当身：架盾的瞬间被打中就弹开对手（飞行道具也行），对手陷入长硬直；猜错了破绽很大，也挡不住投',
-    requires: { slotTags: { arms: ['shield'] } },
+    desc: '当身：把背上的盾挂到手上一架，架住的瞬间被打中就弹开对手（飞行道具也行），对手陷入长硬直；猜错了破绽很大，也挡不住投。绑在盾上',
+    requires: { slotTags: { back: ['shield'] } },
   },
   {
     // 排在铁壁后面：同一个指令
@@ -537,8 +557,8 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'guard_cancel', name: '防反', kind: 'move', grants: 'gc_repel', notation: '防御中 6HP',
-    desc: '招架：用臂盾防住上段或中段后按 → + 重拳，消耗半格能量，起手无敌用盾把对手撞开击倒，摆脱压制。防住下段时用不出来；臂盾被打坏就没了',
-    requires: { slotTags: { arms: ['shield'] } },
+    desc: '招架：用盾防住上段或中段后按 → + 重拳，消耗半格能量，起手无敌用盾把对手撞开击倒，摆脱压制。防住下段时用不出来；盾被打坏就没了',
+    requires: { slotTags: { back: ['shield'] } },
   },
   {
     id: 'just_guard', name: '精准格挡', kind: 'passive', grants: 'just_guard', notation: '攻击到达前一瞬间按后',

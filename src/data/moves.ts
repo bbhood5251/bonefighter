@@ -25,6 +25,12 @@ export interface FollowUp {
   dir?: number;
   /** hit = 前一招打中才能接（默认）；contact = 被防住也能接 */
   on?: 'hit' | 'contact';
+  /** 同时按住的方向是其中之一就行（例如 [1, 2, 3] = 按着下，带不带左右都算）。和 dir 一起写时两个都要满足 */
+  dirs?: number[];
+  /**
+   * 前一招的第 from~to 帧内随时能接，不管打没打中（on 不看了）。例如盾牌冲锋跑起来半秒后的滑铲 / 跃击
+   */
+  window?: [number, number];
 }
 
 /**
@@ -161,6 +167,13 @@ export interface MoveData {
    * 改归自己所有、调头加速飞回去，打中原来的主人。陷阱不管
    */
   reflect?: [number, number];
+  /**
+   * 举盾：[from, to] 帧内，从正面打过来的飞行道具和轻攻击（站 / 蹲 / 跳的轻拳轻脚）被盾弹开：
+   * 不掉血、不进硬直、招式照常进行。重攻击、必杀技、投照常打得到
+   */
+  frontGuard?: [number, number];
+  /** 碰到对手（打中或被防）就结束判定、直接进收招，也不再前冲（冲锋撞上了就停） */
+  endOnContact?: boolean;
   /**
    * 闪避：[from, to] 帧内打击和飞行道具都打不到（投技照样能抓）。
    * 这期间本来会被打中 = 闪避成功：攒一点能量，剩下的帧可以取消出任何招（反击）。
@@ -828,7 +841,7 @@ const list: MoveData[] = [
   },
   {
     // 防反：举着臂盾防住上段/中段时 → + 重拳，消耗半格能量，起手无敌用盾把对手撞开。下段贴着盾底下来，反不了
-    id: 'gc_repel', name: '防反', stance: 'stand', ...HEAVY, special: true, hitstop: 12,
+    id: 'gc_repel', name: '防反', stance: 'stand', ...HEAVY, special: true, hitstop: 12, wield: true,
     command: { dir: 6, button: 'HP' }, guardCancel: 500, guardLevels: ['high', 'mid'],
     startup: 4, active: 4, recovery: 24,
     invuln: [0, 8],
@@ -951,6 +964,40 @@ const list: MoveData[] = [
     multi: { count: 2, gap: 26, damage: 40, hitstop: 7 },
     damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1000,
     sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 盾牌冲锋：塔盾挂上前臂，顶着盾往前跑将近一秒。正面的飞行道具和轻攻击被盾弹开（重攻击、必杀技、投照常打得到），
+    // 撞上对手就停，命中把人撞飞。跑起来半秒（第 30 帧）以后可以按 ↓ + 脚 衍生滑铲（下段）或 ↑ + 拳 衍生跃击（中段，要站着防）
+    id: 'sp_shield_charge', name: '盾牌冲锋', stance: 'stand', ...HEAVY, special: true, hitstop: 12, wield: true,
+    motion: { input: '41236', button: 'K', window: 18 },
+    startup: 8, active: 50, recovery: 20,
+    advance: { from: 4, to: 57, vx: 620 },
+    frontGuard: [3, 57],
+    endOnContact: true,
+    hitboxes: [{ x: 22, y: 30, w: 34, h: 110 }],
+    damage: 90, hitstun: 0, blockstun: 16, level: 'mid', launch: true, launchVy: 1400, launchVx: 500,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_metal' },
+  },
+  {
+    // 冲锋滑铲：冲锋中按 ↓ + 脚，借着冲劲贴地铲出去。下段，命中击倒；被防破绽大
+    id: 'fu_shield_slide', name: '冲锋滑铲', stance: 'crouch', ...HEAVY, wield: true,
+    followUp: { after: ['sp_shield_charge'], button: 'K', dirs: [1, 2, 3], window: [30, 57] },
+    startup: 6, active: 10, recovery: 22,
+    advance: { from: 0, to: 15, vx: 800 },
+    hitboxes: [{ x: 40, y: 0, w: 56, h: 24 }],
+    hurtExtend: { x: 20, y: 0, w: 70, h: 26 },
+    damage: 80, hitstun: 0, blockstun: 12, level: 'low', knockdown: true, anim: 'c_hk',
+  },
+  {
+    // 盾牌跃击：冲锋中按 ↑ + 拳，借着冲劲跳起来，举盾从上往下砸。中段（蹲防挡不住），命中击倒；被防破绽大
+    id: 'fu_shield_leap', name: '盾牌跃击', stance: 'stand', ...HEAVY, hitstop: 13, wield: true,
+    followUp: { after: ['sp_shield_charge'], button: 'P', dirs: [7, 8, 9], window: [30, 57] },
+    startup: 16, active: 4, recovery: 20,
+    advance: { from: 0, to: 16, vx: 500 },
+    hitboxes: [{ x: 18, y: 20, w: 64, h: 120 }],
+    hurtExtend: { x: 10, y: 40, w: 60, h: 90 },
+    damage: 100, hitstun: 0, blockstun: 14, level: 'high', knockdown: true, push: 1000,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_metal' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {
@@ -1227,7 +1274,7 @@ const list: MoveData[] = [
     damage: 70, hitstun: 16, blockstun: 10, level: 'high', hitstop: 9, anim: 'j_lk',
   },
   {
-    id: 'sp_parry', name: '铁壁', stance: 'stand', hitstop: 0, push: 0, special: true,
+    id: 'sp_parry', name: '铁壁', stance: 'stand', hitstop: 0, push: 0, special: true, wield: true,
     motion: { input: '421', button: 'P', window: 12 },
     startup: 2, active: 16, recovery: 18,
     hitboxes: [], parry: [1, 16],

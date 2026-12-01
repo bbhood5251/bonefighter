@@ -40,12 +40,12 @@ describe('解锁', () => {
   it('各技能在对应配装下解锁', () => {
     expect(build('gloves_wind').specials).toContain('sp_shuriken');
     expect(build('boots_wind', 'hood_ninja').specials).toContain('sp_divekick');
-    expect(build('shield_arm').specials).toContain('sp_parry');
+    expect(build('shield_back').specials).toContain('sp_parry');
     expect(build('gauntlet_iron', 'chest_iron', 'helm_iron', 'sword_back').specials).toContain('sp_suplex');
     expect(build('wraps_wind', 'boots_wind').commands).toContain('cmd_slide');
     expect(build('chest_iron', 'gauntlet_iron').commands).toContain('cmd_shoulder');
     expect(build('mask_oni', 'robe_blood').passives).toContain('vampire');
-    expect(build('chest_iron', 'helm_iron', 'greaves_iron', 'shield_arm').passives).toContain('regen');
+    expect(build('chest_iron', 'helm_iron', 'greaves_iron', 'shield_back').passives).toContain('regen');
     expect(build().specials).toEqual(['su_burst']);
   });
 
@@ -98,7 +98,7 @@ describe('招式', () => {
   });
 
   it('铁壁：架势中被打 → 对手硬直、自己不掉血', () => {
-    const { s, run, events } = setup(['shield_arm']);
+    const { s, run, events } = setup(['shield_back']);
     run(30, seq(L, D, D | L | IN.LP), (t) => (t === 1 ? IN.HP : 0));
     expect(events.some((e) => e.kind === 'parry')).toBe(true);
     expect(s.fighters[0].hp).toBe(s.builds[0].maxHp);
@@ -106,7 +106,7 @@ describe('招式', () => {
   });
 
   it('铁壁：弹掉飞行道具；架空了能被打', () => {
-    const { s, run, events } = setup(['shield_arm'], ['gauntlet_flame', 'crown_flame'], 400);
+    const { s, run, events } = setup(['shield_back'], ['gauntlet_flame', 'crown_flame'], 400);
     run(14, () => 0, seq(D, D | L, L | IN.LP));
     // 波快到身前再架
     for (let t = 0; t < 120 && Math.abs(s.projectiles[0]?.x - s.fighters[0].x) > 90 * SUB; t++) run(1);
@@ -114,7 +114,7 @@ describe('招式', () => {
     expect(events.some((e) => e.kind === 'parry')).toBe(true);
     expect(s.fighters[0].hp).toBe(s.builds[0].maxHp);
 
-    const miss = setup(['shield_arm']);
+    const miss = setup(['shield_back']);
     miss.run(22, seq(L, D, D | L | IN.LP), (t) => (t === 18 ? IN.LP : 0));
     expect(miss.events.some((e) => e.kind === 'hit' && e.attacker === 1)).toBe(true);
   });
@@ -155,7 +155,7 @@ describe('被动', () => {
   });
 
   it('再生：3 秒没受伤才开始回血，不超过上限', () => {
-    const { s, run } = setup(['chest_iron', 'helm_iron', 'greaves_iron', 'shield_arm']);
+    const { s, run } = setup(['chest_iron', 'helm_iron', 'greaves_iron', 'shield_back']);
     s.fighters[0].hp = s.builds[0].maxHp - 30;
     run(170);
     expect(s.fighters[0].hp).toBe(s.builds[0].maxHp - 30);

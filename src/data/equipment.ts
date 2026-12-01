@@ -121,6 +121,12 @@ const ITEMS: EquipItem[] = [
   { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [cape('cape_wind', [40, 22])] },
   { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [back('wings', [62, 44])] },
   {
+    // 盾卫的塔盾：平时背在背上；防御（被动「格挡」）和用盾的招（铁壁、防反、盾牌冲锋）时挂到前面那只手的小臂上
+    id: 'shield_back', name: '背负塔盾', slot: 'back', stats: { str: 0, agi: -1, end: 7, wgt: 8 }, tags: ['metal', 'heavy', 'shield'],
+    parts: [back('shield_tower', [20, 27], -90, [0, 14])],
+    wield: [part('forearm_R', 'shield_tower', [20, 27], { rotation: -90, offset: [6, 6], scale: 0.85, layer: 'front' })],
+  },
+  {
     id: 'sword_back', name: '背负大剑', slot: 'back', stats: { str: 6, agi: -2, end: 0, wgt: 10 }, tags: ['metal', 'heavy', 'blade'],
     parts: [back('sword_back', [11, 50], -118, [-4, 16])],
     // 「大剑」修正的站重拳拔剑横斩：握柄在拳心，剑身沿手的方向伸出
@@ -128,7 +134,6 @@ const ITEMS: EquipItem[] = [
   },
 
   { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
-  { id: 'shield_arm', name: '臂盾', slot: 'arms', stats: { str: 0, agi: -1, end: 6, wgt: 6 }, tags: ['metal', 'shield'], parts: [pair('forearm_R', 'shield_arm', [2, 18])] },
   { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
   { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2, mag: 1 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
 

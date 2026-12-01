@@ -47,7 +47,7 @@ export const EN_EQUIPMENT: Record<string, En> = {
   sword_back: { name: 'Slung Greatsword' },
   // 手臂
   bracer_iron: { name: 'Iron Bracers' },
-  shield_arm: { name: 'Arm Shield' },
+  shield_back: { name: 'Tower Shield' },
   neuro_bracer: { name: 'Neural Bracers' },
   bracer_flame: { name: 'Flame Bracers' },
   // 手

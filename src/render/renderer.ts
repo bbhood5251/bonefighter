@@ -1213,6 +1213,8 @@ export function moodOf(f: Fighter, won = false): Mood | undefined {
 }
 
 function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
+  // 被动「格挡」：防御的时候盾挂到手上
+  if (f.state === 'blockstun' && b.passives.includes('shield_guard')) return look.wield.hand_R;
   if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
   return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
 }
