@@ -1,4 +1,6 @@
 import type { Loadout } from '../equipment/types';
+import { localize } from '../i18n/lang';
+import { EN_KITS } from '../i18n/en/kits';
 
 // 成套配装：电脑对手按种子挑一套；配装面板里也能一键套用，方便试技能组合。
 
@@ -33,7 +35,7 @@ export function kitLook(k: Kit): KitLook {
 }
 
 // 每套都有自己的躯体（skin）和脸（face，带表情和立绘），有的还有发型（hair）；体型后面带的是体格「大小:胖瘦」
-export const KITS: readonly Kit[] = [
+const KIT_LIST: Kit[] = [
   {
     id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳、飞身蹬、撑地回旋',
     stance: 'karate', victory: 'fist', body: 'standard:105:105', tagline: '以火焰拳脚正面硬碰的格斗家',
@@ -89,3 +91,6 @@ export const KITS: readonly Kit[] = [
     loadout: { skin: 'cm_body', face: 'cm_face', head: 'cm_hair', torso: 'cm_tunic', back: 'cm_cape', arms: 'cm_pauldron', hands: 'cm_gloves', legs: 'cm_legs', feet: 'cm_boots' },
   },
 ];
+
+/** 英文模式下名字和介绍换成英文（src/i18n/en/kits.ts） */
+export const KITS: readonly Kit[] = localize(KIT_LIST, EN_KITS);

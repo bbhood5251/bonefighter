@@ -1,4 +1,5 @@
 import type { NetMessage } from './protocol';
+import { tr } from '../i18n/lang';
 
 // 传输层：只负责把消息送到对方。会话层自己处理丢包/乱序（按帧号去重、未确认的输入重发），
 // 所以这里不保证可靠或有序。
@@ -17,6 +18,12 @@ export interface Transport {
 const noop = () => {};
 
 /** 同一浏览器的两个标签页之间（本机测试用）。两个标签页 id 较小的一方当房主。 */
+/** 中继服务器的错误码（server/relay.mjs）→ 当前语言的说明；不认识的码就用服务器给的中文 */
+const RELAY_ERRORS: Record<string, () => string> = {
+  no_room: () => tr('缺少房间号', 'Missing room number'),
+  room_full: () => tr('房间已满', 'Room is full'),
+};
+
 export class BroadcastTransport implements Transport {
   onPeer: (role: Role) => void = noop;
   onMessage: (m: NetMessage) => void = noop;
@@ -37,7 +44,7 @@ export class BroadcastTransport implements Transport {
         this.onPeer(this.id < this.peer ? 'host' : 'guest');
       } else if (d.from === this.peer) {
         if (d.type === 'msg' && d.m) this.onMessage(d.m);
-        else if (d.type === 'bye') this.onClose('对方已离开');
+        else if (d.type === 'bye') this.onClose(tr('对方已离开', 'Opponent left'));
       }
     };
     this.ch.postMessage({ type: 'join', from: this.id });
@@ -68,7 +75,7 @@ export class WebSocketTransport implements Transport {
     u.searchParams.set('room', room);
     this.ws = new WebSocket(u);
     this.ws.onmessage = (e) => {
-      let d: { type: string; role?: Role; m?: NetMessage; message?: string };
+      let d: { type: string; role?: Role; m?: NetMessage; message?: string; code?: string };
       try {
         d = JSON.parse(String(e.data));
       } catch {
@@ -76,11 +83,11 @@ export class WebSocketTransport implements Transport {
       }
       if (d.type === 'paired' && d.role) this.onPeer(d.role);
       else if (d.type === 'msg' && d.m) this.onMessage(d.m);
-      else if (d.type === 'peer-left') this.finish('对方已断开');
-      else if (d.type === 'error') this.finish(d.message ?? '服务器拒绝连接');
+      else if (d.type === 'peer-left') this.finish(tr('对方已断开', 'Opponent disconnected'));
+      else if (d.type === 'error') this.finish(RELAY_ERRORS[d.code ?? '']?.() ?? d.message ?? tr('服务器拒绝连接', 'Server refused the connection'));
     };
-    this.ws.onerror = () => this.finish('无法连接中继服务器');
-    this.ws.onclose = () => this.finish('与中继服务器的连接已断开');
+    this.ws.onerror = () => this.finish(tr('无法连接中继服务器', "Can't reach the Relay server"));
+    this.ws.onclose = () => this.finish(tr('与中继服务器的连接已断开', 'Lost connection to the Relay server'));
   }
 
   send(m: NetMessage): void {

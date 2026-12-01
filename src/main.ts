@@ -41,17 +41,18 @@ import { KITS, kitLook, type Kit, type KitLook } from './data/kits';
 import { CharSelect, type SelectSeat } from './ui/charSelect';
 import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
 import { loadTower, saveTower } from './tower/store';
+import { tr } from './i18n/lang';
 
 // ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
 
 type Mode = 'training' | 'cpu' | 'versus' | 'online' | 'watch' | 'tower';
 const MODE_NAMES: Record<Mode, string> = {
-  tower: '爬塔',
-  training: '训练场',
-  cpu: '对战电脑',
-  versus: '双人对战',
-  online: '联机对战',
-  watch: '观战：电脑 vs 电脑',
+  tower: tr('爬塔', 'Tower'),
+  training: tr('训练场', 'Training'),
+  cpu: tr('对战电脑', 'vs CPU'),
+  versus: tr('双人对战', 'Versus'),
+  online: tr('联机对战', 'Online'),
+  watch: tr('观战：电脑 vs 电脑', 'Watch: CPU vs CPU'),
 };
 const params = new URLSearchParams(location.search);
 const MODE: Mode = (params.get('mode') ?? '') in MODE_NAMES ? (params.get('mode') as Mode) : 'training';
@@ -106,7 +107,7 @@ if (tower) {
     cfg: { ...cpuBase, seed: enemy.seed, difficulty: enemy.difficulty },
     kit: { id: 'tower', name: enemy.name, blurb: '', loadout: {} },
   };
-  document.getElementById('mode-name')!.textContent = `爬塔 · 第 ${node.floor} 层`;
+  document.getElementById('mode-name')!.textContent = tr(`爬塔 · 第 ${node.floor} 层`, `Tower · Floor ${node.floor}`);
 }
 
 /** 这一局双方的装备：爬塔用塔里的装备（不带自定义招式），其他模式按配装 */
@@ -254,11 +255,11 @@ function toggleSound(): void {
     /* 存不了就算了 */
   }
   renderSoundButton();
-  showNotice(synth.muted ? '音效：关' : '音效：开');
+  showNotice(synth.muted ? tr('音效：关', 'Sound: off') : tr('音效：开', 'Sound: on'));
 }
 
 function renderSoundButton(): void {
-  for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.textContent = synth.muted ? '🔇 音效关' : '🔊 音效开';
+  for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.textContent = synth.muted ? tr('🔇 音效关', '🔇 Sound off') : tr('🔊 音效开', '🔊 Sound on');
 }
 for (const b of document.querySelectorAll('#toggle-sound, .sound-btn')) b.addEventListener('click', toggleSound);
 renderSoundButton();
@@ -290,7 +291,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
         ? got
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
             .join('')
-        : '<span class="none">无（在配装里凑齐标签解锁）</span>';
+        : `<span class="none">${tr('无（在配装里凑齐标签解锁）', 'None (collect tags in your Loadout to unlock)')}</span>`;
       // 一键技能：当前对局实际生效的槽
       const b = state.builds[i];
       const quick = b.quick
@@ -299,13 +300,13 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
       // 每位玩家一行；技能和一键分开标记，下方信息栏可以分别隐藏（src/ui/infoToggles.ts）
       const p = i + 1;
       return (
-        `<div data-p="${p}"><span data-info="skills" data-p="${p}"><b>P${p} 技能</b>　${list}</span>` +
-        (quick ? `<span data-info="quick" data-p="${p}">　<b>P${p} 一键</b>　${quick}</span>` : '') +
+        `<div data-p="${p}"><span data-info="skills" data-p="${p}"><b>${tr(`P${p} 技能`, `P${p} Skills`)}</b>　${list}</span>` +
+        (quick ? `<span data-info="quick" data-p="${p}">　<b>${tr(`P${p} 一键`, `P${p} Quick`)}</b>　${quick}</span>` : '') +
         `</div>`
       );
     })
     .join('');
-  document.getElementById('movelist')!.innerHTML = `${html}<div data-info="tips"><span class="none">（指令方向以面朝右为准）</span></div>`;
+  document.getElementById('movelist')!.innerHTML = `${html}<div data-info="tips"><span class="none">${tr('（指令方向以面朝右为准）', '(Directions assume facing right)')}</span></div>`;
 }
 renderMoveList(curItems());
 mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
@@ -368,7 +369,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
 }, victories, bodies, colors);
 
 function openPanel(): void {
-  if (net) return showNotice('联机中不能更换配装');
+  if (net) return showNotice(tr('联机中不能更换配装', "Can't change Loadout while online"));
   netPanel.close();
   cpuPanel.close();
   panel.open();
@@ -395,7 +396,7 @@ window.addEventListener('storage', (e) => {
     fx = new Fx();
     renderMoveList(curItems());
     panel.refresh();
-    showNotice('招式库已更新，已重开');
+    showNotice(tr('招式库已更新，已重开', 'Moves updated, match restarted'));
   }
 });
 
@@ -412,7 +413,7 @@ const cpuPanel = new CpuPanel(document.getElementById('cpupanel')!, {
     fx = new Fx();
     cpuPanel.close();
     ui.paused = false;
-    showNotice(`P2：${cpuLabel(cfg)}`);
+    showNotice(tr(`P2：${cpuLabel(cfg)}`, `P2: ${cpuLabel(cfg)}`));
   },
   onClose: () => cpuPanel.close(),
 });
@@ -425,7 +426,7 @@ document.getElementById('open-cpu')!.addEventListener('click', toggleCpuPanel);
 
 function toggleCpuPanel(): void {
   if (cpuPanel.isOpen) return cpuPanel.close();
-  if (net) return showNotice('联机中不能使用电脑对手');
+  if (net) return showNotice(tr('联机中不能使用电脑对手', "Can't use a CPU opponent while online"));
   if (panel.isOpen) closePanel();
   netPanel.close();
   cpuPanel.open();
@@ -454,14 +455,14 @@ function connect(opts: NetConnectOptions): void {
   try {
     transport = opts.kind === 'relay' ? new WebSocketTransport(opts.url, opts.room) : new BroadcastTransport(opts.room);
   } catch {
-    netPanel.setStatus('地址无效', false);
+    netPanel.setStatus(tr('地址无效', 'Invalid address'), false);
     return;
   }
   if (opts.lag.latencyMs || opts.lag.jitterMs || opts.lag.loss) transport = new LaggyTransport(transport, opts.lag);
 
   const entry: NetEntry = { play: null!, session: null, local: null };
   net = entry;
-  netPanel.setStatus('连接中…', true);
+  netPanel.setStatus(tr('连接中…', 'Connecting…'), true);
   const events: NetplayEvents = {
     onStatus: (text) => netPanel.setStatus(text, true),
     onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies, colors: netColors }) {
@@ -479,13 +480,13 @@ function connect(opts: NetConnectOptions): void {
       fx = new Fx();
       ui.paused = false;
       netPanel.close();
-      showNotice(`联机开始，你是 P${localPlayer + 1}`);
+      showNotice(tr(`联机开始，你是 P${localPlayer + 1}`, `Online match started, you are P${localPlayer + 1}`));
     },
     onEnd(reason) {
       const wasPlaying = !!entry.session;
       net = null;
-      netPanel.setStatus(`未连接（${reason}）`, false);
-      if (wasPlaying) backToLocal(`联机结束：${reason}`);
+      netPanel.setStatus(tr(`未连接（${reason}）`, `Not connected (${reason})`), false);
+      if (wasPlaying) backToLocal(tr(`联机结束：${reason}`, `Online match ended: ${reason}`));
     },
   };
   const me = look(0);
@@ -521,11 +522,11 @@ devices.onHotkey = (code) => {
   if (code === 'Digit7') return toggleNetPanel();
   if (code === 'Digit0' && !net) {
     state.training.fullMeter = !state.training.fullMeter;
-    return showNotice(state.training.fullMeter ? '能量：一直满（练超必杀）' : '能量：正常攒');
+    return showNotice(state.training.fullMeter ? tr('能量：一直满（练超必杀）', 'Meter: always full (Super practice)') : tr('能量：正常攒', 'Meter: normal'));
   }
   if (code === 'Digit8') return toggleCpuPanel();
   if (code === 'Digit9') return toggleSound();
-  if (net) return showNotice('联机中只能使用 1（判定框）和 7（联机面板）');
+  if (net) return showNotice(tr('联机中只能使用 1（判定框）和 7（联机面板）', 'Online: only 1 (Hitboxes) and 7 (Online panel) work'));
   switch (code) {
     case 'Digit2':
       devices.cycleDummy();
@@ -595,14 +596,22 @@ function uiState(): UiState {
   const st = s.stats;
   return {
     ...base,
-    p1Label: you === 0 ? 'P1 · 你' : 'P1 · 对手',
-    p2Label: you === 1 ? 'P2 · 你' : 'P2 · 对手',
+    p1Label: you === 0 ? tr('P1 · 你', 'P1 · You') : tr('P1 · 对手', 'P1 · Opponent'),
+    p2Label: you === 1 ? tr('P2 · 你', 'P2 · You') : tr('P2 · 对手', 'P2 · Opponent'),
     net: {
       lines: [
-        `联机 · ping ${Math.round(s.rtt)}ms · 输入延迟 ${s.inputDelay} 帧 · 帧 ${s.frame}（对方确认到 ${s.lastRemoteFrame}）`,
-        `回滚 ${st.rollbacks} 次 · 共重算 ${st.rolledFrames} 帧 · 单次最多 ${st.maxRollback} 帧 · 等待 ${st.stalls + st.syncWaits} 拍`,
+        tr(
+          `联机 · ping ${Math.round(s.rtt)}ms · 输入延迟 ${s.inputDelay} 帧 · 帧 ${s.frame}（对方确认到 ${s.lastRemoteFrame}）`,
+          `Online · ping ${Math.round(s.rtt)}ms · input delay ${s.inputDelay}f · frame ${s.frame} (peer confirmed ${s.lastRemoteFrame})`,
+        ),
+        tr(
+          `回滚 ${st.rollbacks} 次 · 共重算 ${st.rolledFrames} 帧 · 单次最多 ${st.maxRollback} 帧 · 等待 ${st.stalls + st.syncWaits} 拍`,
+          `Rollbacks ${st.rollbacks} · resimulated ${st.rolledFrames}f · max ${st.maxRollback}f · stalls ${st.stalls + st.syncWaits}`,
+        ),
       ],
-      warn: s.desync ? `状态不同步！（帧 ${s.desync.frame}）请双方刷新页面并确认版本一致` : undefined,
+      warn: s.desync
+        ? tr(`状态不同步！（帧 ${s.desync.frame}）请双方刷新页面并确认版本一致`, `Desync! (frame ${s.desync.frame}) Both players: reload and make sure you're on the same version`)
+        : undefined,
     },
   };
 }
@@ -653,11 +662,11 @@ function quickSection(players: readonly (0 | 1)[]): HTMLElement {
       const cands = quickCandidates(b);
       const head = document.createElement('div');
       head.className = 'menu-quick-head';
-      head.textContent = `${players.length > 1 ? `P${p + 1} ` : ''}一键技能 · ${b.quickSlots} 槽`;
+      head.textContent = tr(`${players.length > 1 ? `P${p + 1} ` : ''}一键技能 · ${b.quickSlots} 槽`, `${players.length > 1 ? `P${p + 1} ` : ''}Quick Skills · ${b.quickSlots} slot${b.quickSlots === 1 ? '' : 's'}`);
       wrap.append(head);
       if (!b.quickSlots || !cands.length) {
         const none = document.createElement('em');
-        none.textContent = b.quickSlots ? '还没有解锁可以放进槽里的必杀技' : '没有一键技能槽';
+        none.textContent = b.quickSlots ? tr('还没有解锁可以放进槽里的必杀技', 'No Special Moves unlocked for Quick Slots yet') : tr('没有一键技能槽', 'No Quick Slots');
         wrap.append(none);
         continue;
       }
@@ -669,8 +678,8 @@ function quickSection(players: readonly (0 | 1)[]): HTMLElement {
         key.textContent = QUICK_KEYS[i];
         const sel = document.createElement('select');
         const opt = (value: string, text: string) => sel.add(new Option(text, value, false, want === value));
-        opt('', `自动${want === '' && cur ? `（${name(cur)}）` : ''}`);
-        opt('-', '— 空 —');
+        opt('', tr(`自动${want === '' && cur ? `（${name(cur)}）` : ''}`, `Auto${want === '' && cur ? ` (${name(cur)})` : ''}`));
+        opt('-', tr('— 空 —', '— Empty —'));
         for (const id of cands) opt(id, name(id));
         sel.addEventListener('change', () => {
           const q = quicks[p];
@@ -717,27 +726,38 @@ function togglePause(): void {
   if (!pauseEl.hidden) return closePause();
   ui.paused = !net;
   const vsCpu = MODE === 'cpu' || MODE === 'watch';
-  const buttons: [string, () => void, boolean?][] = [['继续', closePause, true]];
+  const buttons: [string, () => void, boolean?][] = [[tr('继续', 'Resume'), closePause, true]];
   if (tower) {
-    buttons.push([`认输（扣 1 颗心，剩 ${tower.run.hearts - 1}）`, () => towerResult(false, true)]);
+    buttons.push([tr(`认输（扣 1 颗心，剩 ${tower.run.hearts - 1}）`, `Forfeit (lose 1 heart, ${tower.run.hearts - 1} left)`), () => towerResult(false, true)]);
     pauseEl.replaceChildren(
       withQuick(
-        menuBox('暂停', `爬塔 · 第 ${tower.node.floor} 层　对手：${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　中途离开也算认输`, buttons),
+        menuBox(
+          tr('暂停', 'Paused'),
+          tr(
+            `爬塔 · 第 ${tower.node.floor} 层　对手：${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　中途离开也算认输`,
+            `Tower · Floor ${tower.node.floor}　Opponent: ${oppLabel(opponents[1])}<br>${'❤'.repeat(tower.run.hearts)}　Leaving mid-fight counts as a forfeit`,
+          ),
+          buttons,
+        ),
         [0],
       ),
     );
     pauseEl.hidden = false;
     return;
   }
-  if (MODE === 'online') buttons.push(['联机面板', () => (closePause(), toggleNetPanel())]);
+  if (MODE === 'online') buttons.push([tr('联机面板', 'Online panel'), () => (closePause(), toggleNetPanel())]);
   else {
-    buttons.push(['重开本局', () => newMatch(false)]);
-    if (HAS_SELECT) buttons.push(['重新选人', openSelect]);
-    if (MODE !== 'watch') buttons.push(['配装', () => (closePause(), openPanel())]);
-    if (vsCpu) buttons.push(['换个对手', () => newMatch(true)]);
+    buttons.push([tr('重开本局', 'Restart match'), () => newMatch(false)]);
+    if (HAS_SELECT) buttons.push([tr('重新选人', 'Character select'), openSelect]);
+    if (MODE !== 'watch') buttons.push([tr('配装', 'Loadout'), () => (closePause(), openPanel())]);
+    if (vsCpu) buttons.push([tr('换个对手', 'New opponent'), () => newMatch(true)]);
   }
-  buttons.push(['返回主菜单', toMenu]);
-  const box = menuBox('暂停', MODE === 'cpu' ? `对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}` : '', buttons);
+  buttons.push([tr('返回主菜单', 'Main menu'), toMenu]);
+  const box = menuBox(
+    tr('暂停', 'Paused'),
+    MODE === 'cpu' ? tr(`对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}`, `Opponent: ${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}`) : '',
+    buttons,
+  );
   // 一键技能：对战电脑只配自己的，双人对战两边都能配；观战和联机不能改
   if (MODE === 'cpu') withQuick(box, [0]);
   else if (MODE === 'versus') withQuick(box, [0, 1]);
@@ -766,7 +786,7 @@ function newMatch(newOpponents: boolean): void {
   pauseEl.hidden = true;
   resultEl.hidden = true;
   ui.paused = false;
-  if (MODE === 'cpu' && newOpponents) showNotice(`新对手：${oppLabel(opponents[1])}`);
+  if (MODE === 'cpu' && newOpponents) showNotice(tr(`新对手：${oppLabel(opponents[1])}`, `New opponent: ${oppLabel(opponents[1])}`));
 }
 
 /** 爬塔：记下这一场的结果，显示结算（赢了回地图领奖，输了可以再打一次） */
@@ -783,15 +803,15 @@ function towerResult(won: boolean, forfeit: boolean): void {
   let title: string;
   let note: string;
   if (won) {
-    title = node.kind === 'boss' ? '登顶！' : '胜利！';
-    note = node.kind === 'boss' ? `你打到了第 ${node.floor} 层塔顶` : `第 ${node.floor} 层通过　${hearts}`;
-    buttons.push([node.kind === 'boss' || node.kind === 'lord' ? '挑选极品' : '领取奖励', toTower, true]);
+    title = node.kind === 'boss' ? tr('登顶！', 'Summit!') : tr('胜利！', 'Victory!');
+    note = node.kind === 'boss' ? tr(`你打到了第 ${node.floor} 层塔顶`, `You reached the top: Floor ${node.floor}`) : tr(`第 ${node.floor} 层通过　${hearts}`, `Floor ${node.floor} cleared　${hearts}`);
+    buttons.push([node.kind === 'boss' || node.kind === 'lord' ? tr('挑选极品', 'Pick a rare') : tr('领取奖励', 'Claim reward'), toTower, true]);
   } else {
-    title = forfeit ? '认输' : '败北';
-    note = run.result === 'lost' ? `心用完了，这一局止步第 ${node.floor} 层` : `扣 1 颗心　${hearts}`;
+    title = forfeit ? tr('认输', 'Forfeit') : tr('败北', 'Defeat');
+    note = run.result === 'lost' ? tr(`心用完了，这一局止步第 ${node.floor} 层`, `Out of hearts. This run ends on Floor ${node.floor}`) : tr(`扣 1 颗心　${hearts}`, `Lost 1 heart　${hearts}`);
     if (run.result !== 'lost') {
       buttons.push([
-        '再打一次',
+        tr('再打一次', 'Try again'),
         () => {
           run.fighting = node.id;
           saveTower(save);
@@ -799,8 +819,8 @@ function towerResult(won: boolean, forfeit: boolean): void {
         },
         true,
       ]);
-      buttons.push(['回地图换装备', toTower]);
-    } else buttons.push(['查看结算', toTower, true]);
+      buttons.push([tr('回地图换装备', 'Back to map (change Gear)'), toTower]);
+    } else buttons.push([tr('查看结算', 'See results'), toTower, true]);
   }
   resultEl.replaceChildren(menuBox(title, note, buttons));
   resultEl.hidden = false;
@@ -819,7 +839,7 @@ function matchOver(): boolean {
     towerResult(w === 0, false);
     return true;
   }
-  let title = `P${w + 1} 获胜`;
+  let title = tr(`P${w + 1} 获胜`, `P${w + 1} Wins`);
   let note = `${state.fighters[0].roundWins} : ${state.fighters[1].roundWins}`;
   if (MODE === 'cpu') {
     let streak = 0;
@@ -829,14 +849,14 @@ function matchOver(): boolean {
     } catch {
       /* 存不了就算了 */
     }
-    title = w === 0 ? '胜利！' : '败北';
-    note += `　对手：${oppLabel(opponents[1])}${streak > 1 ? `<br>连胜 ${streak} 场` : ''}`;
+    title = w === 0 ? tr('胜利！', 'Victory!') : tr('败北', 'Defeat');
+    note += tr(`　对手：${oppLabel(opponents[1])}${streak > 1 ? `<br>连胜 ${streak} 场` : ''}`, `　Opponent: ${oppLabel(opponents[1])}${streak > 1 ? `<br>Win streak: ${streak}` : ''}`);
   }
   const buttons: [string, () => void, boolean?][] = [];
-  if (MODE === 'cpu') buttons.push(['下一个对手', () => newMatch(true), w === 0], ['再战一次', () => newMatch(false), w !== 0]);
-  else buttons.push(['再来一局', () => newMatch(false), true]);
-  if (HAS_SELECT) buttons.push(['重新选人', openSelect]);
-  buttons.push(['配装', () => (newMatch(false), openPanel())], ['返回主菜单', toMenu]);
+  if (MODE === 'cpu') buttons.push([tr('下一个对手', 'Next opponent'), () => newMatch(true), w === 0], [tr('再战一次', 'Rematch'), () => newMatch(false), w !== 0]);
+  else buttons.push([tr('再来一局', 'Rematch'), () => newMatch(false), true]);
+  if (HAS_SELECT) buttons.push([tr('重新选人', 'Character select'), openSelect]);
+  buttons.push([tr('配装', 'Loadout'), () => (newMatch(false), openPanel())], [tr('返回主菜单', 'Main menu'), toMenu]);
   const box = menuBox(title, note, buttons);
   // 赢的那一方带了立绘：放在结算框上面
   const art = itemsArt(curItems()[w]);
@@ -880,14 +900,14 @@ function openSelect(): void {
         ui.paused = true;
         toggleNetPanel();
       }
-      if (MODE === 'cpu') showNotice(`对手：${oppLabel(opponents[1])}`, 4000);
+      if (MODE === 'cpu') showNotice(tr(`对手：${oppLabel(opponents[1])}`, `Opponent: ${oppLabel(opponents[1])}`), 4000);
     },
     onBack: toMenu,
   });
 }
 
 if (HAS_SELECT) openSelect();
-if (tower) showNotice(`第 ${tower.node.floor} 层 · ${oppLabel(opponents[1])}`, 4000);
+if (tower) showNotice(tr(`第 ${tower.node.floor} 层 · ${oppLabel(opponents[1])}`, `Floor ${tower.node.floor} · ${oppLabel(opponents[1])}`), 4000);
 
 // 固定 60Hz 逻辑步进，渲染跟随显示器刷新
 const DT = 1000 / 60;

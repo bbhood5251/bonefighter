@@ -4,6 +4,7 @@ import { BUILTIN_ITEMS } from '../data/equipment';
 import { KITS } from '../data/kits';
 import type { Stats } from '../logic/build';
 import { COSMETIC_SLOTS, type EquipItem, type EquipSlot, type Loadout } from '../equipment/types';
+import { tr } from '../i18n/lang';
 
 // 爬塔（Roguelike）：15 层，每层 2~3 个节点，节点连向上一层的 1~2 个节点。
 // 地图、敌人、掉落全部由这一局的种子决定（同一个种子同样的选择得到同样的结果）。
@@ -15,19 +16,37 @@ export const MAX_HEARTS = 3;
 export const MAX_TIER = 2;
 /** 极品：只有首领和塔顶会掉 */
 export const LEGEND_TIER = 3;
-export const TIER_NAMES = ['普通', '精良', '稀有', '极品'];
+export const TIER_NAMES = [tr('普通', 'Common'), tr('精良', 'Fine'), tr('稀有', 'Rare'), tr('极品', 'Legendary')];
 /** 首领出现的楼层（每层一个，可以绕开） */
 export const LORD_FLOORS = [5, 10];
 
 export type NodeKind = 'fight' | 'elite' | 'lord' | 'rest' | 'treasure' | 'boss';
 
 export const NODE_INFO: Record<NodeKind, { name: string; icon: string; desc: string }> = {
-  fight: { name: '战斗', icon: '⚔', desc: '普通对手。赢了从 3 件装备里挑 1 件' },
-  elite: { name: '精英', icon: '💀', desc: '更强的对手，穿着强化过的整套装备。掉落一定是强化装备' },
-  lord: { name: '首领', icon: '👹', desc: '可选的挑战：比精英还强，穿满全身强化装备。赢了从 3 件极品装备里挑 1 件' },
-  rest: { name: '休整', icon: '🔥', desc: '回复 1 颗心，或者把一件装备强化一阶' },
-  treasure: { name: '宝箱', icon: '🎁', desc: '不用打，从 3 件强化装备里挑 1 件' },
-  boss: { name: '塔顶', icon: '👑', desc: '最后的对手：大师级，全身 +2 装备。赢了挑一件极品装备带出塔，放进装备库，所有模式都能用' },
+  fight: { name: tr('战斗', 'Fight'), icon: '⚔', desc: tr('普通对手。赢了从 3 件装备里挑 1 件', 'A regular opponent. Win to pick 1 of 3 items') },
+  elite: {
+    name: tr('精英', 'Elite'),
+    icon: '💀',
+    desc: tr('更强的对手，穿着强化过的整套装备。掉落一定是强化装备', 'A tougher opponent in a full set of upgraded gear. Always drops upgraded gear'),
+  },
+  lord: {
+    name: tr('首领', 'Lord'),
+    icon: '👹',
+    desc: tr(
+      '可选的挑战：比精英还强，穿满全身强化装备。赢了从 3 件极品装备里挑 1 件',
+      'An optional challenge: stronger than an Elite, upgraded gear in every slot. Win to pick 1 of 3 Legendary items',
+    ),
+  },
+  rest: { name: tr('休整', 'Rest'), icon: '🔥', desc: tr('回复 1 颗心，或者把一件装备强化一阶', 'Recover 1 heart, or upgrade a piece of gear by one tier') },
+  treasure: { name: tr('宝箱', 'Treasure'), icon: '🎁', desc: tr('不用打，从 3 件强化装备里挑 1 件', 'No fight: pick 1 of 3 upgraded items') },
+  boss: {
+    name: tr('塔顶', 'Summit'),
+    icon: '👑',
+    desc: tr(
+      '最后的对手：大师级，全身 +2 装备。赢了挑一件极品装备带出塔，放进装备库，所有模式都能用',
+      'The final opponent: Master difficulty in full +2 gear. Win to take a Legendary item out of the Tower into your gear library, usable in every mode',
+    ),
+  },
 };
 
 export interface TowerNode {
@@ -180,7 +199,7 @@ export function tierBonus(base: EquipItem, tier: number): Stats {
 }
 
 export function tierLabel(name: string, tier: number): string {
-  return tier >= LEGEND_TIER ? `极·${name}` : tier ? `${name}+${tier}` : name;
+  return tier >= LEGEND_TIER ? tr(`极·${name}`, `Legendary ${name}`) : tier ? `${name}+${tier}` : name;
 }
 
 /** 爬塔装备 → 游戏用的装备（id 换成 uid，名字带强化阶数） */
@@ -379,7 +398,12 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
   if (node.kind === 'boss' || node.kind === 'elite' || node.kind === 'lord') {
     const tier = node.kind === 'boss' ? 2 : f >= 9 ? 2 : 1;
     items = gearIds.map((id) => mk(id, tier));
-    name = node.kind === 'boss' ? `塔顶守卫 · ${kit.name}` : node.kind === 'lord' ? `首领 · ${kit.name}` : `精英 · ${kit.name}`;
+    name =
+      node.kind === 'boss'
+        ? tr(`塔顶守卫 · ${kit.name}`, `Summit Guardian · ${kit.name}`)
+        : node.kind === 'lord'
+          ? tr(`首领 · ${kit.name}`, `Lord · ${kit.name}`)
+          : tr(`精英 · ${kit.name}`, `Elite · ${kit.name}`);
     // 首领穿满全身：套装没有的部位也补上强化装备
     if (node.kind === 'lord') {
       for (const slot of SLOTS.filter((sl) => !items.some((it) => it.slot === sl))) {
@@ -394,7 +418,7 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
     const themed = rng.chance(0.5);
     items = themed ? gearIds.slice(0, count).map((id) => mk(id, tier)) : [];
     if (!themed) looks = [];
-    name = themed ? `${kit.name}学徒` : '流浪拾荒者';
+    name = themed ? tr(`${kit.name}学徒`, `${kit.name} Apprentice`) : tr('流浪拾荒者', 'Wandering Scavenger');
     // 不够的部位随便捡（照套装穿的穿满了套装也一样）
     const slots = SLOTS.filter((sl) => !items.some((it) => it.slot === sl));
     while (items.length < count && slots.length) {

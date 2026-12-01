@@ -1,4 +1,5 @@
 import { IN } from '../logic/input';
+import { tr } from '../i18n/lang';
 
 // 设备层：键盘/手柄 → 每帧输入位掩码。逻辑层只认位掩码，不知道设备存在。
 
@@ -33,12 +34,12 @@ export type DummyMode = 'human' | 'cpu' | 'stand' | 'crouch' | 'jump' | 'block';
 export const DUMMY_MODES: readonly DummyMode[] = ['human', 'cpu', 'stand', 'crouch', 'jump', 'block'];
 
 export const DUMMY_LABELS: Record<DummyMode, string> = {
-  human: '玩家',
-  cpu: '电脑',
-  stand: '木桩·站立',
-  crouch: '木桩·下蹲',
-  jump: '木桩·连跳',
-  block: '木桩·自动防御',
+  human: tr('玩家', 'Player'),
+  cpu: tr('电脑', 'CPU'),
+  stand: tr('木桩·站立', 'Dummy·Stand'),
+  crouch: tr('木桩·下蹲', 'Dummy·Crouch'),
+  jump: tr('木桩·连跳', 'Dummy·Jump'),
+  block: tr('木桩·自动防御', 'Dummy·Auto Block'),
 };
 
 export class InputDevices {

@@ -1,6 +1,7 @@
 import manifest from '../data/gearAssets.json';
 import slots from '../data/gearSlots.json';
 import type { EquipItem, EquipLayer, EquipPart } from './types';
+import { tr } from '../i18n/lang';
 
 // 装备素材库：图片素材和装备数据分开管理。
 // 素材放在 public/gear-assets/<素材名>/（侧面图 + 45 度图 + asset.json），scripts/gear-assets.mjs 检查后
@@ -146,7 +147,7 @@ export function allAssets(items: readonly EquipItem[]): GearAsset[] {
         px: [0, 0],
         size: [0, 0],
         pivot: p.pivot,
-        style: '原版（赛博废土）',
+        style: tr('原版（赛博废土）', 'Original (cyber wasteland)'),
         tags: it.tags,
         ...(p.thrusters ? { thrusters: p.thrusters } : {}),
         source: 'generated',

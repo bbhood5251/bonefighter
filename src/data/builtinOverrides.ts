@@ -1,6 +1,7 @@
 import { NORMAL_SLOTS, sanitizeCustomMove, sanitizeRequires, type MoveBind } from './customMoves';
-import { MOVES, MOVE_TABLE, normalAt, type MoveData } from './moves';
-import { SKILL_RULES, type Requirement, type SkillRule } from './skills';
+import { MOVES, MOVES_ZH, MOVE_TABLE, normalAt, type MoveData } from './moves';
+import { SKILL_RULES, SKILL_RULES_ZH, type Requirement, type SkillRule } from './skills';
+import { isEn } from '../i18n/lang';
 import type { Stats } from '../logic/build';
 
 // 内置招式（MOVES）和内置技能规则（SKILL_RULES）的全服修改：管理员在招式编辑器里改，存在服务器上，
@@ -33,8 +34,16 @@ export interface BuiltinOverrides {
   rules: Record<string, RulePatch>;
 }
 
-const DEFAULT_MOVES: Record<string, MoveData> = structuredClone(MOVES);
-const DEFAULT_RULES: SkillRule[] = structuredClone(SKILL_RULES as SkillRule[]);
+// 比对和清洗用中文原版（正本），所以存到服务器的修改、联机比的指纹都和界面语言无关。
+// 显示用当前语言的出厂数据（SHOWN_*）。英文界面不套修改里的文字（名字、说明、记法）：那是管理员用中文写的，
+// 英文版照旧显示翻译；英文界面里在编辑器保存时，文字字段沿用已有修改 / 正本里的中文，不会把英文写进全服数据
+const DEFAULT_MOVES: Record<string, MoveData> = structuredClone(MOVES_ZH as Record<string, MoveData>);
+const DEFAULT_RULES: SkillRule[] = structuredClone(SKILL_RULES_ZH as SkillRule[]);
+const SHOWN_MOVES: Record<string, MoveData> = structuredClone(MOVES);
+const SHOWN_RULES: SkillRule[] = structuredClone(SKILL_RULES as SkillRule[]);
+/** 修改里的文字字段：英文界面不套用 */
+const MOVE_TEXT = new Set<string>(['name']);
+const RULE_TEXT = ['name', 'desc', 'notation'] as const;
 const RULE_INDEX = new Map(DEFAULT_RULES.map((r, i) => [r.id, i]));
 
 /** 现在生效的修改（已清洗） */
@@ -43,11 +52,18 @@ let active: BuiltinOverrides = { moves: {}, rules: {} };
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** 出厂的招式（当前界面语言） */
 export function defaultMove(id: string): MoveData | undefined {
-  return DEFAULT_MOVES[id];
+  return SHOWN_MOVES[id];
 }
 
 export function defaultRule(id: string): SkillRule | undefined {
+  const i = RULE_INDEX.get(id);
+  return i === undefined ? undefined : SHOWN_RULES[i];
+}
+
+/** 出厂的规则（中文正本）：清洗、比对用 */
+function canonRule(id: string): SkillRule | undefined {
   const i = RULE_INDEX.get(id);
   return i === undefined ? undefined : DEFAULT_RULES[i];
 }
@@ -76,8 +92,9 @@ function editorView(id: string, move: MoveData): Record<string, unknown> {
 
 /** 修改套到出厂数据上，得到最终的招式（patch 应已清洗）。嵌套对象和出厂的合并，保留编辑器管不到的子字段 */
 function merged(id: string, patch: MovePatch): MoveData {
-  const out = structuredClone(DEFAULT_MOVES[id]) as unknown as Record<string, unknown>;
+  const out = structuredClone(SHOWN_MOVES[id]) as unknown as Record<string, unknown>;
   for (const [k, v] of Object.entries(patch)) {
+    if (isEn && MOVE_TEXT.has(k)) continue;
     if (v === null || v === undefined) delete out[k];
     else if (isObj(v) && isObj(out[k])) out[k] = { ...(out[k] as object), ...structuredClone(v) };
     else out[k] = structuredClone(v);
@@ -109,7 +126,9 @@ export function cleanMovePatch(id: string, raw: unknown): MovePatch {
 /** 编辑器里改好的招式 → 和出厂数据比出的修改 */
 export function diffMove(id: string, edited: MoveData): MovePatch {
   if (!DEFAULT_MOVES[id]) return {};
-  return diffViews(editorView(id, DEFAULT_MOVES[id]), editorView(id, edited), EDITABLE_MOVE_KEYS);
+  // 英文界面里编辑器显示的是英文名：比对前换回已有修改 / 正本里的中文名
+  const ed = isEn ? { ...edited, name: (active.moves[id]?.name as string | undefined) ?? DEFAULT_MOVES[id].name } : edited;
+  return diffViews(editorView(id, DEFAULT_MOVES[id]), editorView(id, ed), EDITABLE_MOVE_KEYS);
 }
 
 /** 编辑器里改好的招式套上去之后的样子（试招用） */
@@ -140,7 +159,7 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
 
 /** 清洗一条规则修改；和出厂一样的字段丢掉 */
 export function cleanRulePatch(id: string, raw: unknown): RulePatch {
-  const d = defaultRule(id);
+  const d = canonRule(id);
   if (!d || !isObj(raw)) return {};
   const out: RulePatch = {};
   const name = text(raw.name, 16);
@@ -152,6 +171,17 @@ export function cleanRulePatch(id: string, raw: unknown): RulePatch {
     if (!same(req, cleanRequires(d.requires))) out.requires = req;
   }
   return out;
+}
+
+/**
+ * 编辑器里改好的规则 → 修改。英文界面里表单上的文字是翻译：文字字段换回已有修改 / 正本里的中文，只有解锁条件按表单的来
+ */
+export function editRulePatch(id: string, raw: { name?: string; desc?: string; notation?: string; requires?: unknown }): RulePatch {
+  const d = canonRule(id);
+  if (!d) return {};
+  if (!isEn) return cleanRulePatch(id, raw);
+  const cur = active.rules[id] ?? {};
+  return cleanRulePatch(id, { ...raw, name: cur.name ?? d.name, desc: cur.desc ?? d.desc, notation: cur.notation ?? d.notation ?? '' });
 }
 
 /** 清洗服务器（或本机缓存）来的整份修改；不认识的 id 丢掉 */
@@ -184,12 +214,14 @@ function replaceIn(target: object, src: object): void {
 export function applyBuiltinOverrides(raw: unknown): BuiltinOverrides {
   const o = cleanOverrides(raw);
   for (const id of new Set([...Object.keys(active.moves), ...Object.keys(o.moves)])) {
-    replaceIn(MOVES[id], o.moves[id] ? merged(id, o.moves[id]) : DEFAULT_MOVES[id]);
+    replaceIn(MOVES[id], o.moves[id] ? merged(id, o.moves[id]) : SHOWN_MOVES[id]);
   }
   const rules = SKILL_RULES as SkillRule[];
   for (const id of new Set([...Object.keys(active.rules), ...Object.keys(o.rules)])) {
     const i = RULE_INDEX.get(id)!;
-    replaceIn(rules[i], { ...DEFAULT_RULES[i], ...structuredClone(o.rules[id] ?? {}) });
+    const patch: RulePatch = structuredClone(o.rules[id] ?? {});
+    if (isEn) for (const k of RULE_TEXT) delete patch[k];
+    replaceIn(rules[i], { ...SHOWN_RULES[i], ...patch });
   }
   active = o;
   return structuredClone(o);

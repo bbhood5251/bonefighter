@@ -3,6 +3,7 @@ import { itemPayload } from '../account/share';
 import { resolveSound } from '../audio/resolve';
 import { Synth } from '../audio/synth';
 import { BUILTIN_ITEMS } from '../data/equipment';
+import { boneName } from '../assets/names';
 import { GEAR_SLOTS, allAssets, applyAsset, boneKey, type GearAsset } from '../equipment/assets';
 import { renderSoundPicker } from '../ui/soundPicker';
 import {
@@ -26,6 +27,7 @@ import { getImage } from '../render/images';
 import { PALETTES, drawRig } from '../render/rig';
 import { BODIES, bodyById } from '../data/bodies';
 import { BONES, lowestPoint, solvePose, yawView } from '../render/skeleton';
+import { isEn, tr } from '../i18n/lang';
 
 // 装备编辑器：把任意图片贴到骨骼插槽上，调锚点/偏移/旋转/缩放，在动画中预览，保存为自定义装备。
 
@@ -55,7 +57,7 @@ function fitFor(slot: string): { size: number; rotation: number; pivot: [number,
 }
 
 function blankItem(): EquipItem {
-  return { id: '', name: '新装备', slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1 }, tags: [], parts: [], custom: true };
+  return { id: '', name: tr('新装备', 'New gear'), slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1 }, tags: [], parts: [], custom: true };
 }
 
 function newPart(slot: string): EquipPart {
@@ -195,11 +197,13 @@ $('play').addEventListener('click', () => {
 });
 $<HTMLInputElement>('yaw').addEventListener('input', () => {
   const v = turnYaw();
-  $('yaw-label').textContent = `${v}°${v === 0 ? '（侧面）' : v === 90 ? '（正面）' : v === 180 ? '（另一侧）' : v === 270 ? '（背面）' : ''}`;
+  $('yaw-label').textContent = isEn
+    ? `${v}°${v === 0 ? ' (side)' : v === 90 ? ' (front)' : v === 180 ? ' (other side)' : v === 270 ? ' (back)' : ''}`
+    : `${v}°${v === 0 ? '（侧面）' : v === 90 ? '（正面）' : v === 180 ? '（另一侧）' : v === 270 ? '（背面）' : ''}`;
 });
 $('flip').addEventListener('click', () => {
   facing = facing === 1 ? -1 : 1;
-  $('flip').textContent = `朝向：${facing === 1 ? '右' : '左'}`;
+  $('flip').textContent = facing === 1 ? tr('朝向：右', 'Facing: right') : tr('朝向：左', 'Facing: left');
 });
 
 function tick(): void {
@@ -299,13 +303,13 @@ function renderPartList(): void {
   box.innerHTML = '';
   item.parts.forEach((p, i) => {
     const b = document.createElement('button');
-    b.textContent = `${i + 1}. ${SKELETON_SLOT_NAMES[p.slot] ?? p.slot}${p.symmetric ? '（对称）' : ''}`;
+    b.textContent = `${i + 1}. ${SKELETON_SLOT_NAMES[p.slot] ?? p.slot}${p.symmetric ? tr('（对称）', ' (mirrored)') : ''}`;
     if (i === sel) b.classList.add('on');
     b.addEventListener('click', () => selectPart(i));
     box.appendChild(b);
   });
   const add = document.createElement('button');
-  add.textContent = '＋ 添加部件';
+  add.textContent = tr('＋ 添加部件', '＋ Add part');
   add.addEventListener('click', () => {
     item.parts.push(newPart(DEFAULT_SLOT[item.slot]));
     selectPart(item.parts.length - 1);
@@ -323,42 +327,48 @@ function selectPart(i: number): void {
   const host = $('part-edit');
   const p = item.parts[sel];
   if (!p) {
-    host.innerHTML = '<p class="muted">还没有部件。点「添加部件」，再上传一张图片（PNG / SVG / JPG，透明背景最佳）。</p>';
+    host.innerHTML = tr(
+      '<p class="muted">还没有部件。点「添加部件」，再上传一张图片（PNG / SVG / JPG，透明背景最佳）。</p>',
+      '<p class="muted">No parts yet. Click "Add part", then upload an image (PNG / SVG / JPG; a transparent background works best).</p>',
+    );
     return;
   }
   host.innerHTML = `
     <div class="part-edit">
       <div>
         <canvas id="pivot" width="440" height="440"></canvas>
-        <p class="hint">点击图片设置锚点（青色十字 = 贴到骨骼关节的位置）</p>
+        <p class="hint">${tr('点击图片设置锚点（青色十字 = 贴到骨骼关节的位置）', 'Click the image to set the pivot (cyan cross = where it attaches to the bone joint)')}</p>
       </div>
       <div class="fields">
-        <span>骨骼插槽</span><select id="p-slot">${slotOptions}</select>
-        <span>图片</span>
+        <span>${tr('骨骼插槽', 'Bone slot')}</span><select id="p-slot">${slotOptions}</select>
+        <span>${tr('图片', 'Image')}</span>
         <div class="row" style="margin:0">
-          <button id="p-upload" class="primary">上传图片…</button>
+          <button id="p-upload" class="primary">${tr('上传图片…', 'Upload image…')}</button>
           <input id="p-file" type="file" accept="image/*" hidden />
-<button id="p-library" title="从素材库里挑一张现成的图（素材库里的 + 内置装备的原版图）">从素材库选…</button>
+<button id="p-library" title="${tr('从素材库里挑一张现成的图（素材库里的 + 内置装备的原版图）', 'Pick a ready-made image from the Asset Library (library assets + original built-in gear images)')}">${tr('从素材库选…', 'From Asset Library…')}</button>
         </div>
-        <span title="角色转身、斜对着镜头时用这张图代替上面那张。画的是这件装备从斜前方看的样子">45 度图</span>
+        <span title="${tr('角色转身、斜对着镜头时用这张图代替上面那张。画的是这件装备从斜前方看的样子', 'Used instead of the image above when the fighter turns at an angle to the camera. Draw this gear as seen from the front three-quarter view')}">${tr('45 度图', '45° image')}</span>
         <div class="row" style="margin:0">
-          <button id="p-upload45">上传 45 度图…</button>
+          <button id="p-upload45">${tr('上传 45 度图…', 'Upload 45° image…')}</button>
           <input id="p-file45" type="file" accept="image/*" hidden />
-          <button id="p-clear45" class="danger">去掉</button>
+          <button id="p-clear45" class="danger">${tr('去掉', 'Remove')}</button>
           <span id="p-state45" class="muted"></span>
         </div>
-        <span>锚点</span><div class="row" style="margin:0"><input id="p-px" type="number" step="0.5" /><input id="p-py" type="number" step="0.5" /></div>
-        <span>偏移</span><div class="row" style="margin:0"><input id="p-ox" type="number" step="0.5" /><input id="p-oy" type="number" step="0.5" /></div>
-        <span>旋转</span><div class="row" style="margin:0"><input id="p-rot" type="number" step="1" /><span class="muted">度（头/身体通常 90，后背 -90）</span></div>
-        <span>缩放</span><input id="p-scale" type="number" step="0.05" min="0.05" />
-        <span>层级</span><select id="p-layer">${EQUIP_LAYERS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('')}</select>
-        <span>对称</span><label><input id="p-sym" type="checkbox" /> 同时贴到另一侧（_R ↔ _L）</label>
+        <span>${tr('锚点', 'Pivot')}</span><div class="row" style="margin:0"><input id="p-px" type="number" step="0.5" /><input id="p-py" type="number" step="0.5" /></div>
+        <span>${tr('偏移', 'Offset')}</span><div class="row" style="margin:0"><input id="p-ox" type="number" step="0.5" /><input id="p-oy" type="number" step="0.5" /></div>
+        <span>${tr('旋转', 'Rotation')}</span><div class="row" style="margin:0"><input id="p-rot" type="number" step="1" /><span class="muted">${tr('度（头/身体通常 90，后背 -90）', 'degrees (head/body usually 90, back -90)')}</span></div>
+        <span>${tr('缩放', 'Scale')}</span><input id="p-scale" type="number" step="0.05" min="0.05" />
+        <span>${tr('层级', 'Layer')}</span><select id="p-layer">${EQUIP_LAYERS.map((l) => `<option value="${l.id}">${l.name}</option>`).join('')}</select>
+        <span>${tr('对称', 'Mirror')}</span><label><input id="p-sym" type="checkbox" /> ${tr('同时贴到另一侧（_R ↔ _L）', 'Also attach to the other side (_R ↔ _L)')}</label>
         <span></span>
-        <p class="hint" style="margin:0">45 度图要和上面那张<b>一样大、朝向一样</b>（共用锚点、旋转和缩放）。把预览下面的「转身」拖到 45° 左右就能看到它，这时左边的锚点图也会换成 45 度图。不传的话转身时一直用侧面图。</p>
+        <p class="hint" style="margin:0">${tr(
+          '45 度图要和上面那张<b>一样大、朝向一样</b>（共用锚点、旋转和缩放）。把预览下面的「转身」拖到 45° 左右就能看到它，这时左边的锚点图也会换成 45 度图。不传的话转身时一直用侧面图。',
+          'The 45° image must be <b>the same size and facing the same way</b> as the one above (it shares pivot, rotation and scale). Drag "Turn" under the preview to about 45° to see it; the pivot image on the left switches to the 45° image too. Without one, the side image is used while turning.',
+        )}</p>
         <span></span>
         <div class="row" style="margin:0">
-          <button id="p-fit">自动适配</button>
-          <button id="p-del" class="danger">删除部件</button>
+          <button id="p-fit">${tr('自动适配', 'Auto fit')}</button>
+          <button id="p-del" class="danger">${tr('删除部件', 'Delete part')}</button>
         </div>
       </div>
     </div>`;
@@ -395,7 +405,7 @@ function selectPart(i: number): void {
       await autoFit(p);
       syncPartFields();
     } catch {
-      toast('无法读取这张图片', true);
+      toast(tr('无法读取这张图片', "Couldn't read this image"), true);
     }
   });
   $('p-upload45').addEventListener('click', () => $('p-file45').click());
@@ -408,10 +418,16 @@ function selectPart(i: number): void {
       syncPartFields();
       const [a, b] = await Promise.all([loadImage(p.image45), p.image ? loadImage(p.image) : null]);
       if (b && (a.naturalWidth !== b.naturalWidth || a.naturalHeight !== b.naturalHeight)) {
-        toast(`45 度图是 ${a.naturalWidth}×${a.naturalHeight}，侧面图是 ${b.naturalWidth}×${b.naturalHeight}：大小不一样，转身时位置会对不上`, true);
+        toast(
+          tr(
+            `45 度图是 ${a.naturalWidth}×${a.naturalHeight}，侧面图是 ${b.naturalWidth}×${b.naturalHeight}：大小不一样，转身时位置会对不上`,
+            `The 45° image is ${a.naturalWidth}×${a.naturalHeight} but the side image is ${b.naturalWidth}×${b.naturalHeight}: different sizes, so they won't line up when turning`,
+          ),
+          true,
+        );
       }
     } catch {
-      toast('无法读取这张图片', true);
+      toast(tr('无法读取这张图片', "Couldn't read this image"), true);
     }
   });
   $('p-clear45').addEventListener('click', () => {
@@ -424,7 +440,7 @@ function selectPart(i: number): void {
       applyAsset(p, a, BUILTIN_ITEMS);
       renderPartList();
       selectPart(sel);
-      toast(`已换成素材「${a.name}」`);
+      toast(tr(`已换成素材「${a.name}」`, `Switched to asset "${a.name}"`));
     }),
   );
   $('p-fit').addEventListener('click', async () => {
@@ -460,15 +476,18 @@ function openAssetPicker(slot: string, pick: (a: GearAsset) => void): void {
   dlg.className = 'asset-picker';
   dlg.innerHTML = `
     <div class="ap-head">
-      <b>素材库</b>
-      <select id="ap-bone"><option value="">全部插槽</option>${bones.map((b) => `<option value="${b}">${GEAR_SLOTS[b].name}</option>`).join('')}</select>
-      <select id="ap-style"><option value="">全部风格</option>${styles.map((st) => `<option>${st}</option>`).join('')}</select>
-      <input id="ap-q" placeholder="搜名字 / 标签" />
+      <b>${tr('素材库', 'Asset Library')}</b>
+      <select id="ap-bone"><option value="">${tr('全部插槽', 'All slots')}</option>${bones.map((b) => `<option value="${b}">${boneName(b)}</option>`).join('')}</select>
+      <select id="ap-style"><option value="">${tr('全部风格', 'All styles')}</option>${styles.map((st) => `<option>${st}</option>`).join('')}</select>
+      <input id="ap-q" placeholder="${tr('搜名字 / 标签', 'Search name / tag')}" />
       <span id="ap-count" class="muted"></span>
-      <button id="ap-close">关闭</button>
+      <button id="ap-close">${tr('关闭', 'Close')}</button>
     </div>
     <div id="ap-grid" class="ap-grid"></div>
-    <p class="hint">素材库在 <code>public/gear-assets/</code>，加新素材见 <code>docs/gear-assets.md</code>。☁ 是在线上传的（<a href="/assets.html">素材工作台</a>），★ 是仓库素材库里的，其余是内置装备的原版图。</p>`;
+    <p class="hint">${tr(
+      '素材库在 <code>public/gear-assets/</code>，加新素材见 <code>docs/gear-assets.md</code>。☁ 是在线上传的（<a href="/assets.html">素材工作台</a>），★ 是仓库素材库里的，其余是内置装备的原版图。',
+      'The Asset Library lives in <code>public/gear-assets/</code>; see <code>docs/gear-assets.md</code> for adding assets. ☁ = uploaded online (<a href="/assets.html">Asset Workbench</a>), ★ = from the repo Asset Library, the rest are original built-in gear images.',
+    )}</p>`;
   document.body.appendChild(dlg);
   const q = <T extends HTMLElement>(id: string) => dlg.querySelector<T>(`#${id}`)!;
   const boneSel = q<HTMLSelectElement>('ap-bone');
@@ -487,16 +506,16 @@ function openAssetPicker(slot: string, pick: (a: GearAsset) => void): void {
         (!styleSel.value || a.style === styleSel.value) &&
         (!word || `${a.id} ${a.name} ${a.tags.join(' ')} ${a.author ?? ''}`.toLowerCase().includes(word)),
     );
-    q('ap-count').textContent = `${list.length} 张`;
+    q('ap-count').textContent = tr(`${list.length} 张`, `${list.length} images`);
     const grid = q('ap-grid');
-    grid.innerHTML = list.length ? '' : '<p class="muted">这个筛选下没有素材。</p>';
+    grid.innerHTML = list.length ? '' : tr('<p class="muted">这个筛选下没有素材。</p>', '<p class="muted">No assets match this filter.</p>');
     for (const a of list) {
       const b = document.createElement('button');
       b.className = 'ap-item';
       b.title = `${a.id}${a.author ? ` · ${a.author}` : ''}${a.px[0] ? ` · ${a.px[0]}×${a.px[1]}` : ''}`;
       b.innerHTML = `<span class="ap-thumbs"><img src="${a.side}" alt="" />${a.quarter ? `<img src="${a.quarter}" alt="" />` : ''}</span>
         <span class="ap-name">${a.source === 'library' ? '★ ' : a.source === 'online' ? '☁ ' : ''}${a.name}</span>
-        <span class="muted">${GEAR_SLOTS[a.bone]?.name ?? a.bone} · ${a.style}</span>`;
+        <span class="muted">${boneName(a.bone)} · ${a.style}</span>`;
       b.addEventListener('click', () => {
         close();
         pick(a);
@@ -528,7 +547,11 @@ function syncPartFields(): void {
   set('p-scale', p.scale);
   set('p-layer', p.layer);
   $<HTMLInputElement>('p-sym').checked = !!p.symmetric;
-  $('p-state45').textContent = p.image45 ? (p.image45.startsWith('data:') ? '已上传' : p.image45.split('/').pop()!) : '没有（转身时用侧面图）';
+  $('p-state45').textContent = p.image45
+    ? p.image45.startsWith('data:')
+      ? tr('已上传', 'Uploaded')
+      : p.image45.split('/').pop()!
+    : tr('没有（转身时用侧面图）', 'None (side image used when turning)');
   $<HTMLButtonElement>('p-clear45').disabled = !p.image45;
 }
 
@@ -551,7 +574,7 @@ function drawPivot(): void {
     g.fillStyle = '#6b6f80';
     g.font = '24px sans-serif';
     g.textAlign = 'center';
-    g.fillText(p.image ? '加载中…' : '尚未选择图片', c.width / 2, c.height / 2);
+    g.fillText(p.image ? tr('加载中…', 'Loading…') : tr('尚未选择图片', 'No image yet'), c.width / 2, c.height / 2);
     return;
   }
   const { fit, ox, oy } = pivotLayout(img, c);
@@ -560,7 +583,7 @@ function drawPivot(): void {
     g.fillStyle = '#ffd166';
     g.font = '22px sans-serif';
     g.textAlign = 'left';
-    g.fillText('45 度图', 10, 26);
+    g.fillText(tr('45 度图', '45° image'), 10, 26);
   }
   g.strokeStyle = 'rgba(255,255,255,0.25)';
   g.strokeRect(ox, oy, img.naturalWidth * fit, img.naturalHeight * fit);
@@ -644,7 +667,7 @@ const gearFilter = loadFilter();
 const fSlot = $<HTMLSelectElement>('f-slot');
 const fTag = $<HTMLSelectElement>('f-tag');
 const fSource = $<HTMLSelectElement>('f-source');
-fSlot.innerHTML = `<option value="">全部部位</option>` + EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+fSlot.innerHTML = `<option value="">${tr('全部部位', 'All slots')}</option>` + EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
 
 function matchesFilter(it: EquipItem): boolean {
   if (gearFilter.slot && it.slot !== gearFilter.slot) return false;
@@ -664,7 +687,7 @@ function refreshFilterControls(): void {
     for (const t of it.tags) tags.add(t);
   }
   if (gearFilter.tag) tags.add(gearFilter.tag);
-  fTag.innerHTML = `<option value="">全部标签</option>` + [...tags].sort().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  fTag.innerHTML = `<option value="">${tr('全部标签', 'All tags')}</option>` + [...tags].sort().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   fSlot.value = gearFilter.slot;
   fTag.value = gearFilter.tag;
   fSource.value = gearFilter.source;
@@ -694,9 +717,9 @@ function refreshLoadList(selectId?: string): void {
   const mine = shown.filter((it) => it.custom);
   const count = all.filter(matchesFilter).length;
   $<HTMLSelectElement>('load').innerHTML =
-    `<option value="">— 选择装备（${count} 件）—</option>` +
-    (builtin.length ? `<optgroup label="内置（另存为副本）">${builtin.map(opt).join('')}</optgroup>` : '') +
-    (mine.length ? `<optgroup label="我的装备">${mine.map(opt).join('')}</optgroup>` : '');
+    `<option value="">${tr(`— 选择装备（${count} 件）—`, `— Choose gear (${count}) —`)}</option>` +
+    (builtin.length ? `<optgroup label="${tr('内置（另存为副本）', 'Built-in (saved as a copy)')}">${builtin.map(opt).join('')}</optgroup>` : '') +
+    (mine.length ? `<optgroup label="${tr('我的装备', 'My gear')}">${mine.map(opt).join('')}</optgroup>` : '');
   $<HTMLSelectElement>('load').value = selectId ?? '';
 }
 
@@ -719,8 +742,8 @@ $('new').addEventListener('click', () => {
 });
 
 $('save').addEventListener('click', () => {
-  if (!item.name.trim()) return toast('请填写名称', true);
-  if (!item.parts.some((p) => p.image)) return toast('至少需要一个带图片的部件', true);
+  if (!item.name.trim()) return toast(tr('请填写名称', 'Please enter a name'), true);
+  if (!item.parts.some((p) => p.image)) return toast(tr('至少需要一个带图片的部件', 'Needs at least one part with an image'), true);
   // 内置装备另存为副本
   if (!item.custom || !item.id) {
     item.id = `custom_${Date.now().toString(36)}`;
@@ -729,20 +752,20 @@ $('save').addEventListener('click', () => {
   try {
     saveCustomItem(item);
   } catch {
-    return toast('保存失败：浏览器存储空间不足，试试更小的图片', true);
+    return toast(tr('保存失败：浏览器存储空间不足，试试更小的图片', 'Save failed: browser storage is full; try smaller images'), true);
   }
   bindItemFields();
   refreshLoadList(item.id);
-  toast(`已保存「${item.name}」`);
+  toast(tr(`已保存「${item.name}」`, `Saved "${item.name}"`));
 });
 
 $('delete').addEventListener('click', () => {
   if (!item.custom || !item.id) return;
-  if (!confirm(`删除「${item.name}」？`)) return;
+  if (!confirm(tr(`删除「${item.name}」？`, `Delete "${item.name}"?`))) return;
   deleteCustomItem(item.id);
   refreshLoadList();
   loadItem(blankItem());
-  toast('已删除');
+  toast(tr('已删除', 'Deleted'));
 });
 
 $('export').addEventListener('click', () => {
@@ -756,8 +779,8 @@ $('export').addEventListener('click', () => {
 });
 
 $('share').addEventListener('click', () => {
-  if (!item.name.trim()) return toast('请先填写名称', true);
-  if (!item.parts.some((p) => p.image)) return toast('至少需要一个带图片的部件', true);
+  if (!item.name.trim()) return toast(tr('请先填写名称', 'Please enter a name first'), true);
+  if (!item.parts.some((p) => p.image)) return toast(tr('至少需要一个带图片的部件', 'Needs at least one part with an image'), true);
   openShareDialog('item', item.name, () => itemPayload(structuredClone(item)));
 });
 
@@ -771,7 +794,7 @@ $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
     const data = JSON.parse(await file.text());
     if (data && data.format === 'bone-fighter-gear-pack') {
       // 整套的方案包（图 + 属性）要先把图处理好，在素材工作台导入
-      if (confirm('这是装备方案包（一整套装备），要在素材工作台导入。现在过去？')) location.href = './assets.html#import';
+      if (confirm(tr('这是装备方案包（一整套装备），要在素材工作台导入。现在过去？', 'This is a Gear Pack (a full set of gear); it has to be imported in the Asset Workbench. Go there now?'))) location.href = './assets.html#import';
       return;
     }
     const list: EquipItem[] = (Array.isArray(data) ? data : [data]).map((d) => ({
@@ -785,9 +808,9 @@ $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
     }
     refreshLoadList(list[0].id);
     loadItem(list[0]);
-    toast(`已导入 ${list.length} 件装备`);
+    toast(tr(`已导入 ${list.length} 件装备`, `Imported ${list.length} gear item${list.length === 1 ? '' : 's'}`));
   } catch {
-    toast('导入失败：不是有效的装备 JSON', true);
+    toast(tr('导入失败：不是有效的装备 JSON', 'Import failed: not a valid gear JSON'), true);
   }
 });
 

@@ -5,6 +5,7 @@ import { KITS, kitLook, type Kit, type KitLook } from '../data/kits';
 import { drawPortrait } from '../render/portrait';
 import { STANCES } from '../render/stances';
 import { VICTORIES } from '../render/victory';
+import { tr } from '../i18n/lang';
 
 // 选人界面：对战开始前按套装选角色。套装绑定了装备、站姿、胜利动作和体型（data/kits.ts）；
 // 第一张卡是「我的配装」——配装面板里自己配的那一套。选的结果只用于这一局，不改保存的配装。
@@ -67,15 +68,15 @@ export class CharSelect {
     const { seats } = this.opts;
     this.root.innerHTML = `
       <div class="cs-wrap">
-        <h2 class="cs-title">选择角色</h2>
+        <h2 class="cs-title">${tr('选择角色', 'Choose Your Fighter')}</h2>
         <div class="cs-body">
           <section class="cs-side cs-p1" data-side="0"></section>
           <div class="cs-grid">${this.cards
             .map(
               (c, i) => `
-            <button type="button" class="cs-card" data-i="${i}" title="${esc(c ? `${c.name}：${c.tagline ?? ''}` : '配装面板里自己配的那一套')}">
+            <button type="button" class="cs-card" data-i="${i}" title="${esc(c ? tr(`${c.name}：${c.tagline ?? ''}`, `${c.name}: ${c.tagline ?? ''}`) : tr('配装面板里自己配的那一套', 'The set you built in the Loadout panel'))}">
               <canvas width="96" height="112"></canvas>
-              <span>${esc(c ? c.name : '我的配装')}</span>
+              <span>${esc(c ? c.name : tr('我的配装', 'My Loadout'))}</span>
               <i class="cs-tag1">1P</i><i class="cs-tag2">2P</i>
             </button>`,
             )
@@ -83,10 +84,10 @@ export class CharSelect {
           <section class="cs-side cs-p2" data-side="1"></section>
         </div>
         <div class="cs-hint">
-          ${seats[0] === 'human' ? '<span><b>P1</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 选择 <kbd>U</kbd> 确定 <kbd>I</kbd> 取消</span>' : ''}
-          ${seats[1] === 'human' ? '<span><b>P2</b> 方向键 选择 <kbd>Num4</kbd> 确定 <kbd>Num5</kbd> 取消</span>' : ''}
-          ${seats[1] === 'cpu' ? '<span><kbd>R</kbd> 换一个对手</span>' : ''}
-          <span>鼠标点卡片也可以</span><span><kbd>Esc</kbd> 返回主菜单</span>
+          ${seats[0] === 'human' ? tr('<span><b>P1</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 选择 <kbd>U</kbd> 确定 <kbd>I</kbd> 取消</span>', '<span><b>P1</b> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move <kbd>U</kbd> confirm <kbd>I</kbd> cancel</span>') : ''}
+          ${seats[1] === 'human' ? tr('<span><b>P2</b> 方向键 选择 <kbd>Num4</kbd> 确定 <kbd>Num5</kbd> 取消</span>', '<span><b>P2</b> Arrows move <kbd>Num4</kbd> confirm <kbd>Num5</kbd> cancel</span>') : ''}
+          ${seats[1] === 'cpu' ? tr('<span><kbd>R</kbd> 换一个对手</span>', '<span><kbd>R</kbd> new opponent</span>') : ''}
+          ${tr('<span>鼠标点卡片也可以</span><span><kbd>Esc</kbd> 返回主菜单</span>', '<span>Click a card to pick</span><span><kbd>Esc</kbd> main menu</span>')}
         </div>
         <div class="cs-vs" hidden>VS</div>
       </div>`;
@@ -116,34 +117,37 @@ export class CharSelect {
       const el = this.root.querySelector<HTMLElement>(`.cs-side[data-side="${side}"]`)!;
       const seat = this.opts.seats[side];
       if (seat === 'none') {
-        el.innerHTML = `<div class="cs-empty">联机对手<br><small>连上之后用对方自己选的角色</small></div>`;
+        el.innerHTML = tr(
+          `<div class="cs-empty">联机对手<br><small>连上之后用对方自己选的角色</small></div>`,
+          `<div class="cs-empty">Online opponent<br><small>Uses the fighter they pick once connected</small></div>`,
+        );
         continue;
       }
       const card: Card = seat === 'cpu' ? (this.cpuKit ?? null) : this.cards[this.cursor[side]];
       const look = this.lookOf(card, side);
-      const who = seat === 'cpu' ? '电脑' : `P${side + 1}`;
-      const status = seat === 'cpu' ? '随机对手' : this.done[side] ? '已确定' : '选择中…';
+      const who = seat === 'cpu' ? tr('电脑', 'CPU') : `P${side + 1}`;
+      const status = seat === 'cpu' ? tr('随机对手', 'Random opponent') : this.done[side] ? tr('已确定', 'Ready') : tr('选择中…', 'Choosing…');
       const pw = powerOf(loadoutBuild(look.loadout, undefined, look.stance, look.body));
       // 自己配的那一套：穿着方案包带来的角色时，用它的名字、定位和简介
       const bio = card ? undefined : itemsBio(loadoutItems(look.loadout));
       el.innerHTML = `
         <div class="cs-who"><b>${who}</b><em class="${this.done[side] ? 'ok' : ''}">${status}</em></div>
         <canvas width="200" height="236"></canvas>
-        <h3>${esc(card ? card.name : bio?.name ?? '我的配装')}</h3>
-        <p class="cs-tagline">${esc(card ? card.tagline ?? '' : bio?.tagline ?? '配装面板里自己配的装备、站姿和体型')}</p>
-        <p class="cs-power" title="${esc(powerTip(pw))}">战力<b>${pw.total}</b></p>
+        <h3>${esc(card ? card.name : bio?.name ?? tr('我的配装', 'My Loadout'))}</h3>
+        <p class="cs-tagline">${esc(card ? card.tagline ?? '' : bio?.tagline ?? tr('配装面板里自己配的装备、站姿和体型', 'Gear, Stance and Build from your Loadout panel'))}</p>
+        <p class="cs-power" title="${esc(powerTip(pw))}">${tr('战力', 'Power ')}<b>${pw.total}</b></p>
         <dl>
-          <dt>站姿</dt><dd>${esc(name(STANCES, look.stance))}</dd>
-          <dt>体型</dt><dd>${esc([bodyById(look.body).name, frameLabel(bodyById(look.body))].filter(Boolean).join(' · '))}</dd>
-          <dt>庆祝</dt><dd>${esc(name(VICTORIES, look.victory))}</dd>
+          <dt>${tr('站姿', 'Stance')}</dt><dd>${esc(name(STANCES, look.stance))}</dd>
+          <dt>${tr('体型', 'Build')}</dt><dd>${esc([bodyById(look.body).name, frameLabel(bodyById(look.body))].filter(Boolean).join(' · '))}</dd>
+          <dt>${tr('庆祝', 'Victory Pose')}</dt><dd>${esc(name(VICTORIES, look.victory))}</dd>
         </dl>
         ${card ? `<p class="cs-blurb">${esc(card.blurb)}</p>` : bio?.blurb ? `<p class="cs-blurb">${esc(bio.blurb)}</p>` : ''}
         ${
           seat === 'cpu'
-            ? '<button type="button" class="cs-reroll">换一个对手</button>'
+            ? `<button type="button" class="cs-reroll">${tr('换一个对手', 'New opponent')}</button>`
             : this.done[side]
-              ? '<button type="button" class="cs-cancel">取消</button>'
-              : '<button type="button" class="cs-ok primary">确定</button>'
+              ? `<button type="button" class="cs-cancel">${tr('取消', 'Cancel')}</button>`
+              : `<button type="button" class="cs-ok primary">${tr('确定', 'Confirm')}</button>`
         }`;
       void drawPortrait(el.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, colors: look.colors, side });
       el.querySelector('.cs-reroll')?.addEventListener('click', () => this.reroll());

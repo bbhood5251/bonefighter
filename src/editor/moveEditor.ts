@@ -20,7 +20,7 @@ import { MOTIONS, MOVES, MOVE_TABLE, moveTotal, normalAt, type MoveData, type No
 import { SKILL_RULES, type Requirement } from '../data/skills';
 import {
   cleanRequires,
-  cleanRulePatch,
+  editRulePatch,
   defaultBind,
   defaultMove,
   defaultRule,
@@ -46,6 +46,7 @@ import { Fx } from '../render/fx';
 import { GROUND_Y, Renderer, VIEW_W } from '../render/renderer';
 import { STANCES, stanceById } from '../render/stances';
 import { formatSlot, tagName } from '../ui/skillText';
+import { isEn, tr } from '../i18n/lang';
 
 // 招式编辑器：以内置招式为模板，改帧数据 / 判定框 / 出招方式 / 解锁条件，
 // 右边改左边立刻用真实的模拟器试招（和对局完全同一套逻辑），保存后游戏里按解锁条件生效。
@@ -274,19 +275,42 @@ function simulate(restart = false): void {
   const dmg = last ? BASE_BUILD.maxHp - last.fighters[1].hp : 0;
   const adv = last?.adv.result;
   const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
-  const advText = adv != null ? `，帧优势 <b class="${adv >= 0 ? 'good' : 'bad'}">${sign(adv)}</b>` : '';
+  const advText =
+    adv != null
+      ? tr(
+          `，帧优势 <b class="${adv >= 0 ? 'good' : 'bad'}">${sign(adv)}</b>`,
+          `, frame advantage <b class="${adv >= 0 ? 'good' : 'bad'}">${sign(adv)}</b>`,
+        )
+      : '';
   const m = c.move;
-  const frames = `发生 ${m.startup} · 持续 ${m.active} · 收招 ${m.recovery} · 共 ${moveTotal(m)} 帧`;
+  const frames = tr(
+    `发生 ${m.startup} · 持续 ${m.active} · 收招 ${m.recovery} · 共 ${moveTotal(m)} 帧`,
+    `Startup ${m.startup} · Active ${m.active} · Recovery ${m.recovery} · Total ${moveTotal(m)}F`,
+  );
   const linked = !fb || snaps.some((x) => x.fighters[0].move?.id === c.id);
-  if (fb && !chainOf(c)) summary = '<span class="muted">接在自定义招式后面的衍生技没法在这里试招，游戏里可以用</span>';
-  else if (!snaps.length) summary = '<span class="bad">没能出招（检查出招方式）</span>';
+  if (fb && !chainOf(c)) summary = tr(
+      '<span class="muted">接在自定义招式后面的衍生技没法在这里试招，游戏里可以用</span>',
+      "<span class=\"muted\">Follow-ups after a custom move can't be tested here, but they work in game</span>",
+    );
+  else if (!snaps.length) summary = tr('<span class="bad">没能出招（检查出招方式）</span>', '<span class="bad">The move did not come out (check the input type)</span>');
   else if (!linked)
-    summary = `<span class="bad">没接上：${esc(MOVES[fb!.after]?.name ?? fb!.after)}${fb!.on === 'hit' ? '没打中（木桩在防御？或者拉近距离）' : '没碰到对手（拉近距离试试）'}</span>`;
+    summary = tr(
+      `<span class="bad">没接上：${esc(MOVES[fb!.after]?.name ?? fb!.after)}${fb!.on === 'hit' ? '没打中（木桩在防御？或者拉近距离）' : '没碰到对手（拉近距离试试）'}</span>`,
+      `<span class="bad">Did not link: ${esc(MOVES[fb!.after]?.name ?? fb!.after)} ${fb!.on === 'hit' ? 'did not hit (is the dummy blocking? or move closer)' : 'did not touch the opponent (try moving closer)'}</span>`,
+    );
   else if (fb && !ownHits)
-    summary = `<span class="bad">接上了，但衍生技没打到</span>（对手被前一招推远了：加长判定框，或加一段前进）`;
-  else if (hits) summary = `<span class="good">命中</span>${hits > 1 ? ` ×${hits}` : ''}，伤害 ${dmg}${advText}`;
-  else if (blocks) summary = `被防${blocks > 1 ? ` ×${blocks}` : ''}，削血 ${dmg}${advText}`;
-  else summary = '<span class="muted">没打到</span>';
+    summary = tr(
+      `<span class="bad">接上了，但衍生技没打到</span>（对手被前一招推远了：加长判定框，或加一段前进）`,
+      `<span class="bad">Linked, but the Follow-up missed</span> (the previous move pushed the opponent away: lengthen the hitbox or add forward movement)`,
+    );
+  else if (hits)
+    summary = tr(
+      `<span class="good">命中</span>${hits > 1 ? ` ×${hits}` : ''}，伤害 ${dmg}${advText}`,
+      `<span class="good">Hit</span>${hits > 1 ? ` ×${hits}` : ''}, damage ${dmg}${advText}`,
+    );
+  else if (blocks)
+    summary = tr(`被防${blocks > 1 ? ` ×${blocks}` : ''}，削血 ${dmg}${advText}`, `Blocked${blocks > 1 ? ` ×${blocks}` : ''}, chip damage ${dmg}${advText}`);
+  else summary = tr('<span class="muted">没打到</span>', '<span class="muted">Whiffed</span>');
   $('result').innerHTML = `${summary}　<span class="muted">${frames}</span>`;
   $<HTMLInputElement>('frame').max = String(Math.max(0, snaps.length - 1));
 }
@@ -385,8 +409,17 @@ function draw(): void {
   // 帧条与文字
   const mf = mv ? mv.frame : -1;
   for (const [i, el] of [...$('strip').children].entries()) el.classList.toggle('cur', i === mf);
-  const phase = mf < 0 ? '已收招' : mf < m.startup - 1 ? '发生' : mf < m.startup - 1 + m.active ? '判定' : '收招';
-  $('frame-label').textContent = `画面 ${Math.floor(frame) + 1}/${snaps.length} · ${mf >= 0 ? `招式第 ${mf + 1} 帧（${phase}）` : phase}${f.hitstop ? ' · 顿帧' : ''}`;
+  const phase =
+    mf < 0
+      ? tr('已收招', 'Recovered')
+      : mf < m.startup - 1
+        ? tr('发生', 'Startup')
+        : mf < m.startup - 1 + m.active
+          ? tr('判定', 'Active')
+          : tr('收招', 'Recovery');
+  $('frame-label').textContent = isEn
+    ? `Frame ${Math.floor(frame) + 1}/${snaps.length} · ${mf >= 0 ? `move frame ${mf + 1} (${phase})` : phase}${f.hitstop ? ' · hitstop' : ''}`
+    : `画面 ${Math.floor(frame) + 1}/${snaps.length} · ${mf >= 0 ? `招式第 ${mf + 1} 帧（${phase}）` : phase}${f.hitstop ? ' · 顿帧' : ''}`;
   $<HTMLInputElement>('frame').value = String(Math.floor(frame));
 }
 
@@ -494,7 +527,7 @@ function writeBox(b: Box): void {
 function setPlaying(on: boolean): void {
   playing = on;
   $('play').classList.toggle('on', on);
-  $('play').textContent = on ? '暂停' : '播放';
+  $('play').textContent = on ? tr('暂停', 'Pause') : tr('播放', 'Play');
 }
 
 $('play').addEventListener('click', () => setPlaying(!playing));
@@ -528,10 +561,22 @@ function tick(): void {
 
 // ---------------------------------------------------------------- 表单
 
-const BUTTON_NAMES: Record<ButtonName, string> = { LP: '轻拳', HP: '重拳', LK: '轻脚', HK: '重脚' };
-const LEVEL_NAMES = { high: '中段（必须站防）', mid: '普通（站蹲都能防）', low: '下段（必须蹲防）' };
-const STAT_NAMES: Record<keyof Stats, string> = { str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' };
-const SLOT_NAMES: Record<string, string> = { head: '头', torso: '躯干', back: '背', arms: '手臂', hands: '手', legs: '腿', feet: '脚' };
+const BUTTON_NAMES: Record<ButtonName, string> = { LP: tr('轻拳', 'LP'), HP: tr('重拳', 'HP'), LK: tr('轻脚', 'LK'), HK: tr('重脚', 'HK') };
+const LEVEL_NAMES = {
+  high: tr('中段（必须站防）', 'High (must block standing)'),
+  mid: tr('普通（站蹲都能防）', 'Mid (block standing or crouching)'),
+  low: tr('下段（必须蹲防）', 'Low (must block crouching)'),
+};
+const STAT_NAMES: Record<keyof Stats, string> = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'Weight'), mag: tr('魔', 'MAG') };
+const SLOT_NAMES: Record<string, string> = {
+  head: tr('头', 'Head'),
+  torso: tr('躯干', 'Body'),
+  back: tr('背', 'Back'),
+  arms: tr('手臂', 'Arms'),
+  hands: tr('手', 'Hands'),
+  legs: tr('腿', 'Legs'),
+  feet: tr('脚', 'Feet'),
+};
 /**
  * 「动画」下拉里能借的动作：和招式同名的片段，加上站姿专属 / 装备换的动作（片段名不是招式 id，CLIP_META 里有 timing）。
  * 后一类标出是哪个站姿的哪一招
@@ -543,7 +588,7 @@ const ANIMS: [string, string][] = [
     .map((c): [string, string] => {
       const base = MOVES[CLIP_META[c].timing!]?.name ?? CLIP_META[c].timing!;
       const st = STANCES.find((x) => Object.values(x.clips ?? {}).includes(c));
-      return [c, st ? `${st.name}站姿 · ${base}` : `${base}（${c}）`];
+      return [c, st ? tr(`${st.name}站姿 · ${base}`, `${st.name} stance · ${base}`) : tr(`${base}（${c}）`, `${base} (${c})`)];
     }),
 ];
 
@@ -563,24 +608,27 @@ function options(list: readonly (readonly [string | number, string])[], value: s
 
 /** 防反：只能在防御硬直里出，消耗能量 */
 function guardField(): string {
-  return `<label title="防反：只能在防御硬直里使出（被防住的时候按），消耗能量。平时同样的输入出别的招">防反 <select data-path="move.guardCancel" data-num data-struct>${options(
-    [[0, '否'], [500, '是 · 半格能量'], [1000, '是 · 一格能量']],
+  return `<label title="${tr(
+    '防反：只能在防御硬直里使出（被防住的时候按），消耗能量。平时同样的输入出别的招',
+    'Parry: can only be used during blockstun (press it while blocking) and costs Meter. Otherwise the same input does another move',
+  )}">${tr('防反', 'Parry')} <select data-path="move.guardCancel" data-num data-struct>${options(
+    [[0, tr('否', 'No')], [500, tr('是 · 半格能量', 'Yes · half a bar of Meter')], [1000, tr('是 · 一格能量', 'Yes · 1 bar of Meter')]],
     cur.move.guardCancel ?? 0,
   )}</select></label>`;
 }
 
 function bindFields(b: MoveBind): string {
   if (b.kind === 'slot') {
-    return `<label>按键位置 <select data-path="bind.slot" data-struct>${options(
-      NORMAL_SLOTS.map((s) => [s, `${formatSlot(s)}（原：${MOVES[normalAt(MOVE_TABLE, s)].name}）`]),
+    return `<label>${tr('按键位置', 'Button slot')} <select data-path="bind.slot" data-struct>${options(
+      NORMAL_SLOTS.map((s) => [s, tr(`${formatSlot(s)}（原：${MOVES[normalAt(MOVE_TABLE, s)].name}）`, `${formatSlot(s)} (was: ${MOVES[normalAt(MOVE_TABLE, s)].name})`)]),
       b.slot,
     )}</select></label>`;
   }
   if (b.kind === 'motion') {
-    return `<label>指令 <select data-path="bind.input" data-struct>${options(MOTIONS.map((m) => [m, m]), b.input)}</select></label>
-      <label>按键 <select data-path="bind.button" data-struct>${options([['P', '任意拳'], ['K', '任意脚']], b.button)}</select></label>
-      <label title="超必杀：消耗能量，出招时全场定格。指令建议用 236236 / 214214">能量 <select data-path="move.super" data-num data-struct>${options(
-        [[0, '不消耗（普通必杀技）'], [1, '1 格（超必杀）'], [2, '2 格（超必杀）']],
+    return `<label>${tr('指令', 'Motion')} <select data-path="bind.input" data-struct>${options(MOTIONS.map((m) => [m, m]), b.input)}</select></label>
+      <label>${tr('按键', 'Button')} <select data-path="bind.button" data-struct>${options([['P', tr('任意拳', 'Any P')], ['K', tr('任意脚', 'Any K')]], b.button)}</select></label>
+      <label title="${tr('超必杀：消耗能量，出招时全场定格。指令建议用 236236 / 214214', 'Super: costs Meter and freezes the screen on activation. Suggested motions: 236236 / 214214')}">${tr('能量', 'Meter')} <select data-path="move.super" data-num data-struct>${options(
+        [[0, tr('不消耗（普通必杀技）', 'None (regular Special Move)')], [1, tr('1 格（超必杀）', '1 bar (Super)')], [2, tr('2 格（超必杀）', '2 bars (Super)')]],
         cur.move.super ?? 0,
       )}</select></label>${cur.move.super ? '' : guardField()}`;
   }
@@ -588,20 +636,20 @@ function bindFields(b: MoveBind): string {
     const parents = [
       ...Object.values(MOVES)
         .filter((m) => m.stance !== 'air')
-        .map((m) => [m.id, `${m.name}${m.followUp ? '（衍生技）' : m.motion || m.command ? '' : '（普通技）'}`] as const),
+        .map((m) => [m.id, `${m.name}${m.followUp ? tr('（衍生技）', ' (Follow-up)') : m.motion || m.command ? '' : tr('（普通技）', ' (Normal)')}`] as const),
       ...getCustomMoves()
         .filter((x) => x.id !== cur.id && x.move.stance !== 'air')
         .map((x) => [x.id, `★ ${x.move.name}`] as const),
     ];
-    return `<label>接在 <select data-path="bind.after" data-struct>${options(parents, b.after)}</select></label>
-      <label>之后按 <select data-path="bind.button" data-struct>${options(
-        FOLLOW_BUTTONS.map((x) => [x, x === 'P' ? '任意拳' : x === 'K' ? '任意脚' : BUTTON_NAMES[x]]),
+    return `<label>${tr('接在', 'After')} <select data-path="bind.after" data-struct>${options(parents, b.after)}</select></label>
+      <label>${tr('之后按', 'then press')} <select data-path="bind.button" data-struct>${options(
+        FOLLOW_BUTTONS.map((x) => [x, x === 'P' ? tr('任意拳', 'Any P') : x === 'K' ? tr('任意脚', 'Any K') : BUTTON_NAMES[x]]),
         b.button,
       )}</select></label>
-      <label>条件 <select data-path="bind.on" data-struct>${options([['hit', '前一招打中'], ['contact', '打中或被防']], b.on)}</select></label>`;
+      <label>${tr('条件', 'Condition')} <select data-path="bind.on" data-struct>${options([['hit', tr('前一招打中', 'Previous move hits')], ['contact', tr('打中或被防', 'Hits or is blocked')]], b.on)}</select></label>`;
   }
-  return `${guardField()}<label>方向 <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
-    <label>按键 <select data-path="bind.button" data-struct>${options(BUTTONS.map((x) => [x, BUTTON_NAMES[x]]), b.button)}</select></label>`;
+  return `${guardField()}<label>${tr('方向', 'Direction')} <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
+    <label>${tr('按键', 'Button')} <select data-path="bind.button" data-struct>${options(BUTTONS.map((x) => [x, BUTTON_NAMES[x]]), b.button)}</select></label>`;
 }
 
 function renderForm(): void {
@@ -610,141 +658,167 @@ function renderForm(): void {
   const b = cur.bind;
   const isSpecial = b.kind === 'motion';
   const boxTabs = [
-    ...m.hitboxes.map((_, i) => `<button data-sel="hit:${i}" class="${sel.kind === 'hit' && sel.i === i ? 'on' : ''}">判定 ${i + 1}</button>`),
-    m.hitboxes.length < MAX_HITBOXES ? `<button data-act="addBox">＋判定框</button>` : '',
-    m.hurtExtend ? `<button data-sel="hurt" class="${sel.kind === 'hurt' ? 'on' : ''}">受击延伸</button>` : '',
-    m.projectile ? `<button data-sel="proj" class="${sel.kind === 'proj' ? 'on' : ''}">飞行道具</button>` : '',
+    ...m.hitboxes.map((_, i) => `<button data-sel="hit:${i}" class="${sel.kind === 'hit' && sel.i === i ? 'on' : ''}">${tr(`判定 ${i + 1}`, `Hitbox ${i + 1}`)}</button>`),
+    m.hitboxes.length < MAX_HITBOXES ? `<button data-act="addBox">${tr('＋判定框', '＋Hitbox')}</button>` : '',
+    m.hurtExtend ? `<button data-sel="hurt" class="${sel.kind === 'hurt' ? 'on' : ''}">${tr('受击延伸', 'Hurtbox ext.')}</button>` : '',
+    m.projectile ? `<button data-sel="proj" class="${sel.kind === 'proj' ? 'on' : ''}">${tr('飞行道具', 'Projectile')}</button>` : '',
   ].join('');
   const sb = selectedBox(cur.move);
   const boxPath = sel.kind === 'hit' ? `move.hitboxes.${sel.i}` : sel.kind === 'hurt' ? 'move.hurtExtend' : '';
   const boxFields =
     sb && boxPath
       ? `<div class="grid" id="box-fields">
-          ${num(`${boxPath}.x`, '前方 x', LIMITS.boxX, sb.x, '离脚底中心向前的距离（像素）')}
-          ${num(`${boxPath}.y`, '离地 y', LIMITS.boxY, sb.y, '框底边离地高度')}
-          ${num(`${boxPath}.w`, '宽 w', LIMITS.boxW, sb.w)}
-          ${num(`${boxPath}.h`, '高 h', LIMITS.boxH, sb.h)}
+          ${num(`${boxPath}.x`, tr('前方 x', 'Forward x'), LIMITS.boxX, sb.x, tr('离脚底中心向前的距离（像素）', 'Distance forward from the center of the feet (px)'))}
+          ${num(`${boxPath}.y`, tr('离地 y', 'Elevation y'), LIMITS.boxY, sb.y, tr('框底边离地高度', 'Height of the box bottom above the ground'))}
+          ${num(`${boxPath}.w`, tr('宽 w', 'Width w'), LIMITS.boxW, sb.w)}
+          ${num(`${boxPath}.h`, tr('高 h', 'Height h'), LIMITS.boxH, sb.h)}
         </div>
-        ${sel.kind === 'hit' ? `<div class="row"><button data-act="delBox" class="danger">删除这个判定框</button></div>` : ''}`
+        ${sel.kind === 'hit' ? `<div class="row"><button data-act="delBox" class="danger">${tr('删除这个判定框', 'Delete this hitbox')}</button></div>` : ''}`
       : sel.kind === 'proj'
-        ? '<p class="hint">飞行道具的位置和大小在下方「飞行道具」里改，也可以直接拖橙色框。</p>'
-        : '<p class="hint">没有判定框（纯飞行道具招式可以不要）。</p>';
+        ? tr(
+            '<p class="hint">飞行道具的位置和大小在下方「飞行道具」里改，也可以直接拖橙色框。</p>',
+            '<p class="hint">Edit the projectile position and size under "Projectile" below, or drag the orange box.</p>',
+          )
+        : tr('<p class="hint">没有判定框（纯飞行道具招式可以不要）。</p>', '<p class="hint">No hitbox (pure projectile moves can do without one).</p>');
   const pr = cur.move.projectile;
   const adv = cur.move.advance;
   const inv = cur.move.invuln;
   const ev = cur.move.evade;
   const pa = cur.move.parry;
-  const tagHint = [...new Set(getAllItems().flatMap((it) => it.tags))].map((t) => `${t}（${tagName(t)}）`).join('、');
+  const tagHint = [...new Set(getAllItems().flatMap((it) => it.tags))]
+    .map((t) => tr(`${t}（${tagName(t)}）`, `${t} (${tagName(t)})`))
+    .join(tr('、', ', '));
   const reqEmpty = !Object.keys(toRequirement()).length;
 
   $('form').innerHTML = `
     ${builtinNote()}
-    <h2>基本</h2>
+    <h2>${tr('基本', 'Basics')}</h2>
     <div class="row">
-      <label>名称 <input class="wide" data-path="move.name" value="${esc(cur.move.name)}" maxlength="16" /></label>
-      ${check('data-toggle="enabled"', '启用', !cur.disabled, '停用后保留在招式库里，但游戏里不会解锁')}
+      <label>${tr('名称', 'Name')} <input class="wide" data-path="move.name" value="${esc(cur.move.name)}" maxlength="16" /></label>
+      ${check('data-toggle="enabled"', tr('启用', 'Enabled'), !cur.disabled, tr('停用后保留在招式库里，但游戏里不会解锁', 'A disabled move stays in the move library but never unlocks in game'))}
     </div>
-    <div class="row"><label style="flex:1">说明 <input class="wide" data-path="desc" value="${esc(cur.desc)}" maxlength="60" placeholder="显示在配装面板的提示里" /></label></div>
+    <div class="row"><label style="flex:1">${tr('说明', 'Description')} <input class="wide" data-path="desc" value="${esc(cur.desc)}" maxlength="60" placeholder="${tr('显示在配装面板的提示里', 'Shown in the Loadout panel tooltip')}" /></label></div>
     <div class="row">
-      <label>出招方式 <select data-act="bindKind">${options(
-        [['slot', '替换普通技'], ['motion', '搓招必杀技'], ['command', '方向 + 按键（特殊技）'], ['followup', '衍生技（接在某招后面）']],
+      <label>${tr('出招方式', 'Input type')} <select data-act="bindKind">${options(
+        [
+          ['slot', tr('替换普通技', 'Replace a Normal')],
+          ['motion', tr('搓招必杀技', 'Motion Special Move')],
+          ['command', tr('方向 + 按键（特殊技）', 'Direction + button (Command Normal)')],
+          ['followup', tr('衍生技（接在某招后面）', 'Follow-up (after another move)')],
+        ],
         b.kind,
       )}</select></label>
       ${bindFields(b)}
-      ${b.kind !== 'slot' ? `<label>姿势 <select data-path="move.stance" data-struct>${options([['stand', '站'], ['crouch', '蹲']], m.stance)}</select></label>` : ''}
+      ${b.kind !== 'slot' ? `<label>${tr('姿势', 'Position')} <select data-path="move.stance" data-struct>${options([['stand', tr('站', 'Standing')], ['crouch', tr('蹲', 'Crouching')]], m.stance)}</select></label>` : ''}
     </div>
     <div class="row">
-      <label>动画 <select data-path="move.anim">${options(ANIMS, m.anim ?? '')}</select></label>
-      <span class="hint">借用内置招式的动作，按帧数据自动拉伸；出招的手脚会自动伸向判定框</span>
+      <label>${tr('动画', 'Animation')} <select data-path="move.anim">${options(ANIMS, m.anim ?? '')}</select></label>
+      <span class="hint">${tr(
+        '借用内置招式的动作，按帧数据自动拉伸；出招的手脚会自动伸向判定框',
+        "Borrows a built-in move's animation, stretched to fit the frame data; the attacking limb reaches for the hitbox automatically",
+      )}</span>
     </div>
 
-    <h2>帧数据</h2>
+    <h2>${tr('帧数据', 'Frame data')}</h2>
     <div class="grid">
-      ${num('move.startup', '发生', LIMITS.startup, cur.move.startup, '第几帧开始出判定')}
-      ${num('move.active', '持续', LIMITS.active, cur.move.active, '判定持续帧数')}
-      ${num('move.recovery', '收招', LIMITS.recovery, cur.move.recovery, '判定结束后的硬直')}
-      ${num('move.damage', '伤害', LIMITS.damage, cur.move.damage)}
-      ${num('move.hitstun', '命中硬直', LIMITS.hitstun, cur.move.hitstun, '对手被打中后不能动的帧数（击倒/击飞招可以填 0）')}
-      ${num('move.blockstun', '被防硬直', LIMITS.blockstun, cur.move.blockstun)}
-      ${num('move.hitstop', '顿帧', LIMITS.hitstop, cur.move.hitstop, '命中瞬间双方定格的帧数（打击感）')}
-      ${num('move.push', '击退', LIMITS.push, cur.move.push, '击退初速度（子像素/帧）')}
+      ${num('move.startup', tr('发生', 'Startup'), LIMITS.startup, cur.move.startup, tr('第几帧开始出判定', 'The frame the hitbox first comes out'))}
+      ${num('move.active', tr('持续', 'Active'), LIMITS.active, cur.move.active, tr('判定持续帧数', 'How many frames the hitbox stays out'))}
+      ${num('move.recovery', tr('收招', 'Recovery'), LIMITS.recovery, cur.move.recovery, tr('判定结束后的硬直', 'Frames you are stuck after the active frames end'))}
+      ${num('move.damage', tr('伤害', 'Damage'), LIMITS.damage, cur.move.damage)}
+      ${num('move.hitstun', tr('命中硬直', 'Hitstun'), LIMITS.hitstun, cur.move.hitstun, tr('对手被打中后不能动的帧数（击倒/击飞招可以填 0）', 'Frames the opponent cannot act after being hit (Knockdown/Launch moves can use 0)'))}
+      ${num('move.blockstun', tr('被防硬直', 'Blockstun'), LIMITS.blockstun, cur.move.blockstun)}
+      ${num('move.hitstop', tr('顿帧', 'Hitstop'), LIMITS.hitstop, cur.move.hitstop, tr('命中瞬间双方定格的帧数（打击感）', 'Frames both fighters freeze on impact (hit feel)'))}
+      ${num('move.push', tr('击退', 'Pushback'), LIMITS.push, cur.move.push, tr('击退初速度（子像素/帧）', 'Initial pushback speed (subpixels/frame)'))}
     </div>
     <div class="row">
-      <label>段位 <select data-path="move.level">${options(Object.entries(LEVEL_NAMES), m.level)}</select></label>
-      ${check('data-path="move.knockdown"', '击倒', !!m.knockdown)}
-      ${check('data-path="move.launch"', '击飞', !!m.launch, '命中把对手打到空中，可以追打')}
-      ${check('data-path="move.armor"', '霸体', !!m.armor, '拥有「霸体」被动时，出判定前能硬吃一击')}
+      <label>${tr('段位', 'Hit level')} <select data-path="move.level">${options(Object.entries(LEVEL_NAMES), m.level)}</select></label>
+      ${check('data-path="move.knockdown"', tr('击倒', 'Knockdown'), !!m.knockdown)}
+      ${check('data-path="move.launch"', tr('击飞', 'Launch'), !!m.launch, tr('命中把对手打到空中，可以追打', 'Launches the opponent on hit, allowing a Juggle'))}
+      ${check('data-path="move.armor"', tr('霸体', 'Super Armor'), !!m.armor, tr('拥有「霸体」被动时，出判定前能硬吃一击', 'With the Super Armor Passive, absorbs one hit before the active frames'))}
     </div>
     ${
       isSpecial
-        ? '<p class="hint">必杀技不受敏捷收招修正，也不能再取消。</p>'
-        : `<div class="row">${check('data-path="move.specialCancel"', '命中/被防后可取消接必杀技', !!m.specialCancel)}${
+        ? tr('<p class="hint">必杀技不受敏捷收招修正，也不能再取消。</p>', '<p class="hint">Special Moves ignore the AGI recovery modifier and cannot be canceled further.</p>')
+        : `<div class="row">${check('data-path="move.specialCancel"', tr('命中/被防后可取消接必杀技', 'Cancel into Special Moves on hit/block'), !!m.specialCancel)}${
             b.kind === 'command'
-              ? check('data-path="move.chain"', '连携小技', !!m.chain, '能取消的普通技（轻攻击、站重拳、蹲重拳）打中或被防后可以接这一招；再勾上左边那项，它后面还能接必杀技。连按重拳的一键连招也会用到发生最快的小技')
+              ? check(
+                  'data-path="move.chain"',
+                  tr('连携小技', 'Chain move'),
+                  !!m.chain,
+                  tr(
+                    '能取消的普通技（轻攻击、站重拳、蹲重拳）打中或被防后可以接这一招；再勾上左边那项，它后面还能接必杀技。连按重拳的一键连招也会用到发生最快的小技',
+                    'Cancelable Normals (light attacks, standing HP, crouching HP) can cancel into this move on hit or block; tick the option on the left too and it can cancel into Special Moves as well. The mash-HP auto combo also uses the fastest chain move',
+                  ),
+                )
               : ''
           }</div>
-          <div class="hint">可取消接的普通技（按键位置）：</div>
+          <div class="hint">${tr('可取消接的普通技（按键位置）：', 'Can cancel into these Normals (button slots):')}</div>
           <div class="slots">${NORMAL_SLOTS.filter((s) => slotStance(s) !== 'air')
             .map((s) => check(`data-cancel="${s}"`, formatSlot(s), !!m.cancelInto?.includes(s)))
             .join('')}</div>`
     }
 
-    <h2>判定框</h2>
+    <h2>${tr('判定框', 'Hitboxes')}</h2>
     <div class="tabs">${boxTabs}</div>
     ${boxFields}
 
-    <h2>附加效果</h2>
+    <h2>${tr('附加效果', 'Extra effects')}</h2>
     <div class="opt">
-      ${check('data-toggle="invuln"', '无敌帧', !!inv)}
-      ${inv ? `<div class="grid">${num('move.invuln.0', '从第', [0, 200], inv[0], '招式帧，从 0 开始')}${num('move.invuln.1', '到第', [0, 200], inv[1])}</div>` : ''}
+      ${check('data-toggle="invuln"', tr('无敌帧', 'Invincible frames'), !!inv)}
+      ${inv ? `<div class="grid">${num('move.invuln.0', tr('从第', 'From frame'), [0, 200], inv[0], tr('招式帧，从 0 开始', 'Move frame, counted from 0'))}${num('move.invuln.1', tr('到第', 'To frame'), [0, 200], inv[1])}</div>` : ''}
     </div>
     <div class="opt">
-      ${check('data-toggle="evade"', '闪避', !!ev, '这几帧打击和飞行道具都打不到（会被投）；躲开了攻击就可以马上取消出任何招')}
+      ${check('data-toggle="evade"', tr('闪避', 'Evade'), !!ev, tr('这几帧打击和飞行道具都打不到（会被投）；躲开了攻击就可以马上取消出任何招', 'Strikes and Projectiles cannot hit during these frames (Throws still can); after dodging an attack you can cancel into any move right away'))}
       ${
         ev
-          ? `<div class="grid">${num('move.evade.frames.0', '从第', [0, 200], ev.frames[0])}${num('move.evade.frames.1', '到第', [0, 200], ev.frames[1])}</div>
-            ${check('data-path="move.evade.through"', '穿身（期间不和对手推挤，能滚到背后）', !!ev.through)}`
+          ? `<div class="grid">${num('move.evade.frames.0', tr('从第', 'From frame'), [0, 200], ev.frames[0])}${num('move.evade.frames.1', tr('到第', 'To frame'), [0, 200], ev.frames[1])}</div>
+            ${check('data-path="move.evade.through"', tr('穿身（期间不和对手推挤，能滚到背后）', 'Pass through (no pushing against the opponent meanwhile; can roll behind them)'), !!ev.through)}`
           : ''
       }
     </div>
     <div class="opt">
-      ${check('data-toggle="parry"', '当身（招架）', !!pa, '这几帧被打中就化解，对手陷入硬直')}
+      ${check('data-toggle="parry"', tr('当身（招架）', 'Counter (catch)'), !!pa, tr('这几帧被打中就化解，对手陷入硬直', 'A hit during these frames is absorbed and the opponent is left in hitstun'))}
       ${
         pa
-          ? `<div class="grid">${num('move.parry.0', '从第', [0, 200], pa[0])}${num('move.parry.1', '到第', [0, 200], pa[1])}</div>
-            <label>接哪些段位 <select data-act="parryLevels">${options(
-              [['all', '全部'], ['high,mid', '上段 + 中段'], ['low', '只接下段'], ['high', '只接上段（跳攻）']],
+          ? `<div class="grid">${num('move.parry.0', tr('从第', 'From frame'), [0, 200], pa[0])}${num('move.parry.1', tr('到第', 'To frame'), [0, 200], pa[1])}</div>
+            <label>${tr('接哪些段位', 'Catches')} <select data-act="parryLevels">${options(
+              [
+                ['all', tr('全部', 'All')],
+                ['high,mid', tr('上段 + 中段', 'High + Mid')],
+                ['low', tr('只接下段', 'Low only')],
+                ['high', tr('只接上段（跳攻）', 'High only (jump attacks)')],
+              ],
               m.parryLevels?.join(',') ?? 'all',
             )}</select></label>
-            <label>接住后反击 <select data-act="parryCounter">${options(
-              [['', '不反击（对手硬直，自己恢复）'], ...Object.values(MOVES).filter((x) => !x.parry && !x.super && x.hitboxes.length && x.stance !== 'air').map((x) => [x.id, x.name] as const)],
+            <label>${tr('接住后反击', 'Counterattack')} <select data-act="parryCounter">${options(
+              [['', tr('不反击（对手硬直，自己恢复）', 'None (opponent is stunned, you recover)')], ...Object.values(MOVES).filter((x) => !x.parry && !x.super && x.hitboxes.length && x.stance !== 'air').map((x) => [x.id, x.name] as const)],
               m.parryCounter ?? '',
             )}</select></label>`
           : ''
       }
     </div>
     <div class="opt">
-      ${check('data-toggle="advance"', '出招时移动', !!adv)}
+      ${check('data-toggle="advance"', tr('出招时移动', 'Move during the attack'), !!adv)}
       ${
         adv
-          ? `<div class="grid">${num('move.advance.from', '从第', [0, 200], adv.from)}${num('move.advance.to', '到第', [0, 200], adv.to)}${num('move.advance.vx', '速度 px/帧', LIMITS.advanceVx, adv.vx, '负数为后退', SUB)}</div>`
+          ? `<div class="grid">${num('move.advance.from', tr('从第', 'From frame'), [0, 200], adv.from)}${num('move.advance.to', tr('到第', 'To frame'), [0, 200], adv.to)}${num('move.advance.vx', tr('速度 px/帧', 'Speed px/frame'), LIMITS.advanceVx, adv.vx, tr('负数为后退', 'Negative = backward'), SUB)}</div>`
           : ''
       }
     </div>
     ${
       m.stance !== 'air'
         ? `<div class="opt">
-      ${check('data-toggle="projectile"', '飞行道具', !!pr, '同时只能存在一发')}
+      ${check('data-toggle="projectile"', tr('飞行道具', 'Projectile'), !!pr, tr('同时只能存在一发', 'Only one on screen at a time'))}
       ${
         pr
           ? `<div class="grid">
-          ${num('move.projectile.frame', '生成帧', [0, 200], pr.frame)}
-          ${num('move.projectile.x', '前方 x', LIMITS.projX, pr.x, '生成点（中心）离脚底的水平距离')}
-          ${num('move.projectile.y', '离地 y', LIMITS.projY, pr.y)}
-          ${num('move.projectile.w', '宽', LIMITS.projSize, pr.w)}
-          ${num('move.projectile.h', '高', LIMITS.projSize, pr.h)}
-          ${num('move.projectile.vx', '速度 px/帧', LIMITS.projVx, pr.vx, '', SUB)}
-          ${num('move.projectile.life', '存在帧数', LIMITS.projLife, pr.life)}
+          ${num('move.projectile.frame', tr('生成帧', 'Spawn frame'), [0, 200], pr.frame)}
+          ${num('move.projectile.x', tr('前方 x', 'Forward x'), LIMITS.projX, pr.x, tr('生成点（中心）离脚底的水平距离', 'Horizontal distance from the feet to the spawn point (center)'))}
+          ${num('move.projectile.y', tr('离地 y', 'Elevation y'), LIMITS.projY, pr.y)}
+          ${num('move.projectile.w', tr('宽', 'Width'), LIMITS.projSize, pr.w)}
+          ${num('move.projectile.h', tr('高', 'Height'), LIMITS.projSize, pr.h)}
+          ${num('move.projectile.vx', tr('速度 px/帧', 'Speed px/frame'), LIMITS.projVx, pr.vx, '', SUB)}
+          ${num('move.projectile.life', tr('存在帧数', 'Lifetime (frames)'), LIMITS.projLife, pr.life)}
         </div>`
           : ''
       }
@@ -752,49 +826,52 @@ function renderForm(): void {
         : ''
     }
     <div class="opt">
-      ${check('data-toggle="hurtExtend"', '受击延伸框', !!cur.move.hurtExtend, '出招时伸出去的手脚也能被打（从判定开始到收招结束）')}
-      ${check('data-path="move.wield"', '持武器', !!m.wield, '出招时把装备的「手持」部件画在手上')}
-      <div class="grid">${num('move.weapon', '武器长度', LIMITS.weapon, cur.move.weapon ?? 0, '手持武器时 IK 让武器尖端而不是手对准判定框')}</div>
+      ${check('data-toggle="hurtExtend"', tr('受击延伸框', 'Hurtbox extension'), !!cur.move.hurtExtend, tr('出招时伸出去的手脚也能被打（从判定开始到收招结束）', 'The extended limb can be hit too (from the active frames to the end of recovery)'))}
+      ${check('data-path="move.wield"', tr('持武器', 'Wield weapon'), !!m.wield, tr('出招时把装备的「手持」部件画在手上', 'Draws the gear\'s "held" part in the hand during the move'))}
+      <div class="grid">${num('move.weapon', tr('武器长度', 'Weapon length'), LIMITS.weapon, cur.move.weapon ?? 0, tr('手持武器时 IK 让武器尖端而不是手对准判定框', 'When wielding, IK aims the weapon tip at the hitbox instead of the hand'))}</div>
     </div>
 
-    <h2>音效</h2>
+    <h2>${tr('音效', 'Sounds')}</h2>
     <div id="sounds"></div>
-    <p class="hint">招式自带的声音。出招的手脚上有装备时，装备的声音优先（例如铁拳套总是金属撞击）。</p>
+    <p class="hint">${tr(
+      '招式自带的声音。出招的手脚上有装备时，装备的声音优先（例如铁拳套总是金属撞击）。',
+      "The move's own sounds. Gear on the attacking limb takes priority (e.g. iron gauntlets always clang).",
+    )}</p>
 
-    <h2>解锁条件</h2>
+    <h2>${tr('解锁条件', 'Unlock conditions')}</h2>
     <p class="hint">${
       reqEmpty
-        ? '没有条件：本地对战双方都会有这一招。想只给某套配装用，就加上标签或属性要求。'
-        : '全部满足才解锁。'
+        ? tr('没有条件：本地对战双方都会有这一招。想只给某套配装用，就加上标签或属性要求。', 'No conditions: in local matches both players get this move. To limit it to a certain Loadout, add tag or stat requirements.')
+        : tr('全部满足才解锁。', 'Unlocks only when all conditions are met.')
     }</p>
-    <div><b>标签件数</b>（全身带该标签的装备件数）</div>
+    <div>${tr('<b>标签件数</b>（全身带该标签的装备件数）', '<b>Tag count</b> (number of equipped gear items with the tag)')}</div>
     ${req.tags
       .map(
         ([t, n], i) => `<div class="reqrow">
-          <input data-req="tag:${i}" value="${esc(t)}" placeholder="标签" list="tag-list" style="width:120px" /> ×
+          <input data-req="tag:${i}" value="${esc(t)}" placeholder="${tr('标签', 'Tag')}" list="tag-list" style="width:120px" /> ×
           <input type="number" data-req="tagn:${i}" min="1" max="8" value="${n}" />
           <button data-act="delTag:${i}">✕</button></div>`,
       )
       .join('')}
-    <button data-act="addTag">＋标签</button>
-    <div style="margin-top:8px"><b>部位标签</b>（这个部位的装备带其中任一标签）</div>
+    <button data-act="addTag">${tr('＋标签', '＋Tag')}</button>
+    <div style="margin-top:8px">${tr('<b>部位标签</b>（这个部位的装备带其中任一标签）', '<b>Slot tags</b> (the gear in this slot has any of these tags)')}</div>
     ${req.slots
       .map(
         ([s, ts], i) => `<div class="reqrow">
           <select data-req="slot:${i}">${options(EQUIP_SLOTS.map((x) => [x, SLOT_NAMES[x]]), s)}</select>
-          <input data-req="slott:${i}" value="${esc(ts)}" placeholder="标签，逗号分隔" class="wide" />
+          <input data-req="slott:${i}" value="${esc(ts)}" placeholder="${tr('标签，逗号分隔', 'Tags, comma-separated')}" class="wide" />
           <button data-act="delSlot:${i}">✕</button></div>`,
       )
       .join('')}
-    <button data-act="addSlot">＋部位</button>
-    <div style="margin-top:8px"><b>站姿</b>（勾了就只有这些站姿能用，都不勾 = 不限）</div>
+    <button data-act="addSlot">${tr('＋部位', '＋Slot')}</button>
+    <div style="margin-top:8px">${tr('<b>站姿</b>（勾了就只有这些站姿能用，都不勾 = 不限）', '<b>Stance</b> (if any are ticked, only those stances can use it; none ticked = any)')}</div>
     <div class="slots">${STANCES.map((x) => check(`data-reqstance="${x.id}"`, x.name, req.stances.includes(x.id), x.desc)).join('')}</div>
-    <div style="margin-top:8px"><b>属性下限</b>（总属性，空着 = 不要求）</div>
+    <div style="margin-top:8px">${tr('<b>属性下限</b>（总属性，空着 = 不要求）', '<b>Minimum stats</b> (total stats; blank = no requirement)')}</div>
     <div class="grid">${(Object.keys(STAT_NAMES) as (keyof Stats)[])
       .map((k) => `<label><span>${STAT_NAMES[k]} ≥</span><input type="number" data-req="stat:${k}" min="0" max="99" value="${req.stats[k] ?? ''}" /></label>`)
       .join('')}</div>
     <datalist id="tag-list">${[...new Set(getAllItems().flatMap((it) => it.tags))].map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
-    <p class="hint">现有标签：${esc(tagHint)}</p>`;
+    <p class="hint">${tr('现有标签：', 'Existing tags: ')}${esc(tagHint)}</p>`;
   lockBuiltinFields();
   renderStrip();
   renderSoundPicker({
@@ -814,8 +891,18 @@ function renderForm(): void {
 function builtinNote(): string {
   if (!builtinId) return '';
   const rule = ruleForMove(builtinId);
+  const changed = isMoveOverridden(builtinId) || (rule && isRuleOverridden(rule.id));
+  if (isEn) {
+    return `<div class="builtin-note">Editing the built-in move "${esc(MOVES[builtinId].name)}" (<code>${builtinId}</code>) directly${
+      changed ? ', <b>already changed</b> ("Restore" goes back to factory data)' : ''
+    }. Saving applies <b>server-wide</b>: every player gets it the next time they open the game. The input can't be changed; fields the editor doesn't cover (throws, multi-hit, traps, etc.) stay as they are. ${
+      rule
+        ? `Unlock conditions edit the rule "${esc(rule.name)}"${rule.requires.statsMax ? ' (stat caps are edited under "Built-in skill rules")' : ''}. `
+        : "This move has no unlock rule (basic move or counter), so the description and unlock conditions below won't be saved. "
+    }Names and descriptions are edited in the Chinese UI; here only the numbers are saved.</div>`;
+  }
   return `<div class="builtin-note">正在直接修改内置招式「${esc(MOVES[builtinId].name)}」（<code>${builtinId}</code>）${
-    isMoveOverridden(builtinId) || (rule && isRuleOverridden(rule.id)) ? '，<b>已改过</b>（「还原」回到出厂数据）' : ''
+    changed ? '，<b>已改过</b>（「还原」回到出厂数据）' : ''
   }。保存后<b>全服生效</b>，所有玩家下次打开页面时用上。出招方式不能改；编辑器管不到的字段（投技、多段、陷阱等）保持原样。${
     rule
       ? `解锁条件和说明改的是规则「${esc(rule.name)}」${rule.requires.statsMax ? '（属性上限在「内置技能规则」里改）' : ''}。`
@@ -832,6 +919,8 @@ function lockBuiltinFields(): void {
   )) {
     el.disabled = true;
   }
+  // 英文界面显示的是翻译：名字和说明只能在中文界面改（保存时也不会写进去）
+  if (isEn) for (const el of form.querySelectorAll<HTMLInputElement>('[data-path="move.name"], [data-path="desc"]')) el.disabled = true;
   if (noRule) {
     for (const el of form.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
       '[data-req], [data-reqstance], [data-path="desc"], [data-act="addTag"], [data-act="addSlot"], [data-act^="delTag"], [data-act^="delSlot"]',
@@ -1011,12 +1100,12 @@ function refreshLoadList(): void {
     return isMoveOverridden(m.id) || (rule && isRuleOverridden(rule.id)) ? '● ' : '';
   };
   $<HTMLSelectElement>('load').innerHTML =
-    `<option value="">— 选择 —</option>` +
-    `<optgroup label="我的招式">${mine.map((c) => `<option value="${c.id}">${c.disabled ? '（停用）' : '✎ '}${esc(c.move.name)}</option>`).join('')}</optgroup>` +
+    `<option value="">${tr('— 选择 —', '— Choose —')}</option>` +
+    `<optgroup label="${tr('我的招式', 'My moves')}">${mine.map((c) => `<option value="${c.id}">${c.disabled ? tr('（停用）', '(disabled) ') : '✎ '}${esc(c.move.name)}</option>`).join('')}</optgroup>` +
     (admin
-      ? `<optgroup label="内置招式（管理员：直接修改，全服生效；● = 改过）">${builtin.map((m) => `<option value="bi:${m.id}">${mark(m)}${esc(m.name)}</option>`).join('')}</optgroup>`
+      ? `<optgroup label="${tr('内置招式（管理员：直接修改，全服生效；● = 改过）', 'Built-in moves (admin: edits apply server-wide; ● = changed)')}">${builtin.map((m) => `<option value="bi:${m.id}">${mark(m)}${esc(m.name)}</option>`).join('')}</optgroup>`
       : '') +
-    `<optgroup label="以内置招式为模板新建">${builtin.map((m) => `<option value="tpl:${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`;
+    `<optgroup label="${tr('以内置招式为模板新建', 'New from a built-in move')}">${builtin.map((m) => `<option value="tpl:${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`;
   $<HTMLSelectElement>('load').value = builtinId && admin ? `bi:${builtinId}` : mine.some((c) => c.id === cur?.id) ? cur.id : '';
   updateHeader();
 }
@@ -1025,7 +1114,7 @@ function refreshLoadList(): void {
 function updateHeader(): void {
   const bi = !!builtinId;
   const rule = builtinId ? ruleForMove(builtinId) : undefined;
-  $('save').textContent = bi ? '保存修改（全服）' : '保存到招式库';
+  $('save').textContent = bi ? tr('保存修改（全服）', 'Save changes (server-wide)') : tr('保存到招式库', 'Save to move library');
   $<HTMLButtonElement>('delete').hidden = bi;
   $<HTMLButtonElement>('export').disabled = bi;
   $<HTMLButtonElement>('share').disabled = bi;
@@ -1052,30 +1141,42 @@ async function saveBuiltin(id: string): Promise<void> {
     await putOverride('move', id, patch);
     if (rule) {
       const requires = cleanRequires({ ...toRequirement(), statsMax: rule.requires.statsMax });
-      await putOverride('rule', rule.id, cleanRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires }));
+      await putOverride('rule', rule.id, editRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires }));
     }
   } catch (e) {
-    return toast(`保存失败：${(e as Error).message}`, true);
+    return toast(tr(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`), true);
   }
   loadBuiltin(id);
   refreshLoadList();
-  toast(isMoveOverridden(id) || (rule && isRuleOverridden(rule.id)) ? `已保存「${MOVES[id].name}」的修改（全服）` : `「${MOVES[id].name}」和出厂数据一样，没有修改`);
+  toast(
+    isMoveOverridden(id) || (rule && isRuleOverridden(rule.id))
+      ? tr(`已保存「${MOVES[id].name}」的修改（全服）`, `Saved changes to "${MOVES[id].name}" (server-wide)`)
+      : tr(`「${MOVES[id].name}」和出厂数据一样，没有修改`, `"${MOVES[id].name}" matches factory data; nothing changed`),
+  );
 }
 
 $('restore').addEventListener('click', async () => {
   const id = builtinId;
   if (!id) return;
   const rule = ruleForMove(id);
-  if (!confirm(`把「${defaultMove(id)?.name ?? id}」${rule ? `和规则「${defaultRule(rule.id)?.name ?? rule.id}」` : ''}还原成出厂数据？全服生效。`)) return;
+  if (
+    !confirm(
+      tr(
+        `把「${defaultMove(id)?.name ?? id}」${rule ? `和规则「${defaultRule(rule.id)?.name ?? rule.id}」` : ''}还原成出厂数据？全服生效。`,
+        `Restore "${defaultMove(id)?.name ?? id}"${rule ? ` and the rule "${defaultRule(rule.id)?.name ?? rule.id}"` : ''} to factory data? Applies server-wide.`,
+      ),
+    )
+  )
+    return;
   try {
     if (isMoveOverridden(id)) await restoreOverride('move', id);
     if (rule && isRuleOverridden(rule.id)) await restoreOverride('rule', rule.id);
   } catch (e) {
-    return toast(`还原失败：${(e as Error).message}`, true);
+    return toast(tr(`还原失败：${(e as Error).message}`, `Restore failed: ${(e as Error).message}`), true);
   }
   loadBuiltin(id);
   refreshLoadList();
-  toast('已还原成出厂数据');
+  toast(tr('已还原成出厂数据', 'Restored to factory data'));
 });
 
 $('save').addEventListener('click', () => {
@@ -1084,21 +1185,21 @@ $('save').addEventListener('click', () => {
   try {
     saveCustomMove(c);
   } catch {
-    return toast('保存失败：浏览器存储空间不足', true);
+    return toast(tr('保存失败：浏览器存储空间不足', 'Save failed: browser storage is full'), true);
   }
   cur = structuredClone(c);
   refreshLoadList();
-  toast(`已保存「${c.move.name}」，游戏页会自动重开并用上它`);
+  toast(tr(`已保存「${c.move.name}」，游戏页会自动重开并用上它`, `Saved "${c.move.name}"; the game page will restart and use it automatically`));
 });
 
 $('delete').addEventListener('click', () => {
   if (builtinId) return;
-  if (!getCustomMoves().some((c) => c.id === cur.id)) return toast('这个招式还没保存过', true);
-  if (!confirm(`删除「${cur.move.name}」？`)) return;
+  if (!getCustomMoves().some((c) => c.id === cur.id)) return toast(tr('这个招式还没保存过', 'This move has not been saved yet'), true);
+  if (!confirm(tr(`删除「${cur.move.name}」？`, `Delete "${cur.move.name}"?`))) return;
   deleteCustomMove(cur.id);
   load(getCustomMoves()[0] ?? fromTemplate('s_hp'));
   refreshLoadList();
-  toast('已删除');
+  toast(tr('已删除', 'Deleted'));
 });
 
 $('export').addEventListener('click', () => {
@@ -1129,15 +1230,17 @@ $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
     for (const c of list) saveCustomMove(c!);
     load(list[0]!);
     refreshLoadList();
-    toast(`已导入 ${list.length} 个招式`);
+    toast(tr(`已导入 ${list.length} 个招式`, `Imported ${list.length} move${list.length === 1 ? '' : 's'}`));
   } catch {
-    toast('导入失败：不是有效的招式 JSON', true);
+    toast(tr('导入失败：不是有效的招式 JSON', 'Import failed: not a valid move JSON'), true);
   }
 });
 
 // ---------------------------------------------------------------- 内置技能规则（管理员）
 
-const KIND_NAMES: Record<string, string> = { move: '招式', normal: '替换普通技', modifier: '修正', passive: '被动' };
+const KIND_NAMES: Record<string, string> = isEn
+  ? { move: 'Move', normal: 'Normal replacement', modifier: 'Modifier', passive: 'Passive' }
+  : { move: '招式', normal: '替换普通技', modifier: '修正', passive: '被动' };
 const ruleSel = $<HTMLSelectElement>('rule-sel');
 
 /** 「fire:2, wind:1」这类文字 ↔ 对象 */
@@ -1155,7 +1258,7 @@ function parsePairs(s: string, re = /[,，]/): [string, string][] {
 
 function refreshRuleList(selectId?: string): void {
   ruleSel.innerHTML = SKILL_RULES.map(
-    (r) => `<option value="${r.id}">${isRuleOverridden(r.id) ? '● ' : ''}${esc(r.name)}（${KIND_NAMES[r.kind] ?? r.kind} · ${r.id}）</option>`,
+    (r) => `<option value="${r.id}">${isRuleOverridden(r.id) ? '● ' : ''}${esc(r.name)}${tr('（', ' (')}${KIND_NAMES[r.kind] ?? r.kind} · ${r.id}${tr('）', ')')}</option>`,
   ).join('');
   if (selectId) ruleSel.value = selectId;
   showRule();
@@ -1174,9 +1277,15 @@ function showRule(): void {
   $<HTMLInputElement>('rule-stats').value = pairsText(q.stats as Record<string, number>);
   $<HTMLInputElement>('rule-statsmax').value = pairsText(q.statsMax as Record<string, number>);
   $<HTMLInputElement>('rule-stance').value = (q.stance ?? []).join(', ');
-  $('rule-info').textContent = `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · 给 ${r.grants}` : ''}${r.replaces ? ` · 替换 ${formatSlot(r.replaces)}` : ''}${
-    isRuleOverridden(r.id) ? ` · 已改过（出厂：${d?.name}，条件 ${JSON.stringify(d?.requires ?? {})}）` : ''
-  }`;
+  $('rule-info').textContent = isEn
+    ? `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · grants ${r.grants}` : ''}${r.replaces ? ` · replaces ${formatSlot(r.replaces)}` : ''}${
+        isRuleOverridden(r.id) ? ` · changed (factory: ${d?.name}, conditions ${JSON.stringify(d?.requires ?? {})})` : ''
+      }`
+    : `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · 给 ${r.grants}` : ''}${r.replaces ? ` · 替换 ${formatSlot(r.replaces)}` : ''}${
+        isRuleOverridden(r.id) ? ` · 已改过（出厂：${d?.name}，条件 ${JSON.stringify(d?.requires ?? {})}）` : ''
+      }`;
+  // 英文界面显示的是翻译：名称、记法、说明只能在中文界面改
+  for (const f of ['rule-name', 'rule-notation', 'rule-desc']) $<HTMLInputElement>(f).disabled = isEn;
   $<HTMLButtonElement>('rule-restore').disabled = !isRuleOverridden(r.id);
 }
 
@@ -1214,25 +1323,25 @@ ruleSel.addEventListener('change', showRule);
 $('rule-close').addEventListener('click', () => $<HTMLDialogElement>('rule-dlg').close());
 $('rule-save').addEventListener('click', async () => {
   const id = ruleSel.value;
-  const patch = cleanRulePatch(id, readRuleForm());
+  const patch = editRulePatch(id, readRuleForm());
   try {
     await putOverride('rule', id, patch);
   } catch (e) {
-    return toast(`保存失败：${(e as Error).message}`, true);
+    return toast(tr(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`), true);
   }
   afterRuleChange(id);
-  toast(Object.keys(patch).length ? '规则已保存（全服）' : '和出厂数据一样，没有修改');
+  toast(Object.keys(patch).length ? tr('规则已保存（全服）', 'Rule saved (server-wide)') : tr('和出厂数据一样，没有修改', 'Matches factory data; nothing changed'));
 });
 $('rule-restore').addEventListener('click', async () => {
   const id = ruleSel.value;
-  if (!confirm(`把规则「${defaultRule(id)?.name ?? id}」还原成出厂数据？全服生效。`)) return;
+  if (!confirm(tr(`把规则「${defaultRule(id)?.name ?? id}」还原成出厂数据？全服生效。`, `Restore the rule "${defaultRule(id)?.name ?? id}" to factory data? Applies server-wide.`))) return;
   try {
     await restoreOverride('rule', id);
   } catch (e) {
-    return toast(`还原失败：${(e as Error).message}`, true);
+    return toast(tr(`还原失败：${(e as Error).message}`, `Restore failed: ${(e as Error).message}`), true);
   }
   afterRuleChange(id);
-  toast('已还原');
+  toast(tr('已还原', 'Restored'));
 });
 
 let toastTimer = 0;

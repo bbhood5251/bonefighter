@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>装备编辑器 · Bone Fighter</title>
+    <title data-en="Gear Editor · Bone Fighter">装备编辑器 · Bone Fighter</title>
     <style>
       :root { color-scheme: dark; }
       .asset-picker { width: min(960px, 94vw); max-height: 88vh; padding: 14px; border: 1px solid #3a3f55; border-radius: 10px; background: #171a26; color: #e8eaf2; }
@@ -101,69 +101,71 @@
       .snd-row { display: grid; grid-template-columns: 84px 170px 32px 1fr; gap: 6px; align-items: center; margin: 3px 0; }
       .snd-row > span:first-child { color: #9aa0b4; }
       .snd-row button { padding: 1px 6px; }
+      .lang-picker { font-size: 12px; }
     </style>
   </head>
   <body>
     <header>
-      <h1>装备编辑器</h1>
-      <label title="按部位、标签、来源筛选下面的装备列表">筛选 <select id="f-slot"></select> <select id="f-tag"></select>
-        <select id="f-source"><option value="">内置+我的</option><option value="builtin">只看内置</option><option value="custom">只看我的</option></select></label>
-      <label>载入 <select id="load"></select></label>
-      <button id="new">新建</button>
-      <button id="save" class="primary">保存到装备库</button>
-      <button id="delete" class="danger">删除</button>
-      <button id="export">导出 JSON</button>
-      <button id="import">导入 JSON</button>
-      <button id="share">分享</button>
+      <h1 data-en="Gear Editor">装备编辑器</h1>
+      <label title="按部位、标签、来源筛选下面的装备列表" data-en-title="Filter the gear list below by slot, tag and source"><span data-en="Filter">筛选</span> <select id="f-slot"></select> <select id="f-tag"></select>
+        <select id="f-source"><option value="" data-en="Built-in + mine">内置+我的</option><option value="builtin" data-en="Built-in only">只看内置</option><option value="custom" data-en="Mine only">只看我的</option></select></label>
+      <label><span data-en="Load">载入</span> <select id="load"></select></label>
+      <button id="new" data-en="New">新建</button>
+      <button id="save" class="primary" data-en="Save to gear library">保存到装备库</button>
+      <button id="delete" class="danger" data-en="Delete">删除</button>
+      <button id="export" data-en="Export JSON">导出 JSON</button>
+      <button id="import" data-en="Import JSON">导入 JSON</button>
+      <button id="share" data-en="Share">分享</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden />
       <span class="spacer"></span>
-      <a href="./assets.html">素材工作台</a>
-      <a href="./moves.html">招式编辑器</a>
-      <a href="./index.html">主菜单</a> <a href="./play.html?mode=training">训练场</a>
+      <a href="./assets.html" data-en="Asset Workbench">素材工作台</a>
+      <a href="./moves.html" data-en="Move Editor">招式编辑器</a>
+      <a href="./index.html" data-en="Main Menu">主菜单</a> <a href="./play.html?mode=training" data-en="Training">训练场</a>
+      <span data-lang-picker></span>
     </header>
     <main>
       <section class="panel">
-        <h2>预览</h2>
+        <h2 data-en="Preview">预览</h2>
         <canvas id="preview"></canvas>
         <div class="row">
-          <label title="看看这件装备穿在不同体型上的样子">体型 <select id="body"></select></label>
-          <label>站姿 <select id="stance"></select></label>
-          <label>动画 <select id="anim"></select></label>
-          <button id="play" class="on">播放</button>
+          <label title="看看这件装备穿在不同体型上的样子" data-en-title="See how this gear looks on different builds"><span data-en="Build">体型</span> <select id="body"></select></label>
+          <label><span data-en="Stance">站姿</span> <select id="stance"></select></label>
+          <label><span data-en="Animation">动画</span> <select id="anim"></select></label>
+          <button id="play" class="on" data-en="Play">播放</button>
           <input id="frame" type="range" min="0" max="48" value="0" />
           <span id="frame-label" class="muted">0</span>
         </div>
         <div class="row">
-          <button id="flip">朝向：右</button>
-          <label title="把角色绕竖轴转过来看：0° 侧面，90° 正对镜头，270° 背面。转到斜向时带 45 度图的部件会换成 45 度图">转身 <input id="yaw" type="range" min="0" max="360" step="15" value="0" /></label>
-          <span id="yaw-label" class="muted">0°（侧面）</span>
-          <label><input id="show-bone" type="checkbox" checked /> 高亮当前骨骼</label>
-          <label><input id="hide-body" type="checkbox" /> 只看装备</label>
+          <button id="flip" data-en="Facing: right">朝向：右</button>
+          <label title="把角色绕竖轴转过来看：0° 侧面，90° 正对镜头，270° 背面。转到斜向时带 45 度图的部件会换成 45 度图" data-en-title="Turn the fighter around its vertical axis: 0° side, 90° facing the camera, 270° back. At diagonal angles, parts with a 45° image switch to it"><span data-en="Turn">转身</span> <input id="yaw" type="range" min="0" max="360" step="15" value="0" /></label>
+          <span id="yaw-label" class="muted" data-en="0° (side)">0°（侧面）</span>
+          <label><input id="show-bone" type="checkbox" checked /> <span data-en="Highlight current bone">高亮当前骨骼</span></label>
+          <label><input id="hide-body" type="checkbox" /> <span data-en="Gear only">只看装备</span></label>
         </div>
-        <p class="hint">在预览上拖动 = 移动当前部件；滚轮 = 旋转；Shift + 滚轮 = 缩放。保存后游戏里的「配装」立即可选（★ 标记）。</p>
+        <p class="hint" data-en="Drag on the preview = move the current part; wheel = rotate; Shift + wheel = scale. Once saved, it is immediately selectable in the in-game Loadout (marked ★).">在预览上拖动 = 移动当前部件；滚轮 = 旋转；Shift + 滚轮 = 缩放。保存后游戏里的「配装」立即可选（★ 标记）。</p>
       </section>
 
       <section class="panel">
-        <h2>装备</h2>
+        <h2 data-en="Gear">装备</h2>
         <div class="row">
-          <label>名称 <input id="name" class="wide" /></label>
-          <label>部位 <select id="slot"></select></label>
+          <label><span data-en="Name">名称</span> <input id="name" class="wide" /></label>
+          <label><span data-en="Slot">部位</span> <select id="slot"></select></label>
         </div>
         <div class="row grid4">
-          <label>力 <input id="st-str" type="number" step="1" /></label>
-          <label>敏 <input id="st-agi" type="number" step="1" /></label>
-          <label>耐 <input id="st-end" type="number" step="1" /></label>
-          <label>重 <input id="st-wgt" type="number" step="1" /></label>
-          <label title="魔法招式的伤害、魔法技能的解锁门槛">魔 <input id="st-mag" type="number" step="1" /></label>
+          <label><span data-en="STR">力</span> <input id="st-str" type="number" step="1" /></label>
+          <label><span data-en="AGI">敏</span> <input id="st-agi" type="number" step="1" /></label>
+          <label><span data-en="END">耐</span> <input id="st-end" type="number" step="1" /></label>
+          <label><span data-en="Weight">重</span> <input id="st-wgt" type="number" step="1" /></label>
+          <label title="魔法招式的伤害、魔法技能的解锁门槛" data-en-title="Damage of magic moves, and the unlock threshold for magic skills"><span data-en="MAG">魔</span> <input id="st-mag" type="number" step="1" /></label>
         </div>
-        <div class="row"><label style="flex:1">标签 <input id="tags" class="wide" placeholder="用逗号分隔，例如 fire, fist" /></label></div>
-        <p class="hint">标签会在 M3 用于技能组合（例如两件 fire 解锁波动）。常用：fire wind metal heavy fist claw kick blade wings cloth leather</p>
+        <div class="row"><label style="flex:1"><span data-en="Tags">标签</span> <input id="tags" class="wide" placeholder="用逗号分隔，例如 fire, fist" data-en-placeholder="Comma-separated, e.g. fire, fist" /></label></div>
+        <p class="hint" data-en="Tags drive skill combos (e.g. two fire items unlock a fireball). Common: fire wind metal heavy fist claw kick blade wings cloth leather">标签会在 M3 用于技能组合（例如两件 fire 解锁波动）。常用：fire wind metal heavy fist claw kick blade wings cloth leather</p>
 
-        <h2 style="margin-top:14px">音效</h2>
+        <h2 style="margin-top:14px" data-en="Sounds">音效</h2>
         <div id="sounds"></div>
-        <p class="hint">「自动」按标签选材质声音（metal 铿锵、blade 刀刃、fire 火焰…）。声音优先级：出招/防守部位的装备 &gt; 装备标签 &gt; 招式自带 &gt; 默认。</p>
+        <p class="hint" data-en="&quot;Auto&quot; picks a material sound from the tags (metal clangs, blade slashes, fire roars…). Sound priority: gear on the attacking/defending slot &gt; gear tags &gt; the move's own sound &gt; default.">「自动」按标签选材质声音（metal 铿锵、blade 刀刃、fire 火焰…）。声音优先级：出招/防守部位的装备 &gt; 装备标签 &gt; 招式自带 &gt; 默认。</p>
 
-        <h2 style="margin-top:14px">图片部件</h2>
+        <h2 style="margin-top:14px" data-en="Image parts">图片部件</h2>
         <div class="parts" id="parts"></div>
         <div id="part-edit"></div>
       </section>

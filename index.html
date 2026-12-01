@@ -114,7 +114,20 @@
         border-radius: 6px;
       }
       #streak { color: #7ee2a0; }
-      #account { margin-bottom: 14px; min-height: 26px; }
+      .top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+      #account { flex: 1; min-width: 0; min-height: 26px; }
+      .lang-picker {
+        font: inherit;
+        font-size: 12px;
+        color: #d8d8e0;
+        background: rgba(30, 32, 44, 0.86);
+        border: 1px solid #454a5c;
+        border-radius: 6px;
+        padding: 3px 6px;
+        cursor: pointer;
+      }
+      .lang-picker:hover, .lang-picker:focus-visible { border-color: #e0703f; outline: none; }
+      html[lang="en"] h1 small { display: none; }
       @media (max-width: 640px) {
         main { padding: 24px 16px; }
         h1 { font-size: 40px; }
@@ -142,36 +155,36 @@
     <canvas id="bg"></canvas>
     <div class="veil"></div>
     <main>
-      <div id="account"></div>
+      <div class="top"><div id="account"></div><span data-lang-picker></span></div>
       <h1>BONE FIGHTER<small>骨 斗</small></h1>
-      <p class="tag">骨骼动画格斗。每件装备都带标签和属性，凑出不同的组合就能解锁不同的必杀技、被动和音效。</p>
+      <p class="tag" data-en="A skeletal-animation fighting game. Every piece of gear carries tags and stats — mix and match to unlock new Special Moves, Passives and sound effects.">骨骼动画格斗。每件装备都带标签和属性，凑出不同的组合就能解锁不同的必杀技、被动和音效。</p>
 
       <div class="modes">
         <div class="mode hero" data-href="./play.html?mode=cpu" tabindex="0">
-          <b>对战电脑</b><i id="streak"></i>
-          <span>每个对手的性格和整套装备都由种子决定，打赢了换下一个。</span>
+          <b data-en="vs CPU">对战电脑</b><i id="streak"></i>
+          <span data-en="Every opponent's personality and full loadout come from a seed. Win, and the next challenger steps up.">每个对手的性格和整套装备都由种子决定，打赢了换下一个。</span>
           <div class="diffs" id="diffs"></div>
         </div>
-        <a class="mode hero" href="./tower.html"><b>爬塔</b><i id="tower-rec"></i><span>Roguelike：从塔底空手出发，每层 2~3 条路，捡装备凑技能，打到第 15 层塔顶。</span></a>
-        <a class="mode" href="./play.html?mode=versus"><b>双人对战</b><i>同一台电脑</i><span>P1 用 WASD，P2 用方向键 + 小键盘，也支持两个手柄。</span></a>
-        <a class="mode" href="./play.html?mode=online"><b>联机对战</b><i>回滚网络</i><span>同一浏览器的两个标签页，或通过中继服务器跨电脑对战。</span></a>
-        <a class="mode" href="./play.html?mode=watch"><b>观战</b><i>电脑 vs 电脑</i><span>两个随机对手连续对打，看看各种装备组合怎么打。</span></a>
-        <a class="mode" href="./play.html?mode=training"><b>训练场</b><i>调试工具</i><span>判定框、帧优势、单步、木桩模式、电脑性格调试——原来的调试页面。</span></a>
+        <a class="mode hero" href="./tower.html"><b data-en="Tower">爬塔</b><i id="tower-rec"></i><span data-en="Roguelike: start at the bottom empty-handed, pick one of 2–3 paths per floor, collect gear to build skills, and fight your way to the Summit on Floor 15.">Roguelike：从塔底空手出发，每层 2~3 条路，捡装备凑技能，打到第 15 层塔顶。</span></a>
+        <a class="mode" href="./play.html?mode=versus"><b data-en="Versus">双人对战</b><i data-en="Same PC">同一台电脑</i><span data-en="P1 uses WASD, P2 uses the arrow keys + numpad. Two gamepads work too.">P1 用 WASD，P2 用方向键 + 小键盘，也支持两个手柄。</span></a>
+        <a class="mode" href="./play.html?mode=online"><b data-en="Online">联机对战</b><i data-en="Rollback netcode">回滚网络</i><span data-en="Fight across two tabs in the same browser, or across computers via a relay server.">同一浏览器的两个标签页，或通过中继服务器跨电脑对战。</span></a>
+        <a class="mode" href="./play.html?mode=watch"><b data-en="Watch">观战</b><i data-en="CPU vs CPU">电脑 vs 电脑</i><span data-en="Two random opponents fight back to back — see how different gear combos play out.">两个随机对手连续对打，看看各种装备组合怎么打。</span></a>
+        <a class="mode" href="./play.html?mode=training"><b data-en="Training">训练场</b><i data-en="Debug tools">调试工具</i><span data-en="Hitboxes, frame advantage, frame stepping, dummy mode and CPU personality tuning — the original debug page.">判定框、帧优势、单步、木桩模式、电脑性格调试——原来的调试页面。</span></a>
       </div>
 
-      <h2>工坊</h2>
+      <h2 data-en="Workshop">工坊</h2>
       <div class="tools">
-        <a href="./editor.html">装备编辑器</a>
-        <a href="./assets.html">素材工作台</a>
-        <a href="./moves.html">招式编辑器</a>
+        <a href="./editor.html" data-en="Gear Editor">装备编辑器</a>
+        <a href="./assets.html" data-en="Asset Workbench">素材工作台</a>
+        <a href="./moves.html" data-en="Move Editor">招式编辑器</a>
       </div>
 
       <div class="keys">
-        <div><b>P1</b> 移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
-        <div><b>P2</b> 移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
-        <div>对战中 <kbd>Esc</kbd> 暂停菜单（配装 / 换对手 / 返回）</div>
+        <div data-en-html="&lt;b&gt;P1&lt;/b&gt; Move &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; LP &lt;kbd&gt;U&lt;/kbd&gt; HP &lt;kbd&gt;I&lt;/kbd&gt; LK &lt;kbd&gt;J&lt;/kbd&gt; HK &lt;kbd&gt;K&lt;/kbd&gt; Throw &lt;kbd&gt;L&lt;/kbd&gt;"><b>P1</b> 移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd></div>
+        <div data-en-html="&lt;b&gt;P2&lt;/b&gt; Move &lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt; LP &lt;kbd&gt;Num4&lt;/kbd&gt; HP &lt;kbd&gt;Num5&lt;/kbd&gt; LK &lt;kbd&gt;Num1&lt;/kbd&gt; HK &lt;kbd&gt;Num2&lt;/kbd&gt; Throw &lt;kbd&gt;Num3&lt;/kbd&gt;"><b>P2</b> 移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd></div>
+        <div data-en-html="In a match, &lt;kbd&gt;Esc&lt;/kbd&gt; opens the pause menu (Loadout / Change opponent / Back)">对战中 <kbd>Esc</kbd> 暂停菜单（配装 / 换对手 / 返回）</div>
       </div>
-      <div class="keys touch-only">手机/平板：建议横屏。左半屏任意位置按下拖动就是摇杆，右下角是 轻拳 / 重拳 / 轻脚 / 重脚 / 投；画面上方 ☰ 打开菜单，⛶ 全屏。双人对战需要键盘或手柄。</div>
+      <div class="keys touch-only" data-en="Phone/tablet: landscape recommended. Press and drag anywhere on the left half of the screen for the stick; LP / HP / LK / HK / Throw are at the bottom right. ☰ at the top opens the menu, ⛶ goes fullscreen. Versus needs a keyboard or gamepads.">手机/平板：建议横屏。左半屏任意位置按下拖动就是摇杆，右下角是 轻拳 / 重拳 / 轻脚 / 重脚 / 投；画面上方 ☰ 打开菜单，⛶ 全屏。双人对战需要键盘或手柄。</div>
     </main>
     <div class="now" id="now"></div>
     <script type="module" src="/src/entries/menu.ts"></script>

@@ -8,6 +8,7 @@ import { createGame } from '../logic/sim';
 import { PROTOCOL_VERSION, type NetMessage } from './protocol';
 import { RollbackSession } from './session';
 import type { Role, Transport } from './transport';
+import { tr } from '../i18n/lang';
 
 // 联机流程：配对 → 双方发送 hello（配装）→ 房主下发 start（双方配装）→ 双方创建相同的初始状态，进入回滚会话。
 
@@ -33,9 +34,13 @@ export interface NetStart {
  */
 export function capVerdict(cap: number, host: number, guest: number): [string, string] | null {
   if (!cap || (host <= cap && guest <= cap)) return null;
-  const mine = (v: number) => `你的战力 ${v} 超过了房间上限 ${cap}，换一套配装再来`;
-  const theirs = (v: number) => `对方的战力 ${v} 超过了房间上限 ${cap}`;
-  if (host > cap && guest > cap) return [`双方战力（${host} / ${guest}）都超过了房间上限 ${cap}`, `双方战力（${guest} / ${host}）都超过了房间上限 ${cap}`];
+  const mine = (v: number) => tr(`你的战力 ${v} 超过了房间上限 ${cap}，换一套配装再来`, `Your Power ${v} exceeds the Room cap ${cap}. Switch Loadouts and try again`);
+  const theirs = (v: number) => tr(`对方的战力 ${v} 超过了房间上限 ${cap}`, `Opponent's Power ${v} exceeds the Room cap ${cap}`);
+  if (host > cap && guest > cap)
+    return [
+      tr(`双方战力（${host} / ${guest}）都超过了房间上限 ${cap}`, `Both Powers (${host} / ${guest}) exceed the Room cap ${cap}`),
+      tr(`双方战力（${guest} / ${host}）都超过了房间上限 ${cap}`, `Both Powers (${guest} / ${host}) exceed the Room cap ${cap}`),
+    ];
   return host > cap ? [mine(host), theirs(host)] : [theirs(guest), mine(guest)];
 }
 
@@ -72,33 +77,33 @@ export class Netplay {
     this.localMoves = usedCustomMoves(localItems);
     transport.onPeer = (role) => {
       this.role = role;
-      ev.onStatus(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`);
+      ev.onStatus(tr(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`, `Paired (you are ${role === 'host' ? 'P1' : 'P2'}), exchanging Loadouts…`));
       transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap), ov: overridesHash() });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
-    ev.onStatus('等待对手加入…');
+    ev.onStatus(tr('等待对手加入…', 'Waiting for opponent…'));
   }
 
   close(): void {
     this.transport.send({ t: 'bye' });
     this.transport.close();
-    this.end('已断开');
+    this.end(tr('已断开', 'Disconnected'));
   }
 
   private handle(m: NetMessage): void {
     if (this.ended) return;
-    if (m.t === 'bye') return this.end(typeof m.why === 'string' && m.why ? m.why.slice(0, 80) : '对方已离开');
+    if (m.t === 'bye') return this.end(typeof m.why === 'string' && m.why ? m.why.slice(0, 80) : tr('对方已离开', 'Opponent left'));
     if (this.session) return this.session.receive(m);
 
     if (m.t === 'hello') {
       if (m.v !== PROTOCOL_VERSION) {
         this.transport.send({ t: 'bye' });
-        return this.end(`版本不一致（对方 ${m.v}，本机 ${PROTOCOL_VERSION}），请双方刷新到同一版本`);
+        return this.end(tr(`版本不一致（对方 ${m.v}，本机 ${PROTOCOL_VERSION}），请双方刷新到同一版本`, `Version mismatch (theirs ${m.v}, yours ${PROTOCOL_VERSION}). Both players: reload to the same version`));
       }
       // 内置招式 / 技能的全服修改：两边拿到的必须是同一份，否则算出来的对局会不一样
       if ((typeof m.ov === 'string' ? m.ov : '') !== overridesHash()) {
-        const why = '内置招式数据不一致（管理员刚改过），请双方刷新页面';
+        const why = tr('内置招式数据不一致（管理员刚改过），请双方刷新页面', 'Built-in move data differs (an admin just changed it). Both players should reload the page.');
         this.transport.send({ t: 'bye', why });
         return this.end(why);
       }
@@ -149,7 +154,7 @@ export class Netplay {
       inputDelay: this.inputDelay,
       send: (m) => this.transport.send(m),
     });
-    this.ev.onStatus('对战中');
+    this.ev.onStatus(tr('对战中', 'In match'));
     this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins, bodies, colors });
   }
 

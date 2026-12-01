@@ -4,6 +4,7 @@ import { CpuController } from './cpu';
 import { makePersonality, type AiConfig } from './personality';
 import { dirBits } from './dirs';
 import { Rng } from './rng';
+import { tr } from '../i18n/lang';
 
 // 控制器：把局面变成这一帧的按键位掩码，和人按键盘得到的东西完全一样。
 // 控制器只读局面、只输出按键，不改游戏状态，所以配装、招式规则对电脑和人一视同仁；
@@ -41,7 +42,7 @@ export class MashController implements Controller {
 
 export type ControllerKind = 'cpu' | 'mash';
 
-export const CONTROLLER_KINDS: Record<ControllerKind, string> = { cpu: '电脑（性格 AI）', mash: '乱按' };
+export const CONTROLLER_KINDS: Record<ControllerKind, string> = { cpu: tr('电脑（性格 AI）', 'CPU (Personality AI)'), mash: tr('乱按', 'Button Masher') };
 
 export function createController(kind: ControllerKind, cfg: AiConfig): Controller {
   if (kind === 'mash') return new MashController(cfg.seed);

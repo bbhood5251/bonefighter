@@ -9,6 +9,7 @@ import { bodyById, bodySpec, loadBodies, saveBodies } from '../data/bodies';
 import { assetPart, type GearAsset } from '../equipment/assets';
 import { loadLoadouts, saveCustomItem, saveCustomMove, saveLoadouts } from '../equipment/registry';
 import { COSMETIC_SLOTS, type EquipItem, type EquipPart, type Loadout } from '../equipment/types';
+import { tr } from '../i18n/lang';
 import { unzip } from './zip';
 
 // 装备方案包的导入（和画面无关的部分）：把选的文件读成「pack.json + 图片」，把检查过的方案包变成装备、穿到角色身上。
@@ -36,9 +37,9 @@ function parse(text: string): Record<string, unknown> {
   try {
     v = JSON.parse(text);
   } catch {
-    throw new Error('pack.json 不是合法的 JSON');
+    throw new Error(tr('pack.json 不是合法的 JSON', 'pack.json is not valid JSON'));
   }
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('这不是装备方案包（如果是装备编辑器导出的 JSON，请到装备编辑器里导入）');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(tr('这不是装备方案包（如果是装备编辑器导出的 JSON，请到装备编辑器里导入）', "This isn't a Gear Pack (if it's JSON exported from the Gear Editor, import it in the Gear Editor)"));
   return v as Record<string, unknown>;
 }
 
@@ -56,7 +57,7 @@ export async function readPackSource(inputs: readonly PackInput[]): Promise<Pack
   const jsons = list.filter((f) => extOf(f.name) === 'json');
   // pack.json（层级最浅的那个）；没有就认唯一的那个 .json
   const main = jsons.filter((f) => f.name.split('/').pop() === 'pack.json').sort((a, b) => a.name.length - b.name.length)[0] ?? (jsons.length === 1 ? jsons[0] : undefined);
-  if (!main) throw new Error(jsons.length ? '有好几个 .json，不知道哪个是方案包：把它命名为 pack.json' : '没找到 pack.json');
+  if (!main) throw new Error(jsons.length ? tr('有好几个 .json，不知道哪个是方案包：把它命名为 pack.json', 'There are several .json files and none is clearly the Gear Pack: name it pack.json') : tr('没找到 pack.json', 'pack.json not found'));
   const raw = parse(await main.blob.text());
   const files = new Map<string, Blob | string>();
   const base = dirOf(main.name);

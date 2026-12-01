@@ -27,6 +27,7 @@ import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
 import type { BodyShape } from '../data/bodies';
+import { tr } from '../i18n/lang';
 
 export const VIEW_W = STAGE_WIDTH;
 export const VIEW_H = 720;
@@ -203,7 +204,7 @@ export class Renderer {
     this.drawSuperBanner(s, fx);
     this.drawAnnouncer(s);
     if (ui.debug) this.drawDebugPanel(s);
-    if (ui.paused) this.banner('暂停 — 按 4 单步，按 3 继续', 690, 18, '#ffd166');
+    if (ui.paused) this.banner(tr('暂停 — 按 4 单步，按 3 继续', 'Paused — 4 to step a frame, 3 to resume'), 690, 18, '#ffd166');
     if (ui.net) this.drawNet(ui.net);
     if (ui.notice) this.banner(ui.notice, 600, 20, '#ffd166');
   }
@@ -763,7 +764,7 @@ export class Renderer {
     ctx.fillText(m.name, tx, y);
     ctx.font = `bold 16px ${FONT}`;
     ctx.fillStyle = neon;
-    ctx.fillText(`超必杀 · ${m.super} 格能量`, tx, y - 52 + 18);
+    ctx.fillText(tr(`超必杀 · ${m.super} 格能量`, `Super · ${m.super} Meter bar${(m.super ?? 1) > 1 ? 's' : ''}`), tx, y - 52 + 18);
     ctx.restore();
   }
 
@@ -939,7 +940,9 @@ export class Renderer {
       ctx.strokeText(name, left ? x : x + barW, top + barH + 24);
       ctx.fillStyle = '#f2f4ff';
       ctx.fillText(name, left ? x : x + barW, top + barH + 24);
-      this.drawGearHud(s, i, left ? x + 96 : x + barW - 96, top + barH + 9, left, neon);
+      // 耐久格子跟在名字后面：名字长（英文）时往后挪，不压字
+      const gap = Math.max(96, Math.ceil(ctx.measureText(name).width) + 14);
+      this.drawGearHud(s, i, left ? x + gap : x + barW - gap, top + barH + 9, left, neon);
       this.drawMeter(f.meter, left ? x : x + barW, top + barH + 38, left, neon);
       // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {
@@ -1003,7 +1006,7 @@ export class Renderer {
       ctx.fillText(t, x, 230);
       ctx.font = `bold 18px ${FONT}`;
       ctx.fillStyle = '#fff';
-      ctx.fillText(`伤害 ${c.damage}`, x, 256);
+      ctx.fillText(tr(`伤害 ${c.damage}`, `Damage ${c.damage}`), x, 256);
     }
   }
 
@@ -1030,7 +1033,7 @@ export class Renderer {
       else this.banner(s.winner < 0 ? 'DRAW' : `P${s.winner + 1} WIN`, 300, 72, '#fff');
     } else if (s.phase === 'matchEnd') {
       const w = s.fighters[0].roundWins > s.fighters[1].roundWins ? 1 : 2;
-      this.banner(`P${w} 赢得比赛！`, 300, 72, '#ffd166');
+      this.banner(tr(`P${w} 赢得比赛！`, `P${w} WINS THE MATCH!`), 300, 72, '#ffd166');
     }
   }
 
@@ -1042,7 +1045,7 @@ export class Renderer {
       const lines = [
         `P${i + 1} ${f.state} f${f.stateFrame}${f.stun ? ` stun ${f.stun}` : ''}${f.hitstop ? ` hitstop ${f.hitstop}` : ''}`,
         f.move
-          ? `${moveOf(s.builds[i], f.move.id).name} f${f.move.frame} [${movePhase(moveOf(s.builds[i], f.move.id), f.move.frame)}]${f.move.contact ? ' 已接触' : ''}`
+          ? `${moveOf(s.builds[i], f.move.id).name} f${f.move.frame} [${movePhase(moveOf(s.builds[i], f.move.id), f.move.frame)}]${f.move.contact ? tr(' 已接触', ' contact') : ''}`
           : '—',
         `x ${(f.x / SUB).toFixed(1)}  y ${(f.y / SUB).toFixed(1)}  hp ${f.hp}`,
       ];
@@ -1056,11 +1059,11 @@ export class Renderer {
     const adv = s.adv;
     if (adv.result !== null) {
       const sign = adv.result > 0 ? '+' : '';
-      const label = adv.resultKind === 'hit' ? '命中' : '被防';
+      const label = adv.resultKind === 'hit' ? tr('命中', 'on hit') : tr('被防', 'on block');
       ctx.font = `bold 16px ${FONT}`;
       ctx.textAlign = 'center';
       ctx.fillStyle = adv.result >= 0 ? '#9ef0b5' : '#ff8a8a';
-      ctx.fillText(`帧优势（${label}）：${sign}${adv.result}`, VIEW_W / 2, 96);
+      ctx.fillText(tr(`帧优势（${label}）：${sign}${adv.result}`, `Frame advantage (${label}): ${sign}${adv.result}`), VIEW_W / 2, 96);
     }
   }
 }

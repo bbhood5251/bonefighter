@@ -16,12 +16,12 @@ export function attachRelay(wss, log = defaultLog) {
   wss.on('connection', (ws, req) => {
     const room = new URL(req.url ?? '/', 'http://relay').searchParams.get('room')?.slice(0, 32);
     if (!room) {
-      send(ws, { type: 'error', message: '缺少房间号' });
+      send(ws, { type: 'error', code: 'no_room', message: '缺少房间号' });
       return ws.close();
     }
     const members = rooms.get(room) ?? [];
     if (members.length >= 2) {
-      send(ws, { type: 'error', message: '房间已满' });
+      send(ws, { type: 'error', code: 'room_full', message: '房间已满' });
       return ws.close();
     }
     members.push(ws);

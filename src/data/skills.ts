@@ -1,5 +1,7 @@
 import type { MoveData, MoveMod, NormalSlot } from './moves';
 import type { Stats } from '../logic/build';
+import { localize } from '../i18n/lang';
+import { EN_SKILLS } from '../i18n/en/skills';
 
 // 技能规则：装备的标签组合 + 属性门槛 → 解锁必杀技 / 被动，替换某个按键位置上的普通技，或修正它的数值。
 // 自定义装备只要带上对应标签，也能参与解锁。
@@ -42,7 +44,7 @@ export interface SkillRule {
   custom?: boolean;
 }
 
-export const SKILL_RULES: readonly SkillRule[] = [
+const RULES_ZH: SkillRule[] = [
   {
     id: 'fireball', name: '波动', kind: 'move', grants: 'sp_fireball', notation: '236P',
     desc: '飞行道具，同时只能存在一发',
@@ -593,3 +595,8 @@ export const SKILL_RULES: readonly SkillRule[] = [
     requires: { stance: ['karate', 'boxing', 'ironwaltz'] },
   },
 ];
+
+export const SKILL_RULES: readonly SkillRule[] = localize<SkillRule>(RULES_ZH, EN_SKILLS);
+
+/** 中文原版（出厂数据的正本）：全服修改按它比对，和界面语言无关 */
+export const SKILL_RULES_ZH: readonly SkillRule[] = structuredClone(RULES_ZH);

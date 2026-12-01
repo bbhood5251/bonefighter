@@ -1,5 +1,7 @@
 import type { Box } from './character';
 import type { ButtonName } from '../logic/input';
+import { localize } from '../i18n/lang';
+import { EN_MOVES } from '../i18n/en/moves';
 
 /** high = 中段跳攻（必须站防），low = 下段（必须蹲防），mid = 都可防 */
 export type HitLevel = 'high' | 'mid' | 'low';
@@ -1130,7 +1132,10 @@ const list: MoveData[] = [
   },
 ];
 
-export const MOVES: Record<string, MoveData> = Object.fromEntries(list.map((m) => [m.id, m]));
+export const MOVES: Record<string, MoveData> = Object.fromEntries(localize(list, EN_MOVES).map((m) => [m.id, m]));
+
+/** 中文原版（出厂数据的正本）：全服修改按它比对，和界面语言无关。中文模式下就是 MOVES 里的同一批对象 */
+export const MOVES_ZH: Readonly<Record<string, MoveData>> = Object.fromEntries(list.map((m) => [m.id, structuredClone(m)]));
 
 /**
  * 可用的搓招指令，按检测优先级排列：长指令先于短指令，623/421 先于 236/214

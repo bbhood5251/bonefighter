@@ -1,5 +1,6 @@
 import type { GearSlot } from '../logic/build';
 import { GEAR_SLOTS, SLOT_HIT, gearStage, type GearRegion } from '../logic/gear';
+import { isEn } from '../i18n/lang';
 
 // 部位破坏的画面这一半：装备的耐久在逻辑层（logic/gear.ts，进模拟、联机双方一致），
 // 这里只是把耐久换成「画哪张图」，以及坏的那一下崩碎片要用的东西。
@@ -28,7 +29,9 @@ export const REGION_HEIGHT: Record<GearRegion, number> = { high: 140, mid: 95, l
 export const slotHeight = (slot: WearSlot): number => REGION_HEIGHT[SLOT_HIT[slot].region];
 
 /** HUD 上各部位的简称 */
-export const SLOT_SHORT: Record<WearSlot, string> = { head: '头', torso: '身', back: '背', arms: '臂', hands: '手', legs: '腿', feet: '足' };
+export const SLOT_SHORT: Record<WearSlot, string> = isEn
+  ? { head: 'Hd', torso: 'Bd', back: 'Bk', arms: 'Ar', hands: 'Hn', legs: 'Lg', feet: 'Ft' }
+  : { head: '头', torso: '身', back: '背', arms: '臂', hands: '手', legs: '腿', feet: '足' };
 
 /** 一个确定的小随机数发生器（同一个种子出同一串数）：破损的图、碎片都用它，免得每次不一样 */
 export function seeded(seed: number): () => number {

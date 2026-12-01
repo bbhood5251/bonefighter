@@ -1,4 +1,5 @@
 import { PALETTES, type Palette } from './rig';
+import { tr } from '../i18n/lang';
 
 // 配色：角色身体（用代码画的那部分）的几种主要颜色可以自己定，纯外观，不进模拟。
 // 和站姿、胜利动作一样：本机保存、跟账户同步、联机时交换；套装也可以绑一套配色。
@@ -8,11 +9,11 @@ import { PALETTES, type Palette } from './rig';
 export type ColorKey = 'hair' | 'skin' | 'gi' | 'pants' | 'neon';
 
 export const COLOR_KEYS: readonly { id: ColorKey; name: string; tip: string }[] = [
-  { id: 'hair', name: '发色', tip: '头发的颜色' },
-  { id: 'skin', name: '肤色', tip: '皮肤的颜色' },
-  { id: 'gi', name: '上衣', tip: '上衣 / 夹克的颜色' },
-  { id: 'pants', name: '裤子', tip: '裤子的颜色' },
-  { id: 'neon', name: '灯光', tip: '义眼、灯条、胸口能源核的霓虹色，也是残影和出招光效的颜色' },
+  { id: 'hair', name: tr('发色', 'Hair'), tip: tr('头发的颜色', 'Hair color') },
+  { id: 'skin', name: tr('肤色', 'Skin'), tip: tr('皮肤的颜色', 'Skin color') },
+  { id: 'gi', name: tr('上衣', 'Top'), tip: tr('上衣 / 夹克的颜色', 'Color of the top / jacket') },
+  { id: 'pants', name: tr('裤子', 'Pants'), tip: tr('裤子的颜色', 'Pants color') },
+  { id: 'neon', name: tr('灯光', 'Neon'), tip: tr('义眼、灯条、胸口能源核的霓虹色，也是残影和出招光效的颜色', 'Neon color of the cyber-eye, light strips and chest core; also used for afterimages and attack effects') },
 ];
 
 const HEX = /^[0-9a-f]{6}$/;

@@ -12,6 +12,8 @@ import { CLIPS } from '../render/animations';
 import { PALETTES, drawRig } from '../render/rig';
 import { lowestPoint, solvePose } from '../render/skeleton';
 import { stanceById, stancePose, stanceTurn } from '../render/stances';
+import { tr } from '../i18n/lang';
+import { boneName, boneNote } from './names';
 import { openPackImport } from './packImport';
 import { ASSET_ID, autoLayout, chromaKey, dataUrlBytes, fitLayout, suggestId, zoomAt, type Layout } from './bake';
 
@@ -95,7 +97,7 @@ function setCanvas(nextSize: [number, number], nextPivot: [number, number]): voi
   $<HTMLInputElement>('f-px').value = String(pivot[0]);
   $<HTMLInputElement>('f-py').value = String(pivot[1]);
   const slot = GEAR_SLOTS[fBone.value];
-  $('bone-note').textContent = slot.note;
+  $('bone-note').textContent = boneNote(fBone.value);
   guide = null;
   void loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(templateSvg(fBone.value, slot, 8, size, pivot))}`).then((img) => {
     guide = img;
@@ -106,7 +108,7 @@ function setCanvas(nextSize: [number, number], nextPivot: [number, number]): voi
     el.width = 480;
     el.height = Math.round((480 * size[1]) / size[0]);
   }
-  $('out-size').textContent = `导出 ${size[0] * res()}×${size[1] * res()} 像素`;
+  $('out-size').textContent = tr(`导出 ${size[0] * res()}×${size[1] * res()} 像素`, `Exports ${size[0] * res()}×${size[1] * res()} px`);
   rebake();
 }
 
@@ -186,7 +188,7 @@ function drawViews(): void {
     g.moveTo(pivot[0] * k, (pivot[1] - 3) * k);
     g.lineTo(pivot[0] * k, (pivot[1] + 3) * k);
     g.stroke();
-    el.querySelector<HTMLElement>('[data-info]')!.textContent = v.img ? `原图 ${v.img.naturalWidth}×${v.img.naturalHeight}` : '还没有图';
+    el.querySelector<HTMLElement>('[data-info]')!.textContent = v.img ? tr(`原图 ${v.img.naturalWidth}×${v.img.naturalHeight}`, `original ${v.img.naturalWidth}×${v.img.naturalHeight}`) : tr('还没有图', 'no image yet');
     el.querySelector<HTMLInputElement>('[data-rot]')!.value = String(v.layout.rot);
     el.querySelector<HTMLElement>('[data-rot-v]')!.textContent = `${v.layout.rot}°`;
     el.querySelector<HTMLInputElement>('[data-key]')!.checked = v.key;
@@ -215,7 +217,7 @@ function bindView(el: HTMLElement): void {
       rebake(true);
       if (!fName.value) fName.value = f.name.replace(/\.[^.]+$/, '').slice(0, 40);
     } catch {
-      toast('读不了这张图片', true);
+      toast(tr('读不了这张图片', "Couldn't read this image"), true);
     }
   });
   el.querySelector('[data-fit]')!.addEventListener('click', () => {
@@ -336,20 +338,20 @@ function tick(): void {
 function updateStatus(): void {
   const id = fId.value.trim();
   const parts: string[] = [];
-  for (const [name, label] of [['side', '侧面图'], ['quarter', '45 度图']] as const) {
+  for (const [name, label] of [['side', tr('侧面图', 'Side view')], ['quarter', tr('45 度图', '45° view')]] as const) {
     const b = views[name].baked;
     if (b) parts.push(`${label} ${Math.round(dataUrlBytes(b) / 1024)} KB`);
   }
   const big = Object.values(views).some((v) => v.baked && dataUrlBytes(v.baked) > SERVER_IMAGE_BYTES);
-  $('status').textContent = parts.length ? `${parts.join('，')}${big ? `（超过 ${SERVER_IMAGE_BYTES / 1024} KB 了，把倍数调低）` : ''}` : '先上传一张侧面图';
+  $('status').textContent = parts.length ? tr(`${parts.join('，')}${big ? `（超过 ${SERVER_IMAGE_BYTES / 1024} KB 了，把倍数调低）` : ''}`, `${parts.join(', ')}${big ? ` (over ${SERVER_IMAGE_BYTES / 1024} KB, lower the Scale)` : ''}`) : tr('先上传一张侧面图', 'Upload a side view first');
   const note = $('id-note');
   if (!id) note.textContent = '';
-  else if (!ASSET_ID.test(id)) note.textContent = '只能用小写字母、数字、下划线，字母开头';
-  else if (BUILTIN_NAMES.has(id)) note.textContent = admin ? '和内置图同名：保存后会替换那张图' : '这是内置图的名字，只有管理员能保存（换个名字就行）';
+  else if (!ASSET_ID.test(id)) note.textContent = tr('只能用小写字母、数字、下划线，字母开头', 'Lowercase letters, digits and underscores only, starting with a letter');
+  else if (BUILTIN_NAMES.has(id)) note.textContent = admin ? tr('和内置图同名：保存后会替换那张图', 'Same name as a built-in image: saving replaces that image') : tr('这是内置图的名字，只有管理员能保存（换个名字就行）', 'This is a built-in image name; only admins can save it (just pick another name)');
   else {
     const taken = library().find((a) => a.id === id && a.source === 'online');
     const me = getSession()?.name.toLowerCase();
-    note.textContent = taken && taken.owner?.toLowerCase() !== me && !admin ? `已经被 ${taken.owner} 用了` : taken ? '保存会覆盖原来的' : '';
+    note.textContent = taken && taken.owner?.toLowerCase() !== me && !admin ? tr(`已经被 ${taken.owner} 用了`, `Already used by ${taken.owner}`) : taken ? tr('保存会覆盖原来的', 'Saving overwrites the existing one') : '';
   }
   $<HTMLButtonElement>('delete').disabled = !editing;
 }
@@ -383,7 +385,7 @@ async function loadAsset(a: GearAsset): Promise<void> {
     setCanvas([...a.size], [...a.pivot]);
     rebake(true);
   } catch {
-    toast('这份素材的图片加载不了', true);
+    toast(tr('这份素材的图片加载不了', "Couldn't load this asset's images"), true);
   }
 }
 
@@ -392,14 +394,14 @@ function renderList(): void {
   const me = getSession()?.name.toLowerCase();
   const list = library().filter((a) => a.source === 'online' && (!mine || a.owner?.toLowerCase() === me));
   const host = $('list');
-  host.innerHTML = list.length ? '' : `<p class="muted">${mine ? '你还没有上传过素材。' : '在线素材库还是空的。'}</p>`;
+  host.innerHTML = list.length ? '' : `<p class="muted">${mine ? tr('你还没有上传过素材。', "You haven't uploaded any assets yet.") : tr('在线素材库还是空的。', 'The online Asset Library is empty.')}</p>`;
   for (const a of list) {
     const b = document.createElement('button');
     b.className = `asset-row${editing?.id === a.id ? ' on' : ''}`;
     b.innerHTML = `<img src="${a.side}" alt="" /><span><b></b><small></small></span>`;
     b.querySelector('b')!.textContent = `${BUILTIN_NAMES.has(a.id) ? '⇄ ' : ''}${a.name}`;
-    b.querySelector('small')!.textContent = `${GEAR_SLOTS[a.bone]?.name ?? a.bone} · ${a.style} · ${a.owner ?? ''}`;
-    b.title = `${a.id}${BUILTIN_NAMES.has(a.id) ? '（替换了内置图）' : ''}`;
+    b.querySelector('small')!.textContent = `${boneName(a.bone)} · ${a.style} · ${a.owner ?? ''}`;
+    b.title = `${a.id}${BUILTIN_NAMES.has(a.id) ? tr('（替换了内置图）', ' (replaces a built-in image)') : ''}`;
     b.addEventListener('click', () => void loadAsset(a).then(renderList));
     host.appendChild(b);
   }
@@ -413,15 +415,15 @@ async function refresh(): Promise<void> {
 
 async function save(): Promise<void> {
   if (!getSession()) {
-    toast('先登录再保存', true);
+    toast(tr('先登录再保存', 'Log in to save'), true);
     openLoginDialog();
     return;
   }
   rebake(true);
   if (!fId.value.trim()) fId.value = suggestId(fName.value, fBone.value, Date.now());
   const id = fId.value.trim();
-  if (!ASSET_ID.test(id)) return toast('素材名只能用小写字母、数字、下划线，字母开头，2~40 个字符', true);
-  if (!views.side.baked) return toast('先上传侧面图', true);
+  if (!ASSET_ID.test(id)) return toast(tr('素材名只能用小写字母、数字、下划线，字母开头，2~40 个字符', 'Asset ID: lowercase letters, digits and underscores only, starting with a letter, 2-40 characters'), true);
+  if (!views.side.baked) return toast(tr('先上传侧面图', 'Upload a side view first'), true);
   const slot = GEAR_SLOTS[fBone.value];
   const custom = size[0] !== slot.canvas[0] || size[1] !== slot.canvas[1] || pivot[0] !== slot.pivot[0] || pivot[1] !== slot.pivot[1];
   // 载入的素材没动过图、名字也没改：只改说明，不重新上传图片
@@ -442,23 +444,23 @@ async function save(): Promise<void> {
     for (const v of Object.values(views)) v.pristine = true;
     renderList();
     updateStatus();
-    toast(BUILTIN_NAMES.has(id) ? `已保存，「${id}」的图已替换（刷新游戏页面后生效）` : '已保存到在线素材库');
+    toast(BUILTIN_NAMES.has(id) ? tr(`已保存，「${id}」的图已替换（刷新游戏页面后生效）`, `Saved. The "${id}" image is replaced (takes effect after refreshing the game page)`) : tr('已保存到在线素材库', 'Saved to the online Asset Library'));
   } catch (e) {
-    toast(e instanceof ApiError ? e.message : '保存失败', true);
+    toast(e instanceof ApiError ? e.message : tr('保存失败', 'Save failed'), true);
   } finally {
     btn.disabled = false;
   }
 }
 
 async function remove(): Promise<void> {
-  if (!editing || !window.confirm(`删除素材「${editing.name}」？用到它的装备会变成没有图。`)) return;
+  if (!editing || !window.confirm(tr(`删除素材「${editing.name}」？用到它的装备会变成没有图。`, `Delete asset "${editing.name}"? Gear that uses it will have no image.`))) return;
   try {
     await api('DELETE', `/api/assets/${editing.id}`);
     resetForm();
     await refresh();
-    toast('已删除');
+    toast(tr('已删除', 'Deleted'));
   } catch (e) {
-    toast(e instanceof ApiError ? e.message : '删除失败', true);
+    toast(e instanceof ApiError ? e.message : tr('删除失败', 'Delete failed'), true);
   }
 }
 
@@ -471,7 +473,7 @@ function download(name: string, href: string): void {
 
 function downloadFiles(): void {
   rebake(true);
-  if (!views.side.baked) return toast('先上传侧面图', true);
+  if (!views.side.baked) return toast(tr('先上传侧面图', 'Upload a side view first'), true);
   const id = fId.value.trim() || suggestId(fName.value, fBone.value, Date.now());
   const slot = GEAR_SLOTS[fBone.value];
   const custom = size[0] !== slot.canvas[0] || size[1] !== slot.canvas[1] || pivot[0] !== slot.pivot[0] || pivot[1] !== slot.pivot[1];
@@ -482,7 +484,7 @@ function downloadFiles(): void {
   download('side.png', views.side.baked);
   if (views.quarter.baked) window.setTimeout(() => download('quarter.png', views.quarter.baked!), 300);
   window.setTimeout(() => download('asset.json', `data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(meta, null, 2))}`), 600);
-  toast(`三个文件放进 public/gear-assets/${id}/，再运行 npm run assets`);
+  toast(tr(`三个文件放进 public/gear-assets/${id}/，再运行 npm run assets`, `Put the three files in public/gear-assets/${id}/, then run npm run assets`));
 }
 
 async function downloadTemplate(): Promise<void> {
@@ -497,7 +499,7 @@ async function downloadTemplate(): Promise<void> {
 
 // ---------------------------------------------------------------- 启动
 
-fBone.innerHTML = Object.entries(GEAR_SLOTS).map(([k, s]) => `<option value="${k}">${s.name} · ${k}</option>`).join('');
+fBone.innerHTML = Object.keys(GEAR_SLOTS).map((k) => `<option value="${k}">${boneName(k)} · ${k}</option>`).join('');
 fBone.value = 'hand_R';
 pBody.innerHTML = BODIES.map((b) => `<option value="${b.id}">${b.name}</option>`).join('');
 pClip.innerHTML = ['idle', 'walk', 's_lp', 's_hp', 's_hk', 'crouch', 'sp_spinkick'].filter((c) => CLIPS[c]).map((c) => `<option>${c}</option>`).join('');
@@ -511,7 +513,7 @@ fBone.addEventListener('change', () => {
 });
 fRes.addEventListener('change', () => {
   for (const v of Object.values(views)) v.pristine = false;
-  $('out-size').textContent = `导出 ${size[0] * res()}×${size[1] * res()} 像素`;
+  $('out-size').textContent = tr(`导出 ${size[0] * res()}×${size[1] * res()} 像素`, `Exports ${size[0] * res()}×${size[1] * res()} px`);
   rebake(true);
 });
 for (const id of ['f-w', 'f-h', 'f-px', 'f-py']) {
@@ -530,7 +532,7 @@ $('f-reset').addEventListener('click', () => {
   setCanvas([...slot.canvas], [...slot.pivot]);
 });
 $('copy-layout').addEventListener('click', () => {
-  if (!views.quarter.img) return toast('先上传 45 度图', true);
+  if (!views.quarter.img) return toast(tr('先上传 45 度图', 'Upload a 45° view first'), true);
   Object.assign(views.quarter, { layout: { ...views.side.layout }, key: views.side.key, tol: views.side.tol, pristine: false });
   rebake(true);
 });

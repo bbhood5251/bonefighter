@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>招式编辑器 · Bone Fighter</title>
+    <title data-en="Move Editor · Bone Fighter">招式编辑器 · Bone Fighter</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
@@ -110,80 +110,82 @@
       .rule-dlg .rule-fields { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: center; margin: 10px 0; }
       .rule-dlg .rule-fields > span { color: #9aa0b4; }
       .rule-dlg input.wide, .rule-dlg select.wide { width: 100%; }
+      .lang-picker { font-size: 12px; }
     </style>
   </head>
   <body>
     <header>
-      <h1>招式编辑器</h1>
-      <label>载入 <select id="load"></select></label>
-      <button id="save" class="primary">保存到招式库</button>
-      <button id="delete" class="danger">删除</button>
-      <button id="restore" class="danger" hidden title="把这个内置招式（和它的解锁规则）还原成出厂数据，全服生效">还原</button>
-      <button id="export">导出 JSON</button>
-      <button id="import">导入 JSON</button>
-      <button id="share">分享</button>
+      <h1 data-en="Move Editor">招式编辑器</h1>
+      <label><span data-en="Load">载入</span> <select id="load"></select></label>
+      <button id="save" class="primary" data-en="Save to move library">保存到招式库</button>
+      <button id="delete" class="danger" data-en="Delete">删除</button>
+      <button id="restore" class="danger" hidden title="把这个内置招式（和它的解锁规则）还原成出厂数据，全服生效" data-en="Restore" data-en-title="Restore this built-in move (and its unlock rule) to factory data, for every player on the server">还原</button>
+      <button id="export" data-en="Export JSON">导出 JSON</button>
+      <button id="import" data-en="Import JSON">导入 JSON</button>
+      <button id="share" data-en="Share">分享</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden />
-      <button id="rules" hidden title="管理员：直接改内置技能规则（被动、修正、招式的解锁条件），全服生效">内置技能规则</button>
+      <button id="rules" hidden title="管理员：直接改内置技能规则（被动、修正、招式的解锁条件），全服生效" data-en="Built-in skill rules" data-en-title="Admin: edit built-in skill rules (passives, modifiers, move unlock conditions) server-wide">内置技能规则</button>
       <span class="spacer"></span>
-      <a href="./editor.html">装备编辑器</a>
-      <a href="./index.html">主菜单</a> <a href="./play.html?mode=training">训练场</a>
+      <a href="./editor.html" data-en="Gear Editor">装备编辑器</a>
+      <a href="./index.html" data-en="Main Menu">主菜单</a> <a href="./play.html?mode=training" data-en="Training">训练场</a>
+      <span data-lang-picker></span>
     </header>
     <main>
       <section class="panel sticky">
-        <h2>试招</h2>
+        <h2 data-en="Test">试招</h2>
         <canvas id="preview"></canvas>
-        <div id="strip" title="点击跳到某一帧"></div>
+        <div id="strip" title="点击跳到某一帧" data-en-title="Click to jump to a frame"></div>
         <div class="legend">
-          <span><b style="background:#3d6f9e"></b>发生</span>
-          <span><b style="background:#d64545"></b>判定</span>
-          <span><b style="background:#4a4f63"></b>收招</span>
-          <span><b style="background:#ffd166"></b>无敌</span>
+          <span><b style="background:#3d6f9e"></b><span data-en="Startup">发生</span></span>
+          <span><b style="background:#d64545"></b><span data-en="Active">判定</span></span>
+          <span><b style="background:#4a4f63"></b><span data-en="Recovery">收招</span></span>
+          <span><b style="background:#ffd166"></b><span data-en="Invincible">无敌</span></span>
           <span id="frame-label" class="muted"></span>
         </div>
         <div class="row">
-          <button id="play" class="on">播放</button>
+          <button id="play" class="on" data-en="Play">播放</button>
           <input id="frame" type="range" min="0" max="60" value="0" />
-          <label>速度 <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></label>
+          <label><span data-en="Speed">速度</span> <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select></label>
         </div>
         <div class="row">
-          <label>对手距离 <input id="gap" type="range" min="60" max="520" value="150" style="width:140px" /> <span id="gap-label"></span></label>
-          <label>对手 <select id="dummy">
-            <option value="none">站着不动</option>
-            <option value="stand">站防</option>
-            <option value="crouch">蹲防</option>
-            <option value="auto">自动防御</option>
+          <label><span data-en="Distance">对手距离</span> <input id="gap" type="range" min="60" max="520" value="150" style="width:140px" /> <span id="gap-label"></span></label>
+          <label><span data-en="Dummy">对手</span> <select id="dummy">
+            <option value="none" data-en="Stand still">站着不动</option>
+            <option value="stand" data-en="Standing block">站防</option>
+            <option value="crouch" data-en="Crouching block">蹲防</option>
+            <option value="auto" data-en="Auto block">自动防御</option>
           </select></label>
-          <label>站姿 <select id="stance"></select></label>
-          <label id="air-row" hidden>空中技：起跳后第 <input id="air-delay" type="number" min="1" max="40" value="30" /> 帧按键</label>
+          <label><span data-en="Stance">站姿</span> <select id="stance"></select></label>
+          <label id="air-row" hidden data-en-html="Air move: press on frame &lt;input id=&quot;air-delay&quot; type=&quot;number&quot; min=&quot;1&quot; max=&quot;40&quot; value=&quot;30&quot; /&gt; after jumping">空中技：起跳后第 <input id="air-delay" type="number" min="1" max="40" value="30" /> 帧按键</label>
         </div>
         <div id="result"></div>
-        <p class="hint">红框 = 攻击判定（虚线为未生效帧），绿框 = 受击框，橙框 = 飞行道具生成位置。在画面上拖动框可移动，拖右上角的小方块可改大小。试招用无装备的基础属性（伤害倍率 100%）。</p>
+        <p class="hint" data-en="Red box = hitbox (dashed on inactive frames), green box = hurtbox, orange box = projectile spawn point. Drag a box on the preview to move it; drag the small square at its top-right corner to resize. Testing uses base stats with no gear (100% damage).">红框 = 攻击判定（虚线为未生效帧），绿框 = 受击框，橙框 = 飞行道具生成位置。在画面上拖动框可移动，拖右上角的小方块可改大小。试招用无装备的基础属性（伤害倍率 100%）。</p>
       </section>
 
       <section class="panel" id="form"></section>
     </main>
     <dialog id="rule-dlg" class="rule-dlg">
       <div class="row">
-        <b>内置技能规则</b>
-        <span class="hint">管理员直接修改，保存后全服生效；「还原」回到出厂数据。● = 改过</span>
+        <b data-en="Built-in skill rules">内置技能规则</b>
+        <span class="hint" data-en="Admin edits apply server-wide once saved; &quot;Restore&quot; goes back to factory data. ● = changed. Names, notation and descriptions are edited in the Chinese UI.">管理员直接修改，保存后全服生效；「还原」回到出厂数据。● = 改过</span>
       </div>
-      <div class="row"><label style="flex:1">规则 <select id="rule-sel" class="wide"></select></label></div>
+      <div class="row"><label style="flex:1"><span data-en="Rule">规则</span> <select id="rule-sel" class="wide"></select></label></div>
       <div id="rule-info" class="hint"></div>
       <div class="rule-fields">
-        <span>名称</span><input id="rule-name" maxlength="16" />
-        <span>出招表记法</span><input id="rule-notation" maxlength="24" />
-        <span>说明</span><input id="rule-desc" class="wide" maxlength="120" />
-        <span>标签件数</span><input id="rule-tags" class="wide" placeholder="fire:2, wind:1" />
-        <span>部位标签</span><input id="rule-slots" class="wide" placeholder="arms:shield; hands:fist|claw" />
-        <span>属性下限</span><input id="rule-stats" class="wide" placeholder="str:16, agi:12" />
-        <span>属性上限</span><input id="rule-statsmax" class="wide" placeholder="wgt:34" />
-        <span>站姿</span><input id="rule-stance" class="wide" placeholder="boxing, ninja（空着 = 不限）" />
+        <span data-en="Name">名称</span><input id="rule-name" maxlength="16" />
+        <span data-en="Notation">出招表记法</span><input id="rule-notation" maxlength="24" />
+        <span data-en="Description">说明</span><input id="rule-desc" class="wide" maxlength="120" />
+        <span data-en="Tag counts">标签件数</span><input id="rule-tags" class="wide" placeholder="fire:2, wind:1" />
+        <span data-en="Slot tags">部位标签</span><input id="rule-slots" class="wide" placeholder="arms:shield; hands:fist|claw" />
+        <span data-en="Stat minimums">属性下限</span><input id="rule-stats" class="wide" placeholder="str:16, agi:12" />
+        <span data-en="Stat caps">属性上限</span><input id="rule-statsmax" class="wide" placeholder="wgt:34" />
+        <span data-en="Stance">站姿</span><input id="rule-stance" class="wide" placeholder="boxing, ninja（空着 = 不限）" data-en-placeholder="boxing, ninja (empty = any)" />
       </div>
       <div class="row">
-        <button id="rule-save" class="primary">保存（全服）</button>
-        <button id="rule-restore" class="danger">还原</button>
+        <button id="rule-save" class="primary" data-en="Save (server-wide)">保存（全服）</button>
+        <button id="rule-restore" class="danger" data-en="Restore">还原</button>
         <span class="spacer" style="flex:1"></span>
-        <button id="rule-close">关闭</button>
+        <button id="rule-close" data-en="Close">关闭</button>
       </div>
     </dialog>
     <div id="toast"></div>

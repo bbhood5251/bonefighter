@@ -4,6 +4,7 @@ import { MOTIONS, MOVES, motionWindow, moveTotal, type HitLevel, type MoveData, 
 import type { Requirement, SkillRule } from './skills';
 import type { Stats } from '../logic/build';
 import type { ButtonName } from '../logic/input';
+import { tr } from '../i18n/lang';
 
 // 自定义招式（招式编辑器）：一份招式数据 + 出招方式 + 解锁条件，等价于一条自带招式的技能规则。
 // 数据来自本机存储或联机对方，进入逻辑层之前一律经过 sanitizeCustomMove 规范化并夹到合理范围，
@@ -286,7 +287,10 @@ export function sanitizeRemoteMoves(raw: unknown): CustomMove[] {
 export function bindNotation(b: MoveBind): string {
   if (b.kind === 'motion') return `${b.input}${b.button}`;
   if (b.kind === 'command') return `${b.dir}${b.button}`;
-  if (b.kind === 'followup') return `${MOVES[b.after]?.name ?? '自定义招式'}${b.on === 'hit' ? '命中' : '碰到'}后 ${b.button}`;
+  if (b.kind === 'followup') {
+    const after = MOVES[b.after]?.name ?? tr('自定义招式', 'custom move');
+    return tr(`${after}${b.on === 'hit' ? '命中' : '碰到'}后 ${b.button}`, `After ${after} ${b.on === 'hit' ? 'hits' : 'connects'} ${b.button}`);
+  }
   return '';
 }
 
@@ -299,7 +303,7 @@ export function customRule(c: CustomMove): SkillRule {
 
 /** 以某个招式为模板新建（换上新 id，去掉只属于内置招式的出招方式） */
 export function customFrom(template: MoveData, id: string, bind: MoveBind): CustomMove {
-  const move: MoveData = { ...structuredClone(template), id, name: `${template.name}·改`, anim: template.anim ?? template.id };
+  const move: MoveData = { ...structuredClone(template), id, name: tr(`${template.name}·改`, `${template.name} (Mod)`), anim: template.anim ?? template.id };
   delete move.motion;
   delete move.command;
   delete move.special;

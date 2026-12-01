@@ -1,4 +1,4 @@
-import { checkPack, packImageRefs, MOOD_NAMES, PORTRAIT_SIZE, SLOT_NAMES, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
+import { checkPack, packImageRefs, PORTRAIT_SIZE, type GearPack, type ImageInfo, type PackPart } from '../../scripts/gear-pack-spec.mjs';
 import { ApiError, api } from '../account/api';
 import { refreshOnlineAssets } from '../account/onlineAssets';
 import { getSession } from '../account/session';
@@ -17,7 +17,9 @@ import { bindNotation } from '../data/customMoves';
 import { MOVES, type MoveData } from '../data/moves';
 import { STAGES as STAGES_LIST } from '../render/stage';
 import { VICTORIES } from '../render/victory';
+import { tr } from '../i18n/lang';
 import { dataUrlBytes } from './bake';
+import { boneName, moodName, slotName } from './names';
 import { equipPack, localAsset, packFile, packItems, packMoves, pngAlpha, readPackSource, savePackItems, type PackInput, type PackSource } from './pack';
 
 // 导入装备方案包的界面：选文件 → 检查 + 穿在角色身上预览 → 导入（登录了就把图传到在线素材库）。
@@ -129,19 +131,19 @@ export function openPackImport(onDone: () => void): void {
   veil.innerHTML = `
     <div class="pk-box">
       <div class="pk-head">
-        <h2>导入装备方案包</h2>
-        <span class="hint">一整套装备的图、属性和标签，一次导入</span>
+        <h2>${tr('导入装备方案包', 'Import Gear Pack')}</h2>
+        <span class="hint">${tr('一整套装备的图、属性和标签，一次导入', 'Art, Stats and Tags for a whole set of gear, imported in one go')}</span>
         <span class="spacer"></span>
-        <a href="./gear-pack/SKILL.md" target="_blank" title="给绘图 agent 看的制作说明">制作说明</a>
-        <a href="./gear-pack/example.gearpack.json" download title="一个能直接导入的样本">示例包</a>
-        <button data-act="close">关闭</button>
+        <a href="./gear-pack/SKILL.md" target="_blank" title="${tr('给绘图 agent 看的制作说明', 'How-to for drawing agents')}">${tr('制作说明', 'How-to')}</a>
+        <a href="./gear-pack/example.gearpack.json" download title="${tr('一个能直接导入的样本', 'A sample you can import as-is')}">${tr('示例包', 'Sample pack')}</a>
+        <button data-act="close">${tr('关闭', 'Close')}</button>
       </div>
       <div class="pk-drop">
         <div class="row" style="justify-content:center">
-          <button data-act="pick" class="primary">选择文件…</button>
-          <button data-act="pick-dir">选择文件夹…</button>
+          <button data-act="pick" class="primary">${tr('选择文件…', 'Choose files…')}</button>
+          <button data-act="pick-dir">${tr('选择文件夹…', 'Choose folder…')}</button>
         </div>
-        <p class="hint" style="margin:8px 0 0">可以选：一个 .zip；一个打包好的 .gearpack.json；或者 pack.json 连同图片一起选（也可以把文件拖到这里）</p>
+        <p class="hint" style="margin:8px 0 0">${tr('可以选：一个 .zip；一个打包好的 .gearpack.json；或者 pack.json 连同图片一起选（也可以把文件拖到这里）', 'Choose a .zip, a bundled .gearpack.json, or pack.json together with its images (you can also drop files here)')}</p>
         <input data-file type="file" multiple accept=".json,.zip,.png,.webp,.svg,.jpg,.jpeg" hidden />
         <input data-dir type="file" webkitdirectory hidden />
       </div>
@@ -149,21 +151,21 @@ export function openPackImport(onDone: () => void): void {
         <div>
           <canvas class="pk-rig" width="680" height="680"></canvas>
           <div class="row">
-            <label>体型 <select data-body></select></label>
-            <label>动作 <select data-clip></select></label>
-            <label><input data-play type="checkbox" checked /> 播放</label>
+            <label>${tr('体型', 'Build')} <select data-body></select></label>
+            <label>${tr('动作', 'Animation')} <select data-clip></select></label>
+            <label><input data-play type="checkbox" checked /> ${tr('播放', 'Play')}</label>
           </div>
-          <div class="row"><label style="flex:1">转身 <input data-yaw type="range" min="0" max="360" step="1" value="0" /></label></div>
+          <div class="row"><label style="flex:1">${tr('转身', 'Turn')} <input data-yaw type="range" min="0" max="360" step="1" value="0" /></label></div>
         </div>
         <div>
           <div data-info></div>
           <div class="pk-items" data-items></div>
           <div data-stats class="pk-note"></div>
           <div data-msgs></div>
-          <div class="row"><label><input data-equip type="checkbox" checked /> 导入后穿到 1P 身上（配装、体型、站姿都换成这一套）</label></div>
+          <div class="row"><label><input data-equip type="checkbox" checked /> ${tr('导入后穿到 1P 身上（配装、体型、站姿都换成这一套）', 'Put it on 1P after import (Loadout, Build and Stance all switch to this set)')}</label></div>
           <p data-where class="hint"></p>
           <div class="row">
-            <button data-act="import" class="primary">导入</button>
+            <button data-act="import" class="primary">${tr('导入', 'Import')}</button>
             <span data-progress class="hint"></span>
           </div>
           <div data-done hidden class="pk-ok"></div>
@@ -240,33 +242,49 @@ export function openPackImport(onDone: () => void): void {
     const names = [...new Set(report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name))];
     q('[data-stats]').innerHTML = '';
     const p1 = document.createElement('div');
-    p1.textContent = `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`;
+    p1.textContent = tr(
+      `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`,
+      `Total Stats (${[`${bodyById(bodyOf()).name} build`, frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}): STR ${s.str} / AGI ${s.agi} / END ${s.end} / MAG ${s.mag ?? 10} / Weight ${s.wgt}`,
+    );
     const p2 = document.createElement('div');
-    p2.textContent = names.length ? `解锁的招式（${names.length}）：${names.join('、')}` : '这一套没有解锁任何招式（看标签和属性够不够）';
+    p2.textContent = names.length
+      ? tr(`解锁的招式（${names.length}）：${names.join('、')}`, `Unlocked moves (${names.length}): ${names.join(', ')}`)
+      : tr('这一套没有解锁任何招式（看标签和属性够不够）', 'This set unlocks no moves (check whether its Tags and Stats are enough)');
     const pw = powerOf(itemsBuild(preview, own, undefined, pack.stance, bodyOf()));
     const p3 = document.createElement('div');
-    p3.textContent = `战力 ${pw.total}（${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}；光着身子的标准角色是 ${POWER_BASE}）`;
+    p3.textContent = tr(
+      `战力 ${pw.total}（${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}；光着身子的标准角色是 ${POWER_BASE}）`,
+      `Power ${pw.total} (${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}; a standard fighter with no gear is ${POWER_BASE})`,
+    );
     p3.title = powerTip(pw);
     q('[data-stats]').append(p1, p2, p3);
     // 这一套自带的招式：怎么出、要穿几件、现在解锁了没有
     if (own.length) {
       const p4 = document.createElement('div');
-      p4.textContent = `自带招式（${own.length}）：${own
+      const list = own
         .map((c) => {
           const r = report.find((x) => x.rule.id === c.id);
           const pm = pack!.moves!.find((m) => m.id === c.id)!;
-          const how = c.bind.kind === 'slot' ? `换掉 ${c.bind.slot}` : formatNotation(bindNotation(c.bind));
+          const how = c.bind.kind === 'slot' ? tr(`换掉 ${c.bind.slot}`, `replaces ${c.bind.slot}`) : formatNotation(bindNotation(c.bind));
           // 和这一套本来会的招指令一样：两个只出得来一个，提醒换一个
           const clash = report.find((x) => x.ok && !x.shadowedBy && x.rule.id !== c.id && x.rule.grants && sameInput(c.move, own.find((o) => o.id === x.rule.grants)?.move ?? MOVES[x.rule.grants]));
-          return `${c.move.name}（${how}，穿 ${pm.pieces} 件${r?.ok ? '' : '，现在还没解锁：' + r?.checks.filter((k) => !k.ok).map(formatCheck).join('、')}${clash ? `，⚠ 和「${clash.rule.name}」的指令一样，换一个 input` : ''}）`;
-        })
-        .join('；')}`;
+          return tr(
+            `${c.move.name}（${how}，穿 ${pm.pieces} 件${r?.ok ? '' : '，现在还没解锁：' + r?.checks.filter((k) => !k.ok).map(formatCheck).join('、')}${clash ? `，⚠ 和「${clash.rule.name}」的指令一样，换一个 input` : ''}）`,
+            `${c.move.name} (${how}, wear ${pm.pieces} pieces${r?.ok ? '' : ', not unlocked yet: ' + r?.checks.filter((k) => !k.ok).map(formatCheck).join(', ')}${clash ? `, ⚠ same input as "${clash.rule.name}", pick another input` : ''})`,
+          );
+        });
+      p4.textContent = tr(`自带招式（${own.length}）：${list.join('；')}`, `Own moves (${own.length}): ${list.join('; ')}`);
       q('[data-stats]').append(p4);
     }
-    const extra = [pack.tagline && `定位：${pack.tagline}`, pack.colors && `配色：${pack.colors}`, pack.victory && `胜利动作：${VICTORIES.find((v) => v.id === pack!.victory)?.name}`, pack.stage && `舞台：${STAGES_LIST.find((s) => s.id === pack!.stage)?.name}`].filter(Boolean);
+    const extra = [
+      pack.tagline && tr(`定位：${pack.tagline}`, `Role: ${pack.tagline}`),
+      pack.colors && tr(`配色：${pack.colors}`, `Colors: ${pack.colors}`),
+      pack.victory && tr(`胜利动作：${VICTORIES.find((v) => v.id === pack!.victory)?.name}`, `Victory Pose: ${VICTORIES.find((v) => v.id === pack!.victory)?.name}`),
+      pack.stage && tr(`舞台：${STAGES_LIST.find((s) => s.id === pack!.stage)?.name}`, `Stage: ${STAGES_LIST.find((s) => s.id === pack!.stage)?.name}`),
+    ].filter(Boolean);
     if (extra.length || pack.blurb) {
       const p5 = document.createElement('div');
-      p5.textContent = [...extra, pack.blurb && `简介：${pack.blurb}`].filter(Boolean).join(' · ');
+      p5.textContent = [...extra, pack.blurb && tr(`简介：${pack.blurb}`, `About: ${pack.blurb}`)].filter(Boolean).join(' · ');
       q('[data-stats]').append(p5);
     }
   }
@@ -311,7 +329,7 @@ export function openPackImport(onDone: () => void): void {
       render(res.problems, res.warnings);
     } catch (e) {
       body.hidden = true;
-      fail(e instanceof Error ? e.message : '读不了这些文件');
+      fail(e instanceof Error ? e.message : tr('读不了这些文件', "Couldn't read these files"));
     }
   }
 
@@ -323,15 +341,15 @@ export function openPackImport(onDone: () => void): void {
     info.innerHTML = '<b style="font-size:15px"></b> <span class="hint"></span><p class="pk-note"></p>';
     info.querySelector('b')!.textContent = pack.name;
     const stance = STANCES.find((s) => s.id === pack!.stance);
-    info.querySelector('span')!.textContent = [pack.id, pack.author && `作者 ${pack.author}`, pack.style, pack.body && `体型 ${bodyById(pack.body).name}`, frameLabel(bodyById(bodySpec('standard', pack.size, pack.girth))), stance && `站姿 ${stance.name}`].filter(Boolean).join(' · ');
+    info.querySelector('span')!.textContent = [pack.id, pack.author && tr(`作者 ${pack.author}`, `by ${pack.author}`), pack.style, pack.body && tr(`体型 ${bodyById(pack.body).name}`, `Build ${bodyById(pack.body).name}`), frameLabel(bodyById(bodySpec('standard', pack.size, pack.girth))), stance && tr(`站姿 ${stance.name}`, `Stance ${stance.name}`)].filter(Boolean).join(' · ');
     info.querySelector('p')!.textContent = pack.note;
     // 立绘：放在说明下面看一眼
     const artSrc = pack.portrait ? loaded.get(pack.portrait.ref)?.img.src : undefined;
     if (artSrc) {
       const art = document.createElement('img');
       art.src = artSrc;
-      art.alt = '立绘';
-      art.title = '立绘：选人界面和胜利画面上用';
+      art.alt = tr('立绘', 'Portrait');
+      art.title = tr('立绘：选人界面和胜利画面上用', 'Portrait: shown on character select and the victory screen');
       art.style.cssText = 'float:right;width:84px;height:112px;object-fit:cover;border-radius:6px;border:1px solid #3a3f55;margin:0 0 6px 10px';
       info.prepend(art);
     }
@@ -343,10 +361,20 @@ export function openPackImport(onDone: () => void): void {
       row.innerHTML = '<img alt="" /><span><b></b><small></small></span>';
       const thumb = loaded.get(it.parts[0]?.quarter ?? '') ?? loaded.get(it.parts[0]?.side ?? '');
       if (thumb) row.querySelector('img')!.src = thumb.img.src;
-      row.querySelector('b')!.textContent = `${SLOT_NAMES[it.slot]} · ${it.name}`;
+      row.querySelector('b')!.textContent = `${slotName(it.slot)} · ${it.name}`;
       const st = it.stats;
-      const faceNote = (it.parts.some((p) => p.faces?.length) ? ` · ${it.slot === 'face' || it.slot === 'skin' ? '表情' : '状态图'} ${it.parts.flatMap((p) => p.faces ?? []).map((f) => MOOD_NAMES[f.mood]).join(' ')}` : '') + (it.parts.some((p) => p.frames?.length) ? ` · 动图 ${Math.max(...it.parts.map((p) => (p.frames?.length ?? 0) + (p.frames?.length ? 1 : 0)))} 帧` : '');
-      row.querySelector('small')!.textContent = COSMETIC_SLOTS.has(it.slot) ? `只改样子，不带属性 · ${it.parts.map((p) => GEAR_SLOTS[p.bone]?.name ?? p.bone).join(' + ')}${faceNote}` : `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${it.parts.map((p) => GEAR_SLOTS[p.bone]?.name ?? p.bone).join(' + ')}`;
+      const moods = it.parts.flatMap((p) => p.faces ?? []).map((f) => moodName(f.mood)).join(' ');
+      const frames = Math.max(...it.parts.map((p) => (p.frames?.length ?? 0) + (p.frames?.length ? 1 : 0)));
+      const faceNote =
+        (it.parts.some((p) => p.faces?.length) ? (it.slot === 'face' || it.slot === 'skin' ? tr(` · 表情 ${moods}`, ` · Expressions ${moods}`) : tr(` · 状态图 ${moods}`, ` · State images ${moods}`)) : '') +
+        (it.parts.some((p) => p.frames?.length) ? tr(` · 动图 ${frames} 帧`, ` · Animated, ${frames} frames`) : '');
+      const bones = it.parts.map((p) => boneName(p.bone)).join(' + ');
+      row.querySelector('small')!.textContent = COSMETIC_SLOTS.has(it.slot)
+        ? tr(`只改样子，不带属性 · ${bones}${faceNote}`, `Cosmetic only, no Stats · ${bones}${faceNote}`)
+        : tr(
+            `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${bones}`,
+            `STR ${st.str} AGI ${st.agi} END ${st.end}${st.mag ? ` MAG ${st.mag}` : ''} Weight ${st.wgt} · ${it.tags.map(tagName).join(' ') || 'No tags'} · ${bones}`,
+          );
       host.appendChild(row);
     }
     renderStats();
@@ -358,15 +386,15 @@ export function openPackImport(onDone: () => void): void {
       p.textContent = text;
       msgs.appendChild(p);
     };
-    if (pack.missing.length) line('warn', `! 没做的部位：${pack.missing.map((s) => SLOT_NAMES[s]).join('、')}（导入后这些部位空着）`);
+    if (pack.missing.length) line('warn', tr(`! 没做的部位：${pack.missing.map((s) => slotName(s)).join('、')}（导入后这些部位空着）`, `! Missing slots: ${pack.missing.map((s) => slotName(s)).join(', ')} (left empty after import)`));
     for (const p of problems) line('bad', `✗ ${p}`);
     for (const w of warnings) line('warn', `! ${w}`);
-    if (problems.length) line('bad', `有 ${problems.length} 个问题要先改好才能导入（把上面这些发给做这个包的人 / agent）`);
+    if (problems.length) line('bad', tr(`有 ${problems.length} 个问题要先改好才能导入（把上面这些发给做这个包的人 / agent）`, `${problems.length} problem(s) must be fixed before importing (send the list above to whoever made this pack / the agent)`));
     btnImport.disabled = problems.length > 0;
     const s = getSession();
     q('[data-where]').textContent = s
-      ? `登录为 ${s.name}：图片上传到在线素材库，装备存进你的账户；联机时对方也看得到。再导入同一个包是覆盖。`
-      : `没有登录：图片缩到 ${LOCAL_RES} 倍、存在这个浏览器里，换台电脑就没有了。先登录再导入，图片会传到在线素材库。`;
+      ? tr(`登录为 ${s.name}：图片上传到在线素材库，装备存进你的账户；联机时对方也看得到。再导入同一个包是覆盖。`, `Logged in as ${s.name}: images upload to the online Asset Library and the gear is saved to your Account; opponents see it Online too. Importing the same pack again overwrites it.`)
+      : tr(`没有登录：图片缩到 ${LOCAL_RES} 倍、存在这个浏览器里，换台电脑就没有了。先登录再导入，图片会传到在线素材库。`, `Not logged in: images are scaled to ${LOCAL_RES}× and kept in this browser, so they won't be on other computers. Log in before importing to upload the images to the online Asset Library.`);
   }
 
   async function run(): Promise<void> {
@@ -383,7 +411,8 @@ export function openPackImport(onDone: () => void): void {
     try {
       let n = 0;
       for (const { it, part } of parts) {
-        progress.textContent = `${logged ? '上传' : '处理'} ${++n} / ${parts.length}：${it.name}`;
+        n++;
+        progress.textContent = tr(`${logged ? '上传' : '处理'} ${n} / ${parts.length}：${it.name}`, `${logged ? 'Uploading' : 'Processing'} ${n} / ${parts.length}: ${it.name}`);
         const side = loaded.get(part.side)!;
         const quarter = part.quarter ? (loaded.get(part.quarter) ?? null) : null;
         const baked = bakePart(part, side, quarter, logged ? Infinity : LOCAL_RES);
@@ -395,7 +424,7 @@ export function openPackImport(onDone: () => void): void {
             continue;
           }
           const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${f.assetId}`, {
-            name: `${it.name} · ${MOOD_NAMES[f.mood]}`,
+            name: `${it.name} · ${moodName(f.mood)}`,
             bone: part.bone,
             style: p0.style || p0.name,
             tags: [p0.id, 'face'],
@@ -406,7 +435,7 @@ export function openPackImport(onDone: () => void): void {
           faceUrls.set(f.assetId, r.asset.side);
         }
         // 动图的每一帧、破损图 / 崩坏图：和表情图一样烘成侧面图那么大，各传成一份素材
-        const extras = [...(part.frames ?? []).map((f, i) => ({ ...f, label: `动图 ${i + 2}`, tag: 'frame' })), ...(part.worn ?? []).map((f) => ({ ...f, label: f.key === 'damaged' ? '破损' : '崩坏', tag: 'worn' }))];
+        const extras = [...(part.frames ?? []).map((f, i) => ({ ...f, label: tr(`动图 ${i + 2}`, `Frame ${i + 2}`), tag: 'frame' })), ...(part.worn ?? []).map((f) => ({ ...f, label: f.key === 'damaged' ? tr('破损', 'Damaged') : tr('崩坏', 'Broken'), tag: 'worn' }))];
         for (const f of extras) {
           const img = bake(loaded.get(f.ref)!.img, baked.px[0], baked.px[1]);
           if (!logged) {
@@ -429,7 +458,7 @@ export function openPackImport(onDone: () => void): void {
           continue;
         }
         const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${part.assetId}`, {
-          name: `${it.name}${it.parts.length > 1 ? ` · ${GEAR_SLOTS[part.bone].name}` : ''}`,
+          name: `${it.name}${it.parts.length > 1 ? ` · ${boneName(part.bone)}` : ''}`,
           bone: part.bone,
           style: p0.style || p0.name,
           tags: [p0.id, ...it.tags],
@@ -444,12 +473,12 @@ export function openPackImport(onDone: () => void): void {
       let art: string | undefined;
       const artImg = p0.portrait ? loaded.get(p0.portrait.ref)?.img : undefined;
       if (p0.portrait && artImg) {
-        progress.textContent = `${logged ? '上传' : '处理'}立绘`;
+        progress.textContent = tr(`${logged ? '上传' : '处理'}立绘`, `${logged ? 'Uploading' : 'Processing'} portrait`);
         const baked = bakeArt(artImg, logged ? 900 : 360);
         if (!logged) art = baked;
         else {
           const r = await api<{ asset: GearAsset }>('PUT', `/api/assets/${p0.portrait.assetId}`, {
-            name: `${p0.name} · 立绘`,
+            name: `${p0.name} · ${tr('立绘', 'Portrait')}`,
             bone: 'head',
             style: p0.style || p0.name,
             tags: [p0.id, 'portrait'],
@@ -465,7 +494,11 @@ export function openPackImport(onDone: () => void): void {
       try {
         savePackItems(items, packMoves(p0));
       } catch {
-        throw new Error(logged ? '装备存不下：浏览器存储空间不足' : '装备存不下：浏览器存储空间不足。登录后再导入（图片传到服务器，装备里只存地址）');
+        throw new Error(
+          logged
+            ? tr('装备存不下：浏览器存储空间不足', "Couldn't save the gear: browser storage is full")
+            : tr('装备存不下：浏览器存储空间不足。登录后再导入（图片传到服务器，装备里只存地址）', "Couldn't save the gear: browser storage is full. Log in and import again (images go to the server and the gear only stores their URLs)"),
+        );
       }
       if (q<HTMLInputElement>('[data-equip]').checked) equipPack(p0);
       if (logged) await refreshOnlineAssets(6000);
@@ -473,8 +506,14 @@ export function openPackImport(onDone: () => void): void {
       const done = q('[data-done]');
       done.hidden = false;
       done.innerHTML = '';
-      done.append(`✓ 已导入「${p0.name}」${items.length} 件装备${q<HTMLInputElement>('[data-equip]').checked ? '，并穿到了 1P 身上' : '（在配装面板里带 ★ 的就是）'}。 `);
-      for (const [href, text] of [['./play.html?mode=training', '去训练场试试'], ['./editor.html', '装备编辑器里微调']]) {
+      const equipped = q<HTMLInputElement>('[data-equip]').checked;
+      done.append(
+        tr(
+          `✓ 已导入「${p0.name}」${items.length} 件装备${equipped ? '，并穿到了 1P 身上' : '（在配装面板里带 ★ 的就是）'}。 `,
+          `✓ Imported "${p0.name}": ${items.length} gear${equipped ? ', now worn by 1P' : ' (marked ★ in the Loadout panel)'}. `,
+        ),
+      );
+      for (const [href, text] of [['./play.html?mode=training', tr('去训练场试试', 'Try it in Training')], ['./editor.html', tr('装备编辑器里微调', 'Fine-tune in the Gear Editor')]]) {
         const a = document.createElement('a');
         a.href = href;
         a.textContent = text;
@@ -483,8 +522,14 @@ export function openPackImport(onDone: () => void): void {
       onDone();
     } catch (e) {
       progress.textContent = '';
-      const msg = e instanceof ApiError || e instanceof Error ? e.message : '导入失败';
-      fail(e instanceof ApiError && e.status === 403 ? `${msg}（这个方案包的 id「${p0.id}」和别人的撞了：改 pack.json 里的 id 再导入）` : e instanceof ApiError && e.status === 401 ? '登录过期了，重新登录再导入' : msg);
+      const msg = e instanceof ApiError || e instanceof Error ? e.message : tr('导入失败', 'Import failed');
+      fail(
+        e instanceof ApiError && e.status === 403
+          ? tr(`${msg}（这个方案包的 id「${p0.id}」和别人的撞了：改 pack.json 里的 id 再导入）`, `${msg} (this Gear Pack's id "${p0.id}" clashes with someone else's: change the id in pack.json and import again)`)
+          : e instanceof ApiError && e.status === 401
+            ? tr('登录过期了，重新登录再导入', 'Your login expired. Log in again and import')
+            : msg,
+      );
     } finally {
       busy = false;
       btnImport.disabled = false;
@@ -520,7 +565,7 @@ export function openPackImport(onDone: () => void): void {
     else if (act === 'pick') fileInput.click();
     else if (act === 'pick-dir') dirInput.click();
     else if (act === 'import') {
-      if (!getSession() && !window.confirm('没有登录：图片会存在这个浏览器里（换台电脑就没有了）。\n\n确定 = 就这样导入；取消 = 先去登录')) openLoginDialog();
+      if (!getSession() && !window.confirm(tr('没有登录：图片会存在这个浏览器里（换台电脑就没有了）。\n\n确定 = 就这样导入；取消 = 先去登录', "Not logged in: images will be kept in this browser (they won't be on other computers).\n\nOK = import anyway; Cancel = log in first"))) openLoginDialog();
       else void run();
     }
   });

@@ -1,5 +1,6 @@
 import { MOVE_TABLE } from '../data/moves';
 import { moveOf, type FighterBuild } from './build';
+import { tr } from '../i18n/lang';
 
 // 战力分：把一套构成（属性 + 解锁的招式）折成一个整数，方便比较两套配装「谁的家底厚」、给联机房间设上限。
 // 只是家底的估算，不是胜率——同样的分数，会不会用差得远。全部整数，双方算出来一定一样。
@@ -69,10 +70,10 @@ export function powerOf(b: FighterBuild): Power {
   return {
     total: body + attack + speed + skill,
     parts: [
-      { label: '体', score: body },
-      { label: '攻', score: attack },
-      { label: '速', score: speed },
-      { label: '招', score: skill },
+      { label: tr('体', 'HP'), score: body },
+      { label: tr('攻', 'ATK'), score: attack },
+      { label: tr('速', 'SPD'), score: speed },
+      { label: tr('招', 'SKL'), score: skill },
     ],
   };
 }
@@ -99,5 +100,8 @@ export function cleanCap(v: unknown): number {
 
 /** 鼠标悬停时的说明 */
 export function powerTip(p: Power): string {
-  return `战力 ${p.total}：${p.parts.map((x) => `${x.label} ${x.score}`).join('，')}。体 = 体力，攻 = 伤害（会魔法招式的再加魔法），速 = 移动速度，招 = 解锁的招式和被动。光着身子的标准角色是 ${POWER_BASE}。只是家底的估算，不是胜率`;
+  return tr(
+    `战力 ${p.total}：${p.parts.map((x) => `${x.label} ${x.score}`).join('，')}。体 = 体力，攻 = 伤害（会魔法招式的再加魔法），速 = 移动速度，招 = 解锁的招式和被动。光着身子的标准角色是 ${POWER_BASE}。只是家底的估算，不是胜率`,
+    `Power ${p.total}: ${p.parts.map((x) => `${x.label} ${x.score}`).join(', ')}. HP = health, ATK = damage (plus MAG for magic moves), SPD = movement speed, SKL = unlocked moves and passives. A standard fighter with no gear scores ${POWER_BASE}. A rough measure of what you bring, not a win rate`,
+  );
 }

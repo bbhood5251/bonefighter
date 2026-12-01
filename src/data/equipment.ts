@@ -1,5 +1,7 @@
 import { assetPart, boneKey, libraryAsset } from '../equipment/assets';
 import type { EquipItem, EquipPart } from '../equipment/types';
+import { localize } from '../i18n/lang';
+import { EN_EQUIPMENT } from '../i18n/en/equipment';
 
 // 内置装备。图片在 public/equipment/，尺寸以世界像素为单位绘制。
 // 绘制约定：肢体类图片横向（左端 = 关节）；头/身体/后背类图片竖直、面朝右，
@@ -103,7 +105,7 @@ const COSMETICS: EquipItem[] = [
   faceOf('cm', '法师·琥珀瞳'),
 ];
 
-export const BUILTIN_ITEMS: EquipItem[] = [
+const ITEMS: EquipItem[] = [
   ...COSMETICS,
   { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [20, 36], true)] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
@@ -209,3 +211,6 @@ export const BUILTIN_ITEMS: EquipItem[] = [
   },
   { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
 ];
+
+/** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */
+export const BUILTIN_ITEMS: EquipItem[] = localize(ITEMS, EN_EQUIPMENT);

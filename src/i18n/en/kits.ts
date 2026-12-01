@@ -1,0 +1,52 @@
+// 成套配装的英文（按 id）。blurb 里的招式名要和招式 / 技能的英文表对得上。
+import type { Kit } from '../../data/kits';
+
+type En = Partial<Pick<Kit, 'name' | 'blurb' | 'tagline'>>;
+
+export const EN_KITS: Record<string, En> = {
+  flame: {
+    name: 'Blaze Fist',
+    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Flying Dropkick, Handstand Spin',
+    tagline: 'A brawler who meets you head-on with burning fists and feet',
+  },
+  ninja: {
+    name: 'Gale Ninja',
+    blurb: 'Wind Blade, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
+    tagline: 'Comes and goes like the wind, dodging and harassing with wind blades',
+  },
+  juggernaut: {
+    name: 'Juggernaut',
+    blurb: 'Suplex, Iron Shoulder, Hammer, Greatsword, Super Armor, Deflect',
+    tagline: 'A walking tin can with a greatsword: eats a hit, then hits back',
+  },
+  bulwark: {
+    name: 'Bulwark',
+    blurb: 'Iron Wall, Deflect, Parry, Regen, Iron Shoulder, Rising Dragon',
+    tagline: 'Shield up, parry, counter: the hardest kit to break through',
+  },
+  power: {
+    name: 'Steelsworn Power Armor',
+    blurb: 'Jet Jump, Rising Dragon, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
+    tagline: 'Heavy armor with a jump pack: a tank that flies',
+  },
+  waltz: {
+    name: 'Iron Waltz',
+    blurb: 'Wheel Rush, Blade Wheel Kick, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick, Whirlwind Kick',
+    tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
+  },
+  blood: {
+    name: 'Blood Claw',
+    blurb: 'Lifesteal, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Double Jump',
+    tagline: 'A beast that chains steel-claw combos and drinks blood to keep going',
+  },
+  exorcist: {
+    name: 'Silversworn Exorcist',
+    blurb: 'Demonbane Ascension, Stigmata Thrust, Greatsword, Suplex, Iron Shoulder, Super Armor, Iron Avalanche',
+    tagline: 'A swordswoman with an exorcist greatsword, strong and quick; her charged thrust cannot be blocked',
+  },
+  crimson: {
+    name: 'Crimson Mage',
+    blurb: 'Hadou Wave · Blaze Wave, Flame Pillar, Fire Mine, Magic Shield, Blink, Flame Bind, Meteor Flare',
+    tagline: 'A long-range mage who commands fire',
+  },
+};

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Bone Fighter · 爬塔</title>
+    <title data-en="Bone Fighter · Tower">Bone Fighter · 爬塔</title>
     <style>
       :root {
         color-scheme: dark;
@@ -91,6 +91,7 @@
       .slots { display: grid; gap: 5px; }
       .slots label { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 8px; }
       .slots span { color: var(--muted); }
+      .lang-picker { width: auto; font-size: 12px; padding: 2px 6px; cursor: pointer; }
       select { width: 100%; min-width: 0; font: inherit; color: #e8e8f0; background: #1c1e28; border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; }
       .stats { display: flex; gap: 4px 14px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
       .stats b { color: #fff; }
@@ -156,10 +157,11 @@
   </head>
   <body>
     <header>
-      <a href="./index.html">← 主菜单</a>
-      <h1>爬塔</h1>
+      <a href="./index.html" data-en="← Main Menu">← 主菜单</a>
+      <h1 data-en="TOWER">爬塔</h1>
       <span id="status" class="spacer"></span>
       <span id="acct" class="chip"></span>
+      <span data-lang-picker></span>
     </header>
     <div id="app"></div>
     <script type="module" src="/src/entries/tower.ts"></script>

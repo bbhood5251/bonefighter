@@ -35,6 +35,7 @@ import {
   toEquip,
 } from './run';
 import { type TowerSave, loadTower, saveTower } from './store';
+import { tr } from '../i18n/lang';
 
 // 爬塔页：地图、装备、奖励。战斗在 play.html?mode=tower 里打，打完回到这里。
 
@@ -43,6 +44,7 @@ const statusEl = document.getElementById('status')!;
 let save: TowerSave = loadTower();
 let map: TowerMap | null = save.run ? generateMap(save.run.seed) : null;
 
+const LIST_SEP = tr('、', ', ');
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const slotName = (slot: string) => EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
 const tierCls = (t: number) => (t >= LEGEND_TIER ? 't3' : t >= 2 ? 't2' : t === 1 ? 't1' : '');
@@ -56,21 +58,26 @@ function persist(): void {
 if (save.run?.fighting && map) {
   finishFight(save.run, map, false);
   persist();
-  setTimeout(() => toast('上一场没打完就离开了，算作认输，扣 1 颗心'), 300);
+  setTimeout(() => toast(tr('上一场没打完就离开了，算作认输，扣 1 颗心', 'You left the last fight before it ended. It counts as a loss: −1 heart.')), 300);
 }
 
-document.getElementById('acct')!.textContent = getSession() ? `👤 ${getSession()!.name}（存档跟着账户走）` : '游客（存档只在这台设备上）';
+document.getElementById('acct')!.textContent = getSession()
+  ? tr(`👤 ${getSession()!.name}（存档跟着账户走）`, `👤 ${getSession()!.name} (progress saved to your account)`)
+  : tr('游客（存档只在这台设备上）', 'Guest (progress saved on this device only)');
 
 function render(): void {
   const run = save.run;
   const best = save.best;
-  const record = `<span class="chip">最高 <b>${best.floor}</b> 层 · 登顶 <b>${best.clears}</b> 次</span>`;
+  const record = tr(
+    `<span class="chip">最高 <b>${best.floor}</b> 层 · 登顶 <b>${best.clears}</b> 次</span>`,
+    `<span class="chip">Best: Floor <b>${best.floor}</b> · Summit <b>${best.clears}</b>×</span>`,
+  );
   if (!run || !map) {
     statusEl.innerHTML = record;
     app.innerHTML = introHtml();
     return;
   }
-  statusEl.innerHTML = `${heartsHtml(run.hearts)}　<span class="chip">第 <b>${currentFloor(run)}</b> / ${FLOORS} 层</span>　${record}`;
+  statusEl.innerHTML = `${heartsHtml(run.hearts)}　${tr(`<span class="chip">第 <b>${currentFloor(run)}</b> / ${FLOORS} 层</span>`, `<span class="chip">Floor <b>${currentFloor(run)}</b> / ${FLOORS}</span>`)}　${record}`;
   app.innerHTML = `<main>
     <section class="card map-wrap" id="map-wrap">${mapHtml(run, map)}${legendHtml()}</section>
     <aside class="side">${sideHtml(run)}</aside>
@@ -87,7 +94,8 @@ function render(): void {
 // ---------------------------------------------------------------- 开局介绍
 
 function introHtml(): string {
-  return `<div class="intro">
+  return tr(
+    `<div class="intro">
     <h2>爬塔</h2>
     <p class="muted">从塔底空手出发，一路捡装备、凑技能，打到第 ${FLOORS} 层塔顶。</p>
     <ul>
@@ -100,18 +108,35 @@ function introHtml(): string {
       <li>爬塔只用内置装备和招式（自定义招式不带进来）</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">开始爬塔</button></p>
-  </div>`;
+  </div>`,
+    `<div class="intro">
+    <h2>Tower</h2>
+    <p class="muted">Start at the bottom empty-handed, collect gear and build skills on the way, and fight your way to the Summit on Floor ${FLOORS}.</p>
+    <ul>
+      <li>Each floor offers 2–3 nodes: <b>⚔ Fight</b>, <b>💀 Elite</b> (tougher, drops upgraded gear), <b>🔥 Rest</b> (recover a heart or upgrade gear) and <b>🎁 Treasure</b> (a free piece of upgraded gear). You can only follow connected paths; the map shows what gear each path drops</li>
+      <li>Floors ${LORD_FLOORS.join(', ')} each hold a <b>👹 Lord</b>: you can go around, but beat it to pick 1 of 3 <b class="t3">Legendary</b> items. The Summit guardian drops Legendaries too, and the one you pick <b>leaves the Tower with you</b> — it goes into your gear library for every mode</li>
+      <li>Win a fight, pick 1 of 3 items. Gear goes into your bag and can be swapped any time; once your gear's tags and stats line up, skills unlock — the right panel lists skills you're "almost there" on</li>
+      <li>Gear comes in +1 / +2 upgrades: higher main stat, and +2 is lighter too; <span class="t3">Legendary</span> items are stronger still (main stat +6, secondary +2, 2 lighter)</li>
+      <li>You have ${MAX_HEARTS} hearts: each loss costs one, and you can change gear and retry the same opponent; lose them all and the run is over</li>
+      <li>Opponents get stronger as you climb: difficulty rises from Easy to Master and they wear more gear. The Summit guardian wears a full +2 set</li>
+      <li>The Tower only uses built-in gear and moves (custom moves are left behind)</li>
+    </ul>
+    <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">Start the Tower</button></p>
+  </div>`,
+  );
 }
 
 // ---------------------------------------------------------------- 掉落
 
-function dropsHtml(drops: Drop[], sep = '、'): string {
+function dropsHtml(drops: Drop[], sep = LIST_SEP): string {
   return drops.map((d) => `<span class="${tierCls(d.tier)}">${esc(dropName(d))}</span>`).join(sep);
 }
 
 function nodeSummary(run: TowerRun, n: TowerNode): string {
   const loot = nodeLoot(run.seed, n);
-  return loot.length ? `掉落：${loot.map(dropName).join('、')}` : '回 1 颗心，或强化一件装备';
+  return loot.length
+    ? tr(`掉落：${loot.map(dropName).join('、')}`, `Drops: ${loot.map(dropName).join(', ')}`)
+    : tr('回 1 颗心，或强化一件装备', 'Recover 1 heart, or upgrade a piece of gear');
 }
 
 // ---------------------------------------------------------------- 地图
@@ -148,10 +173,10 @@ function mapHtml(run: TowerRun, m: TowerMap): string {
     .map((n) => {
       const info = NODE_INFO[n.kind];
       const cls = [n.kind, walked.has(n.id) ? 'done' : '', n.id === here ? 'here' : '', open.has(n.id) ? 'open' : '', n.id === fighting ? 'open' : ''];
-      const lost = run.losses[n.id] ? `（输过 ${run.losses[n.id]} 次）` : '';
+      const lost = run.losses[n.id] ? tr(`（输过 ${run.losses[n.id]} 次）`, ` (lost ${run.losses[n.id]}×)`) : '';
       const tip = walked.has(n.id)
-        ? `第 ${n.floor} 层 · ${info.name}（走过了）`
-        : `第 ${n.floor} 层 · ${info.name}${lost}\n${info.desc}\n${nodeSummary(run, n)}`;
+        ? tr(`第 ${n.floor} 层 · ${info.name}（走过了）`, `Floor ${n.floor} · ${info.name} (cleared)`)
+        : tr(`第 ${n.floor} 层 · ${info.name}${lost}\n${info.desc}\n${nodeSummary(run, n)}`, `Floor ${n.floor} · ${info.name}${lost}\n${info.desc}\n${nodeSummary(run, n)}`);
       const btn = `<button class="node ${cls.join(' ')}" data-node="${n.id}" style="left:${n.x * 100}%;top:${yOf(n.floor)}px" title="${esc(tip)}" ${
         open.has(n.id) ? '' : 'tabindex="-1"'
       }>${info.icon}</button>`;
@@ -165,7 +190,7 @@ function mapHtml(run: TowerRun, m: TowerMap): string {
           : n.x < 0.4
             ? `left:calc(${n.x * 100}% + 34px);top:${yOf(n.floor)}px`
             : `left:${n.x * 100}%;top:${yOf(n.floor) + 30}px;transform:translateX(-50%);text-align:center`;
-      const body = loot.length ? dropsHtml(loot, '<br>') : '<span class="muted">回心 / 强化</span>';
+      const body = loot.length ? dropsHtml(loot, '<br>') : tr('<span class="muted">回心 / 强化</span>', '<span class="muted">Heal / Upgrade</span>');
       return `${btn}<div class="drop-tag" style="${pos}">${body}</div>`;
     })
     .join('');
@@ -175,7 +200,7 @@ function mapHtml(run: TowerRun, m: TowerMap): string {
 function legendHtml(): string {
   return `<div class="legend">${Object.values(NODE_INFO)
     .map((i) => `<span title="${esc(i.desc)}">${i.icon} ${i.name}</span>`)
-    .join('')}<span>发光的是现在能去的</span></div>`;
+    .join('')}<span>${tr('发光的是现在能去的', 'Glowing nodes are reachable now')}</span></div>`;
 }
 
 // ---------------------------------------------------------------- 右边：状态、装备、技能、背包
@@ -195,7 +220,7 @@ function sideHtml(run: TowerRun): string {
         return `<option value="${t.uid}" ${t.uid === cur ? 'selected' : ''}>${esc(e.name)}　${statLine(e)}</option>`;
       })
       .join('');
-    return `<label><span>${slot.name}</span><select data-slot="${slot.id}" ${own.length ? '' : 'disabled'}><option value="">${own.length ? '— 不穿 —' : '— 还没有 —'}</option>${opts}</select></label>`;
+    return `<label><span>${slot.name}</span><select data-slot="${slot.id}" ${own.length ? '' : 'disabled'}><option value="">${own.length ? tr('— 不穿 —', '— None —') : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></label>`;
   }).join('');
   const over = st.wgt > WEIGHT_LIMIT;
   // 站姿也参与解锁（各站姿自己的普通技、连携小技）：用玩家配装面板里 1P 选的那个
@@ -214,13 +239,13 @@ function sideHtml(run: TowerRun): string {
   const bag = run.inventory.filter((t) => !Object.values(run.equipped).includes(t.uid));
   const routes = map ? reachable(run, map) : [];
   const routeCard = routes.length
-    ? `<div class="card"><h2>下一步 <span class="muted" style="font-size:12px;font-weight:normal">（点一条路，或点地图上发光的节点）</span></h2><div class="routes">${routes
+    ? `<div class="card"><h2>${tr('下一步', 'Next')} <span class="muted" style="font-size:12px;font-weight:normal">${tr('（点一条路，或点地图上发光的节点）', '(pick a path, or click a glowing node on the map)')}</span></h2><div class="routes">${routes
         .map((n) => {
           const info = NODE_INFO[n.kind];
           const loot = nodeLoot(run.seed, n);
           const fight = n.kind === 'fight' || n.kind === 'elite' || n.kind === 'lord' || n.kind === 'boss';
           const foe = fight ? enemyOf(run, n) : null;
-          const lootHtml = loot.length ? dropsHtml(loot) : '<span class="muted">回 1 颗心，或强化一件装备</span>';
+          const lootHtml = loot.length ? dropsHtml(loot) : tr('<span class="muted">回 1 颗心，或强化一件装备</span>', '<span class="muted">Recover 1 heart, or upgrade a piece of gear</span>');
           return `<button class="route ${n.kind}" data-node="${n.id}"><b>${info.icon} ${info.name}${
             foe ? `　<span class="muted">${esc(foe.name)} · ${DIFFICULTY_NAMES[foe.difficulty]}</span>` : ''
           }</b><span class="loot">${lootHtml}</span></button>`;
@@ -228,39 +253,49 @@ function sideHtml(run: TowerRun): string {
         .join('')}</div></div>`
     : '';
   return `${routeCard}
-    <div class="card"><h2>装备</h2>
+    <div class="card"><h2>${tr('装备', 'Gear')}</h2>
       <div class="slots">${slots}</div>
       <div class="stats">
-        <span>力 <b>${st.str}</b></span><span>敏 <b>${st.agi}</b></span><span>耐 <b>${st.end}</b></span><span>魔 <b>${st.mag}</b></span>
-        <span class="${over ? 'over' : ''}">重量 <b>${st.wgt}</b> / ${WEIGHT_LIMIT}</span><span>体力 <b>${b.maxHp}</b></span>
+        <span>${tr('力', 'STR')} <b>${st.str}</b></span><span>${tr('敏', 'AGI')} <b>${st.agi}</b></span><span>${tr('耐', 'END')} <b>${st.end}</b></span><span>${tr('魔', 'MAG')} <b>${st.mag}</b></span>
+        <span class="${over ? 'over' : ''}">${tr('重量', 'Weight')} <b>${st.wgt}</b> / ${WEIGHT_LIMIT}</span><span>${tr('体力', 'HP')} <b>${b.maxHp}</b></span>
       </div>
     </div>
-    <div class="card"><h2>技能</h2>
+    <div class="card"><h2>${tr('技能', 'Skills')}</h2>
       <div class="skills">${
         got.length
           ? got.map((r) => `<div class="sk"><b>${esc(r.rule.name)}</b> <kbd>${esc(ruleHow(r.rule))}</kbd></div>`).join('')
-          : '<div class="muted">还没有技能。装备的标签和属性凑齐了就会解锁</div>'
+          : tr('<div class="muted">还没有技能。装备的标签和属性凑齐了就会解锁</div>', '<div class="muted">No skills yet. They unlock once your gear\'s tags and stats line up</div>')
       }</div>
       ${
         near.length
-          ? `<div class="skills" style="margin-top:8px"><div class="muted">还差一点：</div>${near
-              .map((r) => `<div class="near">${esc(r.rule.name)} — 还差 <em>${esc(formatCheck(r.checks.find((c) => !c.ok)!))}</em></div>`)
+          ? `<div class="skills" style="margin-top:8px"><div class="muted">${tr('还差一点：', 'Almost there:')}</div>${near
+              .map((r) => tr(
+                  `<div class="near">${esc(r.rule.name)} — 还差 <em>${esc(formatCheck(r.checks.find((c) => !c.ok)!))}</em></div>`,
+                  `<div class="near">${esc(r.rule.name)} — needs <em>${esc(formatCheck(r.checks.find((c) => !c.ok)!))}</em></div>`,
+                ))
               .join('')}</div>`
           : ''
       }
     </div>
-    <div class="card"><h2>背包 <span class="muted" style="font-size:12px;font-weight:normal">（没穿上的）</span></h2>
-      <div class="bag">${bag.length ? bag.map((t) => `<i class="${tierCls(t.tier)}">${esc(toEquip(t)!.name)} · ${slotName(toEquip(t)!.slot)}</i>`).join('') : '<span class="muted">空</span>'}</div>
+    <div class="card"><h2>${tr('背包', 'Bag')} <span class="muted" style="font-size:12px;font-weight:normal">${tr('（没穿上的）', '(not equipped)')}</span></h2>
+      <div class="bag">${bag.length ? bag.map((t) => `<i class="${tierCls(t.tier)}">${esc(toEquip(t)!.name)} · ${slotName(toEquip(t)!.slot)}</i>`).join('') : tr('<span class="muted">空</span>', '<span class="muted">Empty</span>')}</div>
     </div>
     <div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      <span class="muted" style="flex:1">种子 ${esc(run.seed)}</span>
-      <button data-act="abandon">放弃这一局</button>
+      <span class="muted" style="flex:1">${tr('种子', 'Seed')} ${esc(run.seed)}</span>
+      <button data-act="abandon">${tr('放弃这一局', 'Abandon run')}</button>
     </div>`;
 }
 
 function statLine(e: EquipItem): string {
   const s = e.stats;
-  return [s.str && `力${s.str > 0 ? '+' : ''}${s.str}`, s.agi && `敏${s.agi > 0 ? '+' : ''}${s.agi}`, s.end && `耐${s.end > 0 ? '+' : ''}${s.end}`, s.wgt && `重${s.wgt}`, s.mag && `魔+${s.mag}`, e.carry && `助力${e.carry}%`]
+  return [
+    s.str && tr(`力${s.str > 0 ? '+' : ''}${s.str}`, `STR${s.str > 0 ? '+' : ''}${s.str}`),
+    s.agi && tr(`敏${s.agi > 0 ? '+' : ''}${s.agi}`, `AGI${s.agi > 0 ? '+' : ''}${s.agi}`),
+    s.end && tr(`耐${s.end > 0 ? '+' : ''}${s.end}`, `END${s.end > 0 ? '+' : ''}${s.end}`),
+    s.wgt && tr(`重${s.wgt}`, `WT${s.wgt}`),
+    s.mag && tr(`魔+${s.mag}`, `MAG+${s.mag}`),
+    e.carry && tr(`助力${e.carry}%`, `Carry ${e.carry}%`),
+  ]
     .filter(Boolean)
     .join(' ');
 }
@@ -283,7 +318,7 @@ function closeDialog(): void {
 }
 
 function toast(text: string): void {
-  const d = dialog(`<p>${esc(text)}</p><div class="row"><button class="pri" data-close>知道了</button></div>`);
+  const d = dialog(`<p>${esc(text)}</p><div class="row"><button class="pri" data-close>${tr('知道了', 'OK')}</button></div>`);
   d.querySelector('[data-close]')!.addEventListener('click', closeDialog);
 }
 
@@ -307,7 +342,7 @@ function itemCard(run: TowerRun, t: TowerItem): string {
   const base = BUILTIN_ITEMS.find((b) => b.id === t.base)!;
   const img = base.parts[0]?.image ?? '';
   const keys = ['str', 'agi', 'end', 'wgt', 'mag'] as const;
-  const names = { str: '力', agi: '敏', end: '耐', wgt: '重', mag: '魔' };
+  const names = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'WT'), mag: tr('魔', 'MAG') };
   const delta = keys
     .map((k) => {
       const v = e.stats[k] ?? 0;
@@ -322,11 +357,11 @@ function itemCard(run: TowerRun, t: TowerItem): string {
   return `<div class="item-card">
     <div class="pic">${img ? `<img src="${esc(img)}" alt="">` : ''}</div>
     <h3 class="${tierCls(t.tier)}">${esc(e.name)}</h3>
-    <div class="slot">${slotName(e.slot)} · ${e.tags.map(tagName).join(' ') || '无标签'}${cur ? `　对比身上的 ${esc(cur.name)}` : '　（这个部位空着，拿了直接穿上）'}</div>
-    <div class="delta">${delta || '<span class="muted">没有属性</span>'}</div>
-    ${gain.length ? `<div class="unlock">穿上解锁：${gain.map(esc).join('、')}</div>` : ''}
-    ${lose.length ? `<div class="lose">换上它会失去：${lose.map(esc).join('、')}</div>` : ''}
-    <button class="pri" data-pick="${t.uid}">拿这件</button>
+    <div class="slot">${slotName(e.slot)} · ${e.tags.map(tagName).join(' ') || tr('无标签', 'No tags')}${cur ? tr(`　对比身上的 ${esc(cur.name)}`, ` · vs. your ${esc(cur.name)}`) : tr('　（这个部位空着，拿了直接穿上）', ' · (slot is empty — equips right away)')}</div>
+    <div class="delta">${delta || tr('<span class="muted">没有属性</span>', '<span class="muted">No stats</span>')}</div>
+    ${gain.length ? tr(`<div class="unlock">穿上解锁：${gain.map(esc).join('、')}</div>`, `<div class="unlock">Unlocks: ${gain.map(esc).join(', ')}</div>`) : ''}
+    ${lose.length ? tr(`<div class="lose">换上它会失去：${lose.map(esc).join('、')}</div>`, `<div class="lose">You'd lose: ${lose.map(esc).join(', ')}</div>`) : ''}
+    <button class="pri" data-pick="${t.uid}">${tr('拿这件', 'Take it')}</button>
   </div>`;
 }
 
@@ -335,12 +370,12 @@ function showReward(run: TowerRun): void {
   if (r.kind === 'forge') {
     const forgeable = run.inventory.filter((t) => t.tier < MAX_TIER);
     const d = dialog(
-      `<h2>🔥 休整</h2><p class="muted">二选一：</p>
+      `<h2>${tr('🔥 休整', '🔥 Rest')}</h2><p class="muted">${tr('二选一：', 'Choose one:')}</p>
       <div class="forge">
-        <button data-heal ${run.hearts >= MAX_HEARTS ? 'disabled' : ''}>回复 1 颗心　${heartsHtml(run.hearts)} → ${heartsHtml(Math.min(MAX_HEARTS, run.hearts + 1))}${
-          run.hearts >= MAX_HEARTS ? '（已经满了）' : ''
+        <button data-heal ${run.hearts >= MAX_HEARTS ? 'disabled' : ''}>${tr('回复 1 颗心', 'Recover 1 heart')}　${heartsHtml(run.hearts)} → ${heartsHtml(Math.min(MAX_HEARTS, run.hearts + 1))}${
+          run.hearts >= MAX_HEARTS ? tr('（已经满了）', ' (already full)') : ''
         }</button>
-        <div class="muted" style="margin-top:6px">或者强化一件装备（主属性 +2，+2 阶还会更轻）：</div>
+        <div class="muted" style="margin-top:6px">${tr('或者强化一件装备（主属性 +2，+2 阶还会更轻）：', 'Or upgrade a piece of gear (main stat +2; the +2 tier is also lighter):')}</div>
         ${
           forgeable.length
             ? forgeable
@@ -350,7 +385,7 @@ function showReward(run: TowerRun): void {
                   return `<button data-forge="${t.uid}"><span class="${tierCls(t.tier)}">${esc(a.name)}</span> → <span class="${tierCls(t.tier + 1)}">${esc(b.name)}</span>　<span class="muted">${statLine(b)}</span></button>`;
                 })
                 .join('')
-            : '<div class="muted">没有能强化的装备</div>'
+            : tr('<div class="muted">没有能强化的装备</div>', '<div class="muted">No gear to upgrade</div>')
         }
       </div>`,
       false,
@@ -366,7 +401,7 @@ function showReward(run: TowerRun): void {
       render();
     });
     // 心满了又没有能强化的：直接过
-    if (run.hearts >= MAX_HEARTS && !forgeable.length) d.insertAdjacentHTML('beforeend', '<div class="row"><button data-skipforge>继续</button></div>');
+    if (run.hearts >= MAX_HEARTS && !forgeable.length) d.insertAdjacentHTML('beforeend', `<div class="row"><button data-skipforge>${tr('继续', 'Continue')}</button></div>`);
     d.querySelector('[data-skipforge]')?.addEventListener('click', () => {
       run.reward = null;
       persist();
@@ -377,20 +412,20 @@ function showReward(run: TowerRun): void {
   }
   const node = r.from === 'start' ? null : findNode(map!, r.from);
   const titles: Record<string, string> = {
-    boss: '👑 塔顶战利品：挑一件极品带出塔',
-    lord: '👹 首领掉落：挑一件极品',
-    treasure: '🎁 宝箱：挑一件',
-    elite: '💀 精英掉落：挑一件',
+    boss: tr('👑 塔顶战利品：挑一件极品带出塔', '👑 Summit spoils: pick a Legendary to take out of the Tower'),
+    lord: tr('👹 首领掉落：挑一件极品', '👹 Lord drop: pick a Legendary'),
+    treasure: tr('🎁 宝箱：挑一件', '🎁 Treasure: pick one'),
+    elite: tr('💀 精英掉落：挑一件', '💀 Elite drop: pick one'),
   };
-  const title = r.from === 'start' ? '挑一件起手装备' : titles[node?.kind ?? ''] ?? '战利品：挑一件';
+  const title = r.from === 'start' ? tr('挑一件起手装备', 'Pick your starting gear') : titles[node?.kind ?? ''] ?? tr('战利品：挑一件', 'Spoils: pick one');
   const hint =
     node?.kind === 'boss'
-      ? '挑中的这件会放进你的装备库（★ 开头），对战电脑、双人、联机都能穿。'
-      : '拿到的装备进背包，同部位空着会自动穿上；之后随时可以在右边换。';
+      ? tr('挑中的这件会放进你的装备库（★ 开头），对战电脑、双人、联机都能穿。', 'Your pick goes into your gear library (marked ★) and can be worn in vs CPU, Versus and Online.')
+      : tr('拿到的装备进背包，同部位空着会自动穿上；之后随时可以在右边换。', 'New gear goes into your bag and is equipped automatically if that slot is empty; swap it any time on the right.');
   const d = dialog(
     `<h2>${title}</h2><p class="muted">${hint}</p>
     <div class="cards">${r.choices.map((t) => itemCard(run, t)).join('')}</div>
-    <div class="row"><button data-skip>都不要</button></div>`,
+    <div class="row"><button data-skip>${tr('都不要', 'Skip all')}</button></div>`,
     false,
   );
   d.addEventListener('click', (e) => {
@@ -413,7 +448,7 @@ function exportTrophy(t: TowerItem): void {
   try {
     saveCustomItem({ ...e, id: `custom_tower_${Date.now().toString(36)}`, custom: true });
   } catch {
-    toast('装备库存不下了（浏览器存储空间不足）');
+    toast(tr('装备库存不下了（浏览器存储空间不足）', 'Could not save to your gear library (browser storage is full)'));
   }
 }
 
@@ -430,16 +465,16 @@ function showNode(run: TowerRun, node: TowerNode): void {
     .report.filter((r) => r.ok && !r.shadowedBy)
     .map((r) => r.rule.name);
   const lost = run.losses[node.id];
-  const d = dialog(`<h2>${info.icon} 第 ${node.floor} 层 · ${info.name}</h2>
-    <p><b style="color:#fff;font-size:16px">${esc(enemy.name)}</b>　<span class="muted">难度：${DIFFICULTY_NAMES[enemy.difficulty]}</span>${lost ? `　<span class="muted">输过 ${lost} 次</span>` : ''}</p>
-    <div class="muted">装备：</div>
-    <div class="enemy-gear">${enemy.items.map((e) => `<i>${esc(e.name)}</i>`).join('') || '<span class="muted">空手</span>'}</div>
-    <div class="muted">技能：${skills.length ? skills.map(esc).join('、') : '无'}</div>
-    <p>赢了从这 3 件里挑 1 件：${dropsHtml(nodeLoot(run.seed, node))}${
-      node.kind === 'boss' ? '<br><span class="muted">（挑中的极品会带出塔，放进装备库）</span>' : ''
+  const d = dialog(`<h2>${info.icon} ${tr(`第 ${node.floor} 层`, `Floor ${node.floor}`)} · ${info.name}</h2>
+    <p><b style="color:#fff;font-size:16px">${esc(enemy.name)}</b>　<span class="muted">${tr('难度：', 'Difficulty: ')}${DIFFICULTY_NAMES[enemy.difficulty]}</span>${lost ? `　<span class="muted">${tr(`输过 ${lost} 次`, `Lost ${lost}×`)}</span>` : ''}</p>
+    <div class="muted">${tr('装备：', 'Gear:')}</div>
+    <div class="enemy-gear">${enemy.items.map((e) => `<i>${esc(e.name)}</i>`).join('') || tr('<span class="muted">空手</span>', '<span class="muted">Bare-handed</span>')}</div>
+    <div class="muted">${tr('技能：', 'Skills: ')}${skills.length ? skills.map(esc).join(LIST_SEP) : tr('无', 'None')}</div>
+    <p>${tr('赢了从这 3 件里挑 1 件：', 'Win to pick 1 of these 3: ')}${dropsHtml(nodeLoot(run.seed, node))}${
+      node.kind === 'boss' ? tr('<br><span class="muted">（挑中的极品会带出塔，放进装备库）</span>', '<br><span class="muted">(the Legendary you pick leaves the Tower with you, into your gear library)</span>') : ''
     }</p>
-    <p class="muted">三局两胜。输了扣 1 颗心，可以回来换装备再打。</p>
-    <div class="row"><button data-close>再想想</button><button class="pri" data-go>开战</button></div>`);
+    <p class="muted">${tr('三局两胜。输了扣 1 颗心，可以回来换装备再打。', 'Best of 3 rounds. A loss costs 1 heart; you can come back, change gear and try again.')}</p>
+    <div class="row"><button data-close>${tr('再想想', 'Not yet')}</button><button class="pri" data-go>${tr('开战', 'Fight!')}</button></div>`);
   d.querySelector('[data-close]')!.addEventListener('click', closeDialog);
   d.querySelector('[data-go]')!.addEventListener('click', () => {
     enter(run, map!, node.id);
@@ -457,16 +492,19 @@ function showEnd(run: TowerRun): void {
   }).length;
   const losses = Object.values(run.losses).reduce((a, b) => a + b, 0);
   const d = dialog(
-    `<h2>${won ? '👑 登顶！' : '这一局结束了'}</h2>
-    <p>${won ? `你打穿了全部 ${FLOORS} 层。` : `止步第 ${floor} 层（还差 ${FLOORS - floor} 层）。`}</p>
-    <p class="muted">赢了 ${fights} 场 · 输了 ${losses} 场 · 收集了 ${run.inventory.length} 件装备</p>
-    <p class="muted">最终装备：${equippedItems(run).map((e) => esc(e.name)).join('、') || '无'}</p>
+    `<h2>${won ? tr('👑 登顶！', '👑 Summit!') : tr('这一局结束了', 'Run over')}</h2>
+    <p>${won ? tr(`你打穿了全部 ${FLOORS} 层。`, `You cleared all ${FLOORS} floors.`) : tr(`止步第 ${floor} 层（还差 ${FLOORS - floor} 层）。`, `Stopped at Floor ${floor} (${FLOORS - floor} short of the Summit).`)}</p>
+    <p class="muted">${tr(`赢了 ${fights} 场 · 输了 ${losses} 场 · 收集了 ${run.inventory.length} 件装备`, `${fights} won · ${losses} lost · ${run.inventory.length} gear collected`)}</p>
+    <p class="muted">${tr('最终装备：', 'Final gear: ')}${equippedItems(run).map((e) => esc(e.name)).join(LIST_SEP) || tr('无', 'None')}</p>
     ${
       run.trophy
-        ? `<p>带出塔的极品：<b class="t3">${esc(toEquip(run.trophy)!.name)}</b>　<span class="muted">已放进装备库，在配装面板里选（★ 开头）</span></p>`
+        ? tr(
+            `<p>带出塔的极品：<b class="t3">${esc(toEquip(run.trophy)!.name)}</b>　<span class="muted">已放进装备库，在配装面板里选（★ 开头）</span></p>`,
+            `<p>Legendary taken out of the Tower: <b class="t3">${esc(toEquip(run.trophy)!.name)}</b> <span class="muted">— added to your gear library; pick it in the Loadout panel (marked ★)</span></p>`,
+          )
         : ''
     }
-    <div class="row"><button data-close>看看地图</button><button class="pri" data-act="start">再来一局</button></div>`,
+    <div class="row"><button data-close>${tr('看看地图', 'View map')}</button><button class="pri" data-act="start">${tr('再来一局', 'New run')}</button></div>`,
   );
   d.querySelector('[data-close]')!.addEventListener('click', closeDialog);
 }
@@ -487,10 +525,10 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   const run = save.run;
   if (el.dataset.act === 'start') {
-    if (run && !run.result && !confirm('放弃当前这一局，重新开始？')) return;
+    if (run && !run.result && !confirm(tr('放弃当前这一局，重新开始？', 'Abandon the current run and start over?'))) return;
     start();
   } else if (el.dataset.act === 'abandon' && run) {
-    if (!confirm(`放弃这一局？（目前在第 ${currentFloor(run)} 层，纪录会保留）`)) return;
+    if (!confirm(tr(`放弃这一局？（目前在第 ${currentFloor(run)} 层，纪录会保留）`, `Abandon this run? (You're on Floor ${currentFloor(run)}; your records are kept)`))) return;
     save.run = null;
     map = null;
     persist();

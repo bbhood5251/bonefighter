@@ -1,6 +1,7 @@
 import { SOUND_CUES, SOUND_PRESETS, isSoundId, type SoundCue } from '../audio/presets';
 import type { Resolved } from '../audio/resolve';
 import type { Synth } from '../audio/synth';
+import { tr } from '../i18n/lang';
 
 // 编辑器里的「声音」选择：每个时机一行 —— 下拉（自动 / 指定某个音效）+ 试听 + 自动时实际会用哪个、来自哪里。
 
@@ -16,7 +17,7 @@ export interface SoundPickerOptions {
 
 export function renderSoundPicker(o: SoundPickerOptions): void {
   const cur = o.get() ?? {};
-  const name = (id: string | null) => (id && isSoundId(id) ? SOUND_PRESETS[id] : '无');
+  const name = (id: string | null) => (id && isSoundId(id) ? SOUND_PRESETS[id] : tr('无', 'None'));
   o.root.innerHTML = o.cues
     .map((cue) => {
       const label = SOUND_CUES.find((c) => c.id === cue)!.name;
@@ -26,9 +27,9 @@ export function renderSoundPicker(o: SoundPickerOptions): void {
         .join('');
       return `<div class="snd-row">
         <span>${label}</span>
-        <select data-cue="${cue}"><option value="">自动：${name(a.id)}</option>${opts}</select>
-        <button data-play="${cue}" title="试听">▶</button>
-        <span class="hint">${cur[cue] ? '已指定' : esc(a.source)}</span>
+        <select data-cue="${cue}"><option value="">${tr(`自动：${name(a.id)}`, `Auto: ${name(a.id)}`)}</option>${opts}</select>
+        <button data-play="${cue}" title="${tr('试听', 'Preview')}">▶</button>
+        <span class="hint">${cur[cue] ? tr('已指定', 'Set manually') : esc(a.source)}</span>
       </div>`;
     })
     .join('');

@@ -1,15 +1,16 @@
 import { IN } from '../logic/input';
+import { tr } from '../i18n/lang';
 
 // 触屏操作（手机/平板）：左半屏浮动摇杆，右下四个攻击键 + 投技键 + 技能键，右上菜单/全屏。
 // 只给 P1 提供输入位掩码，和键盘/手柄的结果按位或在一起。
 
 const BUTTONS: { label: string; bits: number; cls: string }[] = [
-  { label: '轻拳', bits: IN.LP, cls: 'lp' },
-  { label: '重拳', bits: IN.HP, cls: 'hp' },
-  { label: '轻脚', bits: IN.LK, cls: 'lk' },
-  { label: '重脚', bits: IN.HK, cls: 'hk' },
-  { label: '投', bits: IN.LP | IN.LK, cls: 'th' },
-  { label: '技能', bits: IN.SP, cls: 'sp' },
+  { label: tr('轻拳', 'LP'), bits: IN.LP, cls: 'lp' },
+  { label: tr('重拳', 'HP'), bits: IN.HP, cls: 'hp' },
+  { label: tr('轻脚', 'LK'), bits: IN.LK, cls: 'lk' },
+  { label: tr('重脚', 'HK'), bits: IN.HK, cls: 'hk' },
+  { label: tr('投', 'Throw'), bits: IN.LP | IN.LK, cls: 'th' },
+  { label: tr('技能', 'Skill'), bits: IN.SP, cls: 'sp' },
 ];
 
 /** 摇杆半径（CSS 像素）；手指拖出这个范围时底座跟着走 */
@@ -58,13 +59,13 @@ export class TouchControls {
     const top = (this.topBar = el('div', 'touch-top'));
     const menu = el('button', 'touch-menu');
     menu.textContent = '☰';
-    menu.title = '菜单';
+    menu.title = tr('菜单', 'Menu');
     menu.addEventListener('click', () => this.onMenu());
     top.append(menu);
     if (document.fullscreenEnabled) {
       const fs = el('button', 'touch-menu');
       fs.textContent = '⛶';
-      fs.title = '全屏';
+      fs.title = tr('全屏', 'Fullscreen');
       fs.addEventListener('click', toggleFullscreen);
       top.append(fs);
     }

@@ -7,6 +7,7 @@ import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } fro
 import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
+import { tr } from '../i18n/lang';
 import { rimColor } from './rim';
 import { COSMETIC_SLOTS, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
@@ -77,7 +78,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
   if (cosmetic) {
     return {
       id: String(raw.id),
-      name: String(raw.name || '未命名外观'),
+      name: String(raw.name || tr('未命名外观', 'Untitled cosmetic')),
       slot: raw.slot,
       stats: { str: 0, agi: 0, end: 0, wgt: 0 },
       tags: [],
@@ -89,7 +90,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
   }
   return {
     id: String(raw.id),
-    name: String(raw.name || '未命名装备'),
+    name: String(raw.name || tr('未命名装备', 'Untitled gear')),
     slot: raw.slot,
     stats: { str: int(raw.stats?.str), agi: int(raw.stats?.agi), end: int(raw.stats?.end), wgt: int(raw.stats?.wgt), ...(int(raw.stats?.mag) ? { mag: int(raw.stats?.mag) } : {}) },
     tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],

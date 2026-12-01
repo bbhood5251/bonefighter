@@ -14,6 +14,7 @@ import {
 import type { EquipItem, Loadout } from '../equipment/types';
 import { api } from './api';
 import { dataKey, noteLocalChange } from './session';
+import { tr } from '../i18n/lang';
 
 // 分享：把一件装备 / 一个招式 / 一整套配装（连同用到的自定义装备和招式）存到服务器，换一个 6 位分享码。
 // 别人凭分享码（或分享链接 index.html?share=CODE）导入到自己的库里。导入时和联机一样做安全检查：
@@ -42,7 +43,7 @@ export interface Share {
 
 export type ShareMeta = Omit<Share, 'payload'>;
 
-export const KIND_NAMES: Record<ShareKind, string> = { item: '装备', move: '招式', kit: '整套配装' };
+export const KIND_NAMES: Record<ShareKind, string> = { item: tr('装备', 'Gear'), move: tr('招式', 'Move'), kit: tr('整套配装', 'Loadout') };
 
 export function itemPayload(item: EquipItem): SharePayload {
   const { custom: _c, ...rest } = item;
@@ -131,12 +132,12 @@ export function importShare(share: Share): ImportResult {
   const p = share.payload as Partial<KitPayload & { item: unknown; move: unknown }>;
   if (share.kind === 'item') {
     const it = importItem(p.item);
-    if (!it) throw new Error('这件装备的数据无效');
+    if (!it) throw new Error(tr('这件装备的数据无效', 'This gear data is invalid'));
     return { items: [it], moves: [] };
   }
   if (share.kind === 'move') {
     const m = importMove(p.move);
-    if (!m) throw new Error('这个招式的数据无效');
+    if (!m) throw new Error(tr('这个招式的数据无效', 'This move data is invalid'));
     return { items: [], moves: [m] };
   }
   // 整套：先存自定义装备，按新 id 改写配装；内置装备原样引用
@@ -177,9 +178,15 @@ export function describeShare(s: Share): string {
   const p = s.payload as Partial<KitPayload & { item: EquipItem; move: CustomMove }>;
   if (s.kind === 'item' && p.item) {
     const st = p.item.stats ?? { str: 0, agi: 0, end: 0, wgt: 0 };
-    return `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt}${st.mag ? ` 魔 ${st.mag}` : ''} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`;
+    return tr(
+      `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt}${st.mag ? ` 魔 ${st.mag}` : ''} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`,
+      `Slot ${p.item.slot} · STR ${st.str} AGI ${st.agi} END ${st.end} WT ${st.wgt}${st.mag ? ` MAG ${st.mag}` : ''} · Tags ${(p.item.tags ?? []).join(' ') || 'none'}`,
+    );
   }
-  if (s.kind === 'move' && p.move) return `招式「${p.move.move?.name ?? ''}」`;
+  if (s.kind === 'move' && p.move) return tr(`招式「${p.move.move?.name ?? ''}」`, `Move "${p.move.move?.name ?? ''}"`);
   const n = Object.keys(p.loadout ?? {}).length;
-  return `${n} 件装备（其中自定义装备 ${p.items?.length ?? 0} 件，自定义招式 ${p.moves?.length ?? 0} 个）；导入后设为 P1 的配装`;
+  return tr(
+    `${n} 件装备（其中自定义装备 ${p.items?.length ?? 0} 件，自定义招式 ${p.moves?.length ?? 0} 个）；导入后设为 P1 的配装`,
+    `${n} gear (${p.items?.length ?? 0} custom gear, ${p.moves?.length ?? 0} custom moves); becomes P1's loadout once imported`,
+  );
 }

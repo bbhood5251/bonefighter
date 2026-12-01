@@ -1,4 +1,5 @@
 import { Rng } from './rng';
+import { isEn, tr } from '../i18n/lang';
 
 // 电脑性格：种子 → 一组 0~1 的特性 → 具体的 AI 参数。
 // 风格（打法）由种子决定；水平（反应/防御/对空/连段/搓招）由难度定基准，种子只带来小幅天赋差异。
@@ -7,7 +8,7 @@ import { Rng } from './rng';
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'master';
 
 export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard', 'master'];
-export const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: '简单', normal: '普通', hard: '困难', master: '大师' };
+export const DIFFICULTY_NAMES: Record<Difficulty, string> = { easy: tr('简单', 'Easy'), normal: tr('普通', 'Normal'), hard: tr('困难', 'Hard'), master: tr('大师', 'Master') };
 const SKILL_BASE: Record<Difficulty, number> = { easy: 0.2, normal: 0.52, hard: 0.74, master: 0.94 };
 
 /** 打法风格，0~1 */
@@ -79,11 +80,11 @@ export interface Personality {
 
 /** 预设原型：固定风格，种子仍决定习惯和细节 */
 export const PRESETS: Record<string, { name: string; style: Partial<Style> }> = {
-  rush: { name: '莽夫', style: { aggression: 0.92, range: 0.12, risk: 0.85, pressure: 0.85, jumpiness: 0.55 } },
-  turtle: { name: '龟缩', style: { aggression: 0.12, range: 0.55, risk: 0.12, pressure: 0.25, jumpiness: 0.1, mobility: 0.35 } },
-  zoner: { name: '放波流', style: { aggression: 0.35, range: 0.92, risk: 0.3, jumpiness: 0.12, mobility: 0.5 } },
-  jumper: { name: '跳跳虎', style: { aggression: 0.7, range: 0.35, jumpiness: 0.95, mobility: 0.7 } },
-  footsies: { name: '立回大师', style: { aggression: 0.5, range: 0.45, risk: 0.2, pressure: 0.6, jumpiness: 0.15, mobility: 0.6 } },
+  rush: { name: tr('莽夫', 'Rushdown'), style: { aggression: 0.92, range: 0.12, risk: 0.85, pressure: 0.85, jumpiness: 0.55 } },
+  turtle: { name: tr('龟缩', 'Turtle'), style: { aggression: 0.12, range: 0.55, risk: 0.12, pressure: 0.25, jumpiness: 0.1, mobility: 0.35 } },
+  zoner: { name: tr('放波流', 'Zoner'), style: { aggression: 0.35, range: 0.92, risk: 0.3, jumpiness: 0.12, mobility: 0.5 } },
+  jumper: { name: tr('跳跳虎', 'Jumper'), style: { aggression: 0.7, range: 0.35, jumpiness: 0.95, mobility: 0.7 } },
+  footsies: { name: tr('立回大师', 'Footsies Master'), style: { aggression: 0.5, range: 0.45, risk: 0.2, pressure: 0.6, jumpiness: 0.15, mobility: 0.6 } },
 };
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -136,17 +137,23 @@ export function makePersonality(cfg: AiConfig): Personality {
   return { seed: cfg.seed, difficulty: cfg.difficulty, preset, style, skill, habits, params };
 }
 
-const HABIT_NAMES: Record<HabitKey, string> = {
-  'stand.LP': '站轻拳', 'stand.HP': '站重拳', 'stand.LK': '站轻脚', 'stand.HK': '站重脚',
-  'crouch.LP': '蹲轻拳', 'crouch.HP': '蹲重拳', 'crouch.LK': '蹲轻脚', 'crouch.HK': '扫腿位',
-  special: '必杀技', command: '特殊技', throw: '投技',
-};
+const HABIT_NAMES: Record<HabitKey, string> = isEn
+  ? {
+      'stand.LP': 'Standing LP', 'stand.HP': 'Standing HP', 'stand.LK': 'Standing LK', 'stand.HK': 'Standing HK',
+      'crouch.LP': 'Crouching LP', 'crouch.HP': 'Crouching HP', 'crouch.LK': 'Crouching LK', 'crouch.HK': 'Sweep',
+      special: 'Special Moves', command: 'Command Normals', throw: 'Throws',
+    }
+  : {
+      'stand.LP': '站轻拳', 'stand.HP': '站重拳', 'stand.LK': '站轻脚', 'stand.HK': '站重脚',
+      'crouch.LP': '蹲轻拳', 'crouch.HP': '蹲重拳', 'crouch.LK': '蹲轻脚', 'crouch.HK': '扫腿位',
+      special: '必杀技', command: '特殊技', throw: '投技',
+    };
 
 export const STYLE_NAMES: Record<keyof Style, string> = {
-  aggression: '攻击性', range: '远距离', jumpiness: '爱跳', mobility: '机动', risk: '冒险', pressure: '压制',
+  aggression: tr('攻击性', 'Aggression'), range: tr('远距离', 'Range'), jumpiness: tr('爱跳', 'Jumpiness'), mobility: tr('机动', 'Mobility'), risk: tr('冒险', 'Risk'), pressure: tr('压制', 'Pressure'),
 };
 export const SKILL_NAMES: Record<keyof Skill, string> = {
-  reaction: '反应', defense: '防守', antiAir: '对空', combo: '连段', execution: '搓招',
+  reaction: tr('反应', 'Reaction'), defense: tr('防守', 'Defense'), antiAir: tr('对空', 'Anti-air'), combo: tr('连段', 'Combo'), execution: tr('搓招', 'Execution'),
 };
 
 /** 一句话描述性格，例如「急躁的近身型 · 爱跳 · 偏爱站重拳 · 对空差」 */
@@ -154,32 +161,34 @@ export function describe(p: Personality): { title: string; tags: string[] } {
   const s = p.style;
   const k = p.skill;
   let title: string;
-  if (s.range > 0.68) title = s.aggression > 0.55 ? '主动牵制的远程型' : '放波拉扯的远程型';
-  else if (s.aggression > 0.66) title = s.range < 0.4 ? '急躁的近身型' : '强攻型';
-  else if (s.aggression < 0.34) title = '稳扎稳打的防守型';
-  else title = s.range < 0.4 ? '贴身缠斗型' : '均衡型';
+  if (s.range > 0.68) title = s.aggression > 0.55 ? tr('主动牵制的远程型', 'Aggressive zoner') : tr('放波拉扯的远程型', 'Keep-away zoner');
+  else if (s.aggression > 0.66) title = s.range < 0.4 ? tr('急躁的近身型', 'Impatient rushdown') : tr('强攻型', 'Aggressor');
+  else if (s.aggression < 0.34) title = tr('稳扎稳打的防守型', 'Patient defender');
+  else title = s.range < 0.4 ? tr('贴身缠斗型', 'Close-range brawler') : tr('均衡型', 'All-rounder');
   if (p.preset) title = `${PRESETS[p.preset].name} · ${title}`;
 
   const tags: string[] = [];
-  if (s.jumpiness > 0.6) tags.push('爱跳');
-  else if (s.jumpiness < 0.12) tags.push('几乎不跳');
-  if (s.mobility > 0.68) tags.push('满场跑');
-  if (s.risk > 0.68) tags.push('敢赌');
-  else if (s.risk < 0.3) tags.push('谨慎');
-  if (s.pressure > 0.7) tags.push('爱压制');
+  if (s.jumpiness > 0.6) tags.push(tr('爱跳', 'Jumps a lot'));
+  else if (s.jumpiness < 0.12) tags.push(tr('几乎不跳', 'Rarely jumps'));
+  if (s.mobility > 0.68) tags.push(tr('满场跑', 'Runs all over'));
+  if (s.risk > 0.68) tags.push(tr('敢赌', 'Takes risks'));
+  else if (s.risk < 0.3) tags.push(tr('谨慎', 'Cautious'));
+  if (s.pressure > 0.7) tags.push(tr('爱压制', 'Loves pressure'));
   const fav = HABIT_KEYS.reduce((a, b) => (p.habits[b] > p.habits[a] ? b : a));
-  tags.push(`偏爱${HABIT_NAMES[fav]}`);
-  if (k.reaction > 0.85) tags.push('反应极快');
-  if (k.antiAir < 0.3) tags.push('对空差');
-  else if (k.antiAir > 0.85) tags.push('对空王');
-  if (k.defense < 0.3) tags.push('防守松');
-  if (k.combo > 0.85) tags.push('连段稳');
-  if (k.execution < 0.3) tags.push('搓招常失误');
+  tags.push(tr(`偏爱${HABIT_NAMES[fav]}`, `Favors ${HABIT_NAMES[fav]}`));
+  if (k.reaction > 0.85) tags.push(tr('反应极快', 'Lightning reactions'));
+  if (k.antiAir < 0.3) tags.push(tr('对空差', 'Weak anti-air'));
+  else if (k.antiAir > 0.85) tags.push(tr('对空王', 'Anti-air king'));
+  if (k.defense < 0.3) tags.push(tr('防守松', 'Leaky defense'));
+  if (k.combo > 0.85) tags.push(tr('连段稳', 'Solid combos'));
+  if (k.execution < 0.3) tags.push(tr('搓招常失误', 'Fumbles inputs'));
   return { title, tags };
 }
 
 export function randomSeed(): string {
-  const words = ['龙', '虎', '风', '雷', '影', '岩', '炎', '霜', '鹰', '狼', '月', '星'];
+  const words = isEn
+    ? ['Dragon', 'Tiger', 'Wind', 'Thunder', 'Shadow', 'Rock', 'Blaze', 'Frost', 'Hawk', 'Wolf', 'Moon', 'Star']
+    : ['龙', '虎', '风', '雷', '影', '岩', '炎', '霜', '鹰', '狼', '月', '星'];
   const w = words[Math.floor(Math.random() * words.length)];
   return `${w}${Math.floor(Math.random() * 1000)}`;
 }

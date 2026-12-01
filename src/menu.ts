@@ -15,6 +15,7 @@ import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
 import { loadTower } from './tower/store';
 import { currentFloor } from './tower/run';
+import { tr } from './i18n/lang';
 
 // 主菜单：左边选模式，背景是两个随机电脑对手的实况对打（不出声）。
 
@@ -25,8 +26,11 @@ mountAccountBar(document.getElementById('account')!);
   // 爬塔：有进行中的一局就显示在第几层
   const t = loadTower();
   const el = document.getElementById('tower-rec')!;
-  if (t.run && !t.run.result) el.textContent = `进行中 · 第 ${currentFloor(t.run)} 层`;
-  else if (t.best.floor) el.textContent = `最高 ${t.best.floor} 层${t.best.clears ? ` · 登顶 ${t.best.clears} 次` : ''}`;
+  if (t.run && !t.run.result) el.textContent = tr(`进行中 · 第 ${currentFloor(t.run)} 层`, `In progress · Floor ${currentFloor(t.run)}`);
+  else if (t.best.floor) el.textContent = tr(
+      `最高 ${t.best.floor} 层${t.best.clears ? ` · 登顶 ${t.best.clears} 次` : ''}`,
+      `Best: Floor ${t.best.floor}${t.best.clears ? ` · Summit ×${t.best.clears}` : ''}`,
+    );
 }
 {
   // 分享链接 index.html?share=CODE：直接弹出导入框，然后把参数从地址栏去掉
@@ -54,7 +58,7 @@ const diffs = document.getElementById('diffs')!;
 for (const d of DIFFICULTIES) {
   const b = document.createElement('button');
   b.textContent = DIFFICULTY_NAMES[d];
-  b.title = `以「${DIFFICULTY_NAMES[d]}」难度开始`;
+  b.title = tr(`以「${DIFFICULTY_NAMES[d]}」难度开始`, `Start on ${DIFFICULTY_NAMES[d]}`);
   if (d === difficulty) b.className = 'on';
   b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -77,7 +81,7 @@ hero.addEventListener('keydown', (e) => {
 
 try {
   const streak = Number(localStorage.getItem('bf.streak') ?? 0);
-  if (streak > 1) document.getElementById('streak')!.textContent = `连胜 ${streak}`;
+  if (streak > 1) document.getElementById('streak')!.textContent = tr(`连胜 ${streak}`, `Win streak ${streak}`);
 } catch {
   /* 没有记录 */
 }
@@ -120,7 +124,7 @@ function makeLooks(): [FighterLook, FighterLook] {
 }
 
 function caption(): void {
-  document.getElementById('now')!.textContent = `正在对打：${sides[0].kit.name} vs ${sides[1].kit.name}`;
+  document.getElementById('now')!.textContent = tr(`正在对打：${sides[0].kit.name} vs ${sides[1].kit.name}`, `Now fighting: ${sides[0].kit.name} vs ${sides[1].kit.name}`);
 }
 caption();
 

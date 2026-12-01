@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>Bone Fighter · 对战</title>
+    <title data-en="Bone Fighter · Battle">Bone Fighter · 对战</title>
     <style>
       :root { color-scheme: dark; }
       body {
@@ -184,6 +184,11 @@
       .topbar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
       .topbar a { color: #7cc8ff; text-decoration: none; }
       .topbar .mode { color: #ffd166; font-weight: bold; }
+      .topbar [data-lang-picker] { margin-left: auto; }
+      .lang-picker {
+        font: inherit; font-size: 12px; color: #d8d8e0; cursor: pointer;
+        background: rgba(30, 32, 44, 0.86); border: 1px solid #454a5c; border-radius: 6px; padding: 2px 6px;
+      }
       #pausemenu, #result {
         position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
         background: rgba(8, 9, 14, 0.62); border-radius: 6px;
@@ -343,9 +348,10 @@
   </head>
   <body>
     <div class="topbar">
-      <a href="./index.html">← 主菜单</a>
+      <a href="./index.html" data-en="← Main menu">← 主菜单</a>
       <span class="mode" id="mode-name"></span>
-      <span class="not-training" style="color:#8b8fa3"><kbd>Esc</kbd> 暂停菜单</span>
+      <span class="not-training" style="color:#8b8fa3" data-en-html="&lt;kbd&gt;Esc&lt;/kbd&gt; Pause menu"><kbd>Esc</kbd> 暂停菜单</span>
+      <span data-lang-picker></span>
     </div>
     <div class="stage">
       <canvas id="game"></canvas>
@@ -356,17 +362,17 @@
       <div id="result" hidden></div>
       <div id="charselect" hidden></div>
     </div>
-    <div class="rotate-hint">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
+    <div class="rotate-hint" data-en="Turn your phone sideways for a better fight · drag on the left for the stick, attack buttons on the right">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
     <div class="help">
-      <div data-info="keys" data-p="1"><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
-      <div data-info="keys" data-p="2"><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
-      <div data-info="tips"><b>一键连招</b>　连按 <kbd>重拳</kbd>：站重拳 → 顶肘 → 收尾。收尾有能量放超必杀，没有就放必杀技（收尾伤害 ×80%）</div>
-      <div data-info="tips"><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
-      <div data-info="tips"><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
-      <div data-info="tips"><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
+      <div data-info="keys" data-p="1" data-en-html="&lt;b&gt;P1&lt;/b&gt;　Move &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt;　LP &lt;kbd&gt;U&lt;/kbd&gt; HP &lt;kbd&gt;I&lt;/kbd&gt; LK &lt;kbd&gt;J&lt;/kbd&gt; HK &lt;kbd&gt;K&lt;/kbd&gt; Throw &lt;kbd&gt;L&lt;/kbd&gt; Skill &lt;kbd&gt;O&lt;/kbd&gt;"><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
+      <div data-info="keys" data-p="2" data-en-html="&lt;b&gt;P2&lt;/b&gt;　Move &lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;　LP &lt;kbd&gt;Num4&lt;/kbd&gt; HP &lt;kbd&gt;Num5&lt;/kbd&gt; LK &lt;kbd&gt;Num1&lt;/kbd&gt; HK &lt;kbd&gt;Num2&lt;/kbd&gt; Throw &lt;kbd&gt;Num3&lt;/kbd&gt; Skill &lt;kbd&gt;Num6&lt;/kbd&gt;"><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Auto Combo&lt;/b&gt;　Mash &lt;kbd&gt;HP&lt;/kbd&gt;: standing HP → elbow → finisher. The finisher is a Super if you have Meter, otherwise a Special Move (finisher damage ×80%)"><b>一键连招</b>　连按 <kbd>重拳</kbd>：站重拳 → 顶肘 → 收尾。收尾有能量放超必杀，没有就放必杀技（收尾伤害 ×80%）</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Quick Skills&lt;/b&gt;　&lt;kbd&gt;Skill&lt;/kbd&gt; / &lt;kbd&gt;→&lt;/kbd&gt;+Skill / &lt;kbd&gt;↓&lt;/kbd&gt;+Skill / &lt;kbd&gt;←&lt;/kbd&gt;+Skill: fire the slotted Skill instantly (damage ×80%). Slot count depends on Gear and Stats; choose what goes in each slot in the Loadout"><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Movement&lt;/b&gt;　Forward ×2 Run (hold to keep running; jumps from a run go farther)　Back ×2 Backdash (Invincible at start)"><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Throws&lt;/b&gt;　Up close LP + LK (or the Throw key); hold back for a back throw. Blocking can't stop Throws; press Throw right after being grabbed to Throw Tech"><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
       <div id="movelist"></div>
-      <div class="not-training"><b>其他</b>　<kbd>Esc</kbd> 暂停（继续 / 重开 / 配装 / 返回主菜单）　<kbd>9</kbd> 音效 <button id="toggle-sound-2" class="sound-btn">🔊 音效开</button></div>
-      <div class="only-training"><b>训练</b>　<kbd>1</kbd> 判定框 <kbd>2</kbd> P2 模式 <kbd>3</kbd> 暂停 <kbd>4</kbd> 单步 <kbd>5</kbd> 重开 <kbd>6</kbd> 配装 <kbd>7</kbd> 联机 <kbd>8</kbd> 电脑 <kbd>9</kbd> 音效 <kbd>0</kbd> 满能量　<button id="open-loadout">配装</button> <button id="open-net">联机</button> <button id="open-cpu">电脑对手</button> <button id="toggle-sound">🔊 音效开</button>　<a href="./editor.html" target="_blank" style="color:#7cc8ff">装备编辑器 ↗</a> <a href="./moves.html" target="_blank" style="color:#7cc8ff">招式编辑器 ↗</a></div>
+      <div class="not-training" data-en-html="&lt;b&gt;Other&lt;/b&gt;　&lt;kbd&gt;Esc&lt;/kbd&gt; Pause (resume / restart / Loadout / main menu)　&lt;kbd&gt;9&lt;/kbd&gt; Sound &lt;button id=&quot;toggle-sound-2&quot; class=&quot;sound-btn&quot;&gt;🔊 Sound on&lt;/button&gt;"><b>其他</b>　<kbd>Esc</kbd> 暂停（继续 / 重开 / 配装 / 返回主菜单）　<kbd>9</kbd> 音效 <button id="toggle-sound-2" class="sound-btn">🔊 音效开</button></div>
+      <div class="only-training" data-en-html="&lt;b&gt;Training&lt;/b&gt;　&lt;kbd&gt;1&lt;/kbd&gt; Hitboxes &lt;kbd&gt;2&lt;/kbd&gt; P2 mode &lt;kbd&gt;3&lt;/kbd&gt; Pause &lt;kbd&gt;4&lt;/kbd&gt; Step &lt;kbd&gt;5&lt;/kbd&gt; Restart &lt;kbd&gt;6&lt;/kbd&gt; Loadout &lt;kbd&gt;7&lt;/kbd&gt; Online &lt;kbd&gt;8&lt;/kbd&gt; CPU &lt;kbd&gt;9&lt;/kbd&gt; Sound &lt;kbd&gt;0&lt;/kbd&gt; Full Meter　&lt;button id=&quot;open-loadout&quot;&gt;Loadout&lt;/button&gt; &lt;button id=&quot;open-net&quot;&gt;Online&lt;/button&gt; &lt;button id=&quot;open-cpu&quot;&gt;CPU opponent&lt;/button&gt; &lt;button id=&quot;toggle-sound&quot;&gt;🔊 Sound on&lt;/button&gt;　&lt;a href=&quot;./editor.html&quot; target=&quot;_blank&quot; style=&quot;color:#7cc8ff&quot;&gt;Gear Editor ↗&lt;/a&gt; &lt;a href=&quot;./moves.html&quot; target=&quot;_blank&quot; style=&quot;color:#7cc8ff&quot;&gt;Move Editor ↗&lt;/a&gt;"><b>训练</b>　<kbd>1</kbd> 判定框 <kbd>2</kbd> P2 模式 <kbd>3</kbd> 暂停 <kbd>4</kbd> 单步 <kbd>5</kbd> 重开 <kbd>6</kbd> 配装 <kbd>7</kbd> 联机 <kbd>8</kbd> 电脑 <kbd>9</kbd> 音效 <kbd>0</kbd> 满能量　<button id="open-loadout">配装</button> <button id="open-net">联机</button> <button id="open-cpu">电脑对手</button> <button id="toggle-sound">🔊 音效开</button>　<a href="./editor.html" target="_blank" style="color:#7cc8ff">装备编辑器 ↗</a> <a href="./moves.html" target="_blank" style="color:#7cc8ff">招式编辑器 ↗</a></div>
     </div>
     <script type="module" src="/src/entries/play.ts"></script>
   </body>

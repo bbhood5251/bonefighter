@@ -1,4 +1,5 @@
 import type { Stats } from '../logic/build';
+import { tr } from '../i18n/lang';
 
 // 体型：角色身体本身的样子和底子。和站姿一样在配装面板里选。
 // 体型带一组属性修正（加在角色本身的 10/10/10/10 上），所以是构成的一部分：联机时双方交换，各自按对方的体型算。
@@ -46,17 +47,19 @@ const std = { size: 100, girth: 100 };
 
 export const BODIES: readonly Body[] = [
   {
-    id: 'standard', base: 'standard', ...std, name: '标准', desc: '原来的体型：不加不减',
+    id: 'standard', base: 'standard', ...std, name: tr('标准', 'Standard'), desc: tr('原来的体型：不加不减', 'The original build: no bonuses, no penalties'),
     stats: { str: 0, agi: 0, end: 0, wgt: 0 },
     shape: { female: false, hair: 'ponytail', limb: 1, scale: 1, girth: 1 },
   },
   {
-    id: 'lithe', base: 'lithe', ...std, name: '轻灵（女）', desc: '纤细的女性体型，高马尾。力 -4、敏 +5、耐 -1、重量 -2：又快又远，但打得轻、不经打、容易被打飞',
+    id: 'lithe', base: 'lithe', ...std, name: tr('轻灵（女）', 'Lithe (F)'),
+    desc: tr('纤细的女性体型，高马尾。力 -4、敏 +5、耐 -1、重量 -2：又快又远，但打得轻、不经打、容易被打飞', 'Slender female build with a high ponytail. STR -4, AGI +5, END -1, Weight -2: fast with long reach, but hits light, cannot take a beating and gets knocked flying easily'),
     stats: { str: -4, agi: 5, end: -1, wgt: -2 },
     shape: { female: true, hair: 'ponytail', limb: 0.76, scale: 1, girth: 1 },
   },
   {
-    id: 'agile', base: 'agile', ...std, name: '矫健（女）', desc: '结实一些的女性体型，短发。力 -2、敏 +3、重量 -1：比轻灵稳，比标准快',
+    id: 'agile', base: 'agile', ...std, name: tr('矫健（女）', 'Athletic (F)'),
+    desc: tr('结实一些的女性体型，短发。力 -2、敏 +3、重量 -1：比轻灵稳，比标准快', 'Sturdier female build with short hair. STR -2, AGI +3, Weight -1: steadier than Lithe, faster than Standard'),
     stats: { str: -2, agi: 3, end: 0, wgt: -1 },
     shape: { female: true, hair: 'bob', limb: 0.84, scale: 1, girth: 1 },
   },
@@ -125,7 +128,7 @@ export function bodyById(id: unknown): Body {
 
 /** 体格的说明文字，如「大小 110% · 胖瘦 90%」；都是 100% 返回空串 */
 export function frameLabel(b: Body): string {
-  return [b.size !== 100 && `大小 ${b.size}%`, b.girth !== 100 && `胖瘦 ${b.girth}%`].filter(Boolean).join(' · ');
+  return [b.size !== 100 && tr(`大小 ${b.size}%`, `Size ${b.size}%`), b.girth !== 100 && tr(`胖瘦 ${b.girth}%`, `Girth ${b.girth}%`)].filter(Boolean).join(' · ');
 }
 
 /** 体型的属性修正，含体格的（不认识的 id 当标准体型，不加不减） */

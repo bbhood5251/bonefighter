@@ -1,3 +1,4 @@
+import { LANG, tr } from '../i18n/lang';
 import { getSession } from './session';
 
 // 账户服务器接口（npm run server 提供；开发时 vite 把 /api 转发过去）
@@ -11,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-export const OFFLINE_HINT = '连不上账户服务器（需要先运行 npm run server）';
+export const OFFLINE_HINT = tr('连不上账户服务器（需要先运行 npm run server）', "Can't reach the account server (run npm run server first)");
 
 export async function api<T>(method: string, path: string, body?: unknown, timeoutMs = 10000): Promise<T> {
   const s = getSession();
@@ -24,6 +25,8 @@ export async function api<T>(method: string, path: string, body?: unknown, timeo
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...(s ? { authorization: `Bearer ${s.token}` } : {}),
+        // 服务器按这个语言回错误信息
+        'x-bf-lang': LANG,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,

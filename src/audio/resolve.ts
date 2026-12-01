@@ -1,5 +1,6 @@
 import type { MoveData } from '../data/moves';
 import { isSoundId, type SoundCue, type SoundId } from './presets';
+import { tr } from '../i18n/lang';
 
 // 选声音（纯函数）。优先级：装备优先 ——
 //   1. 相关部位装备上明确指定的声音（装备编辑器里选的）
@@ -88,15 +89,15 @@ export function resolveSound(cue: SoundCue, items: readonly SoundItem[], ctx: So
   const bySlot = slots.map((s) => items.find((it) => it.slot === s)).filter((it): it is SoundItem => !!it);
   for (const it of bySlot) {
     const v = it.sounds?.[cue];
-    if (isSoundId(v)) return { id: v, source: `装备「${it.name ?? it.slot}」指定` };
+    if (isSoundId(v)) return { id: v, source: tr(`装备「${it.name ?? it.slot}」指定`, `Set by gear "${it.name ?? it.slot}"`) };
   }
   for (const it of bySlot) {
     for (const [tag, map] of MATERIALS) {
       const v = map[cue];
-      if (v && it.tags.includes(tag)) return { id: v, source: `装备「${it.name ?? it.slot}」的 ${tag} 标签` };
+      if (v && it.tags.includes(tag)) return { id: v, source: tr(`装备「${it.name ?? it.slot}」的 ${tag} 标签`, `${tag} tag on gear "${it.name ?? it.slot}"`) };
     }
   }
   const mv = ctx.move?.sound?.[cue as keyof NonNullable<MoveData['sound']>];
-  if (isSoundId(mv)) return { id: mv, source: `招式「${ctx.move!.name}」` };
-  return { id: fallback(cue, ctx), source: '默认' };
+  if (isSoundId(mv)) return { id: mv, source: tr(`招式「${ctx.move!.name}」`, `Move "${ctx.move!.name}"`) };
+  return { id: fallback(cue, ctx), source: tr('默认', 'Default') };
 }

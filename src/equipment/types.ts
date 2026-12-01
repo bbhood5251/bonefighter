@@ -1,5 +1,6 @@
 import type { SoundCue } from '../audio/presets';
 import type { Stats } from '../logic/build';
+import { tr } from '../i18n/lang';
 
 /**
  * 装备部位（玩家视角）。一个部位的装备可以贴到多个骨骼插槽上，例如「手」→ hand_L + hand_R。
@@ -12,16 +13,16 @@ import type { Stats } from '../logic/build';
 export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'face' | 'hair' | 'skin';
 
 export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
-  { id: 'head', name: '头' },
-  { id: 'torso', name: '身体' },
-  { id: 'back', name: '后背' },
-  { id: 'arms', name: '手臂' },
-  { id: 'hands', name: '手' },
-  { id: 'legs', name: '腿' },
-  { id: 'feet', name: '足' },
-  { id: 'face', name: '脸' },
-  { id: 'hair', name: '发型' },
-  { id: 'skin', name: '躯体' },
+  { id: 'head', name: tr('头', 'Head') },
+  { id: 'torso', name: tr('身体', 'Body') },
+  { id: 'back', name: tr('后背', 'Back') },
+  { id: 'arms', name: tr('手臂', 'Arms') },
+  { id: 'hands', name: tr('手', 'Hands') },
+  { id: 'legs', name: tr('腿', 'Legs') },
+  { id: 'feet', name: tr('足', 'Feet') },
+  { id: 'face', name: tr('脸', 'Face') },
+  { id: 'hair', name: tr('发型', 'Hair') },
+  { id: 'skin', name: tr('躯体', 'Physique') },
 ];
 
 /** 外观部位：只改样子。属性一律是 0、没有标签（sanitizeItem 强制），不进爬塔掉落 */
@@ -35,31 +36,31 @@ export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id
  */
 export type Mood = 'attack' | 'hurt' | 'down' | 'win';
 export const MOODS: readonly { id: Mood; name: string }[] = [
-  { id: 'attack', name: '出招' },
-  { id: 'hurt', name: '挨打' },
-  { id: 'down', name: '倒地' },
-  { id: 'win', name: '胜利' },
+  { id: 'attack', name: tr('出招', 'Attacking') },
+  { id: 'hurt', name: tr('挨打', 'Hurt') },
+  { id: 'down', name: tr('倒地', 'Down') },
+  { id: 'win', name: tr('胜利', 'Victory') },
 ];
 
 /** 骨骼插槽的中文名（编辑器用） */
 export const SKELETON_SLOT_NAMES: Record<string, string> = {
-  head: '头',
-  neck: '脖子',
-  torso: '躯干',
-  pelvis: '腰',
-  back: '后背',
-  upper_arm_R: '上臂（前）',
-  forearm_R: '前臂（前）',
-  hand_R: '手（前）',
-  upper_arm_L: '上臂（后）',
-  forearm_L: '前臂（后）',
-  hand_L: '手（后）',
-  thigh_R: '大腿（前）',
-  shin_R: '小腿（前）',
-  foot_R: '脚（前）',
-  thigh_L: '大腿（后）',
-  shin_L: '小腿（后）',
-  foot_L: '脚（后）',
+  head: tr('头', 'Head'),
+  neck: tr('脖子', 'Neck'),
+  torso: tr('躯干', 'Torso'),
+  pelvis: tr('腰', 'Waist'),
+  back: tr('后背', 'Back'),
+  upper_arm_R: tr('上臂（前）', 'Upper arm (front)'),
+  forearm_R: tr('前臂（前）', 'Forearm (front)'),
+  hand_R: tr('手（前）', 'Hand (front)'),
+  upper_arm_L: tr('上臂（后）', 'Upper arm (rear)'),
+  forearm_L: tr('前臂（后）', 'Forearm (rear)'),
+  hand_L: tr('手（后）', 'Hand (rear)'),
+  thigh_R: tr('大腿（前）', 'Thigh (front)'),
+  shin_R: tr('小腿（前）', 'Shin (front)'),
+  foot_R: tr('脚（前）', 'Foot (front)'),
+  thigh_L: tr('大腿（后）', 'Thigh (rear)'),
+  shin_L: tr('小腿（后）', 'Shin (rear)'),
+  foot_L: tr('脚（后）', 'Foot (rear)'),
 };
 
 /**
@@ -175,11 +176,11 @@ export type Loadout = Partial<Record<EquipSlot, string>>;
 export type EquipLayer = 'behind' | 'under' | 'body' | 'over' | 'front';
 
 export const EQUIP_LAYERS: readonly { id: EquipLayer; name: string }[] = [
-  { id: 'behind', name: '最底层（整个角色后面）' },
-  { id: 'under', name: '本部位身体下面' },
-  { id: 'body', name: '代替本部位的身体（外观用）' },
-  { id: 'over', name: '盖在本部位身体上' },
-  { id: 'front', name: '最上层（整个角色前面）' },
+  { id: 'behind', name: tr('最底层（整个角色后面）', 'Bottom (behind the whole fighter)') },
+  { id: 'under', name: tr('本部位身体下面', 'Under this body part') },
+  { id: 'body', name: tr('代替本部位的身体（外观用）', 'Replaces this body part (cosmetics)') },
+  { id: 'over', name: tr('盖在本部位身体上', 'Over this body part') },
+  { id: 'front', name: tr('最上层（整个角色前面）', 'Top (in front of the whole fighter)') },
 ];
 
 /** 按骨骼插槽整理好的绘制数据 */

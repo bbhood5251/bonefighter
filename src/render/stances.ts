@@ -1,6 +1,7 @@
 import { CLIPS, REF_POSES, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
 import { limitJoints } from './ik';
 import { BONES, type Pose } from './skeleton';
+import { tr } from '../i18n/lang';
 
 // 站姿模板：只需定义「站立」和「下蹲」两个基准姿势。
 // 其他动作（走路、攻击、受击……）都是相对空手道基准的增量，叠加到这里定义的基准上，
@@ -52,11 +53,11 @@ const G = REF_POSES.stand;
 
 export const STANCES: readonly Stance[] = [
   stance({
-    id: 'karate', name: '空手道', desc: '中架，前手护脸（默认）',
+    id: 'karate', name: tr('空手道', 'Karate'), desc: tr('中架，前手护脸（默认）', 'Mid guard, lead hand covering the face (default)'),
     guard: G, crouch: REF_POSES.crouch, idleRate: 1, idleAmp: 1, yaw: 22,
   }),
   stance({
-    id: 'boxing', name: '拳击', desc: '高架双拳护头，小碎步弹跳',
+    id: 'boxing', name: tr('拳击', 'Boxing'), desc: tr('高架双拳护头，小碎步弹跳', 'High guard, both fists up, bouncing on light feet'),
     guard: {
       ...G, torso: -84, neck: -8,
       upper_arm_R: 150, forearm_R: -150, upper_arm_L: 160, forearm_L: -160,
@@ -66,7 +67,8 @@ export const STANCES: readonly Stance[] = [
   }),
   stance({
     // 居合架势：剑在腰间鞘里，不拿在手上。后手握住刀柄随时拔刀，前手攥拳压在鞘口、肘贴肋下，直接就能打出去
-    id: 'sword', name: '剑客低架', desc: '居合架势：宽步低重心，后手按住腰间刀柄，前手握拳护在鞘口随时出拳',
+    id: 'sword', name: tr('剑客低架', 'Swordsman low guard'),
+    desc: tr('居合架势：宽步低重心，后手按住腰间刀柄，前手握拳护在鞘口随时出拳', 'Iaido stance: wide and low, rear hand on the hilt at the hip, lead fist guarding the scabbard mouth, ready to strike'),
     guard: {
       ...G, torso: -70, neck: -15,
       upper_arm_R: 194, forearm_R: -112, hand_R: -10, upper_arm_L: 205, forearm_L: -88, hand_L: -20,
@@ -76,7 +78,7 @@ export const STANCES: readonly Stance[] = [
   }),
   stance({
     // 低身侧立：重心压在后腿，前手立掌探在身前，后手收在腰后（原来那种趴着、双手甩在身后的姿势很别扭）
-    id: 'ninja', name: '忍者', desc: '低身侧立，前手立掌探出，后手收在腰后',
+    id: 'ninja', name: tr('忍者', 'Ninja'), desc: tr('低身侧立，前手立掌探出，后手收在腰后', 'Low and side-on, lead palm out, rear hand tucked behind the waist'),
     guard: {
       ...G, torso: -68, neck: -16,
       upper_arm_R: 104, forearm_R: -64, hand_R: -12, upper_arm_L: 184, forearm_L: -80,
@@ -89,7 +91,7 @@ export const STANCES: readonly Stance[] = [
     jump: 'jump_flip',
   }),
   stance({
-    id: 'heavy', name: '重装', desc: '宽站姿、沉肩，呼吸起伏慢而大',
+    id: 'heavy', name: tr('重装', 'Heavy'), desc: tr('宽站姿、沉肩，呼吸起伏慢而大', 'Wide stance, shoulders sunk, slow heavy breathing'),
     guard: {
       ...G, torso: -88, neck: 0,
       upper_arm_R: 155, forearm_R: -100, upper_arm_L: 165, forearm_L: -110,
@@ -98,7 +100,7 @@ export const STANCES: readonly Stance[] = [
     idleRate: 0.6, idleAmp: 1.4, yaw: 32,
   }),
   stance({
-    id: 'ironwaltz', name: '铁舞', desc: '轻身前倾、膝盖微曲像在滑行，前手张掌探出读招，后手护颌',
+    id: 'ironwaltz', name: tr('铁舞', 'Iron Waltz'), desc: tr('轻身前倾、膝盖微曲像在滑行，前手张掌探出读招，后手护颌', 'Light and leaning forward, knees bent as if gliding, lead palm out to read attacks, rear hand guarding the jaw'),
     guard: {
       ...G, torso: -72, neck: -14,
       upper_arm_R: 108, forearm_R: -48, hand_R: -25, upper_arm_L: 158, forearm_L: -142,

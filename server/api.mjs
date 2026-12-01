@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { createAssets } from './assets.mjs';
 import { createOverrides } from './overrides.mjs';
+import { localizeError } from './messages.mjs';
 
 const scrypt = promisify(scryptCb);
 
@@ -314,7 +315,7 @@ export function createApi({ file = null, now = () => Date.now(), admins = [], re
       out = await dispatch(req, path, ip);
     } catch (e) {
       status = e instanceof HttpError ? e.status : 500;
-      out = { error: e instanceof HttpError ? e.message : '服务器出错了' };
+      out = { error: localizeError(req, e instanceof HttpError ? e.message : '服务器出错了') };
       if (!(e instanceof HttpError)) console.error(e);
     }
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

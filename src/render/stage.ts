@@ -3,6 +3,8 @@
 // 不动的部分只画一次缓存成图（每帧贴一张图），每帧只画会动的：闪烁的霓虹招牌、飘的沙尘、地上的倒影。
 // 发光同样用叠描边，不用 filter / shadowBlur。
 
+import { tr } from '../i18n/lang';
+
 const MARGIN = 20;
 
 /** 固定种子的伪随机（每次打开场景都一样） */
@@ -48,7 +50,7 @@ export interface StageTheme {
 
 export const STAGES: readonly StageTheme[] = [
   {
-    id: 'wasteland', name: '废土黄昏',
+    id: 'wasteland', name: tr('废土黄昏', 'Wasteland Dusk'),
     sky: ['#0d0918', '#2c1230', '#7a2b2e', '#c4562c'],
     sun: { core: 'rgba(255,170,90,0.85)', glow: '255,120,60', band: '#7a2b2e' },
     far: '#2a1428', farWindow: 'rgba(255,170,90,0.22)', near: '#170c18',
@@ -61,7 +63,7 @@ export const STAGES: readonly StageTheme[] = [
     air: { kind: 'dust', color: 'rgba(230,170,120,0.35)' },
   },
   {
-    id: 'neon', name: '霓虹雨夜',
+    id: 'neon', name: tr('霓虹雨夜', 'Neon Rain'),
     sky: ['#04050d', '#0c1130', '#1c1a4a', '#3a2466'],
     sun: null,
     far: '#101538', farWindow: 'rgba(120,180,255,0.28)', near: '#070916',
@@ -74,7 +76,7 @@ export const STAGES: readonly StageTheme[] = [
     air: { kind: 'rain', color: 'rgba(170,205,255,0.4)' },
   },
   {
-    id: 'snow', name: '雪原哨站',
+    id: 'snow', name: tr('雪原哨站', 'Snowfield Outpost'),
     sky: ['#0b1622', '#1f3a52', '#6f95ad', '#cfe3ee'],
     sun: { core: 'rgba(255,255,255,0.85)', glow: '225,240,255', band: '#6f95ad' },
     far: '#48627a', farWindow: 'rgba(255,220,150,0.35)', near: '#22323f',
@@ -87,7 +89,7 @@ export const STAGES: readonly StageTheme[] = [
     air: { kind: 'snow', color: 'rgba(255,255,255,0.85)' },
   },
   {
-    id: 'forge', name: '熔炉',
+    id: 'forge', name: tr('熔炉', 'Forge'),
     sky: ['#090403', '#2a0c06', '#6e1c08', '#e0520f'],
     sun: null,
     far: '#200b06', farWindow: 'rgba(255,120,40,0.4)', near: '#0e0605',
@@ -100,7 +102,7 @@ export const STAGES: readonly StageTheme[] = [
     air: { kind: 'ember', color: 'rgba(255,180,70,0.85)' },
   },
   {
-    id: 'dawn', name: '清晨街口',
+    id: 'dawn', name: tr('清晨街口', 'Dawn Crossing'),
     sky: ['#182744', '#46679a', '#e3b091', '#ffd9a8'],
     sun: { core: 'rgba(255,244,210,0.95)', glow: '255,214,150', band: '#e3b091' },
     far: '#5b6c8e', farWindow: null, near: '#2a3348',

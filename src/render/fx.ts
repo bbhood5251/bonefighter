@@ -1,6 +1,7 @@
 import { grabCarry } from './animator';
 import { MOVES } from '../data/moves';
 import { SUB } from '../logic/fixed';
+import { tr } from '../i18n/lang';
 import type { Fighter, GameState, HitEvent } from '../logic/types';
 
 // 纯表现层效果（粒子、震屏、连击提示、血条残影）。
@@ -45,11 +46,11 @@ export interface Callout {
 }
 
 const CALLOUTS: Partial<Record<HitEvent['kind'], [string, string]>> = {
-  evade: ['闪避！', '#28f0b4'],
-  justguard: ['精准！', '#ffffff'],
-  guardcancel: ['防反！', '#4fd8ff'],
-  parry: ['招架！', '#9ff4ff'],
-  break: ['破甲！', '#ffb21f'],
+  evade: [tr('闪避！', 'EVADE!'), '#28f0b4'],
+  justguard: [tr('精准！', 'JUST GUARD!'), '#ffffff'],
+  guardcancel: [tr('防反！', 'PARRY!'), '#4fd8ff'],
+  parry: [tr('招架！', 'DEFLECT!'), '#9ff4ff'],
+  break: [tr('破甲！', 'GEAR BREAK!'), '#ffb21f'],
 };
 
 export class Fx {
@@ -234,7 +235,7 @@ export class Fx {
         if (full && !this.chargeFull[i]) {
           this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 14, max: 14, size: 14, grow: 9, color: '#ffe27a' });
           this.particles.push({ kind: 'ring', x, y: cy, vx: 0, vy: 0, life: 10, max: 10, size: 6, grow: 7, color: '#ffffff' });
-          this.callouts.push({ x, y: f.y / SUB + 190, text: '蓄满！', color: '#ffe27a', t: 40 });
+          this.callouts.push({ x, y: f.y / SUB + 190, text: tr('蓄满！', 'CHARGED!'), color: '#ffe27a', t: 40 });
           this.shake = Math.max(this.shake, 4);
         }
         this.chargeFull[i] = full && !!f.move;

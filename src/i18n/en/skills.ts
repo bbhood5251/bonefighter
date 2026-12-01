@@ -1,0 +1,436 @@
+// 内置技能规则的英文（按规则 id）。src/data/skills.ts 里用 localize() 套上；新增内置规则时这里也加一条。
+// notation 只在带中文的时候才写（纯小键盘记法如 236P 不用翻）。衍生技的 notation 里嵌着前一招的英文名，
+// 要和 i18n/en/moves.ts 里的名字一致，格式是「After <招式> hits <按键>」（skillText.formatNotation 会把最后的按键换成 + P / + K）。
+
+export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?: string }> = {
+  fireball: {
+    name: 'Hadou Wave',
+    desc: 'Projectile. Only one can be on screen at a time',
+  },
+  sword_rise: {
+    name: 'Demonbane Ascension',
+    desc: 'Draws the greatsword from your back and swings it in a huge arc, covering everything from in front of you to overhead. Launches on hit. Brief startup invincibility and very long recovery: whiff it and eat a full combo',
+  },
+  uppercut: {
+    name: 'Rising Dragon',
+    desc: 'Invincible-on-startup anti-air. Launches on hit',
+  },
+  firemine: {
+    name: 'Fire Mine',
+    desc: 'Plants a mine on the ground in front of you. If the opponent steps on it within 5 seconds they get blown sky-high (low; jumping over it is safe). Doesn\'t count against your Hadou Wave limit; only one mine at a time',
+  },
+  spinkick: {
+    name: 'Whirlwind Kick',
+    desc: 'Spins forward while kicking. Knocks down on hit; can be ducked',
+  },
+  dropkick: {
+    name: 'Flying Dropkick',
+    desc: 'Running leap into a two-footed dropkick: long range, high damage, knockdown. You have to get back up after landing, so it\'s very punishable on block or whiff',
+  },
+  handspin: {
+    name: 'Handstand Spin',
+    desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
+  },
+  clawrush: {
+    name: 'Rending Rush',
+    desc: 'High-speed dashing slash. Slow recovery even on hit, so it can be punished; with enough AGI you can cancel into follow-ups',
+  },
+  claw_chase: {
+    name: 'Chasing Claw',
+    notation: 'After Rending Rush hits K',
+    desc: 'Follow-up: an extra claw strike after Rending Rush hits. Plus on hit',
+  },
+  claw_rend: {
+    name: 'Sky Rend',
+    notation: 'After Chasing Claw hits P',
+    desc: 'Follow-up: a rising slash after Chasing Claw hits that launches. Finishes the three-hit string',
+  },
+  overhead: {
+    name: 'Hammer',
+    desc: 'Slow overhead. Can\'t be blocked crouching',
+  },
+  claw_low: {
+    name: 'Low Claw',
+    desc: 'Crouching LP becomes a low claw strike with more range. Must be blocked crouching',
+  },
+  low_kick: {
+    name: 'Low Kick',
+    desc: 'Standing LK becomes a low kick to the shin. Slightly slower but more damage',
+  },
+  greatsword: {
+    name: 'Greatsword',
+    desc: 'Standing HP becomes a drawn horizontal sword slash: more range and damage, but slower startup',
+  },
+  claw_reach: {
+    name: 'Claw Edge',
+    desc: 'LP hitboxes extend along the claw tips',
+  },
+  sword_chop: {
+    name: 'Downward Cleave',
+    desc: 'Sword Art I: Crouching HP becomes an overhead-to-ground sword chop. Long range and hurts, but no longer an anti-air',
+  },
+  sword_air: {
+    name: 'Air Cleave',
+    desc: 'Sword Art II: Jumping HP becomes a downward-diagonal sword cleave with long reach and a big hitbox',
+  },
+  sword_low: {
+    name: 'Low Sweep Slash',
+    desc: 'Sword Art III: Crouching LP becomes a ground-skimming sword sweep. Low, longer than the claw, 2 frames slower',
+  },
+  st_karate_jhk: {
+    name: 'Flying Side Kick',
+    desc: 'Karate stance: Jumping HK becomes a sideways flying kick. More range and damage, 1 frame slower',
+  },
+  st_karate_chk: {
+    name: 'Rear-Leg Sweep',
+    desc: 'Karate stance: Crouching HK sweeps with the rear leg. A bit more range, 1 frame slower',
+  },
+  st_ninja_jlp: {
+    name: 'Plunging Chop',
+    desc: 'Ninja stance: Jumping LP becomes a tucked chop straight down. The fist is the lowest point of the body, so it hits even when crossing over the opponent\'s head (they have to block the other way)',
+  },
+  st_ninja_jhp: {
+    name: 'Diving Palm',
+    desc: 'Ninja stance: Jumping HP becomes a head-first diagonal diving palm with the arm fully extended. Long-lasting hitbox',
+  },
+  st_ninja_jhk: {
+    name: 'Flying Knee',
+    desc: 'Ninja stance: Jumping HK becomes a knee strike. Close, high hitbox; fast startup and long active frames. Great air-to-air',
+  },
+  st_heavy_jhk: {
+    name: 'Two-Foot Stomp',
+    desc: 'Heavy stance: Jumping HK becomes a two-footed stomp kick. Slow startup, but the hitbox stays out until just before landing',
+  },
+  st_waltz_jhk: {
+    name: 'Flip Double Kick',
+    desc: 'Iron Waltz stance: Jumping HK flips forward. The hitbox comes out overhead as both legs extend upward while inverted, then follows the feet to straight ahead and down-forward; until you land it keeps kicking down-forward with the hitbox active',
+  },
+  st_waltz_jhp: {
+    name: 'Heaven-Turn Palm',
+    desc: 'Iron Waltz stance: Jumping HP first dives head-first diagonally, then the whole body swings 45° counterclockwise, sweeping the palm from down-forward to straight ahead',
+  },
+  st_waltz_jlk: {
+    name: 'Double Kick',
+    desc: 'Iron Waltz stance: Jumping LK kicks once with each leg',
+  },
+  st_boxing_lp: {
+    name: 'Jab',
+    desc: 'Boxing stance: Standing LP becomes a jab. The fastest normal in the game, lowest damage',
+  },
+  st_boxing_hp: {
+    name: 'Hook',
+    desc: 'Boxing stance: Standing HP becomes a hook. 2 frames faster, a bit shorter; links into the Cross on hit',
+  },
+  st_boxing_lk: {
+    name: 'Push Kick',
+    desc: 'Boxing stance: Standing LK becomes a push kick. Very low damage, pushes the opponent far away, doesn\'t combo into anything',
+  },
+  st_boxing_hk: {
+    name: 'Cross',
+    desc: 'Boxing stance: Standing HK becomes a stepping rear-hand cross. Has Super Armor; cancels into Special Moves',
+  },
+  st_boxing_chp: {
+    name: 'Uppercut',
+    desc: 'Boxing stance: Crouching HP becomes an uppercut. Anti-air with faster startup',
+  },
+  st_sword_lp: {
+    name: 'Pommel Strike',
+    desc: 'Swordsman low guard: Standing LP becomes a pommel strike. Longer range, 1 frame slower, can\'t be chained; only combos into HP and Crouching HK',
+  },
+  st_sword_hp: {
+    name: 'Iai Slash',
+    desc: 'Swordsman low guard: Standing HP becomes an iai slash. The longest-reaching HP, but slow startup and recovery',
+  },
+  st_sword_lk: {
+    name: 'Sliding Sweep',
+    desc: 'Swordsman low guard: Standing LK becomes a sliding low kick to the shins',
+  },
+  st_sword_hk: {
+    name: 'Stepping Roundhouse',
+    desc: 'Swordsman low guard: Standing HK has more range, is slower, and pushes the opponent further away',
+  },
+  st_ninja_lp: {
+    name: 'Knife Hand',
+    desc: 'Ninja stance: Standing LP becomes a knife-hand strike. As fast as a jab, slightly shorter',
+  },
+  st_ninja_hp: {
+    name: 'Lunging Palm',
+    desc: 'Ninja stance: Standing HP becomes a lunging palm strike. Fast and light, no Super Armor',
+  },
+  st_ninja_lk: {
+    name: 'Spin Kick',
+    desc: 'Ninja stance: Standing LK is faster and combos into Standing HK',
+  },
+  st_ninja_hk: {
+    name: 'Roundhouse',
+    desc: 'Ninja stance: Standing HK has fast startup and recovery, low damage, no Super Armor',
+  },
+  st_heavy_lp: {
+    name: 'Hammer Fist',
+    desc: 'Heavy stance: Standing LP becomes a hammer fist. The slowest and hardest-hitting LP; only combos into HP',
+  },
+  st_heavy_hp: {
+    name: 'Cannon Punch',
+    desc: 'Heavy stance: Standing HP is slower, hits harder, pushes further, and has Super Armor',
+  },
+  st_heavy_lk: {
+    name: 'Stomp',
+    desc: 'Heavy stance: Standing LK becomes a low stomp on the foot. Short range',
+  },
+  st_heavy_hk: {
+    name: 'Quake Stomp',
+    desc: 'Heavy stance: Standing HK becomes a ground-shaking stomp. Slowest startup, has Super Armor, knocks down on hit',
+  },
+  st_waltz_lp: {
+    name: 'Probing Palm',
+    desc: 'Iron Waltz stance: Standing LP becomes a probing palm. A bit more range, short recovery',
+  },
+  greatsword_draw: {
+    name: 'Draw Sword',
+    desc: 'Iron Waltz stance with a greatsword on your back: Standing HP draws the sword for a horizontal slash instead of kicking',
+  },
+  st_waltz_chp: {
+    name: 'Skyward Kick',
+    desc: 'Iron Waltz stance: Crouching HP becomes a vertical kick straight over the head. Anti-air, fast startup',
+  },
+  st_waltz_hp: {
+    name: 'Straight Kick',
+    desc: 'Iron Waltz stance: Standing HP becomes a straight kick: knee up, foot thrust out level. Outranges other HPs, short recovery, combos into HK, no Super Armor',
+  },
+  st_waltz_lk: {
+    name: 'Flick Kick',
+    desc: 'Iron Waltz stance: Standing LK becomes a flick kick that chains into itself',
+  },
+  st_waltz_hk: {
+    name: 'Gliding Kick',
+    desc: 'Iron Waltz stance: Standing HK kicks while gliding forward. Short recovery, no Super Armor',
+  },
+  st_sweep_ninja: {
+    name: 'Twin Sweep',
+    desc: 'Ninja stance: Crouching HK becomes two hits, near then far; the second knocks down',
+  },
+  st_sweep_boxing: {
+    name: 'Ducking Low Hook',
+    desc: 'Boxing stance: Crouching HK becomes a ducking punch swung at the feet. Short range, fast startup',
+  },
+  st_sweep_heavy: {
+    name: 'Braced Side Kick',
+    desc: 'Heavy stance: brace one hand on the floor, turn sideways and kick out. Longest range, high damage, very slow recovery',
+  },
+  st_sweep_waltz: {
+    name: 'Spinning Sweep',
+    desc: 'Iron Waltz stance: a full ground-level spinning sweep. Medium range, fast recovery',
+  },
+  claw_swipe: {
+    name: 'Claw Swipe',
+    desc: 'Standing LP\'s animation becomes a downward claw swipe (visual only, same frame data)',
+  },
+  iron_kick: {
+    name: 'Iron Boots',
+    desc: 'HK deals more damage, slightly slower recovery',
+  },
+  windblade: {
+    name: 'Wind Blade',
+    desc: 'A fast, long-range wind blade. Low damage, short recovery',
+  },
+  flamepillar: {
+    name: 'Flame Pillar',
+    desc: 'A pillar of fire erupts from the ground at a distance and launches on hit. Not a projectile, so it can be used while a Hadou Wave is on screen. Can\'t hit up close; slow startup',
+  },
+  sword_thrust: {
+    name: 'Stigmata Thrust',
+    desc: 'Costs 1 bar of Meter. Draw the sword and spin into a long-range thrust that knocks down. Hold P while drawing to charge; at a full 2-second charge the blade wraps in a whirlwind and the thrust becomes unblockable with more damage. You stand still while charging and can be interrupted',
+  },
+  divekick: {
+    name: 'Hawk Dive Kick',
+    notation: 'Air 236K',
+    desc: 'A steep diving kick from the air that throws off the opponent\'s anti-air timing',
+  },
+  parry: {
+    name: 'Iron Wall',
+    desc: 'Counter: get hit the instant you raise the shield and you bounce the attacker away (works on projectiles too), leaving them in long hitstun. Very punishable if you guess wrong, and it doesn\'t stop throws',
+  },
+  magic_shield: {
+    name: 'Magic Shield',
+    desc: 'For 4 seconds the first hit you take is absorbed (only a quarter of the damage, no hitstun), so you can trade through attacks. Throws and Supers ignore the shield',
+  },
+  suplex: {
+    name: 'Suplex',
+    desc: 'Command throw: grab the waist and arch backward, flinging the opponent over your head to land behind you (switches sides). More range than a normal throw, huge damage, can\'t be teched; long recovery on whiff',
+  },
+  flamegrab: {
+    name: 'Flame Bind',
+    desc: 'Command throw: seize the opponent from a distance, hold them up and burn them for half a second, then detonate to blast them skyward. Longest-range grab, but slow startup (can be jumped on reaction); can\'t be teched or blocked, very punishable on whiff',
+  },
+  slide: {
+    name: 'Slide',
+    desc: 'A low sliding attack along the ground. Knocks down on hit',
+  },
+  shoulder: {
+    name: 'Iron Shoulder',
+    desc: 'Dashing shoulder charge with big pushback; safe on block. With the Super Armor passive it can absorb a hit',
+  },
+  flame_dragon: {
+    name: 'Flame Dragon Fist',
+    desc: 'Rising Dragon is wreathed in flames for more damage (requires Rising Dragon)',
+  },
+  blaze_wave: {
+    name: 'Blaze Wave',
+    desc: 'Hadou Wave is faster and hits harder (requires Hadou Wave)',
+  },
+  swift_kick: {
+    name: 'Gale Kicks',
+    desc: 'All kicks are 1 frame faster',
+  },
+  double_jump: {
+    name: 'Double Jump',
+    notation: 'Air ↑',
+    desc: 'Press up again in the air to jump once more (with a front flip)',
+  },
+  jet_jump: {
+    name: 'Jet Jump',
+    notation: 'Air ↑ / →→ / ←←',
+    desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
+  },
+  armor: {
+    name: 'Super Armor',
+    desc: 'Standing HP / Standing HK / Hammer can absorb one hit during early startup (you still take damage)',
+  },
+  vampire: {
+    name: 'Lifesteal',
+    desc: 'Recover 20% of the damage you deal on hit',
+  },
+  regen: {
+    name: 'Regen',
+    desc: 'After 3 seconds without taking damage, slowly regain HP (12 per second)',
+  },
+  quick_base: {
+    name: 'Quick Skill',
+    notation: 'Skill key',
+    desc: 'Everyone gets 1 Quick Slot: press the Skill key to perform the assigned Special Move without a motion input (80% damage). Pick the move in the Loadout panel',
+  },
+  quick_agi: {
+    name: 'Footwork (+1 Quick Slot)',
+    notation: '→ Skill key',
+    desc: 'High enough AGI: 1 extra Quick Slot',
+  },
+  quick_visor: {
+    name: 'Tactical Assist (+1 Quick Slot)',
+    notation: '↓ Skill key',
+    desc: 'Wearing tech gear: 1 extra Quick Slot',
+  },
+  quick_neuro: {
+    name: 'Neural Link (+1 Quick Slot)',
+    notation: '← Skill key',
+    desc: 'Two pieces of tech gear: 1 more Quick Slot',
+  },
+  blink: {
+    name: 'Blink',
+    desc: 'Vanish and reappear three character-widths ahead, passing through the opponent and projectiles. Invincible during the frames you\'re gone',
+  },
+  blink_back: {
+    name: 'Blink: Retreat',
+    desc: 'Blink three character-widths backward to create space',
+  },
+  sidestep: {
+    name: 'Sway',
+    desc: 'Evade: lean back out of the way; strikes and projectiles miss (throws still connect). After a successful evade you can counterattack immediately and gain a little Meter',
+  },
+  roll: {
+    name: 'Roll',
+    desc: 'Evade: roll forward along the ground, passing through the opponent to get behind them. Fairly long recovery',
+  },
+  mikiri: {
+    name: 'Mikiri',
+    desc: 'Dodging an attack with the invincible frames of a backdash counts as a successful evade: you recover instantly and can counterattack right away',
+  },
+  deflect: {
+    name: 'Deflect',
+    desc: 'Parry stance: catch a high or mid attack and automatically answer with a knockdown palm strike (doesn\'t catch lows or throws)',
+  },
+  guard_cancel: {
+    name: 'Parry',
+    notation: 'While blocking 6HP',
+    desc: 'Guard counter: after blocking a high or mid with an arm shield, press → + HP. Costs half a bar of Meter; an invincible shield bash knocks the opponent down and gets you out of pressure. Not available after blocking a low; lost if the arm shield is broken',
+  },
+  just_guard: {
+    name: 'Just Guard',
+    notation: 'Press back just before the hit',
+    desc: 'Block by pressing back within 6 frames before the hit: half blockstun, no pushback, extra Meter, easier to punish',
+  },
+  wheelrush: {
+    name: 'Wheel Rush',
+    desc: 'Push off with your foot wheels and slide far along the ground into a kick. Not plus even on hit; follow up with Blade Wheel Kick',
+  },
+  wheelspin: {
+    name: 'Blade Wheel Kick',
+    notation: 'After Wheel Rush hits K',
+    desc: 'Follow-up: after Wheel Rush hits, spin in place into a kick that launches the opponent',
+  },
+  heeldrop: {
+    name: 'Thunder Heel',
+    notation: 'Air 214K',
+    desc: 'Drop the heel almost straight down from the air. Overhead (must be blocked standing), knocks down on hit',
+  },
+  readpalm: {
+    name: 'Reading Palm',
+    desc: 'Read: get hit during the stance (any height) and you deflect it, instantly answering with a knockdown Shock Palm. Very punishable if you guess wrong, and it doesn\'t stop throws',
+  },
+  afterimage: {
+    name: 'Afterimage Step',
+    desc: 'Evade: drop low and dash past the opponent at high speed. Evades and passes through; faster than Roll with shorter recovery',
+  },
+  thousand: {
+    name: 'Thousand Blade Dance',
+    desc: '1 bar of Meter: glide in close and spin through four slashes. Invincible on startup; the last hit launches',
+  },
+  ultimate: {
+    name: 'Annihilation: Zenith',
+    desc: '2-bar Super: instantly rush in for a six-hit flurry ending in a rising strike. Huge damage. With only 1 bar, the same input performs the 1-bar version',
+  },
+  inferno: {
+    name: 'Flame Dragon: Worldender',
+    desc: '1 bar of Meter: a blazing Rising Dragon that soars into the sky. Invincible on startup, launches on hit',
+  },
+  clawstorm: {
+    name: 'Thousand Blade Skyrend',
+    desc: '1 bar of Meter: a high-speed lunging slash with very long range. Knocks down on hit',
+  },
+  grave: {
+    name: 'Mountain Breaker',
+    desc: '1-bar throw Super: hoist the opponent overhead and hurl them to the far corner. Long range, invincible on startup, can\'t be teched or blocked, highest damage; hugely punishable on whiff',
+  },
+  meteor: {
+    name: 'Meteor Fall',
+    notation: 'Air 236236K',
+    desc: '1-bar air Super: freeze in midair, then crash straight down. Invincible on startup, knocks down. Can be comboed into directly from an air normal',
+  },
+  tempest: {
+    name: 'Wind God Slash',
+    desc: '1 bar of Meter: unleash a giant, fast-moving wind blade. Knocks down on hit',
+  },
+  quake: {
+    name: 'Iron Avalanche',
+    desc: '1 bar of Meter: a full-body charge. The highest-damage 1-bar Super',
+  },
+  flare: {
+    name: 'Meteor Flare',
+    desc: '1-bar projectile Super: a person-sized fireball that travels fast. Invincible on startup, knocks down on hit',
+  },
+  burst: {
+    name: 'Burst Fist',
+    desc: '1 bar of Meter: the Super everyone has. Rush in with four punches; the fifth knocks down',
+  },
+  elbow: {
+    name: 'Elbow',
+    desc: 'Link move (Karate, Ninja, Iron Waltz): cancel a cancelable normal into Elbow on hit, then cancel Elbow into a Special Move (e.g. Standing HP → Elbow → Whirlwind Kick)',
+  },
+  stepkick: {
+    name: 'Step Kick',
+    desc: 'Link move (Ninja, Swordsman, Iron Waltz): a stepping kick with more range and slightly more damage than Elbow; also cancels into Special Moves',
+  },
+  palm: {
+    name: 'Burst Palm',
+    desc: 'Link move (Karate, Boxing, Iron Waltz): slowest and hardest-hitting; goes after heavy attacks and cancels into Special Moves',
+  },
+};

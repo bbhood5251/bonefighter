@@ -2,14 +2,16 @@
 // 只是显示偏好：存在本机浏览器（不跟账户同步），用 CSS 属性选择器隐藏，所以信息栏重新渲染后仍然生效。
 // 被隐藏的行在 play.html 里带 data-info（种类）和 data-p（1 / 2，通用说明没有）。
 
+import { tr } from '../i18n/lang';
+
 export type InfoKind = 'keys' | 'skills' | 'quick' | 'tips';
 
 const KEY = 'bf.infoHide';
 
 const KINDS: readonly { kind: InfoKind; name: string; title: string }[] = [
-  { kind: 'keys', name: '按键', title: '这位玩家的键盘按键' },
-  { kind: 'skills', name: '技能', title: '这位玩家当前配装解锁的技能和指令' },
-  { kind: 'quick', name: '一键', title: '这位玩家一键技能槽里放的招式' },
+  { kind: 'keys', name: tr('按键', 'Keys'), title: tr('这位玩家的键盘按键', 'keyboard keys') },
+  { kind: 'skills', name: tr('技能', 'Skills'), title: tr('这位玩家当前配装解锁的技能和指令', 'Skills and inputs unlocked by the current Loadout') },
+  { kind: 'quick', name: tr('一键', 'Quick'), title: tr('这位玩家一键技能槽里放的招式', 'moves in the Quick Slots') },
 ];
 
 /** 隐藏项，例如 'keys-1'、'skills-2'、'tips' */
@@ -46,13 +48,13 @@ export function mountInfoToggles(help: HTMLElement): void {
   };
 
   const chip = (key: string, name: string, title: string) =>
-    `<button type="button" data-key="${key}" title="${title}（点击显示 / 隐藏）">${name}</button>`;
+    `<button type="button" data-key="${key}" title="${tr(`${title}（点击显示 / 隐藏）`, `${title} (click to show / hide)`)}">${name}</button>`;
   bar.innerHTML =
-    `<span class="it-label">显示：</span>` +
+    `<span class="it-label">${tr('显示：', 'Show:')}</span>` +
     [1, 2]
       .map((p) => `<span class="it-group"><b>P${p}</b>${KINDS.map((k) => chip(`${k.kind}-${p}`, k.name, `P${p} ${k.title}`)).join('')}</span>`)
       .join('') +
-    `<span class="it-group">${chip('tips', '操作说明', '连招、一键技能、移动、投技等通用说明')}</span>`;
+    `<span class="it-group">${chip('tips', tr('操作说明', 'Controls'), tr('连招、一键技能、移动、投技等通用说明', 'General notes on Combos, Quick Skills, movement, Throws and more'))}</span>`;
 
   bar.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-key]');
