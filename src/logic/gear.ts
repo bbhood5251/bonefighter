@@ -1,4 +1,8 @@
-import type { FighterBuild, GearSlot, Stats } from './build';
+import { overridesHash } from '../data/builtinOverrides';
+import { customRule, type CustomMove } from '../data/customMoves';
+import { SKILL_RULES } from '../data/skills';
+import { computeBuild, type FighterBuild, type Frame, type GearSlot, type Stats } from './build';
+import { evaluateSkills } from './skills';
 
 // 装备耐久与部位破坏（逻辑层，全部整数）：
 // 每件装备有一个耐久值（越重、耐力加得越多越抗打），挨打时按打在多高扣到那一段的装备上，防住的只磨防御用的部位。
@@ -26,8 +30,6 @@ export const GEAR = {
   /** 标准身材上分段的高度（离地，像素）：这个高度以上算头，low 以下算腿脚 */
   high: 118,
   low: 62,
-  /** 最多几个部位带绑定技能（每多一个，预先算好的构成翻一倍） */
-  maxBound: 4,
 } as const;
 
 /**
@@ -89,23 +91,48 @@ export function brokenMask(gear: NonNullable<FighterBuild['gear']>, left: readon
   return mask;
 }
 
-const parsed = new Map<string, (FighterBuild | null)[]>();
+/** 算构成的全部输入（构成 = 这些输入的纯函数）。items 只要部位和标签，外观部位不在里面 */
+export interface GearInputs {
+  stats: Stats;
+  items: { slot: string; tags: string[] }[];
+  stance?: string;
+  customs: CustomMove[];
+  quick?: string[];
+  frame?: Frame;
+}
+
+/** 某些部位坏了之后的构成（不带 gear）。broken 为空 = 装备都完好。itemsBuild 也用它算完好时的构成，保证两边一致 */
+export function gearBuild(inputs: GearInputs, broken: readonly string[] = []): FighterBuild {
+  const { skills } = evaluateSkills(
+    { stats: inputs.stats, items: inputs.items, stance: inputs.stance, ...(broken.length ? { broken } : {}) },
+    [...inputs.customs.map(customRule), ...SKILL_RULES],
+  );
+  return computeBuild(inputs.stats, skills, inputs.quick, inputs.frame);
+}
+
+/** 算过的坏法：输入文本 → 位掩码 → 构成。键里带上内置规则全服修改的指纹，规则换了不会用旧的 */
+const cache = new Map<string, Map<number, FighterBuild>>();
 
 /**
- * 坏了这些部位之后的构成（预先算好、存成一段文本的，见 equipment/registry.ts 的 itemsBuild）。
- * mask = 0 是装备都完好时的构成。没有就返回 null。返回的构成不带 gear，调用的人自己挂上
+ * 坏了这些部位之后的构成：第一次用到时现算（只有真坏了才算，不再预先算 2^n 种），之后从缓存里拿。
+ * mask = 0 是装备都完好时的构成。返回的构成不带 gear（复制一份），调用的人自己挂上
  */
 export function brokenBuild(gear: NonNullable<FighterBuild['gear']>, mask: number): FighterBuild | null {
-  if (!gear.variants) return null;
-  let list = parsed.get(gear.variants);
-  if (!list) {
-    list = JSON.parse(gear.variants) as (FighterBuild | null)[];
-    parsed.set(gear.variants, list);
+  if (!gear.inputs) return null;
+  const key = `${overridesHash()}|${gear.inputs}`;
+  let byMask = cache.get(key);
+  if (!byMask) {
+    byMask = new Map();
+    cache.set(key, byMask);
     // 同时打的对局有限，留几份就够
-    if (parsed.size > 16) parsed.delete(parsed.keys().next().value!);
+    if (cache.size > 16) cache.delete(cache.keys().next().value!);
   }
-  const v = list[mask];
-  return v ? structuredClone(v) : null;
+  let b = byMask.get(mask);
+  if (!b) {
+    b = gearBuild(JSON.parse(gear.inputs) as GearInputs, gear.bound.filter((_, k) => mask & (1 << k)));
+    byMask.set(mask, b);
+  }
+  return structuredClone(b);
 }
 
 /** 开一场新比赛用的构成：上一场被打坏、丢了招的，换回装备完好时的那一份（复制一份，不动原来的） */

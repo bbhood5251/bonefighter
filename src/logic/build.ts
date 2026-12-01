@@ -104,13 +104,14 @@ export type GearSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | '
 export interface GearWear {
   /** 各部位的耐久上限（按 GEAR_SLOTS 的顺序；0 = 这个部位没穿装备） */
   max: number[];
-  /** 带绑定技能的部位：坏了会丢招 */
+  /** 带绑定技能的部位：坏了会丢招（不限个数，七个部位都可以） */
   bound: GearSlot[];
   /**
-   * 坏了之后的构成：一段 JSON 文本，内容是数组，下标 = 坏了哪些绑定部位的位掩码（按 bound 的顺序），0 号是装备都完好时的构成；里面的构成都不带 gear。
+   * 算构成用的输入（logic/gear.ts 的 GearInputs，存成 JSON 文本）：属性、各部位的标签、站姿、自定义招式、技能槽、体格。
+   * 部位坏了的时候用它现算那种坏法的构成（gear.ts 的 brokenBuild，算过的会缓存）。
    * 存成文本是因为状态每帧都要整份复制（回滚快照），文本复制起来几乎不花时间
    */
-  variants: string;
+  inputs: string;
 }
 
 /** 这个角色实际使用的招式数据 */

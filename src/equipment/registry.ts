@@ -4,7 +4,7 @@ import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customM
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { SKILL_RULES } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
-import { GEAR, GEAR_SLOTS, gearDurability } from '../logic/gear';
+import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
 import { evaluateSkills } from '../logic/skills';
 import { rimColor } from './rim';
@@ -224,7 +224,8 @@ export function itemsBuild(
 ): FighterBuild {
   const { size, girth } = bodyById(body);
   const stats = itemsStats(items, body);
-  const base = itemsSkills(items, customs, stance, body);
+  const cs = customs ?? activeCustomMoves();
+  const base = itemsSkills(items, cs, stance, body);
   const build = computeBuild(stats, base.skills, quick, { size, girth });
   // 装备耐久：每个穿了装备的部位一个上限
   const max = GEAR_SLOTS.map((slot) => {
@@ -232,16 +233,18 @@ export function itemsBuild(
     return it ? gearDurability(slot, it.stats) : 0;
   });
   if (max.every((v) => v === 0)) return build;
-  // 带绑定技能的部位：有条件满足的规则是按这个部位判断的。这些部位坏了会丢招，把各种坏法的构成预先算好
-  const bound = GEAR_SLOTS.filter((slot, i) => max[i] > 0 && base.report.some((r) => r.ok && r.rule.requires.slotTags && Object.hasOwn(r.rule.requires.slotTags, slot))).slice(0, GEAR.maxBound);
-  const variants: FighterBuild[] = [build];
-  for (let mask = 1; mask < 1 << bound.length; mask++) {
-    const broken = bound.filter((_, k) => mask & (1 << k));
-    variants.push(computeBuild(stats, itemsSkills(items, customs, stance, body, broken).skills, quick, { size, girth }));
-  }
-  // 先转成文本再挂上去：文本里的构成都不带 gear
-  const text = JSON.stringify(variants);
-  build.gear = { max, bound, variants: text };
+  // 带绑定技能的部位：有条件满足的规则是按这个部位判断的。这些部位坏了会丢招（不限个数）。
+  // 坏了之后的构成不预先算，存下算它要的输入，真坏了再现算（logic/gear.ts 的 brokenBuild）
+  const bound = GEAR_SLOTS.filter((slot, i) => max[i] > 0 && base.report.some((r) => r.ok && r.rule.requires.slotTags && Object.hasOwn(r.rule.requires.slotTags, slot)));
+  const inputs: GearInputs = {
+    stats,
+    items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })),
+    ...(stance !== undefined ? { stance } : {}),
+    customs: [...cs],
+    ...(quick ? { quick: [...quick] } : {}),
+    frame: { size, girth },
+  };
+  build.gear = { max, bound, inputs: JSON.stringify(inputs) };
   return build;
 }
 

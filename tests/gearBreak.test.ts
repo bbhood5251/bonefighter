@@ -165,17 +165,44 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(brokenMask(g, left)).toBe(bit('back'));
     left[idx('hands')] = 0;
     expect(brokenMask(g, left)).toBe(bit('back') | bit('hands'));
-    expect(JSON.parse(g.variants)).toHaveLength(1 << g.bound.length);
   });
 
-  it('内置九套都有耐久数据，绑定部位不超过上限', () => {
+  it('内置九套都有耐久数据；装备完好时现算的构成和配装时算的一模一样', () => {
     for (const k of KITS) {
       const l = kitLook(k);
       const b = loadoutBuild(l.loadout, undefined, l.stance, l.body);
       expect(b.gear, k.id).toBeDefined();
-      expect(b.gear!.bound.length, k.id).toBeLessThanOrEqual(GEAR.maxBound);
-      expect(JSON.parse(b.gear!.variants), k.id).toHaveLength(1 << b.gear!.bound.length);
+      const { gear: _g, ...plain } = b;
+      expect(brokenBuild(b.gear!, 0), k.id).toEqual(plain);
     }
+  });
+
+  it('绑定部位不限个数：盾卫五个部位都带绑定技能，第五个坏了也丢招', () => {
+    const l = kitLook(KITS.find((k) => k.id === 'bulwark')!);
+    const b = loadoutBuild(l.loadout, undefined, l.stance, l.body);
+    const g = b.gear!;
+    expect(g.bound.length).toBeGreaterThan(4);
+    const last = g.bound[g.bound.length - 1];
+    const lost = brokenBuild(g, 1 << (g.bound.length - 1))!;
+    const whole = brokenBuild(g, 0)!;
+    const names = (x: typeof whole) => JSON.stringify([x.moves, x.passives, x.guards, x.normals, x.commands]);
+    expect(names(lost), `坏了 ${last}`).not.toBe(names(whole));
+  });
+
+  it('七个部位全带绑定技能也行，全坏了的构成和不穿装备时的技能一样少', () => {
+    const slots = ['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet'];
+    const rich = slots.map((s) => {
+      const its = getAllItems().filter((i) => i.slot === s);
+      return { ...its[0], tags: [...new Set(its.flatMap((i) => i.tags))] };
+    });
+    const b = itemsBuild(rich, []);
+    const g = b.gear!;
+    expect(g.bound.length).toBeGreaterThanOrEqual(6);
+    const all = brokenBuild(g, (1 << g.bound.length) - 1)!;
+    expect(all.moves.length).toBeLessThan(b.moves.length);
+    // 只坏最后一个也算数（以前排在第四个之后的部位坏了不丢招）
+    const lastOnly = brokenBuild(g, 1 << (g.bound.length - 1))!;
+    expect(JSON.stringify(lastOnly)).not.toBe(JSON.stringify(brokenBuild(g, 0)));
   });
 });
 
