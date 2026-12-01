@@ -31,6 +31,8 @@ export interface CustomMove {
   desc: string;
   /** 停用：保留在招式库里但不参与解锁 */
   disabled?: boolean;
+  /** 不怕部位破坏：解锁之后，部位标签那个部位被打坏也不失效（见 SkillRule.unbreakable） */
+  unbreakable?: boolean;
 }
 
 export const BUTTONS: readonly ButtonName[] = ['LP', 'HP', 'LK', 'HK'];
@@ -268,6 +270,7 @@ export function sanitizeCustomMove(raw: unknown): CustomMove | null {
     requires: sanitizeRequires(raw.requires),
     desc: str(raw.desc, 60, ''),
     ...(raw.disabled ? { disabled: true } : {}),
+    ...(raw.unbreakable === true ? { unbreakable: true } : {}),
   };
 }
 
@@ -296,7 +299,7 @@ export function bindNotation(b: MoveBind): string {
 
 /** 转成技能规则，和内置规则一起参与解锁判定 */
 export function customRule(c: CustomMove): SkillRule {
-  const base = { id: c.id, name: c.move.name, grants: c.id, desc: c.desc, requires: c.requires, move: c.move, custom: true };
+  const base = { id: c.id, name: c.move.name, grants: c.id, desc: c.desc, requires: c.requires, move: c.move, custom: true, ...(c.unbreakable ? { unbreakable: true } : {}) };
   if (c.bind.kind === 'slot') return { ...base, kind: 'normal', replaces: c.bind.slot };
   return { ...base, kind: 'move', notation: bindNotation(c.bind) };
 }

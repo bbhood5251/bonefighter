@@ -15,6 +15,7 @@ import { BUILTIN_ITEMS } from '../src/data/equipment';
 import { MOVES } from '../src/data/moves';
 import { SKILL_RULES } from '../src/data/skills';
 import { itemsBuild } from '../src/equipment/registry';
+import { brokenBuild } from '../src/logic/gear';
 import { Netplay } from '../src/net/netplay';
 import type { Transport } from '../src/net/transport';
 
@@ -81,6 +82,22 @@ describe('套用修改', () => {
     expect(itemsBuild([item('bracer_iron')], []).guards).toEqual(['gc_repel']);
     const o = cleanOverrides({ rules: { sword_chop: { requires: { ...SKILL_RULES.find((r) => r.id === 'sword_chop')!.requires, statsMax: { wgt: 50 } } } } });
     expect(o.rules.sword_chop.requires!.statsMax).toEqual({ wgt: 50 });
+  });
+
+  it('不怕部位破坏也能改：打开、关掉；和出厂一样就不存', () => {
+    const o = cleanOverrides({ rules: { divekick: { unbreakable: true }, spinkick: { unbreakable: true } } });
+    expect(o.rules).toEqual({ divekick: { unbreakable: true } });
+    applyBuiltinOverrides({ moves: {}, rules: { divekick: { unbreakable: true }, spinkick: { unbreakable: false } } });
+    expect(SKILL_RULES.find((r) => r.id === 'divekick')!.unbreakable).toBe(true);
+    expect(SKILL_RULES.find((r) => r.id === 'spinkick')!.unbreakable).toBe(false);
+    // 疾风靴打坏：鹰落踢留着、旋风腿丢了
+    const b = itemsBuild([item('boots_wind'), item('hood_ninja'), item('wraps_wind')], []);
+    const broken = brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('feet'))!;
+    expect(broken.specials).toContain('sp_divekick');
+    expect(broken.specials).not.toContain('sp_spinkick');
+    applyBuiltinOverrides(null);
+    expect(SKILL_RULES.find((r) => r.id === 'divekick')!.unbreakable).toBeUndefined();
+    expect(SKILL_RULES.find((r) => r.id === 'spinkick')!.unbreakable).toBe(true);
   });
 
   it('指纹：没有修改是空字符串，修改不同指纹不同', () => {

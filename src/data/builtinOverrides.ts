@@ -22,12 +22,13 @@ type EditableKey = (typeof EDITABLE_MOVE_KEYS)[number];
 
 /** 招式修改：字段 → 新值（null = 去掉这个字段） */
 export type MovePatch = Partial<Record<EditableKey, unknown>>;
-/** 规则修改：只能改名字、说明、出招表记法、解锁条件 */
+/** 规则修改：只能改名字、说明、出招表记法、解锁条件、不怕部位破坏 */
 export interface RulePatch {
   name?: string;
   desc?: string;
   notation?: string;
   requires?: Requirement;
+  unbreakable?: boolean;
 }
 export interface BuiltinOverrides {
   moves: Record<string, MovePatch>;
@@ -170,13 +171,14 @@ export function cleanRulePatch(id: string, raw: unknown): RulePatch {
     const req = cleanRequires(raw.requires);
     if (!same(req, cleanRequires(d.requires))) out.requires = req;
   }
+  if (typeof raw.unbreakable === 'boolean' && raw.unbreakable !== !!d.unbreakable) out.unbreakable = raw.unbreakable;
   return out;
 }
 
 /**
  * 编辑器里改好的规则 → 修改。英文界面里表单上的文字是翻译：文字字段换回已有修改 / 正本里的中文，只有解锁条件按表单的来
  */
-export function editRulePatch(id: string, raw: { name?: string; desc?: string; notation?: string; requires?: unknown }): RulePatch {
+export function editRulePatch(id: string, raw: { name?: string; desc?: string; notation?: string; requires?: unknown; unbreakable?: boolean }): RulePatch {
   const d = canonRule(id);
   if (!d) return {};
   if (!isEn) return cleanRulePatch(id, raw);

@@ -149,7 +149,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`））。
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
-5. 规则里写了 `slotTags` 的技能是「绑在那个部位上」的：那件装备被打坏（`logic/gear.ts`，耐久归零）技能就失效。只写 `tags`（按件数）和 `stats` 的不受影响。想让一个技能可以被针对、拆掉，就用 `slotTags`。想要「要穿着那件才能解锁，但打坏了不丢」，规则上加 `unbreakable: true`（旋风腿就是这样；出招表会标「不怕部位破坏」）。
+5. 规则里写了 `slotTags` 的技能是「绑在那个部位上」的：那件装备被打坏（`logic/gear.ts`，耐久归零）技能就失效。只写 `tags`（按件数）和 `stats` 的不受影响。想让一个技能可以被针对、拆掉，就用 `slotTags`。想要「要穿着那件才能解锁，但打坏了不丢」，规则上加 `unbreakable: true`（旋风腿就是这样；出招表会标「不怕部位破坏」）。招式编辑器能勾（`CustomMove.unbreakable`；内置规则的全服修改是 `RulePatch.unbreakable`）。
 
 ## 一键技能槽（技能键）
 

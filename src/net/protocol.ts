@@ -2,7 +2,7 @@ import type { CustomMove } from '../data/customMoves';
 import type { EquipItem } from '../equipment/types';
 
 /** 协议版本：双方不一致时拒绝连接（逻辑或数据有改动时递增） */
-export const PROTOCOL_VERSION = 51;
+export const PROTOCOL_VERSION = 52;
 
 export type NetMessage =
   /**

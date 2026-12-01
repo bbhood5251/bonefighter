@@ -122,6 +122,7 @@ function loadBuiltin(id: string): void {
       bind: defaultBind(defaultMove(id) ?? MOVES[id]),
       requires: structuredClone(rule?.requires ?? {}),
       desc: rule?.desc ?? '',
+      ...(rule?.unbreakable ? { unbreakable: true } : {}),
     },
     id,
   );
@@ -864,6 +865,15 @@ function renderForm(): void {
       )
       .join('')}
     <button data-act="addSlot">${tr('＋部位', '＋Slot')}</button>
+    <div class="row">${check(
+      'data-toggle="unbreakable"',
+      tr('不怕部位破坏', 'Survives Gear Break'),
+      !!cur.unbreakable,
+      tr(
+        '照样要穿着上面那个部位的装备才能解锁，但解锁后这件装备被打坏，这一招也不会失效。没写部位标签时用不上（按件数、属性解锁的本来就不怕破坏）',
+        'Still needs the gear in the slot above to unlock, but once unlocked the move is not lost when that gear breaks. Has no effect without slot tags (tag-count and stat conditions never break)',
+      ),
+    )}</div>
     <div style="margin-top:8px">${tr('<b>站姿</b>（勾了就只有这些站姿能用，都不勾 = 不限）', '<b>Stance</b> (if any are ticked, only those stances can use it; none ticked = any)')}</div>
     <div class="slots">${STANCES.map((x) => check(`data-reqstance="${x.id}"`, x.name, req.stances.includes(x.id), x.desc)).join('')}</div>
     <div style="margin-top:8px">${tr('<b>属性下限</b>（总属性，空着 = 不要求）', '<b>Minimum stats</b> (total stats; blank = no requirement)')}</div>
@@ -923,7 +933,7 @@ function lockBuiltinFields(): void {
   if (isEn) for (const el of form.querySelectorAll<HTMLInputElement>('[data-path="move.name"], [data-path="desc"]')) el.disabled = true;
   if (noRule) {
     for (const el of form.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
-      '[data-req], [data-reqstance], [data-path="desc"], [data-act="addTag"], [data-act="addSlot"], [data-act^="delTag"], [data-act^="delSlot"]',
+      '[data-req], [data-reqstance], [data-toggle="unbreakable"], [data-path="desc"], [data-act="addTag"], [data-act="addSlot"], [data-act^="delTag"], [data-act^="delSlot"]',
     )) {
       el.disabled = true;
     }
@@ -1071,6 +1081,7 @@ function toggle(what: string, on: boolean): void {
   const m = cur.move;
   const total = moveTotal(clean().move);
   if (what === 'enabled') cur.disabled = !on || undefined;
+  if (what === 'unbreakable') cur.unbreakable = on || undefined;
   if (what === 'invuln') m.invuln = on ? [0, Math.max(0, m.startup - 2)] : undefined;
   if (what === 'evade') m.evade = on ? { frames: [1, Math.max(1, m.startup + m.active - 3)] } : undefined;
   if (what === 'parry') m.parry = on ? [1, Math.max(1, m.startup + m.active - 3)] : undefined;
@@ -1141,7 +1152,7 @@ async function saveBuiltin(id: string): Promise<void> {
     await putOverride('move', id, patch);
     if (rule) {
       const requires = cleanRequires({ ...toRequirement(), statsMax: rule.requires.statsMax });
-      await putOverride('rule', rule.id, editRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires }));
+      await putOverride('rule', rule.id, editRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires, unbreakable: !!cur.unbreakable }));
     }
   } catch (e) {
     return toast(tr(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`), true);
@@ -1277,6 +1288,7 @@ function showRule(): void {
   $<HTMLInputElement>('rule-stats').value = pairsText(q.stats as Record<string, number>);
   $<HTMLInputElement>('rule-statsmax').value = pairsText(q.statsMax as Record<string, number>);
   $<HTMLInputElement>('rule-stance').value = (q.stance ?? []).join(', ');
+  $<HTMLInputElement>('rule-unbreakable').checked = !!r.unbreakable;
   $('rule-info').textContent = isEn
     ? `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · grants ${r.grants}` : ''}${r.replaces ? ` · replaces ${formatSlot(r.replaces)}` : ''}${
         isRuleOverridden(r.id) ? ` · changed (factory: ${d?.name}, conditions ${JSON.stringify(d?.requires ?? {})})` : ''
@@ -1289,7 +1301,7 @@ function showRule(): void {
   $<HTMLButtonElement>('rule-restore').disabled = !isRuleOverridden(r.id);
 }
 
-function readRuleForm(): { name: string; notation: string; desc: string; requires: Requirement } {
+function readRuleForm(): { name: string; notation: string; desc: string; requires: Requirement; unbreakable: boolean } {
   const num = (s: string) => Object.fromEntries(parsePairs(s).map(([k, v]) => [k, Number(v)]));
   const slotTags = Object.fromEntries(parsePairs($<HTMLInputElement>('rule-slots').value, /[;；]/).map(([k, v]) => [k, v.split(/[|,，\s]+/).filter(Boolean)]));
   const stance = $<HTMLInputElement>('rule-stance').value.split(/[,，\s]+/).filter(Boolean);
@@ -1304,6 +1316,7 @@ function readRuleForm(): { name: string; notation: string; desc: string; require
       statsMax: num($<HTMLInputElement>('rule-statsmax').value),
       ...(stance.length ? { stance } : {}),
     }),
+    unbreakable: $<HTMLInputElement>('rule-unbreakable').checked,
   };
 }
 

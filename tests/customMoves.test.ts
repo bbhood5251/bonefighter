@@ -6,6 +6,7 @@ import { moveOf, type FighterBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, hashState, step } from '../src/logic/sim';
+import { brokenBuild } from '../src/logic/gear';
 import type { GameState } from '../src/logic/types';
 import { moveAnim } from '../src/render/animator';
 
@@ -73,6 +74,23 @@ describe('规范化', () => {
 });
 
 describe('解锁', () => {
+  it('不怕部位破坏：规范化保留、进规则；绑定的部位坏了也不丢，不勾就丢', () => {
+    const helm = getAllItems().filter((it) => it.id === 'helm_iron');
+    const need = { slotTags: { head: ['metal'] } };
+    const tough = custom({ requires: need, unbreakable: true });
+    expect(tough.unbreakable).toBe(true);
+    expect(customRule(tough).unbreakable).toBe(true);
+    expect(sanitizeCustomMove({ ...tough, unbreakable: 'yes' })!.unbreakable).toBeUndefined();
+    // 头上只有这一招绑着：不怕破坏 = 头不算绑定部位，坏了构成不变
+    const t = itemsBuild(helm, [tough]);
+    expect(t.normals.stand.HP).toBe('cm_test');
+    expect(t.gear!.bound).not.toContain('head');
+    // 不勾：头是绑定部位，坏了换回站重拳
+    const w = itemsBuild(helm, [custom({ requires: need })]);
+    expect(w.normals.stand.HP).toBe('cm_test');
+    expect(brokenBuild(w.gear!, 1 << w.gear!.bound.indexOf('head'))!.normals.stand.HP).toBe('s_hp');
+  });
+
   it('满足条件才进入构成；没条件的招式总是可用', () => {
     const needFire = custom({ requires: { tags: { fire: 2 } } });
     expect(build(needFire).moveData.cm_test).toBeUndefined();
