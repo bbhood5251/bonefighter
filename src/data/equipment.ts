@@ -107,7 +107,7 @@ const COSMETICS: EquipItem[] = [
 
 const ITEMS: EquipItem[] = [
   ...COSMETICS,
-  { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [20, 36], true)] },
+  { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [26, 38], true)] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
   { id: 'tac_visor', name: '战术目镜', slot: 'head', stats: { str: 0, agi: 2, end: 1, wgt: 1 }, tags: ['tech'], parts: [head('tac_visor', [20, 36])] },
@@ -123,8 +123,8 @@ const ITEMS: EquipItem[] = [
   {
     // 盾卫的塔盾：平时背在背上；防御（被动「格挡」）和用盾的招（铁壁、防反、盾牌冲锋）时挂到前面那只手的小臂上
     id: 'shield_back', name: '背负塔盾', slot: 'back', stats: { str: 0, agi: -1, end: 7, wgt: 8 }, tags: ['metal', 'heavy', 'shield'],
-    parts: [back('shield_tower', [20, 27], -90, [0, 14])],
-    wield: [part('forearm_R', 'shield_tower', [20, 27], { rotation: -90, offset: [6, 6], scale: 0.85, layer: 'front' })],
+    parts: [back('shield_tower', [23, 40], -90, [0, 14])],
+    wield: [part('forearm_R', 'shield_tower', [23, 40], { rotation: 90, offset: [6, 6], scale: 0.9, layer: 'front' })],
   },
   {
     id: 'sword_back', name: '背负大剑', slot: 'back', stats: { str: 6, agi: -2, end: 0, wgt: 10 }, tags: ['metal', 'heavy', 'blade'],

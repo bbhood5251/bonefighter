@@ -47,7 +47,7 @@ const CHARS = {
     pants: '#3d4136', trim: '#6b6f5a', belt: '#1c1a17', buckle: '#8f969e', shin: 'plain', foot: '#26221e',
     mark: (q) => line(q ? 'M26 18.4 L29 22.6' : 'M31.6 18.2 L34.4 22.4', '#f1c6ac', 1.2),
     over: (q) => P(q ? 'M22 38.4 Q31 42.6 38.4 37 L39.7 30.6 L36 33.6 Q31 36 25 33.6 Z' : 'M24 38.5 Q30 41.4 36 38 Q39.5 35.5 39.4 31.4 L36.4 33.4 Q31 35.6 25.4 34 Z', '#6b5a48', 1),
-    art: { bg: ['#0b0b0d', '#25272c', '#5a4a34'], aura: ['#ffb21f', '#3a2c16'], head: ['helm_iron_q', 20, 36], torso: ['chest_iron_q', 24, 56] },
+    art: { bg: ['#0b0b0d', '#25272c', '#5a4a34'], aura: ['#ffb21f', '#3a2c16'], head: ['helm_iron_q', 26, 38], torso: ['chest_iron_q', 24, 56] },
   },
   // 盾卫：深肤色的老兵，蓝色军服，花白的短发和胡子
   bw: {
@@ -55,7 +55,7 @@ const CHARS = {
     top: 'suit', suit: '#2f4a6b', seam: '#6fb7ff', sleeve: 'long', hand: '#1c2a3d',
     pants: '#2a3340', trim: '#6fb7ff', belt: '#141a22', buckle: '#c2cbd5', shin: 'plain', foot: '#161b22',
     over: (q) => P(q ? 'M29.4 31 Q33.6 29.4 37.8 31 Q33.6 33.2 29.4 31 Z' : 'M34.6 30.4 Q38 29.6 40 31 Q38 32.8 34.6 31.8 Z', '#e8e4da', 0.8),
-    art: { bg: ['#060a12', '#14243a', '#2f4a6b'], aura: ['#6fb7ff', '#16263c'], head: ['helm_iron_q', 20, 36], torso: ['chest_iron_q', 24, 56] },
+    art: { bg: ['#060a12', '#14243a', '#2f4a6b'], aura: ['#6fb7ff', '#16263c'], head: ['helm_iron_q', 26, 38], torso: ['chest_iron_q', 24, 56] },
   },
   // 钢誓动力甲：驾驶员，剃光头，墨绿的内衬服，脸上一道条码纹
   pa: {
