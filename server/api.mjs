@@ -10,6 +10,7 @@
 //   GET    /api/shares/:code                           → {code, kind, title, owner, payload, created, views}
 //   DELETE /api/shares/:code                           → {}
 //   /api/assets…                                        在线素材库，见 assets.mjs
+//   /api/overrides…                                     内置招式 / 技能规则的全服修改（管理员），见 overrides.mjs
 //
 // 登录后请求头带 Authorization: Bearer <token>。密码用 scrypt 加盐哈希；令牌只存哈希。
 
@@ -18,6 +19,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { createAssets } from './assets.mjs';
+import { createOverrides } from './overrides.mjs';
 
 const scrypt = promisify(scryptCb);
 
@@ -241,6 +243,16 @@ export function createApi({ file = null, now = () => Date.now(), admins = [], re
     admins,
     reserved,
   });
+  const overrides = createOverrides({
+    db,
+    save: () => store.save(),
+    userOf,
+    fail: (status, message) => {
+      throw new HttpError(status, message);
+    },
+    isAdmin: assets.isAdmin,
+    now,
+  });
   routes['GET /api/me'] = async (req) => {
     const u = userOf(req);
     return { name: u.name, data: u.data, updated: u.updated, admin: assets.isAdmin(u) };
@@ -253,6 +265,8 @@ export function createApi({ file = null, now = () => Date.now(), admins = [], re
     if (routes[key]) return routes[key](req, req.method === 'GET' ? {} : await readBody(req), ip);
     const viaAssets = await assets.dispatch(req, path, () => readBody(req));
     if (viaAssets !== undefined) return viaAssets;
+    const viaOverrides = await overrides.dispatch(req, path, () => readBody(req));
+    if (viaOverrides !== undefined) return viaOverrides;
     const m = shareRoute.exec(path);
     if (m) {
       const code = m[1].toUpperCase();

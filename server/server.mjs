@@ -5,7 +5,7 @@
 //
 // 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS 可改）
 
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,14 @@ import { WebSocketServer } from 'ws';
 import { createApi } from './api.mjs';
 import { reservedNames } from './assets.mjs';
 import { MAX_MESSAGE, attachRelay } from './relay.mjs';
+
+function builtinAdmins() {
+  try {
+    return JSON.parse(readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'data', 'admins.json'), 'utf8')).map(String);
+  } catch {
+    return [];
+  }
+}
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 8787);
@@ -30,8 +38,9 @@ const TYPES = {
   '.ico': 'image/x-icon',
 };
 
-// 管理员（逗号分隔的用户名）：能上传和内置图同名的素材（= 替换内置装备的图），能删别人的素材
-const admins = (process.env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+// 管理员：能上传和内置图同名的素材（= 替换内置装备的图）、能删别人的素材、能全服修改内置招式和技能规则。
+// 名单在 src/data/admins.json（客户端也读它来决定显示管理员功能）；环境变量 ADMINS（逗号分隔）可以再加人
+const admins = [...new Set([...builtinAdmins(), ...(process.env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean)])];
 const api = createApi({ file: dataFile, admins, reserved: reservedNames(resolve(here, '..')) });
 
 function serveStatic(req, res) {

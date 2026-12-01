@@ -114,7 +114,7 @@ function sanitizeBind(v: unknown): MoveBind {
   return { kind: 'slot', slot: 'stand.HP' };
 }
 
-function sanitizeRequires(v: unknown): Requirement {
+export function sanitizeRequires(v: unknown): Requirement {
   const r = isObj(v) ? v : {};
   const out: Requirement = {};
   const tag = (t: unknown) => String(t).trim().slice(0, 24);

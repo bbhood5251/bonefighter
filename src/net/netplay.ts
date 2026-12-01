@@ -1,3 +1,4 @@
+import { overridesHash } from '../data/builtinOverrides';
 import { sanitizeRemoteMoves, type CustomMove } from '../data/customMoves';
 import { itemsBuild, sanitizeRemoteItems, usedCustomMoves } from '../equipment/registry';
 import { cleanColors } from '../render/colors';
@@ -72,7 +73,7 @@ export class Netplay {
     transport.onPeer = (role) => {
       this.role = role;
       ev.onStatus(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`);
-      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap) });
+      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap), ov: overridesHash() });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
@@ -94,6 +95,12 @@ export class Netplay {
       if (m.v !== PROTOCOL_VERSION) {
         this.transport.send({ t: 'bye' });
         return this.end(`版本不一致（对方 ${m.v}，本机 ${PROTOCOL_VERSION}），请双方刷新到同一版本`);
+      }
+      // 内置招式 / 技能的全服修改：两边拿到的必须是同一份，否则算出来的对局会不一样
+      if ((typeof m.ov === 'string' ? m.ov : '') !== overridesHash()) {
+        const why = '内置招式数据不一致（管理员刚改过），请双方刷新页面';
+        this.transport.send({ t: 'bye', why });
+        return this.end(why);
       }
       if (this.role !== 'host') return;
       // 房主：双方配装都过一遍清洗，再发给对方，保证两边算构建用的是同一份数据

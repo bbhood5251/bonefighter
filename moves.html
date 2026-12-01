@@ -104,6 +104,12 @@
       .snd-row { display: grid; grid-template-columns: 84px 170px 32px 1fr; gap: 6px; align-items: center; margin: 3px 0; }
       .snd-row > span:first-child { color: #9aa0b4; }
       .snd-row button { padding: 1px 6px; }
+      .builtin-note { border: 1px solid #c8532e; background: #2a1b16; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; color: #ffcf9e; }
+      .rule-dlg { width: min(720px, 94vw); max-height: 88vh; padding: 14px; border: 1px solid #3a3f55; border-radius: 10px; background: #171a26; color: #e8eaf2; }
+      .rule-dlg::backdrop { background: rgba(0, 0, 0, 0.6); }
+      .rule-dlg .rule-fields { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; align-items: center; margin: 10px 0; }
+      .rule-dlg .rule-fields > span { color: #9aa0b4; }
+      .rule-dlg input.wide, .rule-dlg select.wide { width: 100%; }
     </style>
   </head>
   <body>
@@ -112,10 +118,12 @@
       <label>载入 <select id="load"></select></label>
       <button id="save" class="primary">保存到招式库</button>
       <button id="delete" class="danger">删除</button>
+      <button id="restore" class="danger" hidden title="把这个内置招式（和它的解锁规则）还原成出厂数据，全服生效">还原</button>
       <button id="export">导出 JSON</button>
       <button id="import">导入 JSON</button>
       <button id="share">分享</button>
       <input id="import-file" type="file" accept=".json,application/json" hidden />
+      <button id="rules" hidden title="管理员：直接改内置技能规则（被动、修正、招式的解锁条件），全服生效">内置技能规则</button>
       <span class="spacer"></span>
       <a href="./editor.html">装备编辑器</a>
       <a href="./index.html">主菜单</a> <a href="./play.html?mode=training">训练场</a>
@@ -154,6 +162,30 @@
 
       <section class="panel" id="form"></section>
     </main>
+    <dialog id="rule-dlg" class="rule-dlg">
+      <div class="row">
+        <b>内置技能规则</b>
+        <span class="hint">管理员直接修改，保存后全服生效；「还原」回到出厂数据。● = 改过</span>
+      </div>
+      <div class="row"><label style="flex:1">规则 <select id="rule-sel" class="wide"></select></label></div>
+      <div id="rule-info" class="hint"></div>
+      <div class="rule-fields">
+        <span>名称</span><input id="rule-name" maxlength="16" />
+        <span>出招表记法</span><input id="rule-notation" maxlength="24" />
+        <span>说明</span><input id="rule-desc" class="wide" maxlength="120" />
+        <span>标签件数</span><input id="rule-tags" class="wide" placeholder="fire:2, wind:1" />
+        <span>部位标签</span><input id="rule-slots" class="wide" placeholder="arms:shield; hands:fist|claw" />
+        <span>属性下限</span><input id="rule-stats" class="wide" placeholder="str:16, agi:12" />
+        <span>属性上限</span><input id="rule-statsmax" class="wide" placeholder="wgt:34" />
+        <span>站姿</span><input id="rule-stance" class="wide" placeholder="boxing, ninja（空着 = 不限）" />
+      </div>
+      <div class="row">
+        <button id="rule-save" class="primary">保存（全服）</button>
+        <button id="rule-restore" class="danger">还原</button>
+        <span class="spacer" style="flex:1"></span>
+        <button id="rule-close">关闭</button>
+      </div>
+    </dialog>
     <div id="toast"></div>
     <script type="module" src="/src/entries/moves.ts"></script>
   </body>

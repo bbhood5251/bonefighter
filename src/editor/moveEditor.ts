@@ -17,7 +17,21 @@ import {
 } from '../data/customMoves';
 import { CHAR, type Box } from '../data/character';
 import { MOTIONS, MOVES, MOVE_TABLE, moveTotal, normalAt, type MoveData, type NormalSlot } from '../data/moves';
-import type { Requirement } from '../data/skills';
+import { SKILL_RULES, type Requirement } from '../data/skills';
+import {
+  cleanRequires,
+  cleanRulePatch,
+  defaultBind,
+  defaultMove,
+  defaultRule,
+  diffMove,
+  isMoveOverridden,
+  isRuleOverridden,
+  previewMove,
+  ruleForMove,
+} from '../data/builtinOverrides';
+import { isAdmin } from '../account/admin';
+import { putOverride, restoreOverride } from '../account/builtinSync';
 import { buildEquipViews, deleteCustomMove, getAllItems, getCustomMoves, saveCustomMove } from '../equipment/registry';
 import { BASE_BUILD, BASE_STATS, computeBuild, moveOf, type FighterBuild, type Stats } from '../logic/build';
 import { SUB } from '../logic/fixed';
@@ -47,9 +61,18 @@ let req: { tags: [string, number][]; slots: [string, string][]; stats: Partial<R
 type Sel = { kind: 'hit'; i: number } | { kind: 'hurt' } | { kind: 'proj' };
 let sel: Sel = { kind: 'hit', i: 0 };
 
-/** 规范化后的版本：试招、保存都用它；表单里保留用户正在输入的原始值 */
+/** 正在直接修改的内置招式 id（管理员）；null = 编辑自定义招式 */
+let builtinId: string | null = null;
+const BUILTIN_TMP_ID = 'cm_builtin';
+
+/**
+ * 规范化后的版本：试招、保存都用它；表单里保留用户正在输入的原始值。
+ * 改内置招式时：编辑器能改的字段按自定义招式的规则清洗，其余字段保持出厂原样（previewMove），id 是内置招式的 id
+ */
 function clean(): CustomMove {
-  return sanitizeCustomMove({ ...cur, requires: toRequirement() })!;
+  const c = sanitizeCustomMove({ ...cur, id: builtinId ? BUILTIN_TMP_ID : cur.id, requires: toRequirement() })!;
+  if (!builtinId) return c;
+  return { ...c, id: builtinId, bind: cur.bind, move: previewMove(builtinId, cur.move) };
 }
 
 function toRequirement(): Requirement {
@@ -75,7 +98,8 @@ function fromRequirement(r: Requirement): typeof req {
   };
 }
 
-function load(c: CustomMove): void {
+function load(c: CustomMove, builtin: string | null = null): void {
+  builtinId = builtin;
   cur = structuredClone(c);
   req = fromRequirement(cur.requires);
   sel = cur.move.hitboxes.length ? { kind: 'hit', i: 0 } : cur.move.projectile ? { kind: 'proj' } : { kind: 'hit', i: 0 };
@@ -83,18 +107,23 @@ function load(c: CustomMove): void {
   simulate(true);
 }
 
-/** 内置招式作模板时的默认出招方式：沿用它原来的指令或按键位置 */
-function defaultBind(m: MoveData): MoveBind {
-  if (m.motion) return { kind: 'motion', input: m.motion.input, button: m.motion.button };
-  if (m.command) return { kind: 'command', dir: m.command.dir, button: m.command.button };
-  if (m.followUp) return { kind: 'followup', after: m.followUp.after[0], button: m.followUp.button, on: m.followUp.on ?? 'hit' };
-  const slot = NORMAL_SLOTS.find((s) => normalAt(MOVE_TABLE, s) === m.id);
-  if (slot) return { kind: 'slot', slot };
-  return { kind: 'slot', slot: m.stance === 'air' ? 'air.HP' : `${m.stance}.HP` };
-}
-
 function fromTemplate(id: string): CustomMove {
   return customFrom(MOVES[id], newCustomId(), defaultBind(MOVES[id]));
+}
+
+/** 管理员：直接打开一个内置招式（现在生效的版本，可能已经被改过）。出招方式固定为出厂的 */
+function loadBuiltin(id: string): void {
+  const rule = ruleForMove(id);
+  load(
+    {
+      id: BUILTIN_TMP_ID,
+      move: structuredClone(MOVES[id]),
+      bind: defaultBind(defaultMove(id) ?? MOVES[id]),
+      requires: structuredClone(rule?.requires ?? {}),
+      desc: rule?.desc ?? '',
+    },
+    id,
+  );
 }
 
 // ---------------------------------------------------------------- 试招（真实模拟）
@@ -609,6 +638,7 @@ function renderForm(): void {
   const reqEmpty = !Object.keys(toRequirement()).length;
 
   $('form').innerHTML = `
+    ${builtinNote()}
     <h2>基本</h2>
     <div class="row">
       <label>名称 <input class="wide" data-path="move.name" value="${esc(cur.move.name)}" maxlength="16" /></label>
@@ -765,6 +795,7 @@ function renderForm(): void {
       .join('')}</div>
     <datalist id="tag-list">${[...new Set(getAllItems().flatMap((it) => it.tags))].map((t) => `<option value="${esc(t)}">`).join('')}</datalist>
     <p class="hint">现有标签：${esc(tagHint)}</p>`;
+  lockBuiltinFields();
   renderStrip();
   renderSoundPicker({
     root: $('sounds'),
@@ -777,6 +808,37 @@ function renderForm(): void {
     auto: (cue) => resolveSound(cue, [], { heavy: cur.move.hitstop >= 10 }),
     synth,
   });
+}
+
+/** 改内置招式时表单顶上的说明 */
+function builtinNote(): string {
+  if (!builtinId) return '';
+  const rule = ruleForMove(builtinId);
+  return `<div class="builtin-note">正在直接修改内置招式「${esc(MOVES[builtinId].name)}」（<code>${builtinId}</code>）${
+    isMoveOverridden(builtinId) || (rule && isRuleOverridden(rule.id)) ? '，<b>已改过</b>（「还原」回到出厂数据）' : ''
+  }。保存后<b>全服生效</b>，所有玩家下次打开页面时用上。出招方式不能改；编辑器管不到的字段（投技、多段、陷阱等）保持原样。${
+    rule
+      ? `解锁条件和说明改的是规则「${esc(rule.name)}」${rule.requires.statsMax ? '（属性上限在「内置技能规则」里改）' : ''}。`
+      : '这招没有解锁规则（基础招式或反击招），下面的说明和解锁条件改了也不会保存。'
+  }</div>`;
+}
+
+/** 内置招式：出招方式、姿势、启用开关不能改；没有规则的招，解锁条件也不能改 */
+function lockBuiltinFields(): void {
+  if (!builtinId) return;
+  const noRule = !ruleForMove(builtinId);
+  for (const el of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
+    '[data-path^="bind."], [data-path="move.stance"], [data-act="bindKind"], [data-toggle="enabled"]',
+  )) {
+    el.disabled = true;
+  }
+  if (noRule) {
+    for (const el of form.querySelectorAll<HTMLInputElement | HTMLButtonElement>(
+      '[data-req], [data-reqstance], [data-path="desc"], [data-act="addTag"], [data-act="addSlot"], [data-act^="delTag"], [data-act^="delSlot"]',
+    )) {
+      el.disabled = true;
+    }
+  }
 }
 
 const synth = new Synth();
@@ -943,16 +1005,38 @@ function toggle(what: string, on: boolean): void {
 function refreshLoadList(): void {
   const mine = getCustomMoves();
   const builtin = Object.values(MOVES);
+  const admin = isAdmin();
+  const mark = (m: MoveData) => {
+    const rule = ruleForMove(m.id);
+    return isMoveOverridden(m.id) || (rule && isRuleOverridden(rule.id)) ? '● ' : '';
+  };
   $<HTMLSelectElement>('load').innerHTML =
     `<option value="">— 选择 —</option>` +
     `<optgroup label="我的招式">${mine.map((c) => `<option value="${c.id}">${c.disabled ? '（停用）' : '✎ '}${esc(c.move.name)}</option>`).join('')}</optgroup>` +
+    (admin
+      ? `<optgroup label="内置招式（管理员：直接修改，全服生效；● = 改过）">${builtin.map((m) => `<option value="bi:${m.id}">${mark(m)}${esc(m.name)}</option>`).join('')}</optgroup>`
+      : '') +
     `<optgroup label="以内置招式为模板新建">${builtin.map((m) => `<option value="tpl:${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`;
-  $<HTMLSelectElement>('load').value = mine.some((c) => c.id === cur?.id) ? cur.id : '';
+  $<HTMLSelectElement>('load').value = builtinId && admin ? `bi:${builtinId}` : mine.some((c) => c.id === cur?.id) ? cur.id : '';
+  updateHeader();
+}
+
+/** 顶栏按钮：改内置招式时换成「保存到全服」和「还原」 */
+function updateHeader(): void {
+  const bi = !!builtinId;
+  const rule = builtinId ? ruleForMove(builtinId) : undefined;
+  $('save').textContent = bi ? '保存修改（全服）' : '保存到招式库';
+  $<HTMLButtonElement>('delete').hidden = bi;
+  $<HTMLButtonElement>('export').disabled = bi;
+  $<HTMLButtonElement>('share').disabled = bi;
+  $<HTMLButtonElement>('restore').hidden = !bi || !(isMoveOverridden(builtinId!) || (!!rule && isRuleOverridden(rule.id)));
+  $<HTMLButtonElement>('rules').hidden = !isAdmin();
 }
 
 $<HTMLSelectElement>('load').addEventListener('change', (e) => {
   const v = (e.target as HTMLSelectElement).value;
   if (v.startsWith('tpl:')) load(fromTemplate(v.slice(4)));
+  else if (v.startsWith('bi:') && isAdmin() && MOVES[v.slice(3)]) loadBuiltin(v.slice(3));
   else {
     const c = getCustomMoves().find((x) => x.id === v);
     if (c) load(c);
@@ -960,7 +1044,42 @@ $<HTMLSelectElement>('load').addEventListener('change', (e) => {
   refreshLoadList();
 });
 
+/** 管理员：把改好的内置招式（和它的规则的说明、解锁条件）存到服务器 */
+async function saveBuiltin(id: string): Promise<void> {
+  const patch = diffMove(id, cur.move);
+  const rule = ruleForMove(id);
+  try {
+    await putOverride('move', id, patch);
+    if (rule) {
+      const requires = cleanRequires({ ...toRequirement(), statsMax: rule.requires.statsMax });
+      await putOverride('rule', rule.id, cleanRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires }));
+    }
+  } catch (e) {
+    return toast(`保存失败：${(e as Error).message}`, true);
+  }
+  loadBuiltin(id);
+  refreshLoadList();
+  toast(isMoveOverridden(id) || (rule && isRuleOverridden(rule.id)) ? `已保存「${MOVES[id].name}」的修改（全服）` : `「${MOVES[id].name}」和出厂数据一样，没有修改`);
+}
+
+$('restore').addEventListener('click', async () => {
+  const id = builtinId;
+  if (!id) return;
+  const rule = ruleForMove(id);
+  if (!confirm(`把「${defaultMove(id)?.name ?? id}」${rule ? `和规则「${defaultRule(rule.id)?.name ?? rule.id}」` : ''}还原成出厂数据？全服生效。`)) return;
+  try {
+    if (isMoveOverridden(id)) await restoreOverride('move', id);
+    if (rule && isRuleOverridden(rule.id)) await restoreOverride('rule', rule.id);
+  } catch (e) {
+    return toast(`还原失败：${(e as Error).message}`, true);
+  }
+  loadBuiltin(id);
+  refreshLoadList();
+  toast('已还原成出厂数据');
+});
+
 $('save').addEventListener('click', () => {
+  if (builtinId) return void saveBuiltin(builtinId);
   const c = clean();
   try {
     saveCustomMove(c);
@@ -973,6 +1092,7 @@ $('save').addEventListener('click', () => {
 });
 
 $('delete').addEventListener('click', () => {
+  if (builtinId) return;
   if (!getCustomMoves().some((c) => c.id === cur.id)) return toast('这个招式还没保存过', true);
   if (!confirm(`删除「${cur.move.name}」？`)) return;
   deleteCustomMove(cur.id);
@@ -1013,6 +1133,106 @@ $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
   } catch {
     toast('导入失败：不是有效的招式 JSON', true);
   }
+});
+
+// ---------------------------------------------------------------- 内置技能规则（管理员）
+
+const KIND_NAMES: Record<string, string> = { move: '招式', normal: '替换普通技', modifier: '修正', passive: '被动' };
+const ruleSel = $<HTMLSelectElement>('rule-sel');
+
+/** 「fire:2, wind:1」这类文字 ↔ 对象 */
+const pairsText = (o: Record<string, number | string[]> | undefined, sep = ', ') =>
+  Object.entries(o ?? {})
+    .map(([k, v]) => `${k}:${Array.isArray(v) ? v.join('|') : v}`)
+    .join(sep);
+function parsePairs(s: string, re = /[,，]/): [string, string][] {
+  return s
+    .split(re)
+    .map((x) => x.split(/[:：]/).map((y) => y.trim()))
+    .filter((p) => p[0] && p[1] !== undefined)
+    .map((p) => [p[0], p[1]] as [string, string]);
+}
+
+function refreshRuleList(selectId?: string): void {
+  ruleSel.innerHTML = SKILL_RULES.map(
+    (r) => `<option value="${r.id}">${isRuleOverridden(r.id) ? '● ' : ''}${esc(r.name)}（${KIND_NAMES[r.kind] ?? r.kind} · ${r.id}）</option>`,
+  ).join('');
+  if (selectId) ruleSel.value = selectId;
+  showRule();
+}
+
+function showRule(): void {
+  const r = SKILL_RULES.find((x) => x.id === ruleSel.value);
+  if (!r) return;
+  const d = defaultRule(r.id);
+  const q = r.requires;
+  $<HTMLInputElement>('rule-name').value = r.name;
+  $<HTMLInputElement>('rule-notation').value = r.notation ?? '';
+  $<HTMLInputElement>('rule-desc').value = r.desc;
+  $<HTMLInputElement>('rule-tags').value = pairsText(q.tags);
+  $<HTMLInputElement>('rule-slots').value = pairsText(q.slotTags, '; ');
+  $<HTMLInputElement>('rule-stats').value = pairsText(q.stats as Record<string, number>);
+  $<HTMLInputElement>('rule-statsmax').value = pairsText(q.statsMax as Record<string, number>);
+  $<HTMLInputElement>('rule-stance').value = (q.stance ?? []).join(', ');
+  $('rule-info').textContent = `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · 给 ${r.grants}` : ''}${r.replaces ? ` · 替换 ${formatSlot(r.replaces)}` : ''}${
+    isRuleOverridden(r.id) ? ` · 已改过（出厂：${d?.name}，条件 ${JSON.stringify(d?.requires ?? {})}）` : ''
+  }`;
+  $<HTMLButtonElement>('rule-restore').disabled = !isRuleOverridden(r.id);
+}
+
+function readRuleForm(): { name: string; notation: string; desc: string; requires: Requirement } {
+  const num = (s: string) => Object.fromEntries(parsePairs(s).map(([k, v]) => [k, Number(v)]));
+  const slotTags = Object.fromEntries(parsePairs($<HTMLInputElement>('rule-slots').value, /[;；]/).map(([k, v]) => [k, v.split(/[|,，\s]+/).filter(Boolean)]));
+  const stance = $<HTMLInputElement>('rule-stance').value.split(/[,，\s]+/).filter(Boolean);
+  return {
+    name: $<HTMLInputElement>('rule-name').value,
+    notation: $<HTMLInputElement>('rule-notation').value,
+    desc: $<HTMLInputElement>('rule-desc').value,
+    requires: cleanRequires({
+      tags: num($<HTMLInputElement>('rule-tags').value),
+      slotTags,
+      stats: num($<HTMLInputElement>('rule-stats').value),
+      statsMax: num($<HTMLInputElement>('rule-statsmax').value),
+      ...(stance.length ? { stance } : {}),
+    }),
+  };
+}
+
+/** 规则改了以后：编辑器里正打开着这条规则的内置招式就重新载入 */
+function afterRuleChange(id: string): void {
+  refreshRuleList(id);
+  if (builtinId && ruleForMove(builtinId)?.id === id) loadBuiltin(builtinId);
+  refreshLoadList();
+}
+
+$('rules').addEventListener('click', () => {
+  if (!isAdmin()) return;
+  refreshRuleList(builtinId ? ruleForMove(builtinId)?.id : undefined);
+  $<HTMLDialogElement>('rule-dlg').showModal();
+});
+ruleSel.addEventListener('change', showRule);
+$('rule-close').addEventListener('click', () => $<HTMLDialogElement>('rule-dlg').close());
+$('rule-save').addEventListener('click', async () => {
+  const id = ruleSel.value;
+  const patch = cleanRulePatch(id, readRuleForm());
+  try {
+    await putOverride('rule', id, patch);
+  } catch (e) {
+    return toast(`保存失败：${(e as Error).message}`, true);
+  }
+  afterRuleChange(id);
+  toast(Object.keys(patch).length ? '规则已保存（全服）' : '和出厂数据一样，没有修改');
+});
+$('rule-restore').addEventListener('click', async () => {
+  const id = ruleSel.value;
+  if (!confirm(`把规则「${defaultRule(id)?.name ?? id}」还原成出厂数据？全服生效。`)) return;
+  try {
+    await restoreOverride('rule', id);
+  } catch (e) {
+    return toast(`还原失败：${(e as Error).message}`, true);
+  }
+  afterRuleChange(id);
+  toast('已还原');
 });
 
 let toastTimer = 0;
