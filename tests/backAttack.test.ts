@@ -9,7 +9,7 @@ import type { HitEvent } from '../src/logic/types';
 import { SKILL_RULES } from '../src/data/skills';
 
 // 打背后：回身踢（两件风，空中往身后踹，打中后转过来、对手背对自己）、
-// 穿影肘（两件风 + 两件义体，替换顶肘，打中后穿到对手身后）、风魔手里剑连投、风舞的空中一键连招和「每招一跳一次」
+// 穿影投（两件风 + 两件义体，一格能量的投技超必杀，松手后穿到对手身后）、风魔手里剑连投、风舞的空中一键连招和「每招一跳一次」
 
 const ninjaKit = KITS.find((k) => k.id === 'ninja')!;
 const ninja = () => loadoutBuild(ninjaKit.loadout, undefined, kitLook(ninjaKit).stance);
@@ -110,49 +110,64 @@ describe('背刺（回身踢停用）', () => {
   });
 });
 
-describe('穿影肘', () => {
+describe('穿影投', () => {
   const phaseBuild = () => loadoutBuild({ head: 'hood_ninja', back: 'cape_wind', arms: 'mb_blades', legs: 'mb_greaves' }, undefined, 'ninja');
+  /** 面朝右：214214K */
+  const PHASE_IN = seq(D, D | L, L, D, D | L, L | IN.LK);
 
-  it('两件风 + 两件义体解锁，替换顶肘（6LP 出穿影肘）', () => {
+  it('两件风 + 两件义体解锁一格能量的投技超必杀；顶肘照旧', () => {
     const b = phaseBuild();
-    expect(b.commands).toContain('cmd_phase');
-    expect(ninja().commands).not.toContain('cmd_phase');
-    const { s, run } = fight(b);
-    run(2, seq(R | IN.LP));
-    expect(s.fighters[0].move?.id).toBe('cmd_phase');
+    expect(b.specials).toContain('su_phase');
+    expect(b.commands).toContain('cmd_elbow');
+    expect(b.commands).not.toContain('cmd_phase');
+    expect(ninja().specials).not.toContain('su_phase');
   });
 
-  it('打中后穿到对手身后、转身，对手背对自己；收完招对手还在硬直里，可以接着打背后', () => {
+  it('能量不够出不来', () => {
+    const { s, run } = fight(phaseBuild(), plain(), 600, 660);
+    s.fighters[0].meter = 900;
+    run(7, PHASE_IN);
+    expect(s.fighters[0].move?.id).not.toBe('su_phase');
+  });
+
+  it('扣住对手（防着也没用），松手后穿到对手身后、对手背对自己还在硬直里，接着打背后', () => {
     const { s, run, events } = fight(phaseBuild(), plain(), 600, 660);
-    run(1, () => R | IN.LP);
+    s.fighters[0].meter = 1000;
+    // 对手一直蹲着防（不会走开）
+    run(7, PHASE_IN, () => D | R);
+    expect(s.fighters[0].move?.id).toBe('su_phase');
+    expect(s.fighters[0].meter).toBe(0);
     let free = -1;
-    for (let t = 0; t < 60; t++) {
-      run(1);
+    for (let t = 0; t < 120; t++) {
+      run(1, () => 0, () => D | R);
       if (s.fighters[0].state === 'idle') {
         free = t;
         break;
       }
     }
-    expect(events.some((e) => e.kind === 'hit' && e.move === 'cmd_phase')).toBe(true);
+    expect(events.some((e) => e.kind === 'hit' && e.move === 'su_phase')).toBe(true);
     const [a, d] = s.fighters;
     expect(free).toBeGreaterThan(0);
-    // 在对手右边（身后），面朝左对着对手；对手也朝左（背对）
+    // 在对手右边（身后），面朝左；对手也朝左（背对），还在硬直里、没倒地
     expect(a.x).toBeGreaterThan(d.x + 30 * SUB);
     expect(a.facing).toBe(-1);
     expect(d.facing).toBe(-1);
-    // 收完招对手还在硬直里：有利
     expect(d.state).toBe('hitstun');
-    // 接一下轻拳打背后
-    run(1, () => IN.LP);
-    run(8);
-    expect(events.filter((e) => e.kind === 'hit' && e.attacker === 0).map((e) => e.move).slice(-1)[0]).not.toBe('cmd_phase');
+    // 接一下站重拳打背后
+    run(1, () => IN.HP);
+    run(14);
+    const last = events.filter((e) => e.kind === 'hit' && e.attacker === 0).slice(-1)[0];
+    expect(last.move).not.toBe('su_phase');
+    expect(last.combo).toBe(2);
   });
 
-  it('被防住：不穿过去', () => {
+  it('抓空：对手跳开，收招很长', () => {
     const { s, run } = fight(phaseBuild(), plain(), 600, 660);
-    // P2 按着后（面朝左，后 = 右）防
-    run(30, (t) => (t === 0 ? R | IN.LP : 0), () => R);
-    expect(s.fighters[0].x).toBeLessThan(s.fighters[1].x);
+    s.fighters[0].meter = 1000;
+    run(2, () => 0, () => IN.UP);
+    run(5, seq(D, D | L, L, D, D | L, L | IN.LK), () => IN.UP);
+    run(60);
+    expect(s.fighters[1].hp).toBe(1000);
   });
 });
 

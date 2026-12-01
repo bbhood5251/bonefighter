@@ -571,12 +571,6 @@ const RULES_ZH: SkillRule[] = [
     desc: '一格能量：滑步贴身旋身连斩四段，起手无敌，最后一下击飞',
     requires: { tags: { cyborg: 4 }, stats: { agi: 24 } },
   },
-  {
-    // 风 + 义体：替换顶肘（排在连携小技前面，同一个指令 6LP 先给它）
-    id: 'phase_elbow', name: '穿影肘', kind: 'move', grants: 'cmd_phase', notation: '6LP',
-    desc: '连携小技（替换顶肘）：和顶肘一样踏半步顶出去，打中后从对手身边穿过去绕到背后，对手背对着你，收完招接着打背后',
-    requires: { tags: { wind: 2, cyborg: 2 } },
-  },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
   {
     // 排在灭杀·极前面：同一个指令，两格能量时放分身术，一格时落到别的 236236P
@@ -618,6 +612,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',
     desc: '一格能量：全身撞过去，伤害最高的一格超必杀',
     requires: { tags: { heavy: 2 }, stats: { str: 16 } },
+  },
+  {
+    // 风 + 义体。排在铁山崩后面：同一个指令
+    id: 'phase_throw', name: '穿影投', kind: 'move', grants: 'su_phase', notation: '214214K',
+    desc: '一格能量的投技超必杀：起手无敌，扣住对手（不能拆、防不住），松手时对手踉跄着站不稳，你从他身边穿过去绕到背后，对手背对着你——接着打背后。抓空破绽很大',
+    requires: { tags: { wind: 2, cyborg: 2 } },
   },
   {
     // 排在铁山崩后面：同一个指令

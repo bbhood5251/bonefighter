@@ -93,7 +93,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   fx_sub_blast: { name: 'Substitution Blast' },
   fx_clone_punch: { name: 'Clone Barrage' },
   su_clone: { name: 'Shadow Clone' },
-  cmd_phase: { name: 'Phase Elbow' },
+  su_phase: { name: 'Phase Throw' },
   sp_divekick: { name: 'Hawk Dive Kick' },
   sp_parry: { name: 'Iron Wall' },
   sp_suplex: { name: 'Suplex' },

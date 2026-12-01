@@ -678,18 +678,6 @@ const list: MoveData[] = [
     damage: 40, hitstun: 18, blockstun: 11, level: 'mid', chain: true, specialCancel: true,
   },
   {
-    // 穿影肘：和顶肘一样踏半步顶出去，打中后从对手身边穿过去绕到背后（对手背对自己），收完招还能接着打背后。
-    // 风 + 义体的配装替换顶肘
-    id: 'cmd_phase', name: '穿影肘', stance: 'stand', hitstop: 9, push: 150,
-    command: { dir: 6, button: 'LP' },
-    startup: 6, active: 3, recovery: 16,
-    advance: { from: 1, to: 6, vx: 700 },
-    slipBehind: { vx: 1500, gap: 48 },
-    hitboxes: [{ x: 26, y: 96, w: 50, h: 30 }],
-    hurtExtend: { x: 16, y: 96, w: 46, h: 28 },
-    damage: 45, hitstun: 30, blockstun: 11, level: 'mid', chain: true, specialCancel: true,
-  },
-  {
     // 垫步踢：垫一步踢出去，走得远一些，够得着被重拳推开的对手
     id: 'cmd_stepkick', name: '垫步踢', stance: 'stand', hitstop: 10, push: 500,
     command: { dir: 6, button: 'LK' },
@@ -1033,6 +1021,18 @@ const list: MoveData[] = [
     hitboxes: [{ x: 0, y: -16, w: 66, h: 60 }],
     damage: 230, hitstun: 0, blockstun: 20, level: 'high', knockdown: true, push: 1200, anim: 'sp_heeldrop',
     sound: { swing: 'whoosh_fire', hit: 'hit_heavy' },
+  },
+  {
+    // 穿影投：一格能量的投技超必杀。起手无敌，伸手一把扣住（不能拆、防不住），定住一下松手，
+    // 对手被甩得踉跄（长硬直，不倒地），自己从他身边穿过去绕到背后、转身，对手背对自己：接着打背后。抓空收招长
+    id: 'su_phase', name: '穿影投', stance: 'stand', hitstop: 12, push: 0, special: true, super: 1,
+    motion: { input: '214214', button: 'K', window: 28 },
+    startup: 4, active: 4, recovery: 30,
+    invuln: [0, 6],
+    hitboxes: [], grab: { range: 84, noTech: true, hold: 14 },
+    slipBehind: { vx: 1500, gap: 48 },
+    damage: 150, hitstun: 50, blockstun: 0, level: 'mid',
+    sound: { swing: 'whoosh_light', hit: 'hit_heavy' },
   },
   {
     // 碎岳投：投技超必杀。抓得比抱摔还远、起手无敌、不能拆、防不住；抓住后把人举过头顶，扔到对面的版边去。

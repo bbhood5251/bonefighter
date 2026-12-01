@@ -871,15 +871,17 @@ export const CLIPS: Record<string, Clip> = {
     [13, { ...JUMP, torso: -55, neck: 32, head: 12, upper_arm_R: 62, forearm_R: -52, upper_arm_L: 78, forearm_L: -62, thigh_R: 55, shin_R: 105, foot_R: -110, thigh_L: 132, shin_L: 4, foot_L: 68 }],
     [21, JUMP],
   ]),
-  /** 穿影肘：和顶肘一样顶出去，打中后压低身子贴地滑过对手身边（滑步姿势），最后站起来 */
-  cmd_phase: clip(24, false, [
+  /**
+   * 穿影投：前手往前一探扣住（第 3 帧起，定住的时候一直扣着），松手后压低身子贴地滑过对手身边（滑步姿势），最后站起来。
+   * 片段长度 = 招式总帧数 37
+   */
+  su_phase: clip(37, false, [
     [0, GUARD],
-    [3, { ...GUARD, torso: -84, upper_arm_R: 170, forearm_R: -150, rootX: 2 }],
-    [5, ELBOW],
-    [8, ELBOW],
-    [11, { ...GLIDE, rootX: 0 }],
-    [18, { ...GLIDE, torso: -40, rootX: 0 }],
-    [24, GUARD],
+    [3, { ...GUARD, torso: -66, neck: -18, upper_arm_R: 82, forearm_R: -18, hand_R: 10, upper_arm_L: 150, forearm_L: -110, ...legs(36, 48, 124, 6), rootX: 10 }],
+    [8, { ...GUARD, torso: -70, neck: -16, upper_arm_R: 100, forearm_R: -60, hand_R: 10, upper_arm_L: 150, forearm_L: -110, ...legs(40, 48, 122, 6), rootX: 6 }],
+    [12, { ...GLIDE, rootX: 0 }],
+    [26, { ...GLIDE, torso: -40, rootX: 0 }],
+    [37, GUARD],
   ]),
   /** 手里剑：后手抬到耳边，拧身甩出去，手停在前面（判定帧 7 出手） */
   sp_shuriken: clip(28, false, [
@@ -1653,7 +1655,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_shuriken: { ref: 'stand', override: ARMS },
   sp_backstab: { ref: 'stand', strike: 'arm_R', override: ARMS },
   sp_backkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'] },
-  cmd_phase: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 1, 9, 12], trail: true },
+  su_phase: { ref: 'stand', override: ARMS, overrideIn: [0, 1, 10, 14], trail: true },
   sp_shuriken_air: { ref: 'stand', override: ARMS },
   sp_uppercut: { ref: 'stand', strike: 'arm_R' },
   // 腾空旋转的姿势和站姿无关：整身直接取值，起跳和落地时淡入淡出

@@ -82,7 +82,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
-- 打背后：`reverse: true`（判定框写在身后、击退往身后，回身踢）；`turnFoe: true`（打中后自己转过来、对手背对自己）；`slipBehind: { vx, gap }`（打中后穿过推挤滑到对手身后再转身，穿影肘）。对手背对着、在硬直里不会转回来，所以收招后能接着打背后。
+- 打背后：`reverse: true`（判定框写在身后、击退往身后，回身踢）；`turnFoe: true`（打中后自己转过来、对手背对自己）；`slipBehind: { vx, gap }`（打中后穿过推挤滑到对手身后再转身，穿影投：投技也能用，松手后才穿）。对手背对着、在硬直里不会转回来，所以收招后能接着打背后。
 - 转身招：`turnAround: true`（一出手朝向就反过来，判定框按转过去以后写，片段从 yaw 180 转回 360，背刺）。贴近：`closeIn: { vx, gap }`（打中后往对手那边靠到 gap 像素）。空中特殊技：`stance: 'air'` + `command`，空中按键按拳 / 脚分组、方向只看左右。
 - 替身 / 分身：`decoy: { kind: 'sub' | 'clone', frame }`，放出来的东西在 `GameState.decoys`，模拟在 `sim.ts` 的 `updateDecoys`，画在 `renderer.ts` 的 `drawDecoy`（照主人的样子画）。替身被打中炸开用 `fx_sub_blast`，分身的拳用 `fx_clone_punch`（`fx_` 开头的招不是能出的招，编辑器里不列）。`freeFrom: N`：第 N 帧起可以取消出任何招。
 - 停用一条内置规则：`disabled: true`（留着规则和招式，管理员在编辑器里能重新启用，`RulePatch.disabled`）。

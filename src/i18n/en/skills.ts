@@ -315,9 +315,9 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air 421K',
     desc: 'Mule-kick behind you in the air: hit an opponent’s back after jumping over them. On hit you turn to face them and they are left facing away, so you can keep hitting after landing',
   },
-  phase_elbow: {
-    name: 'Phase Elbow',
-    desc: 'Chain move (replaces Elbow): steps in like the Elbow; on hit you slip past to the opponent’s back, leaving them facing away, and can keep hitting their back',
+  phase_throw: {
+    name: 'Phase Throw',
+    desc: '1-bar throw Super: invincible on startup, grabs the opponent (can’t be teched or blocked). On release they stagger on their feet while you slip past to their back, leaving them facing away — keep hitting their back. Very punishable on whiff',
   },
   air_dance: {
     name: 'Wind Dance',

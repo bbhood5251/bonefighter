@@ -601,17 +601,6 @@
   "level": "mid",
   "input": "6LP"
  },
- "cmd_phase": {
-  "name": "穿影肘",
-  "stance": "stand",
-  "kind": "command",
-  "startup": 6,
-  "active": 3,
-  "recovery": 16,
-  "damage": 45,
-  "level": "mid",
-  "input": "6LP"
- },
  "cmd_stepkick": {
   "name": "垫步踢",
   "stance": "stand",
@@ -1039,6 +1028,20 @@
   "input": "236236K",
   "flags": [
    "knockdown"
+  ]
+ },
+ "su_phase": {
+  "name": "穿影投",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 4,
+  "active": 4,
+  "recovery": 30,
+  "damage": 150,
+  "level": "mid",
+  "input": "214214K",
+  "flags": [
+   "grab"
   ]
  },
  "su_grave": {
