@@ -43,7 +43,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'fl_body', face: 'fl_face', hair: 'fl_hair', hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },
   },
   {
-    id: 'ninja', name: '疾风忍者', blurb: '手里剑、空中手里剑、风魔手里剑、风舞、回身踢、鹰落踢、滑铲、疾风脚、闪身、翻滚、见切',
+    id: 'ninja', name: '疾风忍者', blurb: '手里剑、空中手里剑、风魔手里剑、风舞、背刺、鹰落踢、滑铲、疾风脚、闪身、翻滚、见切',
     stance: 'ninja', victory: 'spin', body: 'standard:95:90', tagline: '来去如风，地上甩手里剑，跳起来打一整套空中连段',
     colors: 'hair:1a1f2b,skin:c9a183,gi:22303a,pants:1c232b,neon:28f0b4',
     loadout: { skin: 'nj_body', face: 'nj_face', hair: 'nj_hair', head: 'hood_ninja', hands: 'gloves_wind', legs: 'wraps_wind', feet: 'boots_wind', back: 'cape_wind' },

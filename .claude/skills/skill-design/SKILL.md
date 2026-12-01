@@ -83,6 +83,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
 - 打背后：`reverse: true`（判定框写在身后、击退往身后，回身踢）；`turnFoe: true`（打中后自己转过来、对手背对自己）；`slipBehind: { vx, gap }`（打中后穿过推挤滑到对手身后再转身，穿影肘）。对手背对着、在硬直里不会转回来，所以收招后能接着打背后。
+- 转身招：`turnAround: true`（一出手朝向就反过来，判定框按转过去以后写，片段从 yaw 180 转回 360，背刺）。贴近：`closeIn: { vx, gap }`（打中后往对手那边靠到 gap 像素）。空中特殊技：`stance: 'air'` + `command`，空中按键按拳 / 脚分组、方向只看左右。
+- 停用一条内置规则：`disabled: true`（留着规则和招式，管理员在编辑器里能重新启用，`RulePatch.disabled`）。
 - 连投：`projectile.volley: { count, gap, damage, hitstun, dy? }`，前几枚用 volley 的伤害 / 硬直、不击倒，最后一枚用招式本身的（风魔手里剑）。
 - `boxSteps: [{ from, boxes }]`：判定框按招式帧切换（从第 `from` 帧起换成 `boxes`），例如忍者双段扫的「先近再远」。模拟、IK、电脑的距离估计、站姿测试都通过 `hitboxesAt(m, frame)` 读判定框，新代码也要这样读。
 - 投技超必杀 = `grab` + `super`（参考 `su_grave`，`noTech`）；空中超必杀 = `stance: 'air'` + `super`，一般配 `dive`（参考 `su_meteor`）。空中普通技碰到对手后可以取消接空中必杀技，不用另外声明。

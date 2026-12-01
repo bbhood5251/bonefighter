@@ -233,6 +233,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         const n = volleyIndex(dm, f.move!.frame);
         if (n >= 0) spawnProjectile(s, i, dm, n);
       }
+      if (dm?.closeIn && f.move!.close) closeStep(s, i, dm.closeIn);
       if (f.jetDash) {
         // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
         f.x += f.vx;
@@ -262,6 +263,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         if (n >= 0) spawnProjectile(s, i, m, n);
       }
       if (mv.slip && m.slipBehind) slipStep(s, i, m.slipBehind);
+      if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
       if (mv.frame >= moveDuration(m, b)) {
         f.move = null;
@@ -478,7 +480,7 @@ function chooseGroundMove(
   const dir = numpad(f.inputs[k], f.facing);
   for (const id of build.commands) {
     const c = moveOf(build, id).command!;
-    if (c.button === b && c.dir === dir && allow(id)) return id;
+    if (moveOf(build, id).stance !== 'air' && c.button === b && c.dir === dir && allow(id)) return id;
   }
   const stance = dir <= 3 ? 'crouch' : 'stand';
   const id = build.normals[stance][b];
@@ -816,6 +818,8 @@ function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void 
   f.airActs = (f.airActs ?? 0) + 1;
   f.airUsed = [...(f.airUsed ?? []), id];
   const m = moveOf(s.builds[i], id);
+  // 转身招（背刺）：一出手就转过去，判定框按转过去以后的方向
+  if (m.turnAround) f.facing = (-f.facing) as 1 | -1;
   if (m.super) startSuper(s, i, m);
   if (m.cost) f.meter -= m.cost;
 }
@@ -863,6 +867,8 @@ function airPress(s: GameState, i: 0 | 1, normals: boolean): void {
   const id = takePress(s, f, (btn, k) => {
     const sp = airSpecial(s, i, btn, k);
     if (sp) return sp;
+    const cmd = airCommand(s, i, btn, k);
+    if (cmd) return cmd;
     if (!normals) return null;
     const n = unused(b.normals.air[btn]);
     if (n || !dance || btn !== AUTO_BUTTON) return n;
@@ -872,6 +878,25 @@ function airPress(s: GameState, i: 0 | 1, normals: boolean): void {
   });
   // 一键连招接出来的必杀技和地面的一样伤害打折
   if (id) beginAirMove(s, i, id, auto && !!moveOf(b, id).special);
+}
+
+/**
+ * 空中的特殊技（方向 + 键，招式 stance 为 air）：按的是同一组键（拳 / 脚，轻重都行）就算；
+ * 方向只看左右：写 4 的，按着 ← / ↖ / ↙ 都行（写 6 同理）。空中特殊技和空中必杀技一样算一次空中攻击
+ */
+function airCommand(s: GameState, i: 0 | 1, btn: ButtonName, k: number): string | null {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  const dir = numpad(f.inputs[k], f.facing);
+  const side = (d: number) => (d % 3 === 1 ? 4 : d % 3 === 0 ? 6 : 5);
+  for (const id of b.commands) {
+    const m = moveOf(b, id);
+    if (m.stance !== 'air' || f.airUsed?.includes(id)) continue;
+    const c = m.command!;
+    const group = c.button === 'LP' || c.button === 'HP' ? 'P' : 'K';
+    if (buttonMatches(group, btn) && side(dir) === side(c.dir) && canUseMove(s, i, id)) return id;
+  }
+  return null;
 }
 
 /**
@@ -1090,6 +1115,20 @@ function slipStep(s: GameState, i: 0 | 1, sb: { vx: number; gap: number }): void
     if (past > 0) faceBack(f, o);
     delete f.move!.slip;
   }
+}
+
+/** 贴近（MoveData.closeIn）：打中后往对手那边靠一帧，靠到中心相距 gap 像素以内就停 */
+function closeStep(s: GameState, i: 0 | 1, ci: { vx: number; gap: number }): void {
+  const f = s.fighters[i];
+  const o = s.fighters[i === 0 ? 1 : 0];
+  const dir = f.move!.close!;
+  const left = (o.x - f.x) * dir - ci.gap * SUB;
+  if (left <= 0) {
+    delete f.move!.close;
+    return;
+  }
+  f.x += Math.min(ci.vx, left) * dir;
+  clampX(f, s.builds[i]);
 }
 
 function faceOpponent(f: Fighter, o: Fighter): void {
@@ -1428,7 +1467,8 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     if (a.move) a.move.contact = true;
     a.hitstop = stop;
     // 风舞：空中的招碰到对手，身子在空中顿一下（往上托），好接下一招
-    if (a.state === 'air' && a.move && s.builds[ai].passives.includes('air_dance')) a.vy = Math.max(a.vy, CHAR.airDanceHover);
+    // 贴近的招（背刺）不顿：要赶紧落地接着打
+    if (a.state === 'air' && a.move && !m.closeIn && s.builds[ai].passives.includes('air_dance')) a.vy = Math.max(a.vy, CHAR.airDanceHover);
   }
   d.hitstop = stop;
   const heavy = stop >= 10;
@@ -1588,6 +1628,11 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   if (!projectile && a.move && d.hp > 0) {
     if (m.turnFoe) faceBack(a, d);
     if (m.slipBehind) a.move.slip = d.x >= a.x ? 1 : -1;
+    if (m.closeIn) {
+      a.move.close = d.x >= a.x ? 1 : -1;
+      // 空中：不再往外飘，只按贴近的速度靠过去
+      if (a.state === 'air') a.vx = 0;
+    }
   }
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
   wearGear(s, ai, h, dmg, false, projectile);

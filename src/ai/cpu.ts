@@ -421,7 +421,8 @@ export class CpuController implements Controller {
     }
     for (const id of b.commands) {
       const m = moveOf(b, id);
-      if (m.evade || m.parry) continue;
+      // 空中的特殊技（背刺）归空中层管
+      if (m.evade || m.parry || m.stance === 'air') continue;
       out.push({ id, habit: 'command', m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] });
     }
     // 投技：背后离墙近时用后投把对手扔进墙角
@@ -456,7 +457,7 @@ export class CpuController implements Controller {
   }
 
   private commandOpts(b: FighterBuild): Option[] {
-    return b.commands.map((id) => {
+    return b.commands.filter((id) => moveOf(b, id).stance !== 'air').map((id) => {
       const m = moveOf(b, id);
       return { id, habit: 'command' as const, m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] };
     });
@@ -524,11 +525,16 @@ export class CpuController implements Controller {
     const dance = b.passives.includes('air_dance');
     const used = (id: string) => !!f.airUsed?.includes(id);
     const airSp = this.specials(b, s, me).filter((x) => x.m.stance === 'air' && !x.m.super && !used(x.id));
-    // 跳过对手头顶了（对手在身后、够得着）：回身踢
+    // 跳过对手头顶了（对手在身后、够得着）：转身打背后的招（背刺：空中 ← + 拳；或者判定在身后的必杀技）
     const behind = (o.x - f.x) * f.facing < 0;
-    const back = airSp.find((x) => x.m.reverse);
-    if (!f.move && back && behind && gap < 80 && f.y > 20 * SUB) {
-      if (this.roll(`backkick:${s.frame - f.stateFrame}`, Math.min(0.9, (0.4 + this.p.style.aggression * 0.4) * this.p.habits.special))) return this.press(back);
+    const turnId = b.commands.find((id) => moveOf(b, id).stance === 'air' && moveOf(b, id).turnAround && !used(id));
+    const backSp = turnId ? undefined : airSp.find((x) => x.m.reverse);
+    if (!f.move && (turnId || backSp) && behind && gap < 90 && f.y > 20 * SUB) {
+      if (this.roll(`backhit:${s.frame - f.stateFrame}`, Math.min(0.9, (0.4 + this.p.style.aggression * 0.4) * this.p.habits.special))) {
+        if (backSp) return this.press(backSp);
+        const c = moveOf(b, turnId!).command!;
+        return [{ d: c.dir, b: BTN[c.button] }, { d: 5, b: 0 }];
+      }
     }
     const star = airSp.find((x) => x.m.projectile);
     const ownShot = s.projectiles.some((p) => p.owner === me);

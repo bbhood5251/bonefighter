@@ -47,6 +47,8 @@ export interface SkillRule {
    * 这个部位要是没有别的会被打掉的技能，配装面板就不给它标 ★
    */
   unbreakable?: boolean;
+  /** 停用：规则留着（管理员可以在招式编辑器里重新启用），但不参与解锁 */
+  disabled?: boolean;
 }
 
 const RULES_ZH: SkillRule[] = [
@@ -369,9 +371,16 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
+    id: 'backstab', name: '背刺', kind: 'move', grants: 'sp_backstab', notation: '空中 ← + 拳',
+    desc: '跳过对手头顶以后，空中按着后出拳：一出手就转过身，抡手往下锤（中段，要站着防）。打中后往对手那边贴过去，落地好接着打',
+    requires: { tags: { wind: 2 } },
+  },
+  {
+    // 停用：表现不理想，换成了背刺。规则和招式留着，管理员可以在招式编辑器里重新启用
     id: 'backkick', name: '回身踢', kind: 'move', grants: 'sp_backkick', notation: '空中 421K',
     desc: '空中往身后踹一脚：跳过对手头顶以后打他背后。打中后自己转过来、对手被踢得背对你，落地可以接着打',
     requires: { tags: { wind: 2 } },
+    disabled: true,
   },
   {
     id: 'divekick', name: '鹰落踢', kind: 'move', grants: 'sp_divekick', notation: '空中 236K',

@@ -851,6 +851,18 @@ export const CLIPS: Record<string, Clip> = {
     [34, { ...GUARD, torso: -68, upper_arm_R: 70, forearm_R: -5, hand_R: -20, upper_arm_L: 190, forearm_L: -110, ...legs(36, 48, 124, 5), yaw: -12, rootX: 9 }],
     [42, GUARD],
   ]),
+  /**
+   * 背刺（空中）：一出手朝向就反过来了，所以从背对着（yaw 180）开始，边转回来边把手抡过头顶，
+   * 转正（yaw 360）的那一帧锤下去，一直压着到判定结束（判定帧 5~10）
+   */
+  sp_backstab: clip(19, false, [
+    [0, { ...JUMP, yaw: 180 }],
+    [2, { ...JUMP, torso: -98, neck: 5, upper_arm_R: -10, forearm_R: -30, hand_R: 0, upper_arm_L: 150, forearm_L: -120, thigh_R: -30, shin_R: 130, yaw: 360 }],
+    [3, { ...JUMP, torso: -90, neck: 0, upper_arm_R: 30, forearm_R: -20, hand_R: 0, upper_arm_L: 160, forearm_L: -125, thigh_R: -10, shin_R: 125, yaw: 360 }],
+    [5, { ...JUMP, torso: -58, neck: -20, upper_arm_R: 112, forearm_R: -4, hand_R: 10, upper_arm_L: 170, forearm_L: -130, thigh_R: 10, shin_R: 120, thigh_L: 50, shin_L: 110, yaw: 360 }],
+    [10, { ...JUMP, torso: -60, neck: -20, upper_arm_R: 114, forearm_R: -6, hand_R: 10, upper_arm_L: 170, forearm_L: -130, thigh_R: 10, shin_R: 120, thigh_L: 50, shin_L: 110, yaw: 360 }],
+    [19, { ...JUMP, yaw: 360 }],
+  ]),
   /** 回身踢（空中）：身子往前一伏，后腿往身后斜下方蹬直（骡子踢），两手往前撑着平衡（判定帧 5~12） */
   sp_backkick: clip(21, false, [
     [0, JUMP],
@@ -1639,6 +1651,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_hp_palm: { ref: 'stand', strike: 'arm_L', override: ARMS, overrideIn: [0, 2, 14, 22], timing: 's_hp_ninja' },
   s_hk_whirl: { ref: 'stand', strike: 'leg_R', timing: 's_hk_ninja' },
   su_shuriken: { ref: 'stand', override: ARMS },
+  sp_backstab: { ref: 'stand', strike: 'arm_R', override: ARMS },
   sp_backkick: { ref: 'stand', override: [...ARMS, ...LEG_R, ...LEG_L, 'torso', 'neck', 'head'] },
   cmd_phase: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 1, 9, 12], trail: true },
   sp_shuriken_air: { ref: 'stand', override: ARMS },

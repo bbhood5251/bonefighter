@@ -46,7 +46,7 @@ export interface Skills {
 export const NO_SKILLS: Skills = { moves: [], passives: [], normals: {}, mods: [] };
 
 export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = SKILL_RULES): { skills: Skills; report: RuleResult[] } {
-  const report = rules.map((rule): RuleResult => {
+  const report = rules.filter((rule) => !rule.disabled).map((rule): RuleResult => {
     const checks: Check[] = [];
     const r = rule.requires;
     for (const [tag, need] of Object.entries(r.tags ?? {})) {

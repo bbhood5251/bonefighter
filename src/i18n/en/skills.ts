@@ -297,6 +297,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air ↑ / →→ / ←←',
     desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
   },
+  backstab: {
+    name: 'Backstab',
+    notation: 'Air ← + P',
+    desc: 'After jumping over the opponent, hold back and punch in the air: you turn around at once and hammer down (overhead, must be blocked standing). On hit you close in on them so you can keep attacking after landing',
+  },
   backkick: {
     name: 'Turnback Kick',
     notation: 'Air 421K',

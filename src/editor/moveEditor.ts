@@ -123,6 +123,7 @@ function loadBuiltin(id: string): void {
       requires: structuredClone(rule?.requires ?? {}),
       desc: rule?.desc ?? '',
       ...(rule?.unbreakable ? { unbreakable: true } : {}),
+      ...(rule?.disabled ? { disabled: true } : {}),
     },
     id,
   );
@@ -925,7 +926,7 @@ function lockBuiltinFields(): void {
   if (!builtinId) return;
   const noRule = !ruleForMove(builtinId);
   for (const el of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
-    '[data-path^="bind."], [data-path="move.stance"], [data-act="bindKind"], [data-toggle="enabled"]',
+    `[data-path^="bind."], [data-path="move.stance"], [data-act="bindKind"]${noRule ? ', [data-toggle="enabled"]' : ''}`,
   )) {
     el.disabled = true;
   }
@@ -1108,7 +1109,8 @@ function refreshLoadList(): void {
   const admin = isAdmin();
   const mark = (m: MoveData) => {
     const rule = ruleForMove(m.id);
-    return isMoveOverridden(m.id) || (rule && isRuleOverridden(rule.id)) ? '● ' : '';
+    const dot = isMoveOverridden(m.id) || (rule && isRuleOverridden(rule.id)) ? '● ' : '';
+    return rule?.disabled ? `${dot}${tr('（停用）', '(disabled) ')}` : dot;
   };
   $<HTMLSelectElement>('load').innerHTML =
     `<option value="">${tr('— 选择 —', '— Choose —')}</option>` +
@@ -1152,7 +1154,7 @@ async function saveBuiltin(id: string): Promise<void> {
     await putOverride('move', id, patch);
     if (rule) {
       const requires = cleanRequires({ ...toRequirement(), statsMax: rule.requires.statsMax });
-      await putOverride('rule', rule.id, editRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires, unbreakable: !!cur.unbreakable }));
+      await putOverride('rule', rule.id, editRulePatch(rule.id, { name: rule.name, notation: rule.notation ?? '', desc: cur.desc, requires, unbreakable: !!cur.unbreakable, disabled: !!cur.disabled }));
     }
   } catch (e) {
     return toast(tr(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`), true);
@@ -1289,6 +1291,7 @@ function showRule(): void {
   $<HTMLInputElement>('rule-statsmax').value = pairsText(q.statsMax as Record<string, number>);
   $<HTMLInputElement>('rule-stance').value = (q.stance ?? []).join(', ');
   $<HTMLInputElement>('rule-unbreakable').checked = !!r.unbreakable;
+  $<HTMLInputElement>('rule-disabled').checked = !!r.disabled;
   $('rule-info').textContent = isEn
     ? `${KIND_NAMES[r.kind] ?? r.kind}${r.grants ? ` · grants ${r.grants}` : ''}${r.replaces ? ` · replaces ${formatSlot(r.replaces)}` : ''}${
         isRuleOverridden(r.id) ? ` · changed (factory: ${d?.name}, conditions ${JSON.stringify(d?.requires ?? {})})` : ''
@@ -1301,7 +1304,7 @@ function showRule(): void {
   $<HTMLButtonElement>('rule-restore').disabled = !isRuleOverridden(r.id);
 }
 
-function readRuleForm(): { name: string; notation: string; desc: string; requires: Requirement; unbreakable: boolean } {
+function readRuleForm(): { name: string; notation: string; desc: string; requires: Requirement; unbreakable: boolean; disabled: boolean } {
   const num = (s: string) => Object.fromEntries(parsePairs(s).map(([k, v]) => [k, Number(v)]));
   const slotTags = Object.fromEntries(parsePairs($<HTMLInputElement>('rule-slots').value, /[;；]/).map(([k, v]) => [k, v.split(/[|,，\s]+/).filter(Boolean)]));
   const stance = $<HTMLInputElement>('rule-stance').value.split(/[,，\s]+/).filter(Boolean);
@@ -1317,6 +1320,7 @@ function readRuleForm(): { name: string; notation: string; desc: string; require
       ...(stance.length ? { stance } : {}),
     }),
     unbreakable: $<HTMLInputElement>('rule-unbreakable').checked,
+    disabled: $<HTMLInputElement>('rule-disabled').checked,
   };
 }
 

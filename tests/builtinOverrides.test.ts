@@ -100,6 +100,15 @@ describe('套用修改', () => {
     expect(SKILL_RULES.find((r) => r.id === 'spinkick')!.unbreakable).toBe(true);
   });
 
+  it('停用的规则（回身踢）管理员可以重新启用；和出厂一样就不存', () => {
+    expect(cleanOverrides({ rules: { backkick: { disabled: true } } }).rules).toEqual({});
+    applyBuiltinOverrides({ moves: {}, rules: { backkick: { disabled: false } } });
+    const wind = itemsBuild([item('hood_ninja'), item('cape_wind')], []);
+    expect(wind.specials).toContain('sp_backkick');
+    applyBuiltinOverrides(null);
+    expect(itemsBuild([item('hood_ninja'), item('cape_wind')], []).specials).not.toContain('sp_backkick');
+  });
+
   it('指纹：没有修改是空字符串，修改不同指纹不同', () => {
     expect(overridesHash()).toBe('');
     applyBuiltinOverrides({ moves: { s_hp: { damage: 91 } }, rules: {} });

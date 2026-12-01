@@ -1200,6 +1200,17 @@
   "level": "high",
   "input": "421K"
  },
+ "sp_backstab": {
+  "name": "背刺",
+  "stance": "air",
+  "kind": "command",
+  "startup": 6,
+  "active": 6,
+  "recovery": 8,
+  "damage": 60,
+  "level": "high",
+  "input": "4LP"
+ },
  "sp_divekick": {
   "name": "鹰落踢",
   "stance": "air",

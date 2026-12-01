@@ -48,6 +48,8 @@ export interface MoveInstance {
   scale?: number;
   /** 穿身（MoveData.slipBehind）：打中后正往对手身后穿，往哪个方向（世界方向）；穿到了就清掉 */
   slip?: 1 | -1;
+  /** 贴近（MoveData.closeIn）：打中后正往对手那边靠，往哪个方向；靠到了就清掉 */
+  close?: 1 | -1;
 }
 
 export interface Fighter {

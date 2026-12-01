@@ -92,6 +92,10 @@ export interface MoveData {
    * 然后转身、对手背对自己（同 turnFoe）。对手贴着版边时穿不过去，就停在原地
    */
   slipBehind?: { vx: number; gap: number };
+  /** 打中后往对手那边靠过去（每帧 vx 子像素），靠到两人中心相距 gap 像素为止，方便接下一招（空中的招会先停掉水平飘移） */
+  closeIn?: { vx: number; gap: number };
+  /** 一出手就转身（朝向反过来），判定框按转过去以后的方向写（背刺：跳过对手头顶后转身打）。片段从 yaw 180 转回 360 */
+  turnAround?: boolean;
   /** 击飞时用的上升速度 / 水平速度（不写用 CHAR.airHitVy / airHitVx）。往上炸得高、水平推得少 = 落下来之前能追打 */
   launchVy?: number;
   launchVx?: number;
@@ -1141,6 +1145,17 @@ const list: MoveData[] = [
     hitboxes: [{ x: -100, y: 14, w: 72, h: 46 }],
     reverse: true, turnFoe: true,
     damage: 70, hitstun: 26, blockstun: 12, level: 'high', hitstop: 10, push: 300,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 背刺：空中 ← + 拳。一出手就转身（跳过对手头顶以后），转回来抡手往下锤；打中后往对手那边贴过去，落地好接着打
+    id: 'sp_backstab', name: '背刺', stance: 'air', ...HEAVY,
+    command: { dir: 4, button: 'LP' },
+    startup: 6, active: 6, recovery: 8,
+    turnAround: true,
+    closeIn: { vx: 700, gap: 50 },
+    hitboxes: [{ x: 18, y: 24, w: 52, h: 52 }],
+    damage: 60, hitstun: 30, blockstun: 12, level: 'high', hitstop: 9, push: 200,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {

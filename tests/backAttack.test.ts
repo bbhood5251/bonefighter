@@ -6,6 +6,7 @@ import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { HitEvent } from '../src/logic/types';
+import { SKILL_RULES } from '../src/data/skills';
 
 // 打背后：回身踢（两件风，空中往身后踹，打中后转过来、对手背对自己）、
 // 穿影肘（两件风 + 两件义体，替换顶肘，打中后穿到对手身后）、风魔手里剑连投、风舞的空中一键连招和「每招一跳一次」
@@ -34,56 +35,78 @@ function fight(p1: FighterBuild, p2: FighterBuild = plain(), x1 = 600, x2 = 680)
 }
 const seq = (...xs: number[]) => (t: number) => xs[t] ?? 0;
 
-describe('回身踢', () => {
-  it('两件风解锁；忍者套装有', () => {
-    expect(ninja().specials).toContain('sp_backkick');
-    expect(loadoutBuild({ head: 'hood_ninja' }).specials).not.toContain('sp_backkick');
-    expect(loadoutBuild({ head: 'hood_ninja', back: 'cape_wind' }).specials).toContain('sp_backkick');
+describe('背刺（回身踢停用）', () => {
+  it('两件风解锁背刺；回身踢的规则还在但停用，谁都解锁不了', () => {
+    expect(ninja().commands).toContain('sp_backstab');
+    expect(ninja().specials).not.toContain('sp_backkick');
+    expect(SKILL_RULES.find((r) => r.id === 'backkick')!.disabled).toBe(true);
+    expect(loadoutBuild({ head: 'hood_ninja' }).commands).not.toContain('sp_backstab');
+    expect(loadoutBuild({ head: 'hood_ninja', back: 'cape_wind' }).commands).toContain('sp_backstab');
   });
 
-  it('对手在身后：空中 421K 往身后踢中；打中后自己转过来，对手背对自己，落地还能接着打背后', () => {
-    // P1 在空中、面朝右，P2 在它身后（左边）
-    const { s, run, events } = fight(ninja(), plain(), 640, 600);
-    const f = s.fighters[0];
+  /** P1 在空中、面朝右，P2 在它身后（左边） */
+  function crossedUp(x2 = 600) {
+    const t = fight(ninja(), plain(), 650, x2);
+    const f = t.s.fighters[0];
     f.state = 'air';
-    f.y = 100 * SUB;
-    f.vx = 0;
+    f.y = 110 * SUB;
+    f.vx = 300;
     f.vy = 0;
     f.facing = 1;
-    run(1);
-    expect(s.fighters[1].facing).toBe(1);
-    // 面朝右时 4 = 左
-    run(10, seq(L, D, D | L, IN.LK));
-    expect(events.some((e) => e.kind === 'hit' && e.move === 'sp_backkick')).toBe(true);
-    // 自己转过来面对 P2；P2 被踢得背对 P1
-    expect(f.facing).toBe(-1);
-    expect(s.fighters[1].facing).toBe(-1);
-    expect(s.fighters[1].state).toBe('hitstun');
-    // 还在 P2 左边推开了（往 P1 身后打）
-    expect(s.fighters[1].x).toBeLessThan(600 * SUB);
-    run(40, () => 0);
-    expect(f.y).toBe(0);
-    // 落地后按轻拳：打得到，P2 还背对着（打的是背后）
-    let hitAt = -1;
-    for (let t = 0; t < 20 && hitAt < 0; t++) {
-      if (s.fighters[1].state !== 'hitstun') break;
-      run(1, () => (t % 2 === 0 ? IN.LP : 0));
-      if (s.events.some((e) => e.kind === 'hit' && e.attacker === 0)) hitAt = t;
+    t.run(1);
+    return t;
+  }
+
+  it('对手在身后：空中 ← + 拳，一出手就转身，锤中对手；打中后贴近对手，落地还能接着打', () => {
+    const { s, run, events } = crossedUp();
+    const [a, d] = s.fighters;
+    run(1, () => L | IN.HP);
+    expect(a.move?.id).toBe('sp_backstab');
+    // 转过身了：面朝左对着 P2
+    expect(a.facing).toBe(-1);
+    run(8);
+    expect(events.some((e) => e.kind === 'hit' && e.move === 'sp_backstab')).toBe(true);
+    const gapHit = Math.abs(a.x - d.x) / SUB;
+    // 贴近：顿帧过后往对手那边靠，靠到两人中心相距 50 像素
+    // 贴近：顿帧过后往对手那边靠，同时落地；落地马上按轻拳
+    const before = events.filter((e) => e.kind === 'hit' && e.attacker === 0).length;
+    for (let t = 0; t < 40 && events.filter((e) => e.kind === 'hit' && e.attacker === 0).length === before; t++) {
+      run(1, () => (a.state !== 'air' && t % 2 === 0 ? IN.LP : 0));
     }
-    // 回身踢的硬直长到落地还能接上（不一定刚好接上，但 P2 在 P1 落地时还在硬直里）
-    expect(events.filter((e) => e.kind === 'hit' && e.attacker === 0).length).toBeGreaterThanOrEqual(1);
+    // 靠到两人中心相距 50 像素左右
+    const gapAfter = Math.abs(a.x - d.x) / SUB;
+    expect(gapAfter).toBeLessThan(gapHit - 10);
+    expect(gapAfter).toBeLessThanOrEqual(56);
+    // 落地后接上了轻拳，对手还在硬直里（连段）
+    const last = events.filter((e) => e.kind === 'hit' && e.attacker === 0).slice(-1)[0];
+    expect(last.move).toMatch(/^s_lp/);
+    expect(last.combo).toBe(2);
   });
 
-  it('对手在身前时打不到（判定在身后）', () => {
-    const { s, run, events } = fight(ninja(), plain(), 600, 640);
-    const f = s.fighters[0];
-    f.state = 'air';
-    f.y = 100 * SUB;
-    f.vy = 0;
-    f.facing = 1;
-    run(16, seq(L, D, D | L, IN.LK));
-    expect(f.move?.id ?? 'sp_backkick').toBe('sp_backkick');
-    expect(events.some((e) => e.kind === 'hit' && e.move === 'sp_backkick')).toBe(false);
+  it('轻拳、重拳都行；← 加上下也算（↖ / ↙）', () => {
+    for (const input of [L | IN.LP, L | IN.UP | IN.HP, L | D | IN.LP]) {
+      const { s, run } = crossedUp();
+      run(1, () => input);
+      expect(s.fighters[0].move?.id).toBe('sp_backstab');
+    }
+  });
+
+  it('不按后：照常出跳轻拳，不转身', () => {
+    const { s, run } = crossedUp();
+    run(1, () => IN.LP);
+    expect(s.fighters[0].move?.id).not.toBe('sp_backstab');
+    expect(s.fighters[0].facing).toBe(1);
+  });
+
+  it('打空了也转过身，不会贴近', () => {
+    const { s, run, events } = crossedUp(300);
+    const x0 = s.fighters[0].x;
+    run(1, () => L | IN.LP);
+    run(10);
+    expect(events.some((e) => e.kind === 'hit')).toBe(false);
+    expect(s.fighters[0].facing).toBe(-1);
+    // 只有原来的飘移（往右），没有往对手那边贴
+    expect(s.fighters[0].x).toBeGreaterThanOrEqual(x0);
   });
 });
 
