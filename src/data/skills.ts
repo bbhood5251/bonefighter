@@ -490,8 +490,8 @@ export const SKILL_RULES: readonly SkillRule[] = [
   },
   {
     id: 'guard_cancel', name: '防反', kind: 'move', grants: 'gc_repel', notation: '防御中 6HP',
-    desc: '招架：防御硬直里按 → + 重拳，消耗半格能量，起手无敌把对手撞开击倒，摆脱压制',
-    requires: { slotTags: { arms: ['metal'] } },
+    desc: '招架：用臂盾防住上段或中段后按 → + 重拳，消耗半格能量，起手无敌用盾把对手撞开击倒，摆脱压制。防住下段时用不出来；臂盾被打坏就没了',
+    requires: { slotTags: { arms: ['shield'] } },
   },
   {
     id: 'just_guard', name: '精准格挡', kind: 'passive', grants: 'just_guard', notation: '攻击到达前一瞬间按后',

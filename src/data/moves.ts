@@ -138,6 +138,8 @@ export interface MoveData {
   evade?: { frames: [number, number]; through?: boolean };
   /** 防反：只能在防御硬直里使出，消耗这么多能量（一格 = CHAR.meterBar）。平时同样的输入出别的招 */
   guardCancel?: number;
+  /** 防反只能化解这些段位的攻击（不写 = 全部）：防住的是别的段位时，防御硬直里按了也出不来 */
+  guardLevels?: HitLevel[];
   /** 出招要花的能量（一格 = CHAR.meterBar），不够就当没这招。和超必杀不同：不定格、不算超必杀；打中/被防也不攒能量 */
   cost?: number;
   /**
@@ -794,9 +796,9 @@ const list: MoveData[] = [
     damage: 110, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1200, anim: 's_hp',
   },
   {
-    // 防反：防御硬直里 → + 重拳，消耗半格能量，起手无敌把对手弹开
+    // 防反：举着臂盾防住上段/中段时 → + 重拳，消耗半格能量，起手无敌用盾把对手撞开。下段贴着盾底下来，反不了
     id: 'gc_repel', name: '防反', stance: 'stand', ...HEAVY, special: true, hitstop: 12,
-    command: { dir: 6, button: 'HP' }, guardCancel: 500,
+    command: { dir: 6, button: 'HP' }, guardCancel: 500, guardLevels: ['high', 'mid'],
     startup: 4, active: 4, recovery: 24,
     invuln: [0, 8],
     advance: { from: 0, to: 7, vx: 700 },

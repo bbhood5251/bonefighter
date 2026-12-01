@@ -87,7 +87,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
 - `parry: [from, to]`：当身。`parryLevels` 只接某些段位（`['low']` = 截下段）；`parryCounter: '<招式 id>'` 接住后直接开始这招（不需要解锁，不能是当身/超必杀）。对手吃 `CHAR.parryStun`(26) 帧硬直，反击发生 + 顿帧要在这之内。
-- `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
+- `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。`guardLevels: ['high', 'mid']` 限定能化解的段位（防住的攻击段位记在 `Fighter.blockedLevel`），内置防反 `gc_repel` 就这样：要臂盾（`slotTags: { arms: ['shield'] }`），防住下段时用不出来。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
 - 其他机制：`projectile`（飞行道具，同时只能一发）、`invuln: [from, to]`、`advance`（前冲）、`armor`（配合霸体被动）、`grab`（投技）、`dive`（空中下冲）、`parry`（当身）、`wield`/`weapon`（手持武器）。
 - `anim`：借用现有动画片段（按帧数据自动拉伸），不写就用与招式同名的片段。
 - `sound: { swing, hit, projectile }`：招式自带声音，优先级低于装备。

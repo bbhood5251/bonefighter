@@ -3,7 +3,7 @@ import { MOVES, moveTotal, type MoveData, type NormalSlot } from '../data/moves'
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import { IN, type ButtonName } from '../logic/input';
-import { STAGE_WIDTH, isActionable, moveDuration } from '../logic/sim';
+import { STAGE_WIDTH, guardLevelOk, isActionable, moveDuration } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import type { Controller } from './controller';
 import { dirBits } from './dirs';
@@ -458,11 +458,12 @@ export class CpuController implements Controller {
     });
   }
 
-  /** 能量够用的防反 */
+  /** 能量够用、能化解刚防住的这一下（段位对得上）的防反 */
   private guards(b: FighterBuild, f: Fighter): Option | undefined {
     for (const id of b.guards) {
       const m = moveOf(b, id);
       if (f.meter < m.guardCancel!) continue;
+      if (!guardLevelOk(m, f)) continue;
       if (m.command) return { id, habit: 'command', m, steps: [{ d: m.command.dir, b: BTN[m.command.button] }] };
       if (m.motion) {
         const digits = [...m.motion.input].map(Number);

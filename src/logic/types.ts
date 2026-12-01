@@ -1,3 +1,4 @@
+import type { HitLevel } from '../data/moves';
 import type { FighterBuild } from './build';
 
 export type StateKind =
@@ -86,6 +87,8 @@ export interface Fighter {
   meter: number;
   /** 魔法护盾剩余帧：期间挨的第一下打击被护盾吃掉（只掉一点血、不进硬直），然后护盾碎掉。投技和超必杀不管它 */
   shield?: number;
+  /** 当前这段防御硬直防住的攻击是哪个段位（防反看它；拆投的硬直没有） */
+  blockedLevel?: HitLevel;
 }
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';

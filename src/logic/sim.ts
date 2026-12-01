@@ -690,6 +690,11 @@ function takeQuick(s: GameState, i: 0 | 1, allow: (id: string) => boolean): stri
   return null;
 }
 
+/** 防反招能不能化解这段防御硬直里防住的攻击（guardLevels 限段位；拆投的硬直没有段位，限了段位的就不行） */
+export function guardLevelOk(m: MoveData, f: Fighter): boolean {
+  return !m.guardLevels || (!!f.blockedLevel && m.guardLevels.includes(f.blockedLevel));
+}
+
 /** 防反：防御硬直里按出已解锁的防反招，扣能量后立刻出招 */
 function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
   const f = s.fighters[i];
@@ -699,6 +704,7 @@ function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
     for (const gid of b.guards) {
       const m = moveOf(b, gid);
       if (f.meter < m.guardCancel!) continue;
+      if (!guardLevelOk(m, f)) continue;
       if (m.command) {
         if (m.command.button === btn && m.command.dir === numpad(f.inputs[k], f.facing)) return gid;
       } else if (m.motion && buttonMatches(m.motion.button, btn) && matchMotion(f.inputs, f.facing, m.motion.input, k, m.motion.window)) {
@@ -1209,6 +1215,7 @@ function techThrow(s: GameState, di: 0 | 1): void {
     f.hitstop = 0;
     f.crouching = false;
     enter(f, 'blockstun');
+    f.blockedLevel = undefined;
     f.stun = CHAR.techStun;
   }
   const dir = d.x >= a.x ? 1 : -1;
@@ -1389,6 +1396,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     enter(d, 'blockstun');
     d.crouching = auto ? m.level === 'low' : (d.inputs[0] & IN.DOWN) !== 0;
     d.stun = m.blockstun;
+    d.blockedLevel = m.level;
     d.combo = 0;
     // 被动「精准格挡」：刚按下后就挡住 → 防御硬直减半、不被推开、多攒能量
     const just = !auto && s.builds[di].passives.includes('just_guard') && justGuard(d);

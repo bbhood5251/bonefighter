@@ -59,7 +59,7 @@ export const KITS: readonly Kit[] = [
     loadout: { skin: 'bw_body', face: 'bw_face', hair: 'bw_hair', arms: 'shield_arm', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {
-    id: 'power', name: '钢誓动力甲', blurb: '喷射跳、升龙、抱摔、铁山靠、重锤、霸体、再生、防反、化劲',
+    id: 'power', name: '钢誓动力甲', blurb: '喷射跳、升龙、抱摔、铁山靠、重锤、霸体、再生、化劲',
     stance: 'heavy', victory: 'bow', body: 'standard:110:110', tagline: '重甲配推进背包，能飞的坦克',
     colors: 'hair:2b2b33,gi:3d4a38,pants:2c332a,neon:9dff3a',
     loadout: { skin: 'pa_body', face: 'pa_face', head: 'pa_helm', torso: 'pa_chest', arms: 'pa_pauldron', hands: 'pa_gauntlet', legs: 'pa_greaves', feet: 'pa_boots', back: 'pa_jumppack' },
