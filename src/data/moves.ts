@@ -94,6 +94,10 @@ export interface MoveData {
   slipBehind?: { vx: number; gap: number };
   /** 打中后往对手那边靠过去（每帧 vx 子像素），靠到两人中心相距 gap 像素为止，方便接下一招（空中的招会先停掉水平飘移） */
   closeIn?: { vx: number; gap: number };
+  /** 放出替身 / 分身（logic/decoys.ts）：第 frame 帧在自己身前放出来 */
+  decoy?: { kind: 'sub' | 'clone'; frame: number };
+  /** 从第几帧起剩下的帧可以取消出任何招（替身：躲着的时候随时可以现身出招） */
+  freeFrom?: number;
   /** 一出手就转身（朝向反过来），判定框按转过去以后的方向写（背刺：跳过对手头顶后转身打）。片段从 yaw 180 转回 360 */
   turnAround?: boolean;
   /** 击飞时用的上升速度 / 水平速度（不写用 CHAR.airHitVy / airHitVx）。往上炸得高、水平推得少 = 落下来之前能追打 */
@@ -1009,6 +1013,17 @@ const list: MoveData[] = [
     sound: { projectile: 'projectile_wind' },
   },
   {
+    // 分身术：两格能量。结印，身前冒出一个分身：往对手那边冲，够得着就不停乱拳，持续 3 秒。自己放完就能动，可以和分身一起夹击
+    id: 'su_clone', name: '分身术', stance: 'stand', ...HEAVY, special: true, super: 2, hitstop: 0,
+    motion: { input: '236236', button: 'P', window: 28 },
+    startup: 8, active: 1, recovery: 18,
+    invuln: [0, 8],
+    hitboxes: [],
+    decoy: { kind: 'clone', frame: 7 },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+    sound: { swing: 'whoosh_light' },
+  },
+  {
     // 流星坠：空中超必杀。在空中定格一下，然后几乎笔直地砸下来，起手无敌。跳起来或者空中普通技打中后都能放
     id: 'su_meteor', name: '流星坠', stance: 'air', ...HEAVY, special: true, super: 1, hitstop: 16,
     motion: { input: '236236', button: 'K', window: 28 },
@@ -1157,6 +1172,33 @@ const list: MoveData[] = [
     hitboxes: [{ x: 18, y: 24, w: 52, h: 52 }],
     damage: 60, hitstun: 30, blockstun: 12, level: 'high', hitstop: 9, push: 200,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 替身：原地隐身一秒（闪避：打击和飞行道具都打不到，会被投），一个和自己一样的替身往前大跳。
+    // 替身落地或被打中就变成树枝；被打中时炸开，炸到附近的对手。第 20 帧起可以随时取消现身出招。花半格能量
+    id: 'sp_substitute', name: '替身', stance: 'stand', hitstop: 0, push: 0, special: true,
+    motion: { input: '421', button: 'K', window: 12 },
+    startup: 2, active: 1, recovery: 59,
+    hitboxes: [],
+    evade: { frames: [1, 60] }, vanish: [1, 61],
+    decoy: { kind: 'sub', frame: 1 }, freeFrom: 20, cost: 500,
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+    sound: { swing: 'whoosh_light' },
+  },
+  {
+    // 替身被打中时的爆炸（不是能出的招，只给 logic/decoys.ts 用）
+    id: 'fx_sub_blast', name: '替身爆炸', stance: 'stand', ...HEAVY, hitstop: 10,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [],
+    damage: 70, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 900,
+    sound: { hit: 'hit_fire' },
+  },
+  {
+    // 分身的一拳（不是能出的招，只给 logic/decoys.ts 用）
+    id: 'fx_clone_punch', name: '分身乱拳', stance: 'stand', ...LIGHT, hitstop: 3, super: 2,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [{ x: 18, y: 60, w: 70, h: 70 }],
+    damage: 24, hitstun: 14, blockstun: 10, level: 'mid', push: 150,
   },
   {
     id: 'sp_divekick', name: '鹰落踢', stance: 'air', ...HEAVY, special: true,

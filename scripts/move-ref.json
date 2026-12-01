@@ -1016,6 +1016,17 @@
    "knockdown"
   ]
  },
+ "su_clone": {
+  "name": "分身术",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 8,
+  "active": 1,
+  "recovery": 18,
+  "damage": 0,
+  "level": "mid",
+  "input": "236236P"
+ },
  "su_meteor": {
   "name": "流星坠",
   "stance": "air",
@@ -1210,6 +1221,43 @@
   "damage": 60,
   "level": "high",
   "input": "4LP"
+ },
+ "sp_substitute": {
+  "name": "替身",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 2,
+  "active": 1,
+  "recovery": 59,
+  "damage": 0,
+  "level": "mid",
+  "input": "421K",
+  "flags": [
+   "evade"
+  ]
+ },
+ "fx_sub_blast": {
+  "name": "替身爆炸",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 1,
+  "active": 1,
+  "recovery": 1,
+  "damage": 70,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "fx_clone_punch": {
+  "name": "分身乱拳",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 1,
+  "active": 1,
+  "recovery": 1,
+  "damage": 24,
+  "level": "mid"
  },
  "sp_divekick": {
   "name": "鹰落踢",

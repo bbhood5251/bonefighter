@@ -13,7 +13,7 @@ import {
   type WorldBox,
   fullyCharged,
 } from '../logic/sim';
-import type { Fighter, GameState, Projectile } from '../logic/types';
+import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
@@ -191,6 +191,7 @@ export class Renderer {
       if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
     }
+    for (const d of s.decoys ?? []) this.drawDecoy(s, d, looks[d.owner]);
     this.drawDebris(s);
     for (const p of s.projectiles) this.drawProjectile(s, p);
     if (ui.debug) {
@@ -322,6 +323,87 @@ export class Renderer {
     drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
+  }
+
+  /**
+   * 替身 / 分身：没变树枝时照主人的样子画（替身在空中翻筋斗，分身走路或乱拳，半透明）；
+   * 变成树枝后画一截树枝落在地上，刚变的时候冒一团烟，被打中炸开的再加一圈火光
+   */
+  private drawDecoy(s: GameState, d: Decoy, look: FighterLook): void {
+    const ctx = this.ctx;
+    const x = d.x / SUB;
+    const y = GROUND_Y - d.y / SUB;
+    if (d.log !== undefined) {
+      const age = 40 - d.log;
+      const fade = Math.min(1, d.log / 12);
+      // 树枝：从变的那个高度掉到地上
+      const ly = Math.min(GROUND_Y - 6, y - 60 + age * age * 0.6);
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(x, ly);
+      ctx.rotate((d.facing * Math.min(age, 14) * 6 * Math.PI) / 180);
+      ctx.fillStyle = '#7a5230';
+      ctx.strokeStyle = '#3b2614';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-26, -5, 52, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(8, -4);
+      ctx.lineTo(18, -16);
+      ctx.moveTo(-12, 4);
+      ctx.lineTo(-20, 14);
+      ctx.stroke();
+      ctx.fillStyle = '#4f8a3a';
+      ctx.beginPath();
+      ctx.ellipse(19, -17, 5, 3, -0.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (age < 14) {
+        // 一团烟
+        ctx.save();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + d.t * 0.1;
+          const r = 10 + age * 3;
+          ctx.fillStyle = `rgba(220,220,225,${0.5 * (1 - age / 14)})`;
+          ctx.beginPath();
+          ctx.arc(x + Math.cos(a) * r, y - 70 + Math.sin(a) * r * 0.7, 18 - age, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (d.blast) {
+          const r = 20 + age * 8;
+          const g = ctx.createRadialGradient(x, y - 70, 4, x, y - 70, r);
+          g.addColorStop(0, `rgba(255,250,220,${1 - age / 14})`);
+          g.addColorStop(0.4, `rgba(255,150,40,${0.8 * (1 - age / 14)})`);
+          g.addColorStop(1, 'rgba(255,60,20,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(x, y - 70, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      return;
+    }
+    const owner = s.fighters[d.owner];
+    const b = s.builds[d.owner];
+    // 照主人的样子摆一个假的角色：替身在空中，分身乱拳（借爆裂拳两手轮流打的那几帧）或者走路
+    const fake: Fighter = {
+      ...owner, x: d.x, y: d.y, facing: d.facing, vx: d.vx, vy: d.vy, hitstop: 0, airJumped: false, airActionUsed: false,
+      state: d.kind === 'sub' ? 'air' : d.punching ? 'attack' : 'walkF',
+      stateFrame: d.t,
+      move: d.kind === 'clone' && d.punching ? { id: 'su_burst', frame: 5 + (d.t % 8), contact: false, hit: false, armored: false } : null,
+    };
+    const { sk, px, py, yaw } = poseFighter(fake, b, look.stance);
+    const size = look.body?.scale ?? b.sizePct / 100;
+    ctx.save();
+    if (d.kind === 'clone') ctx.globalAlpha = 0.72;
+    ctx.translate(x, y);
+    ctx.scale(d.facing * size, size);
+    ctx.translate(px, -py);
+    drawRig(ctx, sk, look.palette ?? PALETTES[d.owner], equipFor(fake, b, look), { yaw, body: look.body, tick: s.frame });
+    ctx.restore();
   }
 
   /**

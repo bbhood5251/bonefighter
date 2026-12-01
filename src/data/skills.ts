@@ -371,6 +371,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
+    id: 'substitute', name: '替身', kind: 'move', grants: 'sp_substitute', notation: '421K',
+    desc: '花半格能量：原地隐身一秒（打击和飞行道具都打不到，但会被投），一个和你一模一样的替身往前大跳。替身落地或被打中就变成树枝；被打中时还会炸开，炸到附近的对手。躲着的时候过了三分之一秒就能随时现身出招',
+    requires: { tags: { wind: 4 } },
+  },
+  {
     id: 'backstab', name: '背刺', kind: 'move', grants: 'sp_backstab', notation: '空中 ← + 拳',
     desc: '跳过对手头顶以后，空中按着后出拳：一出手就转过身，抡手往下锤（中段，要站着防）。打中后往对手那边贴过去，落地好接着打',
     requires: { tags: { wind: 2 } },
@@ -573,6 +578,12 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { wind: 2, cyborg: 2 } },
   },
   // ---------------- 超必杀：消耗能量。同一个指令有好几招时排在前面的优先，能量不够就往后落
+  {
+    // 排在灭杀·极前面：同一个指令，两格能量时放分身术，一格时落到别的 236236P
+    id: 'clone', name: '分身术', kind: 'move', grants: 'su_clone', notation: '236236P',
+    desc: '两格能量：结印放出一个分身，往对手那边冲，够得着就不停乱拳，持续 3 秒（能防；被打中就变成树枝消失）。自己放完马上能动，可以和分身一起夹击',
+    requires: { tags: { wind: 5 } },
+  },
   {
     id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',
     desc: '两格能量的超必杀：瞬间冲到身前连打六段、最后上挑，伤害极高。能量只有一格时同样的指令放一格的版本',

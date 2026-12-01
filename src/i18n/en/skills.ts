@@ -297,6 +297,14 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air ↑ / →→ / ←←',
     desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
   },
+  substitute: {
+    name: 'Substitution',
+    desc: 'Costs half a bar: you vanish on the spot for a second (strikes and projectiles miss, but you can be thrown) while an exact copy of you leaps forward. The copy turns into a log when it lands or gets hit; when hit it also explodes, damaging a nearby opponent. After a third of a second you can reappear with any move',
+  },
+  clone: {
+    name: 'Shadow Clone',
+    desc: '2 bars of Meter: form a seal and send out a shadow clone that rushes the opponent and throws a barrage of punches for 3 seconds (blockable; it turns into a log if hit). You can act right away and double-team with it',
+  },
   backstab: {
     name: 'Backstab',
     notation: 'Air ← + P',

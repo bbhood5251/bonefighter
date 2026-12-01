@@ -148,6 +148,32 @@ export interface AdvantageTracker {
   resultKind: 'hit' | 'block';
 }
 
+/**
+ * 替身 / 分身（logic/decoys.ts）：长得和主人一样的东西，不是角色。
+ * sub = 替身：往前大跳，落地或被打中就变成树枝（被打中还会炸开，炸到对手）。
+ * clone = 分身：往对手那边走，够得着就一直乱拳，持续 life 帧；被打中就变成树枝消失
+ */
+export interface Decoy {
+  owner: 0 | 1;
+  kind: 'sub' | 'clone';
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  /** 出现了多少帧 */
+  t: number;
+  /** 分身还剩几帧 */
+  life: number;
+  /** 分身下一拳最早在第几帧（t） */
+  nextHit?: number;
+  /** 分身这一帧在出拳（画乱拳的动作） */
+  punching?: boolean;
+  /** 变成树枝了：还要画几帧（画完就删掉）。炸开的 = blast */
+  log?: number;
+  blast?: boolean;
+}
+
 export interface GameState {
   /** 全局帧号，跨回合单调递增 */
   frame: number;
@@ -163,6 +189,8 @@ export interface GameState {
   /** 双方各部位装备剩下的耐久（按 GEAR_SLOTS 的顺序）。整场比赛不恢复，换回合也带着 */
   gear: [number[], number[]];
   projectiles: Projectile[];
+  /** 替身 / 分身（老存档、测试造的局面可能没有） */
+  decoys?: Decoy[];
   adv: AdvantageTracker;
   training: { p2AutoBlock: boolean; fullMeter?: boolean };
   /** 超必杀定格剩余帧：期间只记录输入，其他都不动 */

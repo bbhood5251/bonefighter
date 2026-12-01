@@ -18,7 +18,7 @@ import {
   type ButtonName,
 } from './input';
 import { matchMotion, numpad } from './motion';
-import type { AdvantageTracker, Fighter, GameState, Projectile, StateKind } from './types';
+import type { AdvantageTracker, Decoy, Fighter, GameState, Projectile, StateKind } from './types';
 
 // 确定性模拟：step(state, inputs) 只依赖 state 与输入，不读时间/随机数/引擎对象。
 // 同样的初始状态 + 同样的输入序列 => 逐位相同的结果（见 tests/sim.test.ts）。
@@ -117,6 +117,7 @@ function resetRound(s: GameState): void {
     newFighter(START_X[1], -1, b.roundWins, s.builds[1].maxHp, b.meter),
   ];
   s.projectiles = [];
+  s.decoys = [];
   s.freeze = 0;
   s.phase = 'intro';
   s.phaseFrame = 0;
@@ -160,6 +161,8 @@ export function step(s: GameState, rawInputs: readonly [number, number]): void {
   faceOpponent(b, a);
 
   trackAdvantage(s);
+  // 替身 / 分身先结算：打到替身 / 分身上的那一下就不会再打到主人
+  updateDecoys(s);
   if (s.phase === 'fight') detectHits(s);
   updateProjectiles(s);
   regenerate(s);
@@ -273,6 +276,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (mv.slip && m.slipBehind) slipStep(s, i, m.slipBehind);
       if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
+      if (m.decoy && mv.frame === m.decoy.frame) spawnDecoy(s, i, m.decoy.kind);
       if (mv.frame >= moveDuration(m, b)) {
         f.move = null;
         enter(f, m.stance === 'crouch' ? 'crouch' : 'idle');
@@ -549,8 +553,9 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   const mv = f.move;
   if (!mv) return;
   const b = s.builds[i];
-  // 闪避成功：剩下的帧可以取消出任何招（不能接着再闪避）
-  if (mv.evaded) {
+  // 闪避成功：剩下的帧可以取消出任何招（不能接着再闪避）。替身躲着的时候（freeFrom 之后）也一样
+  const fm = moveOf(b, mv.id);
+  if (mv.evaded || (fm.freeFrom !== undefined && mv.frame >= fm.freeFrom)) {
     const q = takeQuick(s, i, (id) => !moveOf(b, id).evade);
     if (q) return beginMove(s, i, q, true);
     const id = takePress(s, f, (btn, k) => chooseGroundMove(s, i, btn, k, (id) => !moveOf(b, id).evade));
@@ -951,6 +956,138 @@ function land(f: Fighter): void {
   f.airUsed = [];
   f.airJumped = false;
   enter(f, 'land');
+}
+
+// ---------------------------------------------------------------- 替身 / 分身
+
+/** 替身 / 分身的身体（相对脚底，像素），被这个框碰到就算被打中 */
+const DECOY_BODY = { x0: -22, x1: 22, y0: 0, y1: 150 };
+/** 替身往前大跳：水平速度（子像素/帧）、起跳速度是主人跳跃的这么多 % */
+const SUB_LEAP_VX = 480;
+const SUB_LEAP_PCT = 105;
+/** 替身炸开：炸到多大范围（离替身中心，像素） */
+const SUB_BLAST = { half: 90, top: 170 };
+/** 分身：持续帧数、走路速度（子像素/帧）、离对手多近开始乱拳（像素）、两拳之间隔几帧、刚到跟前先架几帧 */
+export const CLONE = { life: 180, walk: 550, range: 74, gap: 5, windup: 8 } as const;
+/** 变成树枝以后还画多少帧 */
+const LOG_FRAMES = 40;
+
+function spawnDecoy(s: GameState, i: 0 | 1, kind: 'sub' | 'clone'): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  // 同一个人同一种只留一个（还在变树枝的不算）
+  const list = (s.decoys ?? []).filter((d) => d.owner !== i || d.kind !== kind || d.log !== undefined);
+  if (kind === 'sub') {
+    list.push({ owner: i, kind, x: f.x, y: 0, vx: SUB_LEAP_VX * f.facing, vy: Math.trunc((b.jumpVy * SUB_LEAP_PCT) / 100), facing: f.facing, t: 0, life: 0 });
+  } else {
+    list.push({ owner: i, kind, x: f.x + 30 * SUB * f.facing, y: 0, vx: 0, vy: 0, facing: f.facing, t: 0, life: CLONE.life, nextHit: 0 });
+  }
+  s.decoys = list;
+}
+
+function decoyBox(d: Decoy): WorldBox {
+  return { x0: d.x + DECOY_BODY.x0 * SUB, x1: d.x + DECOY_BODY.x1 * SUB, y0: d.y + DECOY_BODY.y0 * SUB, y1: d.y + DECOY_BODY.y1 * SUB };
+}
+
+/** 对手身上有没有哪块受击框碰到 box（闪避中的不算） */
+function foeIn(s: GameState, di: 0 | 1, box: WorldBox): WorldBox | null {
+  const d = s.fighters[di];
+  if (evading(d, s.builds[di])) return null;
+  for (const hu of hurtboxes(d, s.builds[di])) {
+    const o = overlap(box, worldBox(d, hu));
+    if (o) return o;
+  }
+  return null;
+}
+
+/** 替身 / 分身变成树枝。替身被打中时炸开，炸到附近的对手 */
+function toLog(s: GameState, d: Decoy, blast: boolean): void {
+  d.log = LOG_FRAMES;
+  d.blast = blast || undefined;
+  d.punching = undefined;
+  if (!blast || s.phase !== 'fight') return;
+  const di = d.owner === 0 ? 1 : 0;
+  const box = { x0: d.x - SUB_BLAST.half * SUB, x1: d.x + SUB_BLAST.half * SUB, y0: d.y - 20 * SUB, y1: d.y + SUB_BLAST.top * SUB };
+  const o = foeIn(s, di, box);
+  if (!o) return;
+  const dir = s.fighters[di].x >= d.x ? 1 : -1;
+  applyHit(s, d.owner, { m: moveOf(s.builds[d.owner], 'fx_sub_blast'), ...center(o), dir }, true);
+}
+
+/** 分身打一拳：拳头的框碰到对手就算打中（能防） */
+function clonePunch(s: GameState, d: Decoy): void {
+  const di = d.owner === 0 ? 1 : 0;
+  const m = moveOf(s.builds[d.owner], 'fx_clone_punch');
+  const h = m.hitboxes[0];
+  const near = d.x + h.x * SUB * d.facing;
+  const far = d.x + (h.x + h.w) * SUB * d.facing;
+  const box = { x0: Math.min(near, far), x1: Math.max(near, far), y0: d.y + h.y * SUB, y1: d.y + (h.y + h.h) * SUB };
+  const o = foeIn(s, di, box);
+  if (o) applyHit(s, d.owner, { m, ...center(o), dir: d.facing }, true);
+}
+
+function updateDecoys(s: GameState): void {
+  const ds = s.decoys;
+  if (!ds?.length) return;
+  for (const d of ds) {
+    d.t++;
+    if (d.log !== undefined) {
+      d.log--;
+      continue;
+    }
+    const ei = d.owner === 0 ? 1 : 0;
+    const e = s.fighters[ei];
+    if (d.kind === 'sub') {
+      // 替身：照主人的重力往前大跳，落地变树枝
+      d.x += d.vx;
+      d.y += d.vy;
+      d.vy -= s.builds[d.owner].gravity;
+      if (d.y <= 0) {
+        d.y = 0;
+        toLog(s, d, false);
+        continue;
+      }
+    } else {
+      // 分身：朝着对手走，够得着就每隔几帧打一拳；时间到了变树枝
+      if (--d.life <= 0) {
+        toLog(s, d, false);
+        continue;
+      }
+      if (e.x !== d.x) d.facing = e.x > d.x ? 1 : -1;
+      const dist = Math.abs(e.x - d.x) / SUB;
+      if (dist > CLONE.range - 6) d.x += CLONE.walk * d.facing;
+      const inRange = dist <= CLONE.range + 16;
+      // 刚冲到跟前先架一下（windup 帧）再开始乱拳：对手有机会先打掉它
+      if (inRange && !d.punching) d.nextHit = Math.max(d.nextHit ?? 0, d.t + CLONE.windup);
+      d.punching = inRange;
+      if (d.punching && s.phase === 'fight' && d.t >= (d.nextHit ?? 0)) {
+        clonePunch(s, d);
+        d.nextHit = d.t + CLONE.gap;
+      }
+    }
+    d.x = Math.max(STAGE_LEFT + 20 * SUB, Math.min(STAGE_RIGHT - 20 * SUB, d.x));
+    if (s.phase !== 'fight') continue;
+    // 被对手打中（拳脚或飞行道具）：变树枝。那一下算打空了，不会再打到别人
+    const body = decoyBox(d);
+    let struck = false;
+    for (const hb of activeHitboxes(e, s.builds[ei])) {
+      if (overlap(worldBox(e, hb), body)) {
+        e.move!.dodged = true;
+        struck = true;
+        break;
+      }
+    }
+    if (!struck) {
+      for (const p of s.projectiles) {
+        if (p.owner !== ei || p.life <= 0 || isTrap(s, p) || !overlap(projectileBox(s, p), body)) continue;
+        p.life = 0;
+        struck = true;
+        break;
+      }
+    }
+    if (struck) toLog(s, d, d.kind === 'sub');
+  }
+  s.decoys = ds.filter((d) => d.log === undefined || d.log > 0);
 }
 
 // ---------------------------------------------------------------- 飞行道具

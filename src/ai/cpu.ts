@@ -714,6 +714,8 @@ export function reach(m: MoveData): number {
   let r = 0;
   for (const h of [...m.hitboxes, ...(m.boxSteps ?? []).flatMap((st) => st.boxes)]) r = Math.max(r, h.x + h.w);
   if (m.projectile) r = Math.max(r, 1000);
+  // 分身术：分身自己冲过去打
+  if (m.decoy?.kind === 'clone') r = Math.max(r, 400);
   if (m.advance && m.advance.vx > 0) {
     const frames = Math.max(0, Math.min(m.advance.to, m.startup - 1 + m.active) - m.advance.from);
     r += (m.advance.vx * frames) / SUB;

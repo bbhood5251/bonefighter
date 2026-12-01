@@ -637,7 +637,7 @@ function bindFields(b: MoveBind): string {
   if (b.kind === 'followup') {
     const parents = [
       ...Object.values(MOVES)
-        .filter((m) => m.stance !== 'air')
+        .filter((m) => m.stance !== 'air' && !m.id.startsWith('fx_'))
         .map((m) => [m.id, `${m.name}${m.followUp ? tr('（衍生技）', ' (Follow-up)') : m.motion || m.command ? '' : tr('（普通技）', ' (Normal)')}`] as const),
       ...getCustomMoves()
         .filter((x) => x.id !== cur.id && x.move.stance !== 'air')
@@ -793,7 +793,7 @@ function renderForm(): void {
               m.parryLevels?.join(',') ?? 'all',
             )}</select></label>
             <label>${tr('接住后反击', 'Counterattack')} <select data-act="parryCounter">${options(
-              [['', tr('不反击（对手硬直，自己恢复）', 'None (opponent is stunned, you recover)')], ...Object.values(MOVES).filter((x) => !x.parry && !x.super && x.hitboxes.length && x.stance !== 'air').map((x) => [x.id, x.name] as const)],
+              [['', tr('不反击（对手硬直，自己恢复）', 'None (opponent is stunned, you recover)')], ...Object.values(MOVES).filter((x) => !x.id.startsWith('fx_') && !x.parry && !x.super && x.hitboxes.length && x.stance !== 'air').map((x) => [x.id, x.name] as const)],
               m.parryCounter ?? '',
             )}</select></label>`
           : ''
@@ -1105,7 +1105,8 @@ function toggle(what: string, on: boolean): void {
 
 function refreshLoadList(): void {
   const mine = getCustomMoves();
-  const builtin = Object.values(MOVES);
+  // fx_ 开头的是替身爆炸、分身的拳这类内部用的，不是能出的招
+  const builtin = Object.values(MOVES).filter((m) => !m.id.startsWith('fx_'));
   const admin = isAdmin();
   const mark = (m: MoveData) => {
     const rule = ruleForMove(m.id);
