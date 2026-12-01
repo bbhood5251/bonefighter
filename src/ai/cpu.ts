@@ -259,6 +259,17 @@ export class CpuController implements Controller {
           return this.out(f, this.queue.shift()!);
         }
       }
+      // 飞过来的飞行道具：有刃反就转剑打回去（反射帧一开就接得住，长得很，早一点出也行）
+      const reflect = threat.key.startsWith('proj:') ? this.specials(b, s, me).find((x) => x.m.reflect) : undefined;
+      if (reflect && this.roll(`reflect:${threat.key}`, this.parryRate())) {
+        const t = threat.arrives - P.reactionFrames;
+        const lead = reflect.steps.length - 1 + reflect.m.reflect![0];
+        if (t >= lead && t <= lead + 20) {
+          this.queue = this.press(reflect);
+          this.guardUntil = -1;
+          return this.out(f, this.queue.shift()!);
+        }
+      }
       const parry = this.parries(b, s, me, threat.level);
       if (parry && this.roll(`parry:${threat.key}`, this.parryRate())) {
         // 架势在按完指令后（steps - 1 帧）开始，parry 区间内被打到就算成功

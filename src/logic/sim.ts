@@ -1093,7 +1093,23 @@ function updateDecoys(s: GameState): void {
 // ---------------------------------------------------------------- 飞行道具
 
 function isTrap(s: GameState, p: Projectile): boolean {
-  return !!moveOf(s.builds[p.owner], p.moveId).projectile?.trap;
+  return !!projMove(s, p).projectile?.trap;
+}
+
+/** 飞行道具的招式数据：被反射过的还是按原来那一方的构成读 */
+export function projMove(s: GameState, p: Projectile): MoveData {
+  return moveOf(s.builds[p.src ?? p.owner], p.moveId);
+}
+
+/** 刃反：反射帧内，飞行道具碰到身体或这一招的判定框 */
+function reflecting(s: GameState, i: 0 | 1, box: WorldBox): boolean {
+  const f = s.fighters[i];
+  if (f.state !== 'attack' || !f.move) return false;
+  const b = s.builds[i];
+  const m = moveOf(b, f.move.id);
+  if (!m.reflect || f.move.frame < m.reflect[0] || f.move.frame > m.reflect[1]) return false;
+  const zone = [...bodyBoxes(f, b), ...hitboxesAt(m, f.move.frame).map((x) => (b.sizePct === 100 ? x : scaleBox(x, b.sizePct)))];
+  return zone.some((z) => !!overlap(box, worldBox(f, z)));
 }
 
 /** 招式的第 frame 帧投出第几枚飞行道具（连投 volley 有好几枚）；这一帧不投是 -1 */
@@ -1126,7 +1142,7 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
 }
 
 export function projectileBox(s: GameState, p: Projectile): WorldBox {
-  const pr = moveOf(s.builds[p.owner], p.moveId).projectile!;
+  const pr = projMove(s, p).projectile!;
   const hw = (pr.w * SUB) / 2;
   return { x0: p.x - hw, x1: p.x + hw, y0: p.y, y1: p.y + pr.h * SUB };
 }
@@ -1173,10 +1189,25 @@ function updateProjectiles(s: GameState): void {
       const di = p.owner === 0 ? 1 : 0;
       const d = s.fighters[di];
       if (p.dodged) continue;
-      const pm = moveOf(s.builds[p.owner], p.moveId);
+      const pm = projMove(s, p);
       // 陷阱刚放下的一小会儿还没生效
       if (pm.projectile!.trap && pm.projectile!.life - p.life < (pm.projectile!.arm ?? 0)) continue;
       const box = projectileBox(s, p);
+      // 刃反：打回去，归反射的人所有，调头加速（陷阱不管）
+      if (!pm.projectile!.trap && reflecting(s, di, box)) {
+        if (p.src === undefined) p.src = p.owner;
+        p.owner = di;
+        // 朝对手飞回去，至少比原来快一半；斜着飞的拉平
+        const toward = Math.sign(s.fighters[1 - di].x - d.x) || -Math.sign(p.vx) || d.facing;
+        p.vx = toward * Math.trunc((Math.max(Math.abs(p.vx), 600) * 3) / 2);
+        delete p.vy;
+        p.dodged = false;
+        p.life = pm.projectile!.life;
+        delete p.quick;
+        const c = center(box);
+        s.events.push({ kind: 'parry', attacker: di, x: c.x, y: c.y, heavy: true, combo: 0, damage: 0, move: d.move!.id });
+        continue;
+      }
       if (evading(d, s.builds[di])) {
         for (const hu of bodyBoxes(d, s.builds[di])) {
           const o = overlap(box, worldBox(d, hu));

@@ -1,6 +1,7 @@
 import type { MoveData } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
+import { projMove } from '../logic/sim';
 import type { GameState, HitEvent } from '../logic/types';
 import { clipMeta } from '../render/animations';
 import { moveAnim } from '../render/animator';
@@ -119,7 +120,7 @@ export class SoundDirector {
     });
     // 飞行道具：刚生成的时候
     for (const p of s.projectiles) {
-      const m = moveOf(s.builds[p.owner], p.moveId);
+      const m = projMove(s, p);
       const age = (m.projectile?.life ?? p.life) - p.life;
       if (age <= 3 && this.once(`proj:${p.owner}:${s.frame - age}`)) {
         this.cue(p.owner, 'projectile', { move: m }, { pan: panOf(p.x / SUB), heavy: true });

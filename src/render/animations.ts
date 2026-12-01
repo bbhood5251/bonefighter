@@ -210,6 +210,11 @@ const SWORD_COIL: Pose = {
   ...GUARD, torso: -68, neck: -15, upper_arm_R: 215, forearm_R: -150, hand_R: -4, upper_arm_L: 100, forearm_L: -20,
   ...legs(55, 55, 128, 12), rootX: -6, rootY: 10, yaw: -20,
 };
+/** 刃反：双手把大剑平端在身前（剑身水平朝外），扎稳马步转圈 */
+const BLADE_SPIN: Pose = {
+  ...GUARD, torso: -84, neck: -5, upper_arm_R: 82, forearm_R: -4, hand_R: 0, upper_arm_L: 88, forearm_L: -14, hand_L: 0,
+  ...legs(42, 38, 132, 16),
+};
 /** 圣痕突：弓步突刺，右手连剑笔直往前，左手甩到身后 */
 const SWORD_LUNGE: Pose = {
   ...GUARD, torso: -70, neck: -20, upper_arm_R: 60, forearm_R: 0, hand_R: 0, upper_arm_L: 200, forearm_L: -20,
@@ -1195,6 +1200,26 @@ export const CLIPS: Record<string, Clip> = {
     [28, { ...SWORD_LUNGE, torso: -70, neck: -15, upper_arm_R: 80, ...legs(35, 45, 135, 10), rootX: 6, rootY: 0 }],
     [43, { ...GUARD, yaw: 360 }],
   ]),
+  /**
+   * 刃反：往后拧身蓄势 → 双手把大剑平端在身前，原地转两圈（yaw 0 → 720，第 9~58 帧）→
+   * 剑尖拖到地上、弯腰喘口气（收招硬直）。整身姿势和站姿无关（override WHOLE）
+   */
+  sp_blade_reflect: clip(85, false, [
+    [0, GUARD],
+    [7, { ...BLADE_SPIN, torso: -72, upper_arm_R: 125, forearm_R: -30, upper_arm_L: 130, forearm_L: -40, ...legs(55, 55, 128, 20), yaw: -40 }],
+    [9, { ...BLADE_SPIN, yaw: 0 }],
+    [34, { ...BLADE_SPIN, upper_arm_R: 78, upper_arm_L: 82, yaw: 360 }],
+    [58, { ...BLADE_SPIN, yaw: 720 }],
+    [66, {
+      ...GUARD, torso: -60, neck: -22, upper_arm_R: 118, forearm_R: -8, hand_R: 18, upper_arm_L: 128, forearm_L: -30,
+      ...legs(55, 70, 125, 35), yaw: 720,
+    }],
+    [76, {
+      ...GUARD, torso: -64, neck: -20, upper_arm_R: 120, forearm_R: -10, hand_R: 18, upper_arm_L: 130, forearm_L: -35,
+      ...legs(55, 70, 125, 35), yaw: 720,
+    }],
+    [85, { ...GUARD, yaw: 720 }],
+  ]),
   /** 铁壁（当身）：前臂竖起架在身前，沉腰；架势帧（1~16）保持不动 */
   sp_parry: clip(35, false, [
     [0, GUARD],
@@ -1668,6 +1693,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_thousand: { ref: 'stand', override: [...ARMS, ...LEG_R], overrideIn: [0, 3, 28, 40], trail: true },
   sp_clawrush: { ref: 'stand', strike: 'arm_R' },
   sp_sword_rise: { ref: 'stand', override: ARMS, trail: true },
+  sp_blade_reflect: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 64, 82], trail: true },
   // 手臂直接取片段的值：拉剑蓄势时剑要横平，不能被站姿的手臂角度带歪
   sp_sword_thrust: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 4, 30, 42], trail: true },
   gc_repel: { ref: 'stand', strike: 'arm_R' },

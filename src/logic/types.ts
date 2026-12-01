@@ -119,6 +119,8 @@ export interface Projectile {
   dodged?: boolean;
   /** 由一键技能放出 */
   quick?: boolean;
+  /** 被反射过（刃反）：招式数据在这一方的构成里（owner 已换成反射的人） */
+  src?: 0 | 1;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

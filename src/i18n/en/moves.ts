@@ -90,6 +90,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_backkick: { name: 'Turnback Kick' },
   sp_backstab: { name: 'Backstab' },
   sp_substitute: { name: 'Substitution' },
+  sp_blade_reflect: { name: 'Blade Reflect' },
   fx_sub_blast: { name: 'Substitution Blast' },
   fx_clone_punch: { name: 'Clone Barrage' },
   su_clone: { name: 'Shadow Clone' },

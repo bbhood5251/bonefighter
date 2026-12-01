@@ -157,6 +157,11 @@ export interface MoveData {
   /** 当身成功后立刻使出这一招（招式 id，不需要另外解锁）。对手在 CHAR.parryStun 硬直里，发生够快就一定打中 */
   parryCounter?: string;
   /**
+   * 反射：[from, to] 帧内，对手的飞行道具碰到自己（身体或这一招的判定框）就被打回去：
+   * 改归自己所有、调头加速飞回去，打中原来的主人。陷阱不管
+   */
+  reflect?: [number, number];
+  /**
    * 闪避：[from, to] 帧内打击和飞行道具都打不到（投技照样能抓）。
    * 这期间本来会被打中 = 闪避成功：攒一点能量，剩下的帧可以取消出任何招（反击）。
    * through = 期间不和对手互相推挤，可以从对手身边穿过去（翻滚）
@@ -932,6 +937,19 @@ const list: MoveData[] = [
     hitboxes: [{ x: 30, y: 70, w: 128, h: 46 }],
     hurtExtend: { x: 20, y: 90, w: 90, h: 24 },
     damage: 120, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1400,
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 刃反：重装背着大剑，双手抡剑原地转两圈（一秒），一边转一边往前挪一个身位。
+    // 转着的时候碰到的飞行道具都被剑打回去（更快）；人碰到也挨两下，第二下击倒。转完剑拖在地上喘口气，被防、打空都要挨打
+    id: 'sp_blade_reflect', name: '刃反', stance: 'stand', ...HEAVY, special: true, hitstop: 10, wield: true,
+    motion: { input: '41236', button: 'P', window: 18 },
+    startup: 8, active: 52, recovery: 26,
+    advance: { from: 6, to: 58, vx: 115 },
+    reflect: [6, 59],
+    hitboxes: [{ x: -96, y: 50, w: 200, h: 80 }],
+    multi: { count: 2, gap: 26, damage: 40, hitstop: 7 },
+    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 1000,
     sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高

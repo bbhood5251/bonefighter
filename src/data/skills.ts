@@ -371,6 +371,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {
+    id: 'blade_reflect', name: '刃反', kind: 'move', grants: 'sp_blade_reflect', notation: '41236P',
+    desc: '重装背着大剑：双手抡剑原地转两圈（一秒），一边转一边往前挪一个身位。转着的时候碰到的飞行道具都被剑打回去，飞得更快；人碰上也挨两剑，第二剑击倒。转完收招有硬直，被防、打空都会挨打',
+    requires: { stance: ['heavy'], tags: { heavy: 4 }, slotTags: { back: ['blade'] } },
+  },
+  {
     id: 'substitute', name: '替身', kind: 'move', grants: 'sp_substitute', notation: '421K',
     desc: '花半格能量：原地隐身一秒（打击和飞行道具都打不到，但会被投），一个和你一模一样的替身往前大跳。替身落地或被打中就变成树枝；被打中时还会炸开，炸到附近的对手。躲着的时候过了三分之一秒就能随时现身出招',
     requires: { tags: { wind: 4 } },

@@ -49,7 +49,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'nj_body', face: 'nj_face', hair: 'nj_hair', head: 'hood_ninja', hands: 'gloves_wind', legs: 'wraps_wind', feet: 'boots_wind', back: 'cape_wind' },
   },
   {
-    id: 'juggernaut', name: '重装', blurb: '抱摔、铁山靠、重锤、大剑、霸体、化劲',
+    id: 'juggernaut', name: '重装', blurb: '抱摔、铁山靠、重锤、大剑、刃反、霸体、化劲',
     stance: 'heavy', victory: 'flex', body: 'standard:115:120', tagline: '背着大剑的铁罐头，硬吃一击再还手',
     colors: 'hair:6b5a48,gi:4a4f57,pants:33373d,neon:ffb21f',
     loadout: { skin: 'jg_body', face: 'jg_face', hair: 'jg_hair', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back', hands: 'gauntlet_iron' },

@@ -297,6 +297,10 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air ↑ / →→ / ←←',
     desc: 'Fire your thrusters in the air (once per jump): ↑ boosts upward (slightly higher than a Double Jump); →→ dashes forward horizontally; ←← dashes backward. You can use air attacks during the dash',
   },
+  blade_reflect: {
+    name: 'Blade Reflect',
+    desc: 'Heavy stance with a greatsword on your back: spin twice with the sword in both hands (one second), creeping one body length forward. Any projectile the spin touches is batted back, faster. Opponents caught in it take two cuts, the second knocks down. Long recovery after the spin: punishable on block or whiff',
+  },
   substitute: {
     name: 'Substitution',
     desc: 'Costs half a bar: you vanish on the spot for a second (strikes and projectiles miss, but you can be thrown) while an exact copy of you leaps forward. The copy turns into a log when it lands or gets hit; when hit it also explodes, damaging a nearby opponent. After a third of a second you can reappear with any move',

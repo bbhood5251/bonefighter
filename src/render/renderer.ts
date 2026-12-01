@@ -12,6 +12,7 @@ import {
   worldBox,
   type WorldBox,
   fullyCharged,
+  projMove,
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta, strikeLimb } from './animations';
@@ -715,7 +716,7 @@ export class Renderer {
   private drawProjectile(s: GameState, p: Projectile): void {
     const ctx = this.ctx;
     const b = projectileBox(s, p);
-    const pd = moveOf(s.builds[p.owner], p.moveId).projectile;
+    const pd = projMove(s, p).projectile;
     if (pd?.look === 'mine') {
       // 地雷：贴在地上的一圈符文，没生效时暗，生效后一明一暗；快消失时闪
       const mx = (b.x0 + b.x1) / 2 / SUB;
@@ -749,7 +750,7 @@ export class Renderer {
     const dir = p.vx > 0 ? 1 : -1;
     const hue = p.owner === 0 ? [255, 120, 40] : [80, 170, 255];
     const flick = 1 + Math.sin(s.frame * 0.9) * 0.08;
-    if (moveOf(s.builds[p.owner], p.moveId).projectile?.look === 'blade') {
+    if (projMove(s, p).projectile?.look === 'blade') {
       // 风刃：竖着的月牙，带两道残影
       for (let k = 2; k >= 0; k--) {
         const x = cx - dir * k * 16;
@@ -762,7 +763,7 @@ export class Renderer {
       }
       return;
     }
-    if (moveOf(s.builds[p.owner], p.moveId).projectile?.look === 'star') {
+    if (projMove(s, p).projectile?.look === 'star') {
       // 手里剑：转着的四角星，钢色带一圈属性色的风；沿飞行方向拖两道淡影
       const vy = -(p.vy ?? 0);
       const len = Math.hypot(p.vx, vy) || 1;

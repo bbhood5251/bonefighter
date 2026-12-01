@@ -934,6 +934,21 @@
    "weapon"
   ]
  },
+ "sp_blade_reflect": {
+  "name": "刃反",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 52,
+  "recovery": 26,
+  "damage": 60,
+  "level": "mid",
+  "input": "41236P",
+  "flags": [
+   "knockdown",
+   "weapon"
+  ]
+ },
  "su_burst": {
   "name": "爆裂拳",
   "stance": "stand",
