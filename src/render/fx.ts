@@ -51,6 +51,7 @@ const CALLOUTS: Partial<Record<HitEvent['kind'], [string, string]>> = {
   guardcancel: [tr('防反！', 'PARRY!'), '#4fd8ff'],
   parry: [tr('招架！', 'DEFLECT!'), '#9ff4ff'],
   break: [tr('破甲！', 'GEAR BREAK!'), '#ffb21f'],
+  repair: [tr('修复！', 'REPAIRED!'), '#7dff9a'],
 };
 
 export class Fx {
@@ -351,6 +352,17 @@ export class Fx {
     if (call) this.callouts.push({ x: e.x, y: Math.max(e.y, 150) + 20, text: call[0], color: call[1], t: 40 });
     // 装备被打坏：只要字，火花和震屏是打中的那一下自己带的
     if (e.kind === 'break') return;
+    if (e.kind === 'repair') {
+      // 过载结束自检修复：全身往上冒一圈绿色的亮点
+      for (let i = 0; i < 20; i++) {
+        this.particles.push({
+          x: e.x + (Math.random() - 0.5) * 50, y: e.y + (Math.random() - 0.5) * 120,
+          vx: (Math.random() - 0.5) * 1.5, vy: 1.5 + Math.random() * 2.5, life: 18 + Math.floor(Math.random() * 10), max: 28,
+          size: 2 + Math.random() * 2.5, color: i % 3 ? '#7dff9a' : '#e9fffb',
+        });
+      }
+      return;
+    }
     if (e.kind === 'evade') {
       // 一道横向拉开的残影线
       for (let i = 0; i < 12; i++) {

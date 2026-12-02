@@ -111,6 +111,35 @@ function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: 
   s.builds[di] = d.overload ? withOverload(next, d.overloadPct ?? 100) : next;
 }
 
+/**
+ * 修装备（过载结束）：每个部位回复满耐久的 pct%，不超过满值。打坏的部位修回来，丢的技能跟着回来（构成换回那一份）
+ */
+function repairGear(s: GameState, i: 0 | 1, pct: number): void {
+  const b = s.builds[i];
+  const g = b.gear;
+  if (!g) return;
+  const left = s.gear[i];
+  const before = brokenMask(g, left);
+  let fixed = false;
+  g.max.forEach((max, k) => {
+    if (max <= 0 || left[k] >= max) return;
+    left[k] = Math.min(max, left[k] + Math.max(1, Math.trunc((max * pct) / 100)));
+    fixed = true;
+  });
+  if (!fixed) return;
+  const f = s.fighters[i];
+  s.events.push({ kind: 'repair', attacker: i, x: Math.trunc(f.x / SUB), y: Math.trunc(f.y / SUB) + 90, heavy: false, combo: 0, damage: 0 });
+  const mask = brokenMask(g, left);
+  if (mask === before) return;
+  const next = brokenBuild(g, mask);
+  if (!next) return;
+  next.gear = g;
+  // 正在出的招的数据（自定义招式只在构成里）留着，这一下还让它打完
+  const id = f.move?.id;
+  if (id && b.moveData[id] && !next.moveData[id]) next.moveData[id] = b.moveData[id];
+  s.builds[i] = next;
+}
+
 function resetRound(s: GameState): void {
   const [a, b] = s.fighters;
   s.fighters = [
@@ -183,6 +212,8 @@ function regenerate(s: GameState): void {
     if (f.overload && --f.overload === 0) {
       f.overloadPct = undefined;
       s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
+      if (f.overloadRepair) repairGear(s, i as 0 | 1, f.overloadRepair);
+      f.overloadRepair = undefined;
     }
     if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
     if (f.calm >= REGEN_DELAY && f.calm % 10 === 0 && s.builds[i].passives.includes('regen')) {
@@ -1166,6 +1197,7 @@ function startOverload(s: GameState, i: 0 | 1, o: NonNullable<MoveData['overload
   const f = s.fighters[i];
   f.overload = Math.max(1, o.life);
   f.overloadPct = o.pct;
+  f.overloadRepair = o.repair;
   s.builds[i] = withOverload(s.builds[i], o.pct);
 }
 

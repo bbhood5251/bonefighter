@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveSound } from '../src/audio/resolve';
 import { KITS } from '../src/data/kits';
 import { WEIGHT_LIMIT, moveOf, withOverload, withWeight } from '../src/logic/build';
+import { brokenBuild, brokenMask } from '../src/logic/gear';
 import { carryRelief, getAllItems, itemsBuild, itemsStats, loadoutBuild, loadoutItems, sanitizeItem } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
@@ -258,6 +259,32 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(gain(light)).toBeGreaterThanOrEqual(0);
     // 换回来就是原样
     expect(withWeight(withOverload(heavy, 50), heavy.stats.wgt)).toEqual(heavy);
+  });
+
+  it('过载结束：各部位回复 20% 耐久，打坏的修回来、技能也回来', () => {
+    const s = fight(pa(), naked(), 300);
+    s.fighters[0].meter = 1000;
+    run(s, [...QCB(IN.LP), ...idle(20)]);
+    expect(s.fighters[0].overload).toBeGreaterThan(0);
+    const max = s.builds[0].gear!.max;
+    const back = 2; // 后背（喷射背包）：绑着过载
+    // 后背打坏、躯干半血
+    s.gear[0][back] = 0;
+    s.gear[0][1] = Math.trunc(max[1] / 2);
+    const broken = brokenBuild(s.builds[0].gear!, brokenMask(s.builds[0].gear!, s.gear[0]))!;
+    broken.gear = s.builds[0].gear;
+    s.builds[0] = withOverload(broken, 50);
+    expect(s.builds[0].specials).not.toContain('sp_overload');
+    let repaired = false;
+    for (let t = 0; t < 1200 && !repaired; t++) {
+      step(s, [0, 0]);
+      repaired = s.events.some((e) => e.kind === 'repair' && e.attacker === 0);
+    }
+    expect(repaired).toBe(true);
+    expect(s.gear[0][back]).toBe(Math.trunc(max[back] / 5));
+    expect(s.gear[0][1]).toBe(Math.min(max[1], Math.trunc(max[1] / 2) + Math.trunc(max[1] / 5)));
+    expect(s.gear[0][0]).toBe(max[0]);
+    expect(s.builds[0].specials).toContain('sp_overload');
   });
 
   it('腕炮只挂在站重拳上', () => {

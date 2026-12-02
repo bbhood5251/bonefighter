@@ -60,7 +60,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'overload', name: '过载', kind: 'move', grants: 'sp_overload', notation: '214P',
-    desc: '花一格能量：动力甲伺服全开 20 秒，移动速度按一半重量算——越重提速越明显；重量本身不变，跳跃、被打飞、被推远都照旧',
+    desc: '花一格能量：动力甲伺服全开 20 秒，移动速度按一半重量算——越重提速越明显；重量本身不变，跳跃、被打飞、被推远都照旧。时间到时自检修复，每个部位的装备回复 20% 耐久（打坏的也修回来）',
     requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
   },
   {

@@ -100,9 +100,10 @@ export interface MoveData {
   extraShot?: { move: string; frame?: number };
   /**
    * 过载：第 frame 帧起 life 帧内，移动速度（走、跑、后跳、跳跃的水平速度）按 pct% 的重量算（build.ts withOverload）。
-   * 越重提速越多；跳跃高度、重力、被推多远、被打飞多高照旧按原重量。属性面板上的重量和招式解锁不变
+   * 越重提速越多；跳跃高度、重力、被推多远、被打飞多高照旧按原重量。属性面板上的重量和招式解锁不变。
+   * repair：时间到自然结束时，每个部位的装备耐久回复满值的 repair%（打坏的也修回来，丢的技能跟着回来）
    */
-  overload?: { frame: number; life: number; pct: number };
+  overload?: { frame: number; life: number; pct: number; repair?: number };
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
   /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
@@ -1317,11 +1318,12 @@ const list: MoveData[] = [
     sound: { projectile: 'projectile', hit: 'hit_fire' },
   },
   {
-    // 过载：花一格能量，动力甲的伺服全开 20 秒，移动速度按一半重量算（越重提速越多；跳跃、被打飞照旧按原重量）
+    // 过载：花一格能量，动力甲的伺服全开 20 秒，移动速度按一半重量算（越重提速越多；跳跃、被打飞照旧按原重量）；
+    // 结束时自检修复，各部位装备回复 20% 耐久
     id: 'sp_overload', name: '过载', stance: 'stand', hitstop: 0, push: 0, special: true,
     motion: { input: '214', button: 'P', window: 12 },
     startup: 12, active: 1, recovery: 14,
-    hitboxes: [], overload: { frame: 11, life: 1200, pct: 50 }, cost: 1000,
+    hitboxes: [], overload: { frame: 11, life: 1200, pct: 50, repair: 20 }, cost: 1000,
     damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'sp_parry',
     sound: { swing: 'jump_jet' },
   },

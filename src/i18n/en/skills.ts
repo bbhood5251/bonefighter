@@ -9,7 +9,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   overload: {
     name: 'Overload',
-    desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and you move as if you weighed half as much. The heavier you are, the bigger the boost. Your weight itself is unchanged, so jumping and how far you get knocked stay the same',
+    desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and you move as if you weighed half as much. The heavier you are, the bigger the boost. Your weight itself is unchanged, so jumping and how far you get knocked stay the same. When it runs out, a self-repair restores 20% durability to every piece of gear (broken pieces come back too)',
   },
   wrist_cannon: {
     name: 'Wrist Cannon',
