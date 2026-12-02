@@ -931,6 +931,27 @@ export const CLIPS: Record<string, Clip> = {
     }],
     [42, GUARD],
   ]),
+  /** 肩炮：两脚分开扎稳、肩膀顶向前；第 13 帧发射，上身被后坐力顶得往后一仰，再慢慢收回 */
+  sp_shoulder_cannon: clip(40, false, [
+    [0, GUARD],
+    [8, {
+      ...GUARD, torso: -78, neck: -8, upper_arm_R: 62, forearm_R: -105, hand_R: -20,
+      upper_arm_L: 120, forearm_L: -125, ...legs(62, 48, 112, 18), rootY: -8,
+    }],
+    [12, {
+      ...GUARD, torso: -76, neck: -10, upper_arm_R: 62, forearm_R: -105, hand_R: -20,
+      upper_arm_L: 120, forearm_L: -125, ...legs(62, 48, 112, 18), rootY: -8,
+    }],
+    [16, {
+      ...GUARD, torso: -100, neck: 8, upper_arm_R: 75, forearm_R: -110, hand_R: -20,
+      upper_arm_L: 135, forearm_L: -130, ...legs(58, 42, 116, 16), rootX: -8, rootY: -6,
+    }],
+    [26, {
+      ...GUARD, torso: -92, neck: 4, upper_arm_R: 70, forearm_R: -108, hand_R: -20,
+      upper_arm_L: 130, forearm_L: -128, ...legs(58, 44, 116, 16), rootX: -6, rootY: -6,
+    }],
+    [40, GUARD],
+  ]),
   sp_uppercut: clip(39, false, [
     [0, CROUCH],
     [3, {
@@ -1740,6 +1761,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_grave_hold: { ref: 'absolute' },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
+  sp_shoulder_cannon: { ref: 'stand', override: ARMS },
   sp_shuriken: { ref: 'stand', override: ARMS },
   s_hp_palm: { ref: 'stand', strike: 'arm_L', override: ARMS, overrideIn: [0, 2, 14, 22], timing: 's_hp_ninja' },
   s_hk_whirl: { ref: 'stand', strike: 'leg_R', timing: 's_hk_ninja' },

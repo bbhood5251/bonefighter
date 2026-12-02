@@ -1324,6 +1324,44 @@
    "knockdown"
   ]
  },
+ "fx_wrist_blast": {
+  "name": "腕炮喷射",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 1,
+  "active": 1,
+  "recovery": 1,
+  "damage": 30,
+  "level": "mid",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_shoulder_cannon": {
+  "name": "肩炮",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 14,
+  "active": 1,
+  "recovery": 26,
+  "damage": 45,
+  "level": "mid",
+  "input": "236P",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_overload": {
+  "name": "过载",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 12,
+  "active": 1,
+  "recovery": 14,
+  "damage": 0,
+  "level": "mid",
+  "input": "214P"
+ },
  "fx_clone_punch": {
   "name": "分身乱拳",
   "stance": "stand",

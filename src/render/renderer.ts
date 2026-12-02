@@ -191,6 +191,7 @@ export class Renderer {
       const van = f.move && f.state === 'attack' ? moveOf(s.builds[i], f.move.id).vanish : undefined;
       if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
+      if ((f.overload ?? 0) > 0) this.drawOverload(s, f);
     }
     for (const d of s.decoys ?? []) this.drawDecoy(s, d, looks[d.owner]);
     this.drawDebris(s);
@@ -713,6 +714,46 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** 过载：身上往上冒的热气 + 脚下一圈推进器的光；最后 2 秒一闪一闪 */
+  private drawOverload(s: GameState, f: Fighter): void {
+    const left = f.overload ?? 0;
+    if (left < 120 && s.frame % 8 < 4) return;
+    const ctx = this.ctx;
+    const x = f.x / SUB;
+    const size = s.builds[s.fighters.indexOf(f)]?.sizePct ?? 100;
+    const foot = GROUND_Y - f.y / SUB;
+    const tall = (150 * size) / 100;
+    ctx.save();
+    // 脚下的光圈
+    ctx.strokeStyle = 'rgba(157,255,58,0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, foot - 2, 34 + Math.sin(s.frame * 0.4) * 3, 6, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 往上飘的热气：六道短线，各自按自己的相位从脚边升到头顶
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 8; k++) {
+      const t = ((s.frame * 2 + k * 17) % 60) / 60;
+      const dx = Math.sin(k * 2.1 + s.frame * 0.05) * 28;
+      const y = foot - 10 - t * tall;
+      const a = 0.95 * (1 - t * 0.8);
+      // 外面一道宽的半透明，里面一道细的亮芯（不用 shadowBlur）
+      ctx.strokeStyle = `rgba(157,255,58,${a * 0.35})`;
+      ctx.lineWidth = 7 - t * 3;
+      ctx.beginPath();
+      ctx.moveTo(x + dx, y);
+      ctx.lineTo(x + dx, y - 18);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(230,255,200,${a})`;
+      ctx.lineWidth = 2.5 - t;
+      ctx.beginPath();
+      ctx.moveTo(x + dx, y);
+      ctx.lineTo(x + dx, y - 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   private drawProjectile(s: GameState, p: Projectile): void {
     const ctx = this.ctx;
     const b = projectileBox(s, p);
@@ -750,6 +791,63 @@ export class Renderer {
     const dir = p.vx > 0 ? 1 : -1;
     const hue = p.owner === 0 ? [255, 120, 40] : [80, 170, 255];
     const flick = 1 + Math.sin(s.frame * 0.9) * 0.08;
+    if (pd?.look === 'jet') {
+      // 腕炮喷射：从拳头往前喷的一团火，外圈属性色、里面黄白；越到最后越淡、越短
+      const fade = Math.max(0, p.life / pd.life);
+      const half = (b.x1 - b.x0) / SUB / 2;
+      const x0 = cx - dir * half;
+      const len = half * 2 * (0.75 + 0.25 * fade) * flick;
+      const layers: [string, number][] = [
+        [`rgba(${hue[0]},${hue[1]},${hue[2]},${0.55 * fade + 0.15})`, 1],
+        [`rgba(255,200,80,${0.7 * fade + 0.2})`, 0.7],
+        [`rgba(255,250,230,${0.8 * fade + 0.2})`, 0.4],
+      ];
+      ctx.save();
+      for (const [col, k] of layers) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(x0, cy - r * k * 0.5);
+        ctx.quadraticCurveTo(x0 + dir * len * 0.55, cy - r * k * 1.15, x0 + dir * len * k, cy);
+        ctx.quadraticCurveTo(x0 + dir * len * 0.55, cy + r * k * 1.15, x0, cy + r * k * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+    if (pd?.look === 'missile') {
+      // 小导弹：钢色弹身、属性色弹头，尾巴一截跳动的火，沿飞行方向斜着画
+      const vy = -(p.vy ?? 0);
+      const ang = Math.atan2(vy, p.vx);
+      const L = (b.x1 - b.x0) / SUB;
+      const H = Math.max(4, (b.y1 - b.y0) / SUB);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = `rgba(255,${160 + Math.round(Math.sin(s.frame * 1.3) * 40)},60,0.85)`;
+      ctx.beginPath();
+      ctx.moveTo(-L / 2, -H * 0.35);
+      ctx.lineTo(-L / 2 - L * (0.45 + 0.15 * Math.sin(s.frame * 1.7)), 0);
+      ctx.lineTo(-L / 2, H * 0.35);
+      ctx.fill();
+      ctx.fillStyle = '#b8c0c8';
+      ctx.strokeStyle = '#1a1d22';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(-L / 2, -H / 2, L * 0.75, H);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = `rgb(${hue[0]},${hue[1]},${hue[2]})`;
+      ctx.beginPath();
+      ctx.moveTo(L / 4, -H / 2);
+      ctx.lineTo(L / 2, 0);
+      ctx.lineTo(L / 4, H / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     if (projMove(s, p).projectile?.look === 'blade') {
       // 风刃：竖着的月牙，带两道残影
       for (let k = 2; k >= 0; k--) {

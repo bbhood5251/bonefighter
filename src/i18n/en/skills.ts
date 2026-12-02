@@ -3,6 +3,18 @@
 // 要和 i18n/en/moves.ts 里的名字一致，格式是「After <招式> hits <按键>」（skillText.formatNotation 会把最后的按键换成 + P / + K）。
 
 export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?: string }> = {
+  shoulder_cannon: {
+    name: 'Shoulder Cannon',
+    desc: 'The shoulder rack fires two small missiles that angle slightly downward, so they hit crouching opponents too. Like the Hadou Wave, only one volley at a time',
+  },
+  overload: {
+    name: 'Overload',
+    desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and your weight counts as 0. Much faster walking, running and jumping, but you also get knocked further',
+  },
+  wrist_cannon: {
+    name: 'Wrist Cannon',
+    desc: 'After a heavy punch (standing, crouching or jumping) the gauntlet blasts a jet of flame one body length further (an extra projectile that does not use up your projectile slot)',
+  },
   fireball: {
     name: 'Hadou Wave',
     desc: 'Projectile. Only one can be on screen at a time',

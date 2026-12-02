@@ -5,7 +5,7 @@ import {
   moveTotal,
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
-import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, type FighterBuild } from './build';
+import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withWeight, type FighterBuild } from './build';
 import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
 import { FPS, SUB } from './fixed';
 import {
@@ -107,7 +107,8 @@ function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: 
   // 正在出的招、还在飞的飞行道具可能正是刚丢掉的（自定义招式的数据只在构成里）：这一下还让它打完
   const keep = [d.move?.id, ...s.projectiles.filter((p) => p.owner === di).map((p) => p.moveId)];
   for (const id of keep) if (id && b.moveData[id] && !next.moveData[id]) next.moveData[id] = b.moveData[id];
-  s.builds[di] = next;
+  // 过载中：换上的构成也按过载的重量算
+  s.builds[di] = d.overload ? withWeight(next, d.overloadWgt ?? next.stats.wgt) : next;
 }
 
 function resetRound(s: GameState): void {
@@ -119,6 +120,8 @@ function resetRound(s: GameState): void {
   ];
   s.projectiles = [];
   s.decoys = [];
+  // 过载不带到下一回合：跟重量走的参数换回原样
+  s.builds = [withWeight(s.builds[0], s.builds[0].stats.wgt), withWeight(s.builds[1], s.builds[1].stats.wgt)];
   s.freeze = 0;
   s.phase = 'intro';
   s.phaseFrame = 0;
@@ -177,6 +180,10 @@ function regenerate(s: GameState): void {
   s.fighters.forEach((f, i) => {
     f.calm++;
     if (f.shield) f.shield--;
+    if (f.overload && --f.overload === 0) {
+      f.overloadWgt = undefined;
+      s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
+    }
     if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
     if (f.calm >= REGEN_DELAY && f.calm % 10 === 0 && s.builds[i].passives.includes('regen')) {
       f.hp = Math.min(s.builds[i].maxHp, f.hp + 2);
@@ -241,6 +248,7 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         if (n >= 0) spawnProjectile(s, i, dm, n);
       }
       if (dm?.closeIn && f.move!.close) closeStep(s, i, dm.closeIn);
+      if (dm?.extraShot && f.move!.frame === extraShotFrame(dm)) spawnExtraShot(s, i, dm);
       // 御风：空中按着左右微微挪动（下冲、喷射冲刺时不管）
       if (b.passives.includes('air_drift') && !f.jetDash && !dm?.dive) {
         const held = f.inputs[0];
@@ -277,6 +285,8 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (mv.slip && m.slipBehind) slipStep(s, i, m.slipBehind);
       if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
+      if (m.overload && mv.frame === m.overload.frame) startOverload(s, i, m.overload);
+      if (m.extraShot && mv.frame === extraShotFrame(m)) spawnExtraShot(s, i, m);
       if (m.decoy && mv.frame === m.decoy.frame) spawnDecoy(s, i, m.decoy.kind);
       if (mv.frame >= (mv.until ?? moveDuration(m, b))) {
         f.move = null;
@@ -446,7 +456,7 @@ function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
   if (m.cost && s.fighters[i].meter < m.cost) return false;
   // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
-  if (m.projectile && !m.projectile.trap) return !s.projectiles.some((p) => p.owner === i && !isTrap(s, p));
+  if (m.projectile && !m.projectile.trap && !m.projectile.free) return !s.projectiles.some((p) => p.owner === i && limited(s, p));
   return true;
 }
 
@@ -1118,6 +1128,47 @@ function isTrap(s: GameState, p: Projectile): boolean {
   return !!projMove(s, p).projectile?.trap;
 }
 
+/** 占「场上只能有一个自己的飞行道具」名额的：陷阱和附带的小飞行道具（free）不占 */
+function limited(s: GameState, p: Projectile): boolean {
+  const pr = projMove(s, p).projectile;
+  return !pr?.trap && !pr?.free;
+}
+
+/** 附加飞行道具在第几帧放出（默认发生帧后 2 帧：拳头打出去之后，打中时会在顿帧之后才喷） */
+function extraShotFrame(m: MoveData): number {
+  return m.extraShot!.frame ?? m.startup + 2;
+}
+
+/** 附加飞行道具（MoveData.extraShot）：贴着这一招判定框的前端放出，高度对准判定框中间 */
+function spawnExtraShot(s: GameState, i: 0 | 1, host: MoveData): void {
+  const b = s.builds[i];
+  const shot = moveOf(b, host.extraShot!.move);
+  const pr = shot?.projectile;
+  const box = hitboxesAt(host, host.startup)[0];
+  if (!pr || !box) return;
+  const f = s.fighters[i];
+  const front = scalePx(box.x + box.w, b.sizePct) + Math.trunc(pr.w / 2);
+  const mid = scalePx(box.y + Math.trunc(box.h / 2), b.sizePct) - Math.trunc(pr.h / 2);
+  s.projectiles.push({
+    owner: i,
+    moveId: shot.id,
+    x: f.x + front * SUB * f.facing,
+    y: Math.max(0, f.y + mid * SUB),
+    vx: pr.vx * f.facing,
+    ...(pr.vy ? { vy: pr.vy } : {}),
+    life: pr.life,
+    ...(f.move?.quick ? { quick: true } : {}),
+  });
+}
+
+/** 过载开始（MoveData.overload）：构成里跟重量走的参数按过载的重量重算，overload 帧后换回来 */
+function startOverload(s: GameState, i: 0 | 1, o: NonNullable<MoveData['overload']>): void {
+  const f = s.fighters[i];
+  f.overload = Math.max(1, o.life);
+  f.overloadWgt = o.wgt;
+  s.builds[i] = withWeight(s.builds[i], o.wgt);
+}
+
 /** 飞行道具的招式数据：被反射过的还是按原来那一方的构成读 */
 export function projMove(s: GameState, p: Projectile): MoveData {
   return moveOf(s.builds[p.src ?? p.owner], p.moveId);
@@ -1147,7 +1198,7 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   const pr = m.projectile!;
   if (pr.trap) s.projectiles = s.projectiles.filter((p) => p.owner !== i || !isTrap(s, p));
   // 同一招连投的后几枚不受「场上只能有一个」限制
-  else if (n === 0 && s.projectiles.some((p) => p.owner === i && !isTrap(s, p))) return;
+  else if (n === 0 && !pr.free && s.projectiles.some((p) => p.owner === i && limited(s, p))) return;
   const f = s.fighters[i];
   const dy = pr.volley && n % 2 ? (pr.volley.dy ?? 0) : 0;
   s.projectiles.push({
@@ -1181,6 +1232,11 @@ function center(o: WorldBox): { x: number; y: number } {
   return { x: Math.trunc((o.x0 + o.x1) / 2 / SUB), y: Math.trunc((o.y0 + o.y1) / 2 / SUB) };
 }
 
+/** 会和对方的飞行道具相撞抵消的（附带的小飞行道具不会） */
+function clashes(s: GameState, p: Projectile): boolean {
+  return !projMove(s, p).projectile?.free;
+}
+
 function updateProjectiles(s: GameState): void {
   for (const p of s.projectiles) {
     p.x += p.vx;
@@ -1196,6 +1252,7 @@ function updateProjectiles(s: GameState): void {
   for (let a = 0; a < ps.length; a++) {
     for (let c = a + 1; c < ps.length; c++) {
       if (ps[a].owner === ps[c].owner || ps[a].life <= 0 || ps[c].life <= 0) continue;
+      if (!clashes(s, ps[a]) || !clashes(s, ps[c])) continue;
       const o = overlap(projectileBox(s, ps[a]), projectileBox(s, ps[c]));
       if (o) {
         ps[a].life = 0;
@@ -1251,7 +1308,9 @@ function updateProjectiles(s: GameState): void {
           const v = pm.projectile!.volley;
           const hm = v && (p.n ?? 0) < v.count - 1 ? { ...pm, damage: v.damage, hitstun: v.hitstun, knockdown: false, launch: false, hitstop: Math.min(pm.hitstop, 6) } : pm;
           applyHit(s, p.owner, { m: hm, ...center(o), dir, quick: p.quick }, true);
-          p.life = 0;
+          // 附带的小飞行道具（腕炮喷射）打中了也接着喷完（画得出来），只是不再打第二下
+          if (pm.projectile!.free) p.dodged = true;
+          else p.life = 0;
           break;
         }
       }

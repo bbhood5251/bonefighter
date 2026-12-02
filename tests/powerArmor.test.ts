@@ -133,3 +133,127 @@ describe('钢誓动力甲', () => {
     expect(resolveSound('jump', items).id).toBe('jump_jet');
   });
 });
+
+describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
+  const byId = (id: string) => getAllItems().find((it) => it.id === id)!;
+  const PA = ['pa_helm', 'pa_chest', 'pa_pauldron', 'pa_gauntlet', 'pa_greaves', 'pa_boots', 'pa_jumppack'];
+  const pa = (...drop: string[]) => itemsBuild(PA.filter((id) => !drop.includes(id)).map(byId), []);
+  const naked = () => itemsBuild([], []);
+  /** 开打：P1 在左面朝右，两人隔 gap 像素 */
+  function fight(b0 = pa(), b1 = naked(), gap = 300) {
+    const s = createGame([b0, b1]);
+    s.phase = 'fight';
+    s.phaseFrame = 100;
+    s.fighters[1].x = s.fighters[0].x + gap * SUB;
+    return s;
+  }
+  const run = (s: ReturnType<typeof fight>, seq: number[]) => {
+    for (const v of seq) step(s, [v, 0]);
+  };
+  const D = IN.DOWN;
+  const QCF = (b: number) => [D, D, D | IN.RIGHT, D | IN.RIGHT, IN.RIGHT, IN.RIGHT | b];
+  const QCB = (b: number) => [D, D, D | IN.LEFT, D | IN.LEFT, IN.LEFT, IN.LEFT | b];
+  const idle = (n: number) => new Array<number>(n).fill(0);
+
+  it('全套解锁三个技能，肩甲和拳套带科技：一键技能槽开满', () => {
+    const b = loadoutBuild(kit.loadout);
+    expect(b.specials).toEqual(expect.arrayContaining(['sp_shoulder_cannon', 'sp_overload']));
+    expect(b.moveData[b.normals.stand.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(b.moveData[b.normals.crouch.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(b.moveData[b.normals.air.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(b.quickSlots).toBe(4);
+  });
+
+  it('门槛：肩炮要肩甲 + 重型 3；腕炮要拳套 + 重型 4 + 喷射；过载要背包 + 重型 4', () => {
+    expect(itemsBuild([byId('pa_pauldron'), byId('pa_helm')], []).specials).not.toContain('sp_shoulder_cannon');
+    expect(itemsBuild([byId('pa_pauldron'), byId('pa_helm'), byId('pa_chest')], []).specials).toContain('sp_shoulder_cannon');
+    // 少一件重型：腕炮、过载都没有，肩炮还在
+    const three = pa('pa_greaves');
+    expect(three.specials).toContain('sp_shoulder_cannon');
+    expect(three.specials).not.toContain('sp_overload');
+    expect(three.moveData[three.normals.stand.HP]?.extraShot).toBeUndefined();
+    // 没背包：没有喷射，腕炮和过载都没有
+    const noPack = pa('pa_jumppack');
+    expect(noPack.specials).not.toContain('sp_overload');
+    expect(noPack.moveData[noPack.normals.stand.HP]?.extraShot).toBeUndefined();
+  });
+
+  it('肩炮：236P 连射两枚小导弹，打中远处的对手（蹲着也打得到）', () => {
+    const s = fight(pa(), naked(), 320);
+    run(s, QCF(IN.LP));
+    expect(s.fighters[0].move?.id).toBe('sp_shoulder_cannon');
+    const hp = s.fighters[1].hp;
+    let shots = 0;
+    for (let t = 0; t < 70; t++) {
+      step(s, [0, IN.DOWN]);
+      shots = Math.max(shots, s.projectiles.length);
+    }
+    expect(shots).toBe(2);
+    expect(s.fighters[1].hp).toBeLessThan(hp);
+  });
+
+  it('腕炮：站重拳够不着的距离，喷射照样打中；喷射不占飞行道具名额', () => {
+    // 隔 150 像素：站重拳打空
+    const plain = fight(pa('pa_jumppack'), naked(), 150);
+    run(plain, [IN.HP, ...idle(40)]);
+    expect(plain.fighters[1].hp).toBe(plain.builds[1].maxHp);
+    const s = fight(pa(), naked(), 150);
+    run(s, [IN.HP]);
+    let blast = false;
+    for (let t = 0; t < 40; t++) {
+      step(s, [0, 0]);
+      if (s.events.some((e) => e.kind === 'hit' && e.move === 'fx_wrist_blast')) blast = true;
+    }
+    expect(blast).toBe(true);
+    expect(s.fighters[1].hp).toBeLessThan(s.builds[1].maxHp);
+    // 喷射还在飞的时候也能马上放肩炮
+    const s2 = fight(pa(), naked(), 400);
+    run(s2, [IN.HP, ...idle(13)]);
+    expect(s2.projectiles.some((p) => p.moveId === 'fx_wrist_blast')).toBe(true);
+    run(s2, [...idle(10), ...QCF(IN.LP)]);
+    expect(s2.fighters[0].move?.id).toBe('sp_shoulder_cannon');
+  });
+
+  it('腕炮：打中的话喷射是第二下（连段）', () => {
+    const s = fight(pa(), naked(), 90);
+    const combos: number[] = [];
+    for (let t = 0; t < 40; t++) {
+      step(s, [t === 0 ? IN.HP : 0, 0]);
+      combos.push(...s.events.filter((e) => e.kind === 'hit').map((e) => e.combo));
+    }
+    expect(combos).toEqual([1, 2]);
+  });
+
+  it('过载：214P 花一格能量，20 秒内重量当 0 算，然后换回来', () => {
+    const s = fight(pa(), naked(), 300);
+    const before = s.builds[0];
+    // 没能量：出不来
+    run(s, [...QCB(IN.LP), ...idle(20)]);
+    expect(s.fighters[0].overload ?? 0).toBe(0);
+    s.fighters[0].meter = 1000;
+    run(s, [...QCB(IN.LP), ...idle(20)]);
+    expect(s.fighters[0].meter).toBe(0);
+    expect(s.fighters[0].overload).toBeGreaterThan(1100);
+    expect(s.builds[0].speedPct).toBeGreaterThan(before.speedPct);
+    expect(s.builds[0].jumpPct).toBeGreaterThan(before.jumpPct);
+    expect(s.builds[0].pushTakenPct).toBeGreaterThan(before.pushTakenPct);
+    // 面板上的重量不变
+    expect(s.builds[0].stats.wgt).toBe(before.stats.wgt);
+    run(s, idle(1200));
+    expect(s.fighters[0].overload ?? 0).toBe(0);
+    expect(s.builds[0].speedPct).toBe(before.speedPct);
+    expect(s.builds[0].gravity).toBe(before.gravity);
+  });
+
+  it('过载中被打坏装备：换上的构成照样按过载的重量算', () => {
+    const s = fight(pa(), itemsBuild([byId('claws')], []), 70);
+    s.fighters[0].meter = 1000;
+    run(s, [...QCB(IN.LP), ...idle(30)]);
+    const fast = s.builds[0].speedPct;
+    s.gear[0][5] = 1; // feet（战靴）快坏了：P2 扫一下腿
+    s.fighters[1].x = s.fighters[0].x + 70 * SUB;
+    for (let t = 0; t < 30; t++) step(s, [0, t === 0 ? IN.DOWN | IN.LK : IN.DOWN]);
+    expect(s.gear[0][5]).toBe(0);
+    expect(s.builds[0].speedPct).toBe(fast);
+  });
+});

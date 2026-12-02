@@ -9,11 +9,11 @@ import { localizeMap, tr } from '../i18n/lang';
 export const TAG_NAMES: Record<string, string> = localizeMap<string>(
   {
     metal: '金属', heavy: '重型', wind: '风', cloth: '布', fire: '火', leather: '皮革',
-    wings: '羽翼', blade: '利刃', fist: '拳套', claw: '爪', kick: '踢', blood: '血', shield: '盾', tech: '科技', jet: '喷射', cyborg: '义体', wheel: '轮', palm: '掌',
+    wings: '羽翼', blade: '利刃', fist: '拳套', claw: '爪', kick: '踢', blood: '血', shield: '盾', tech: '科技', jet: '喷射', cyborg: '义体', wheel: '轮', palm: '掌', gun: '炮',
   },
   {
     metal: 'Metal', heavy: 'Heavy', wind: 'Wind', cloth: 'Cloth', fire: 'Fire', leather: 'Leather',
-    wings: 'Wings', blade: 'Blade', fist: 'Fist', claw: 'Claw', kick: 'Kick', blood: 'Blood', shield: 'Shield', tech: 'Tech', jet: 'Jet', cyborg: 'Cyborg', wheel: 'Wheel', palm: 'Palm',
+    wings: 'Wings', blade: 'Blade', fist: 'Fist', claw: 'Claw', kick: 'Kick', blood: 'Blood', shield: 'Shield', tech: 'Tech', jet: 'Jet', cyborg: 'Cyborg', wheel: 'Wheel', palm: 'Palm', gun: 'Gun',
   },
 );
 

@@ -26,7 +26,7 @@ export const EN_KITS: Record<string, En> = {
   },
   power: {
     name: 'Steelsworn Power Armor',
-    blurb: 'Jet Jump, Rising Dragon, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
+    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Rising Dragon, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
     tagline: 'Heavy armor with a jump pack: a tank that flies',
   },
   waltz: {

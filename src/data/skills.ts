@@ -53,6 +53,17 @@ export interface SkillRule {
 
 const RULES_ZH: SkillRule[] = [
   {
+    // 排在波动前面：同一个指令，穿着动力甲肩甲的出肩炮
+    id: 'shoulder_cannon', name: '肩炮', kind: 'move', grants: 'sp_shoulder_cannon', notation: '236P',
+    desc: '肩上的发射架连射两枚小导弹，略往下斜着飞，蹲着的也打得到。和波动一样同时只能有一发',
+    requires: { slotTags: { arms: ['gun'] }, tags: { heavy: 3 } },
+  },
+  {
+    id: 'overload', name: '过载', kind: 'move', grants: 'sp_overload', notation: '214P',
+    desc: '花一格能量：动力甲伺服全开 20 秒，重量当成 0 算——走、跑、跳都快得多，但也更容易被打飞、推远',
+    requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
+  },
+  {
     id: 'fireball', name: '波动', kind: 'move', grants: 'sp_fireball', notation: '236P',
     desc: '飞行道具，同时只能存在一发',
     requires: { tags: { fire: 2 } },
@@ -459,6 +470,12 @@ const RULES_ZH: SkillRule[] = [
     modify: { targets: [], moves: ['sp_uppercut'], damage: 40, sound: { swing: 'whoosh_fire', hit: 'hit_fire' } },
     desc: '升龙裹上火焰，伤害更高（需先能用升龙）',
     requires: { slotTags: { hands: ['fist'] }, tags: { fire: 3 }, stats: { str: 16 } },
+  },
+  {
+    id: 'wrist_cannon', name: '腕炮', kind: 'modifier',
+    modify: { targets: ['stand.HP', 'crouch.HP', 'air.HP'], extraShot: { move: 'fx_wrist_blast' } },
+    desc: '重拳（站、蹲、跳）打出去之后，拳套再往前喷一个身位长的火（附加飞行道具，不占飞行道具的名额）',
+    requires: { slotTags: { hands: ['gun'] }, tags: { heavy: 4, jet: 1 } },
   },
   {
     id: 'blaze_wave', name: '爆炎波', kind: 'modifier',

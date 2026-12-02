@@ -36,7 +36,7 @@ export const MOOD_SUFFIX = { attack: 'atk', hurt: 'hurt', down: 'down', win: 'wi
 export const MOOD_NAMES = { attack: '出招', hurt: '挨打', down: '倒地', win: '胜利' };
 
 /** 游戏里参与技能解锁的标签（别的标签只是个名字） */
-export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather', 'wings', 'blade', 'fist', 'claw', 'kick', 'blood', 'shield', 'tech', 'jet', 'cyborg', 'wheel', 'palm'];
+export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather', 'wings', 'blade', 'fist', 'claw', 'kick', 'blood', 'shield', 'tech', 'jet', 'cyborg', 'wheel', 'palm', 'gun'];
 export const BODY_IDS = ['standard', 'lithe', 'agile'];
 /** 体格（大小 / 胖瘦，百分比）能写的范围，和 src/data/bodies.ts 的 FRAME_RANGE 一致 */
 export const FRAME_LIMITS = { size: [80, 125], girth: [80, 130] };

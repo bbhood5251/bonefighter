@@ -703,6 +703,10 @@ export class CpuController implements Controller {
         // 投技：只在投得到的距离考虑；对手越爱防越想投（防御挡不住投）
         if (gap > o.m.grab.range - 6) continue;
         score = 0.2 + this.guardiness * 2.4 + st.aggression * 0.3 + urgency * 0.4;
+      } else if (o.m.overload) {
+        // 过载：拉开距离、还没开着的时候开（花一格能量，options 已经筛过能量够不够）
+        if ((s.fighters[me].overload ?? 0) > 0 || gap < 220) continue;
+        score = 0.5 + st.aggression * 0.8;
       } else if (o.m.projectile) {
         score = gap > 200 ? 0.4 + st.range * 1.6 : -1;
       } else if (r >= gap - 4) {

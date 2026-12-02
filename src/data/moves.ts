@@ -74,7 +74,12 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile';
+    /**
+     * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
+     * 也不和别的飞行道具相撞抵消
+     */
+    free?: boolean;
     /** 竖直速度（子像素/帧，负的往下）：斜着飞的（空中手里剑）。碰到地面就没了 */
     vy?: number;
     /**
@@ -87,6 +92,17 @@ export interface MoveData {
     /** 陷阱放下后多少帧才生效（之前踩上去没事） */
     arm?: number;
   };
+  /**
+   * 附加飞行道具：第 frame 帧（默认发生帧后 2 帧，拳头打出去之后）从这一招判定框的前端再放出 move 这一招的飞行道具（一般是 fx_ 开头、带 free 的）。
+   * 伤害、硬直、段位、样子都看 move；位置贴着判定框前端、高度对准判定框中间。
+   * 装备的修正规则可以给任何招挂上（MoveMod.extraShot），例如腕炮：重拳打出去之后多一段喷射
+   */
+  extraShot?: { move: string; frame?: number };
+  /**
+   * 过载：第 frame 帧起 life 帧内，重量当成 wgt 算（移动、跳跃、后跳、被推多远都跟着变，见 build.ts withWeight）。
+   * 属性面板上的重量和招式解锁不变
+   */
+  overload?: { frame: number; life: number; wgt: number };
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
   /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
@@ -229,6 +245,8 @@ export interface MoveMod {
   wield?: boolean;
   /** 只换动画：改用这个片段（render/animations.ts），帧数据和判定框不动。片段要在 CLIP_META 里写 timing */
   anim?: string;
+  /** 挂上附加飞行道具（见 MoveData.extraShot） */
+  extraShot?: MoveData['extraShot'];
 }
 
 /** 这一帧实际生效的判定框（考虑 boxSteps） */
@@ -1277,6 +1295,37 @@ const list: MoveData[] = [
     sound: { hit: 'hit_fire' },
   },
   {
+    // 腕炮的喷射（不是能出的招，挂在重拳上的附加飞行道具，见 extraShot）：拳头前面喷出一个身位长的火，很快就散
+    id: 'fx_wrist_blast', name: '腕炮喷射', stance: 'stand', ...LIGHT, hitstop: 6, push: 400,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [],
+    projectile: { frame: 0, x: 0, y: 0, w: 56, h: 26, vx: 500, life: 9, look: 'jet', free: true },
+    damage: 30, hitstun: 16, blockstun: 10, level: 'mid',
+    sound: { projectile: 'jump_jet', hit: 'hit_fire' },
+  },
+  {
+    // 肩炮：肩上的发射架连射两枚小导弹，略往下斜着飞（蹲着的也打得到）
+    id: 'sp_shoulder_cannon', name: '肩炮', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 14, active: 1, recovery: 26,
+    hitboxes: [],
+    projectile: {
+      frame: 13, x: 24, y: 118, w: 24, h: 10, vx: 1000, vy: -90, life: 70, look: 'missile',
+      volley: { count: 2, gap: 5, damage: 35, hitstun: 14, dy: 10 },
+    },
+    damage: 45, hitstun: 18, blockstun: 12, level: 'mid', hitstop: 8, anim: 'sp_shoulder_cannon',
+    sound: { projectile: 'projectile', hit: 'hit_fire' },
+  },
+  {
+    // 过载：花一格能量，动力甲的伺服全开 20 秒，重量当成 0 算（跑得快、跳得高，但也更容易被打飞）
+    id: 'sp_overload', name: '过载', stance: 'stand', hitstop: 0, push: 0, special: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 12, active: 1, recovery: 14,
+    hitboxes: [], overload: { frame: 11, life: 1200, wgt: 0 }, cost: 1000,
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'sp_parry',
+    sound: { swing: 'jump_jet' },
+  },
+  {
     // 分身的一拳（不是能出的招，只给 logic/decoys.ts 用）
     id: 'fx_clone_punch', name: '分身乱拳', stance: 'stand', ...LIGHT, hitstop: 3, super: 2,
     startup: 1, active: 1, recovery: 1,
@@ -1408,6 +1457,7 @@ export function modifyMoves(
       if (mod.wield) m.wield = true;
       if (mod.anim) m.anim = mod.anim;
       if (mod.sound) m.sound = { ...m.sound, ...mod.sound };
+      if (mod.extraShot) m.extraShot = { ...mod.extraShot };
     }
   }
   return out;

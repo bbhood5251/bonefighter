@@ -194,21 +194,18 @@ export function frameGeometry(frame?: Frame): Pick<FighterBuild, 'sizePct' | 'gi
   };
 }
 
-export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssign?: readonly string[], frame?: Frame): FighterBuild {
-  // 自定义招式（招式编辑器做的）和内置招式放在一起，替换与修正对它们一视同仁
-  const defs = skills.moveDefs ?? {};
-  const base: Record<string, MoveData> = { ...MOVES, ...defs };
-  const normals = normalTable(skills.normals, base);
-  const moves = skills.moves.filter((id) => base[id]);
-  const rank = (id: string) => MOTIONS.indexOf(base[id].motion!.input);
-  const s = addStats(stats);
-  const dS = s.str - BASE_STATS.str;
-  const dA = s.agi - BASE_STATS.agi;
-  const dE = s.end - BASE_STATS.end;
-  const dW = s.wgt - BASE_STATS.wgt;
-  const dM = s.mag - BASE_STATS.mag!;
-  const over = Math.max(0, s.wgt - WEIGHT_LIMIT);
+/** 构成里跟着重量（和敏捷）走的那些参数：移动、跳跃、后跳、受击被推多远。过载（重量临时归零）时只重算这些 */
+type WeightFields = Pick<
+  FighterBuild,
+  | 'speedPct' | 'jumpPct' | 'walkFwd' | 'walkBack' | 'runPct' | 'runSpeed' | 'runJumpVx' | 'runStop'
+  | 'backdashFrames' | 'backdashDist' | 'backdashVx' | 'backdashInvuln' | 'jumpVx' | 'jumpVy' | 'gravity'
+  | 'pushTakenPct' | 'launchTakenPct'
+>;
 
+function weightFields(agi: number, wgt: number): WeightFields {
+  const dA = agi - BASE_STATS.agi;
+  const dW = wgt - BASE_STATS.wgt;
+  const over = Math.max(0, wgt - WEIGHT_LIMIT);
   const speedPct = clamp(100 + Math.trunc((dA * 3) / 2) - Math.trunc((dW * 2) / 3) - 2 * over, 60, 150);
   const jumpPct = clamp(100 + Math.trunc(dA / 2) - Math.trunc(dW / 2), 80, 115);
   const jumpVx = Math.trunc((CHAR.jumpVx * speedPct) / 100);
@@ -216,17 +213,7 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
   const runSpeed = Math.trunc((CHAR.runSpeed * runPct) / 100);
   const backdashFrames = clamp(CHAR.backdashFrames + Math.trunc(dW / 5) - Math.trunc(dA / 5), 14, 28);
   const backdashDist = clamp(CHAR.backdashDist + 3 * dA - 2 * dW - 2 * over, 40, 180);
-  const specials = moves
-    .filter((id) => base[id].motion && !base[id].followUp && !base[id].guardCancel && rank(id) >= 0)
-    .sort((a, b) => rank(a) - rank(b));
-  const commands = moves.filter((id) => base[id].command && !base[id].followUp && !base[id].guardCancel);
-  const quickSlots = Math.min(QUICK_MAX, skills.passives.filter((p) => p === 'quick_slot').length);
-  const quick = resolveQuick(quickSlots, quickCandidates({ specials, commands, moveData: base }), quickAssign);
   return {
-    stats: s,
-    maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
-    dmgPct: clamp(100 + Math.trunc((dS * 3) / 2), 70, 170),
-    magPct: clamp(100 + 2 * dM, 70, 180),
     speedPct,
     jumpPct,
     walkFwd: Math.trunc((CHAR.walkFwd * speedPct) / 100),
@@ -242,10 +229,45 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
     jumpVx,
     jumpVy: Math.trunc((CHAR.jumpVy * jumpPct) / 100),
     gravity: CHAR.gravity + Math.trunc(Math.max(0, dW) / 5),
-    recoveryCut: clamp(Math.trunc(dA / 8), 0, 3),
-    meterPct: clamp(100 + 4 * dS, 60, 200),
     pushTakenPct: clamp(100 - dW, 50, 130),
     launchTakenPct: clamp(100 - Math.trunc((dW * 2) / 3), 60, 120),
+  };
+}
+
+/**
+ * 按另一个重量重算构成里跟重量走的参数（过载）。属性 stats 不动，所以 withWeight(b, b.stats.wgt) 就换回原样。
+ * 返回新对象，不改原来的
+ */
+export function withWeight(b: FighterBuild, wgt: number): FighterBuild {
+  return { ...b, ...weightFields(b.stats.agi, Math.trunc(wgt)) };
+}
+
+export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssign?: readonly string[], frame?: Frame): FighterBuild {
+  // 自定义招式（招式编辑器做的）和内置招式放在一起，替换与修正对它们一视同仁
+  const defs = skills.moveDefs ?? {};
+  const base: Record<string, MoveData> = { ...MOVES, ...defs };
+  const normals = normalTable(skills.normals, base);
+  const moves = skills.moves.filter((id) => base[id]);
+  const rank = (id: string) => MOTIONS.indexOf(base[id].motion!.input);
+  const s = addStats(stats);
+  const dS = s.str - BASE_STATS.str;
+  const dA = s.agi - BASE_STATS.agi;
+  const dE = s.end - BASE_STATS.end;
+  const dM = s.mag - BASE_STATS.mag!;
+  const specials = moves
+    .filter((id) => base[id].motion && !base[id].followUp && !base[id].guardCancel && rank(id) >= 0)
+    .sort((a, b) => rank(a) - rank(b));
+  const commands = moves.filter((id) => base[id].command && !base[id].followUp && !base[id].guardCancel);
+  const quickSlots = Math.min(QUICK_MAX, skills.passives.filter((p) => p === 'quick_slot').length);
+  const quick = resolveQuick(quickSlots, quickCandidates({ specials, commands, moveData: base }), quickAssign);
+  return {
+    stats: s,
+    maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
+    dmgPct: clamp(100 + Math.trunc((dS * 3) / 2), 70, 170),
+    magPct: clamp(100 + 2 * dM, 70, 180),
+    ...weightFields(s.agi, s.wgt),
+    recoveryCut: clamp(Math.trunc(dA / 8), 0, 3),
+    meterPct: clamp(100 + 4 * dS, 60, 200),
     ...frameGeometry(frame),
     moves,
     specials,

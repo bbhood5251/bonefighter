@@ -52,7 +52,7 @@ describe('套用修改', () => {
   });
 
   it('和出厂一样的修改等于没改', () => {
-    expect(cleanOverrides({ moves: { s_hp: { damage: MOVES.s_hp.damage } }, rules: { fireball: { desc: SKILL_RULES[0].desc } } })).toEqual({ moves: {}, rules: {} });
+    expect(cleanOverrides({ moves: { s_hp: { damage: MOVES.s_hp.damage } }, rules: { fireball: { desc: SKILL_RULES.find((r) => r.id === 'fireball')!.desc } } })).toEqual({ moves: {}, rules: {} });
     expect(overridesHash()).toBe('');
   });
 

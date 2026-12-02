@@ -152,10 +152,10 @@ const ITEMS: EquipItem[] = [
   { id: 'pa_helm', name: '动力甲·头盔', slot: 'head', stats: { str: 0, agi: 0, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('pa_helm', [20, 39], true)] },
   { id: 'pa_chest', name: '动力甲·胸甲', slot: 'torso', stats: { str: 1, agi: -1, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('pa_chest', [27, 58])] },
   {
-    id: 'pa_pauldron', name: '动力甲·肩甲', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 7 }, tags: ['metal', 'heavy'],
+    id: 'pa_pauldron', name: '动力甲·肩甲', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 7 }, tags: ['metal', 'heavy', 'tech', 'gun'],
     parts: [pair('upper_arm_R', 'pa_pauldron', [9, 16]), pair('forearm_R', 'pa_vambrace', [1, 10])],
   },
-  { id: 'pa_gauntlet', name: '动力拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 6 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'pa_gauntlet', [5, 14])] },
+  { id: 'pa_gauntlet', name: '动力拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 6 }, tags: ['metal', 'fist', 'tech', 'gun'], parts: [pair('hand_R', 'pa_gauntlet', [5, 14])] },
   {
     id: 'pa_greaves', name: '动力甲·腿甲', slot: 'legs', stats: { str: 0, agi: 0, end: 5, wgt: 7 }, tags: ['metal', 'heavy'],
     parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), pair('shin_R', 'pa_greaves', [5, 11])],
