@@ -204,7 +204,7 @@ describe('自定义超必杀', () => {
     const { sanitizeCustomMove } = await import('../src/data/customMoves');
     const sup = sanitizeCustomMove({ id: 'cm_sup', move: { name: '我的超必杀', super: 2 }, bind: { kind: 'motion', input: '214214', button: 'K' } })!;
     expect(sup.move.super).toBe(2);
-    expect(sup.move.motion?.window).toBe(28);
+    expect(sup.move.motion?.window).toBe(40);
     const big = sanitizeCustomMove({ id: 'cm_big', move: { name: 'x', super: 9 }, bind: { kind: 'motion', input: '236', button: 'P' } })!;
     expect(big.move.super).toBe(2);
     const slot = sanitizeCustomMove({ id: 'cm_slot', move: { name: 'x', super: 1 }, bind: { kind: 'slot', slot: 'stand.HP' } })!;

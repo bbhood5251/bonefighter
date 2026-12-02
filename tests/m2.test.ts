@@ -81,7 +81,22 @@ describe('搓招解析', () => {
   // inputs[0] 为最新帧
   it('236 允许夹杂方向，顺序错误不认', () => {
     expect(matchMotion([R | IN.LP, R, R | D, D | R, D], 1, '236', 0, 12)).toBe(true);
-    expect(matchMotion([R | IN.LP, D, R | D], 1, '236', 0, 12)).toBe(false);
+    // 6 → 3 → 2（倒着搓）不认
+    expect(matchMotion([D | IN.LP, R | D, R], 1, '236', 0, 12)).toBe(false);
+  });
+
+  it('夹在两个正方向中间的斜方向可以不按：41236 按成 4-2-6、236 按成 2-6 都算', () => {
+    // 输入是倒序的：下标 0 是最新的一帧
+    expect(matchMotion([R | IN.LK, R, 0, D, D, 0, L, L], 1, '41236', 0, 30)).toBe(true);
+    expect(matchMotion([R | IN.LP, R, D, D], 1, '236', 0, 15)).toBe(true);
+    expect(matchMotion([L | IN.LP, L, D, R], 1, '63214', 0, 30)).toBe(true);
+    expect(matchMotion([L | IN.LP, D, D, L, L | D, D, R], 1, '214214', 0, 40)).toBe(true);
+  });
+
+  it('开头、结尾的斜方向还是要按：623 不能按成 6-2，421 不能按成 4-2', () => {
+    expect(matchMotion([D | IN.LP, D, R], 1, '623', 0, 15)).toBe(false);
+    expect(matchMotion([D | R | IN.LP, D, R], 1, '623', 0, 15)).toBe(true);
+    expect(matchMotion([D | IN.LP, D, L], 1, '421', 0, 15)).toBe(false);
   });
 
   it('朝左时方向镜像', () => {

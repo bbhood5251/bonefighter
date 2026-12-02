@@ -510,21 +510,26 @@ const RULES_ZH: SkillRule[] = [
   // ---------------- 一键技能槽：每条 +1 个（最多 4 个）。技能键 / → / ↓ / ← + 技能键，各放一招
   {
     id: 'quick_base', name: '一键技能', kind: 'passive', grants: 'quick_slot', notation: '技能键',
-    desc: '人人都有 1 个一键技能槽：按技能键直接使出指定的必杀技，不用搓招（伤害 ×80%）。在配装面板里选放哪招',
+    desc: '人人都有 2 个一键技能槽：按技能键（或 → + 技能键）直接使出指定的必杀技，不用搓招（伤害 ×80%）。在配装面板里选放哪招',
     requires: {},
   },
   {
-    id: 'quick_agi', name: '身法（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '→ 技能键',
-    desc: '敏捷够高：多 1 个一键技能槽',
+    id: 'quick_base2', name: '一键技能（第二槽）', kind: 'passive', grants: 'quick_slot', notation: '→ 技能键',
+    desc: '人人都有的第二个一键技能槽',
+    requires: {},
+  },
+  {
+    id: 'quick_agi', name: '身法（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '↓ / ← 技能键',
+    desc: '敏捷够高：多 1 个一键技能槽（一共最多 4 个）',
     requires: { stats: { agi: 18 } },
   },
   {
-    id: 'quick_visor', name: '战术辅助（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '↓ 技能键',
+    id: 'quick_visor', name: '战术辅助（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '↓ / ← 技能键',
     desc: '带科技装备：多 1 个一键技能槽',
     requires: { tags: { tech: 1 } },
   },
   {
-    id: 'quick_neuro', name: '神经链接（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '← 技能键',
+    id: 'quick_neuro', name: '神经链接（+1 一键槽）', kind: 'passive', grants: 'quick_slot', notation: '↓ / ← 技能键',
     desc: '两件科技装备：再多 1 个一键技能槽',
     requires: { tags: { tech: 2 } },
   },

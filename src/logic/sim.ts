@@ -1,6 +1,7 @@
 import { CHAR, type Box } from '../data/character';
 import {
   isActiveFrame,
+  motionWindow,
   moveTotal,
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
@@ -482,7 +483,7 @@ function chooseGroundMove(
     if (
       sm.stance !== 'air' &&
       buttonMatches(mo.button, b) &&
-      matchMotion(f.inputs, f.facing, mo.input, k, mo.window) &&
+      motionOk(s, f, mo, k) &&
       canUseMove(s, i, id) &&
       allow(id)
     ) {
@@ -726,6 +727,16 @@ function takeQuick(s: GameState, i: 0 | 1, allow: (id: string) => boolean): stri
   return null;
 }
 
+/**
+ * 搓招：招式数据里写的窗口比按指令长度给的窗口小，就按长度给的（老数据跟着放宽）。
+ * 上一次用掉按键（出了招）那一帧以前的方向不算：一招的指令用过就作废，
+ * 不然连着两次 236K 会被认成 236236K 的超必杀
+ */
+function motionOk(s: GameState, f: Fighter, mo: NonNullable<MoveData['motion']>, k: number): boolean {
+  const window = Math.min(Math.max(mo.window, motionWindow(mo.input)), s.frame - f.consumed - k);
+  return window > 0 && matchMotion(f.inputs, f.facing, mo.input, k, window);
+}
+
 /** 防反招能不能化解这段防御硬直里防住的攻击（guardLevels 限段位；拆投的硬直没有段位，限了段位的就不行） */
 export function guardLevelOk(m: MoveData, f: Fighter): boolean {
   return !m.guardLevels || (!!f.blockedLevel && m.guardLevels.includes(f.blockedLevel));
@@ -743,7 +754,7 @@ function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
       if (!guardLevelOk(m, f)) continue;
       if (m.command) {
         if (m.command.button === btn && m.command.dir === numpad(f.inputs[k], f.facing)) return gid;
-      } else if (m.motion && buttonMatches(m.motion.button, btn) && matchMotion(f.inputs, f.facing, m.motion.input, k, m.motion.window)) {
+      } else if (m.motion && buttonMatches(m.motion.button, btn) && motionOk(s, f, m.motion, k)) {
         return gid;
       }
     }
@@ -825,7 +836,7 @@ function airSpecial(s: GameState, i: 0 | 1, b: ButtonName, k: number): string | 
       m.stance === 'air' &&
       !f.airUsed?.includes(sid) &&
       buttonMatches(m.motion!.button, b) &&
-      matchMotion(f.inputs, f.facing, m.motion!.input, k, m.motion!.window) &&
+      motionOk(s, f, m.motion!, k) &&
       canUseMove(s, i, sid)
     ) {
       return sid;

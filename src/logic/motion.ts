@@ -12,8 +12,24 @@ export function numpad(bits: number, facing: 1 | -1): number {
 }
 
 /**
+ * 指令里夹在两个正方向中间、方向挨着的斜方向（41236 的 1 和 3、63214 的 3 和 1、236 的 3）可以不按：
+ * 键盘上从 ← 换到 ↓ 时，常常先松开 ← 再按 ↓，根本没有 ↙ 那一帧。
+ * 指令开头、结尾的斜方向（623 的 3、421 的 1）照样要按，不然 623 和 236、421 和 214 就分不开了
+ */
+function optionalDiag(motion: string, i: number): boolean {
+  const d = motion.charCodeAt(i) - 48;
+  if (i === 0 || i === motion.length - 1 || d % 2 === 0) return false;
+  const a = motion.charCodeAt(i - 1) - 48;
+  const b = motion.charCodeAt(i + 1) - 48;
+  // 1 挨着 2 和 4，3 挨着 2 和 6，7 挨着 4 和 8，9 挨着 6 和 8
+  const near = d === 1 ? [2, 4] : d === 3 ? [2, 6] : d === 7 ? [4, 8] : [6, 8];
+  return a !== b && near.includes(a) && near.includes(b);
+}
+
+/**
  * 从按键那一帧（inputs 下标 from）往回最多 window 帧，按倒序依次找到指令中的每个方向。
- * 中间夹杂其他方向也算，因此 236 输入成 2-3-3-6 或 2-1-3-6 都能识别。
+ * 中间夹杂其他方向也算，因此 236 输入成 2-3-3-6 或 2-1-3-6 都能识别；
+ * 夹在两个正方向中间的斜方向可以跳过（见 optionalDiag），所以 41236 按成 4-2-6 也算。
  */
 export function matchMotion(
   inputs: readonly number[],
@@ -25,10 +41,12 @@ export function matchMotion(
   let idx = motion.length - 1;
   const end = Math.min(inputs.length, from + window);
   for (let k = from; k < end; k++) {
-    if (numpad(inputs[k], facing) === motion.charCodeAt(idx) - 48) {
-      idx--;
-      if (idx < 0) return true;
-    }
+    const d = numpad(inputs[k], facing);
+    if (d === motion.charCodeAt(idx) - 48) idx--;
+    // 正在找的是可以跳过的斜方向，而这一帧已经是它前面那个方向了：跳过斜方向，前面那个也算找到
+    else if (optionalDiag(motion, idx) && d === motion.charCodeAt(idx - 1) - 48) idx -= 2;
+    else continue;
+    if (idx < 0) return true;
   }
   return false;
 }

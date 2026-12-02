@@ -1339,8 +1339,10 @@ export const MOTIONS: readonly string[] = ['236236', '214214', '41236', '63214',
 
 /** 搓招指令的输入窗口（帧）：指令越长给的时间越多 */
 export function motionWindow(input: string): number {
-  // 两次四分之一圈（超必杀）给 28 帧；输入历史要比它长（logic/input.ts INPUT_HISTORY）
-  return input.length >= 6 ? 28 : input.length > 3 ? 18 : 12;
+  // 按键盘的正常速度每个方向大约 5~6 帧：四分之一圈 15 帧、半圈 30 帧、两次四分之一圈 40 帧。
+  // 输入历史要比最长的窗口 + 按键缓冲还长（logic/input.ts INPUT_HISTORY）。
+  // 招式数据里写的 window 比这个小时按这个算（见 sim.ts motionOk），所以老数据也跟着放宽
+  return input.length >= 6 ? 40 : input.length > 3 ? 30 : 15;
 }
 
 /** 默认普通技表。装备可以通过技能规则替换其中的位置（build.normals）。 */

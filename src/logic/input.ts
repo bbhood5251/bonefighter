@@ -18,7 +18,7 @@ export type ButtonName = 'LP' | 'HP' | 'LK' | 'HK';
 export const BUTTON_PRIORITY: readonly ButtonName[] = ['HK', 'HP', 'LK', 'LP'];
 
 /** 保存的历史输入帧数（M2 的搓招解析也读取这里） */
-export const INPUT_HISTORY = 32;
+export const INPUT_HISTORY = 48;
 /** 按键缓冲：按下后多少帧内仍可生效 */
 export const BUFFER_FRAMES = 4;
 

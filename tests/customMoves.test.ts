@@ -50,7 +50,7 @@ describe('规范化', () => {
     expect(air.move.stance).toBe('air');
     const sp = custom({ bind: { kind: 'motion', input: '236', button: 'K' }, move: { cancelInto: ['stand.LP'], specialCancel: true } });
     expect(sp.move.special).toBe(true);
-    expect(sp.move.motion).toEqual({ input: '236', button: 'K', window: 12 });
+    expect(sp.move.motion).toEqual({ input: '236', button: 'K', window: 15 });
     expect(sp.move.cancelInto).toBeUndefined();
     expect(sp.move.specialCancel).toBeUndefined();
     expect(custom({ bind: { kind: 'motion', input: '2147', button: 'P' } }).bind).toEqual({ kind: 'slot', slot: 'stand.HP' });

@@ -372,21 +372,26 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   quick_base: {
     name: 'Quick Skill',
     notation: 'Skill key',
-    desc: 'Everyone gets 1 Quick Slot: press the Skill key to perform the assigned Special Move without a motion input (80% damage). Pick the move in the Loadout panel',
+    desc: 'Everyone gets 2 Quick Slots: press the Skill key (or → + Skill key) to perform the assigned Special Move without a motion input (80% damage). Pick the moves in the Loadout panel',
+  },
+  quick_base2: {
+    name: 'Quick Skill (2nd slot)',
+    notation: '→ Skill key',
+    desc: 'The second Quick Slot everyone gets',
   },
   quick_agi: {
     name: 'Footwork (+1 Quick Slot)',
-    notation: '→ Skill key',
-    desc: 'High enough AGI: 1 extra Quick Slot',
+    notation: '↓ / ← Skill key',
+    desc: 'High enough AGI: 1 extra Quick Slot (4 at most)',
   },
   quick_visor: {
     name: 'Tactical Assist (+1 Quick Slot)',
-    notation: '↓ Skill key',
+    notation: '↓ / ← Skill key',
     desc: 'Wearing tech gear: 1 extra Quick Slot',
   },
   quick_neuro: {
     name: 'Neural Link (+1 Quick Slot)',
-    notation: '← Skill key',
+    notation: '↓ / ← Skill key',
     desc: 'Two pieces of tech gear: 1 more Quick Slot',
   },
   blink: {

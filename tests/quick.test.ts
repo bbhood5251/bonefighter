@@ -39,11 +39,11 @@ const at = (t0: number, v: number) => (t: number) => (t === t0 ? v : 0);
 const fire = () => items('gauntlet_flame', 'robe_flame', 'crown_flame', 'bracer_flame'); // 波动 + 升龙
 
 describe('槽数', () => {
-  it('人人 1 槽；敏 ≥ 18、每件科技装备各 +1；最多 4', () => {
-    expect(itemsBuild([], []).quickSlots).toBe(1);
-    expect(itemsBuild(items('boots_wind', 'hood_ninja'), []).quickSlots).toBe(2); // 敏 19
-    expect(itemsBuild(items('tac_visor'), []).quickSlots).toBe(2);
-    expect(itemsBuild(items('tac_visor', 'neuro_bracer'), []).quickSlots).toBe(3);
+  it('人人 2 槽；敏 ≥ 18、每件科技装备各 +1；最多 4', () => {
+    expect(itemsBuild([], []).quickSlots).toBe(2);
+    expect(itemsBuild(items('boots_wind', 'hood_ninja'), []).quickSlots).toBe(3); // 敏 19
+    expect(itemsBuild(items('tac_visor'), []).quickSlots).toBe(3);
+    expect(itemsBuild(items('tac_visor', 'neuro_bracer'), []).quickSlots).toBe(4);
     expect(itemsBuild(items('tac_visor', 'neuro_bracer', 'boots_wind', 'wraps_wind'), []).quickSlots).toBe(4);
   });
 
@@ -95,7 +95,8 @@ describe('出招', () => {
   });
 
   it('方向选槽：→ + 技能键放第 2 槽', () => {
-    const b = itemsBuild([...fire().filter((i) => i.slot !== 'head'), item('tac_visor')], [], ['sp_uppercut', 'sp_fireball']);
+    // 人人都有 2 槽，不用再靠科技装备开第 2 槽
+    const b = itemsBuild(fire(), [], ['sp_uppercut', 'sp_fireball']);
     expect(b.quick).toEqual(['sp_uppercut', 'sp_fireball']);
     const s = fight(b);
     run(s, 2, at(0, R | IN.SP));
@@ -115,7 +116,8 @@ describe('出招', () => {
 
   it('超必杀也能放进槽：能量够才出，不够什么都不出', () => {
     const b = itemsBuild([], [], ['su_burst']);
-    expect(b.quick).toEqual(['su_burst']);
+    // 第 2 槽没有别的招可放，空着
+    expect(b.quick).toEqual(['su_burst', '']);
     const poor = fight(b);
     run(poor, 3, at(0, IN.SP));
     expect(poor.fighters[0].move).toBeNull();
