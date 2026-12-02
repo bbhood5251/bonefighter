@@ -60,7 +60,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'overload', name: '过载', kind: 'move', grants: 'sp_overload', notation: '214P',
-    desc: '花一格能量：动力甲伺服全开 20 秒，重量当成 0 算——走、跑、跳都快得多，但也更容易被打飞、推远',
+    desc: '花一格能量：动力甲伺服全开 20 秒，移动速度按一半重量算——越重提速越明显；重量本身不变，跳跃、被打飞、被推远都照旧',
     requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
   },
   {
@@ -473,8 +473,8 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'wrist_cannon', name: '腕炮', kind: 'modifier',
-    modify: { targets: ['stand.HP', 'crouch.HP', 'air.HP'], extraShot: { move: 'fx_wrist_blast' } },
-    desc: '重拳（站、蹲、跳）打出去之后，拳套再往前喷一个身位长的火（附加飞行道具，不占飞行道具的名额）',
+    modify: { targets: ['stand.HP'], extraShot: { move: 'fx_wrist_blast' } },
+    desc: '站重拳打出去之后，拳套泄压往前喷出一股一个身位长的高压气（附加飞行道具，不占飞行道具的名额）',
     requires: { slotTags: { hands: ['gun'] }, tags: { heavy: 4, jet: 1 } },
   },
   {

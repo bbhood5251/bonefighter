@@ -304,6 +304,16 @@ export class Fx {
         });
       }
     }
+    if (e.move === 'fx_wrist_blast') {
+      // 腕炮的高压气打中：一圈白色气浪 + 往前散开的白气
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 9, max: 9, size: 6, grow: 7, color: '#eaf6ff' });
+      for (let i = 0; i < 12; i++) {
+        this.particles.push({
+          x: e.x, y: e.y + (Math.random() - 0.5) * 24, vx: (2 + Math.random() * 5) * dir, vy: (Math.random() - 0.5) * 3,
+          life: 12 + Math.floor(Math.random() * 8), max: 20, size: 4 + Math.random() * 5, color: ['#ffffff', '#dbe8f2', '#b8c6d2'][i % 3],
+        });
+      }
+    }
     if (snd === 'hit_fire') {
       for (let i = 0; i < (e.heavy ? 18 : 10); i++) {
         this.particles.push({

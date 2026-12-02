@@ -9,11 +9,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   overload: {
     name: 'Overload',
-    desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and your weight counts as 0. Much faster walking, running and jumping, but you also get knocked further',
+    desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and you move as if you weighed half as much. The heavier you are, the bigger the boost. Your weight itself is unchanged, so jumping and how far you get knocked stay the same',
   },
   wrist_cannon: {
     name: 'Wrist Cannon',
-    desc: 'After a heavy punch (standing, crouching or jumping) the gauntlet blasts a jet of flame one body length further (an extra projectile that does not use up your projectile slot)',
+    desc: 'After a standing heavy punch the gauntlet vents a burst of high-pressure gas one body length further (an extra projectile that does not use up your projectile slot)',
   },
   fireball: {
     name: 'Hadou Wave',

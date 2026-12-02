@@ -99,10 +99,10 @@ export interface MoveData {
    */
   extraShot?: { move: string; frame?: number };
   /**
-   * 过载：第 frame 帧起 life 帧内，重量当成 wgt 算（移动、跳跃、后跳、被推多远都跟着变，见 build.ts withWeight）。
-   * 属性面板上的重量和招式解锁不变
+   * 过载：第 frame 帧起 life 帧内，移动速度（走、跑、后跳、跳跃的水平速度）按 pct% 的重量算（build.ts withOverload）。
+   * 越重提速越多；跳跃高度、重力、被推多远、被打飞多高照旧按原重量。属性面板上的重量和招式解锁不变
    */
-  overload?: { frame: number; life: number; wgt: number };
+  overload?: { frame: number; life: number; pct: number };
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
   /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
@@ -1295,13 +1295,13 @@ const list: MoveData[] = [
     sound: { hit: 'hit_fire' },
   },
   {
-    // 腕炮的喷射（不是能出的招，挂在重拳上的附加飞行道具，见 extraShot）：拳头前面喷出一个身位长的火，很快就散
+    // 腕炮的喷射（不是能出的招，挂在站重拳上的附加飞行道具，见 extraShot）：拳套泄压，拳头前面喷出一个身位长的高压气，很快就散
     id: 'fx_wrist_blast', name: '腕炮喷射', stance: 'stand', ...LIGHT, hitstop: 6, push: 400,
     startup: 1, active: 1, recovery: 1,
     hitboxes: [],
     projectile: { frame: 0, x: 0, y: 0, w: 56, h: 26, vx: 500, life: 9, look: 'jet', free: true },
     damage: 30, hitstun: 16, blockstun: 10, level: 'mid',
-    sound: { projectile: 'jump_jet', hit: 'hit_fire' },
+    sound: { projectile: 'jump_jet', hit: 'hit_heavy' },
   },
   {
     // 肩炮：肩上的发射架连射两枚小导弹，略往下斜着飞（蹲着的也打得到）
@@ -1317,11 +1317,11 @@ const list: MoveData[] = [
     sound: { projectile: 'projectile', hit: 'hit_fire' },
   },
   {
-    // 过载：花一格能量，动力甲的伺服全开 20 秒，重量当成 0 算（跑得快、跳得高，但也更容易被打飞）
+    // 过载：花一格能量，动力甲的伺服全开 20 秒，移动速度按一半重量算（越重提速越多；跳跃、被打飞照旧按原重量）
     id: 'sp_overload', name: '过载', stance: 'stand', hitstop: 0, push: 0, special: true,
     motion: { input: '214', button: 'P', window: 12 },
     startup: 12, active: 1, recovery: 14,
-    hitboxes: [], overload: { frame: 11, life: 1200, wgt: 0 }, cost: 1000,
+    hitboxes: [], overload: { frame: 11, life: 1200, pct: 50 }, cost: 1000,
     damage: 0, hitstun: 0, blockstun: 0, level: 'mid', anim: 'sp_parry',
     sound: { swing: 'jump_jet' },
   },

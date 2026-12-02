@@ -99,9 +99,9 @@ export interface Fighter {
   meter: number;
   /** 魔法护盾剩余帧：期间挨的第一下打击被护盾吃掉（只掉一点血、不进硬直），然后护盾碎掉。投技和超必杀不管它 */
   shield?: number;
-  /** 过载剩余帧（MoveData.overload）：期间构成里跟重量走的参数按 overloadWgt 算，到 0 换回来 */
+  /** 过载剩余帧（MoveData.overload）：期间移动速度按 overloadPct% 的重量算（build.ts withOverload），到 0 换回来 */
   overload?: number;
-  overloadWgt?: number;
+  overloadPct?: number;
   /** 当前这段防御硬直防住的攻击是哪个段位（防反看它；拆投的硬直没有） */
   blockedLevel?: HitLevel;
 }

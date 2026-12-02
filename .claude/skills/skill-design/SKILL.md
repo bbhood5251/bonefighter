@@ -89,8 +89,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 替身 / 分身：`decoy: { kind: 'sub' | 'clone', frame }`，放出来的东西在 `GameState.decoys`，模拟在 `sim.ts` 的 `updateDecoys`，画在 `renderer.ts` 的 `drawDecoy`（照主人的样子画）。替身被打中炸开用 `fx_sub_blast`，分身的拳用 `fx_clone_punch`（`fx_` 开头的招不是能出的招，编辑器里不列）。`freeFrom: N`：第 N 帧起可以取消出任何招。
 - 停用一条内置规则：`disabled: true`（留着规则和招式，管理员在编辑器里能重新启用，`RulePatch.disabled`）。
 - 反射：`reflect: [from, to]`，这几帧对手的飞行道具碰到身体或这一招的判定框就调头飞回去、归自己所有（`Projectile.src` 记原主人，读招式数据一律用 `projMove(s, p)`）。参考刃反 `sp_blade_reflect`。
-- 附加飞行道具：`extraShot: { move, frame? }`，在第 `frame` 帧（默认发生帧后 2 帧）从这一招判定框前端放出 `move`（一般是 `fx_` 开头的招）的飞行道具，伤害 / 硬直 / 样子都看那一招。修正规则也能挂：`modify: { targets, extraShot }`（腕炮 `wrist_cannon` 给三个重拳挂 `fx_wrist_blast`）。那一招的飞行道具写 `free: true`：不占「只能一发」的名额、不和别的飞行道具相撞，打中后接着飞完（画得出来）但不再打第二下。
-- 过载：`overload: { frame, life, wgt }`，第 `frame` 帧起 `life` 帧内构成里跟重量走的参数（移动、跳跃、后跳、被推多远）按 `wgt` 重算（`build.ts` 的 `withWeight`，`Fighter.overload`）。配 `cost` 花能量。部位被打坏换构成、换回合时都会处理好。
+- 附加飞行道具：`extraShot: { move, frame? }`，在第 `frame` 帧（默认发生帧后 2 帧）从这一招判定框前端放出 `move`（一般是 `fx_` 开头的招）的飞行道具，伤害 / 硬直 / 样子都看那一招。修正规则也能挂：`modify: { targets, extraShot }`（腕炮 `wrist_cannon` 给站重拳挂 `fx_wrist_blast`；只挂站着的招比较稳，蹲 / 跳的判定框朝下斜，喷出去的方向对不上）。那一招的飞行道具写 `free: true`：不占「只能一发」的名额、不和别的飞行道具相撞，打中后接着飞完（画得出来）但不再打第二下。
+- 过载：`overload: { frame, life, pct }`，第 `frame` 帧起 `life` 帧内移动速度（走、跑、后跳、跳跃的水平速度）按 `pct`% 的重量重算（`build.ts` 的 `withOverload`，`Fighter.overload` / `overloadPct`），所以越重提速越多；重量本身、跳跃高度、重力、被推多远照旧。配 `cost` 花能量。部位被打坏换构成（按新构成的重量再算）、换回合时都会处理好。
 - 连投：`projectile.volley: { count, gap, damage, hitstun, dy? }`，前几枚用 volley 的伤害 / 硬直、不击倒，最后一枚用招式本身的（风魔手里剑）。
 - `boxSteps: [{ from, boxes }]`：判定框按招式帧切换（从第 `from` 帧起换成 `boxes`），例如忍者双段扫的「先近再远」。模拟、IK、电脑的距离估计、站姿测试都通过 `hitboxesAt(m, frame)` 读判定框，新代码也要这样读。
 - 投技超必杀 = `grab` + `super`（参考 `su_grave`，`noTech`）；空中超必杀 = `stance: 'air'` + `super`，一般配 `dive`（参考 `su_meteor`）。空中普通技碰到对手后可以取消接空中必杀技，不用另外声明。

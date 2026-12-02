@@ -5,7 +5,7 @@ import {
   moveTotal,
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
-import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withWeight, type FighterBuild } from './build';
+import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withOverload, withWeight, type FighterBuild } from './build';
 import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
 import { FPS, SUB } from './fixed';
 import {
@@ -107,8 +107,8 @@ function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: 
   // 正在出的招、还在飞的飞行道具可能正是刚丢掉的（自定义招式的数据只在构成里）：这一下还让它打完
   const keep = [d.move?.id, ...s.projectiles.filter((p) => p.owner === di).map((p) => p.moveId)];
   for (const id of keep) if (id && b.moveData[id] && !next.moveData[id]) next.moveData[id] = b.moveData[id];
-  // 过载中：换上的构成也按过载的重量算
-  s.builds[di] = d.overload ? withWeight(next, d.overloadWgt ?? next.stats.wgt) : next;
+  // 过载中：换上的构成也照样提速（按新构成的重量算）
+  s.builds[di] = d.overload ? withOverload(next, d.overloadPct ?? 100) : next;
 }
 
 function resetRound(s: GameState): void {
@@ -181,7 +181,7 @@ function regenerate(s: GameState): void {
     f.calm++;
     if (f.shield) f.shield--;
     if (f.overload && --f.overload === 0) {
-      f.overloadWgt = undefined;
+      f.overloadPct = undefined;
       s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
     }
     if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
@@ -1161,12 +1161,12 @@ function spawnExtraShot(s: GameState, i: 0 | 1, host: MoveData): void {
   });
 }
 
-/** 过载开始（MoveData.overload）：构成里跟重量走的参数按过载的重量重算，overload 帧后换回来 */
+/** 过载开始（MoveData.overload）：移动速度按 pct% 的重量重算，overload 帧后换回来 */
 function startOverload(s: GameState, i: 0 | 1, o: NonNullable<MoveData['overload']>): void {
   const f = s.fighters[i];
   f.overload = Math.max(1, o.life);
-  f.overloadWgt = o.wgt;
-  s.builds[i] = withWeight(s.builds[i], o.wgt);
+  f.overloadPct = o.pct;
+  s.builds[i] = withOverload(s.builds[i], o.pct);
 }
 
 /** 飞行道具的招式数据：被反射过的还是按原来那一方的构成读 */

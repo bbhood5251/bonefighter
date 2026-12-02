@@ -234,8 +234,25 @@ function weightFields(agi: number, wgt: number): WeightFields {
   };
 }
 
+/** 过载只换这些：移动速度（走、跑、后跳、跳跃的水平速度）。跳跃高度、重力、受击被推多远照旧 */
+const MOVE_FIELDS = [
+  'speedPct', 'walkFwd', 'walkBack', 'runPct', 'runSpeed', 'runJumpVx', 'runStop',
+  'backdashFrames', 'backdashDist', 'backdashVx', 'backdashInvuln', 'jumpVx',
+] as const;
+
 /**
- * 按另一个重量重算构成里跟重量走的参数（过载）。属性 stats 不动，所以 withWeight(b, b.stats.wgt) 就换回原样。
+ * 过载：移动速度按 pct% 的重量重算（越重提速越多），其余按原重量。
+ * 返回新对象，不改原来的；withWeight(b, b.stats.wgt) 换回原样
+ */
+export function withOverload(b: FighterBuild, pct: number): FighterBuild {
+  const full = weightFields(b.stats.agi, b.stats.wgt);
+  const light = weightFields(b.stats.agi, Math.trunc((b.stats.wgt * pct) / 100));
+  const fast = Object.fromEntries(MOVE_FIELDS.map((k) => [k, light[k]])) as Partial<FighterBuild>;
+  return { ...b, ...full, ...fast };
+}
+
+/**
+ * 按另一个重量重算构成里跟重量走的参数（换回回合开始的样子、过载结束）。属性 stats 不动，所以 withWeight(b, b.stats.wgt) 就换回原样。
  * 返回新对象，不改原来的
  */
 export function withWeight(b: FighterBuild, wgt: number): FighterBuild {

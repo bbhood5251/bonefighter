@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSound } from '../src/audio/resolve';
 import { KITS } from '../src/data/kits';
-import { WEIGHT_LIMIT } from '../src/logic/build';
+import { WEIGHT_LIMIT, moveOf, withOverload, withWeight } from '../src/logic/build';
 import { carryRelief, getAllItems, itemsBuild, itemsStats, loadoutBuild, loadoutItems, sanitizeItem } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
@@ -159,8 +159,6 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     const b = loadoutBuild(kit.loadout);
     expect(b.specials).toEqual(expect.arrayContaining(['sp_shoulder_cannon', 'sp_overload']));
     expect(b.moveData[b.normals.stand.HP].extraShot?.move).toBe('fx_wrist_blast');
-    expect(b.moveData[b.normals.crouch.HP].extraShot?.move).toBe('fx_wrist_blast');
-    expect(b.moveData[b.normals.air.HP].extraShot?.move).toBe('fx_wrist_blast');
     expect(b.quickSlots).toBe(4);
   });
 
@@ -224,7 +222,7 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(combos).toEqual([1, 2]);
   });
 
-  it('过载：214P 花一格能量，20 秒内重量当 0 算，然后换回来', () => {
+  it('过载：214P 花一格能量，20 秒内移动速度按一半重量算，然后换回来', () => {
     const s = fight(pa(), naked(), 300);
     const before = s.builds[0];
     // 没能量：出不来
@@ -235,8 +233,14 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(s.fighters[0].meter).toBe(0);
     expect(s.fighters[0].overload).toBeGreaterThan(1100);
     expect(s.builds[0].speedPct).toBeGreaterThan(before.speedPct);
-    expect(s.builds[0].jumpPct).toBeGreaterThan(before.jumpPct);
-    expect(s.builds[0].pushTakenPct).toBeGreaterThan(before.pushTakenPct);
+    expect(s.builds[0].runSpeed).toBeGreaterThan(before.runSpeed);
+    expect(s.builds[0].walkFwd).toBeGreaterThan(before.walkFwd);
+    // 重量本身不变：跳跃、重力、被推、被打飞照旧
+    expect(s.builds[0].jumpPct).toBe(before.jumpPct);
+    expect(s.builds[0].jumpVy).toBe(before.jumpVy);
+    expect(s.builds[0].gravity).toBe(before.gravity);
+    expect(s.builds[0].pushTakenPct).toBe(before.pushTakenPct);
+    expect(s.builds[0].launchTakenPct).toBe(before.launchTakenPct);
     // 面板上的重量不变
     expect(s.builds[0].stats.wgt).toBe(before.stats.wgt);
     run(s, idle(1200));
@@ -245,7 +249,25 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(s.builds[0].gravity).toBe(before.gravity);
   });
 
-  it('过载中被打坏装备：换上的构成照样按过载的重量算', () => {
+  it('过载：越重提速越明显', () => {
+    const heavy = loadoutBuild(kit.loadout);
+    const light = itemsBuild([byId('pa_jumppack')], []);
+    expect(heavy.stats.wgt).toBeGreaterThan(light.stats.wgt);
+    const gain = (b: typeof heavy) => withOverload(b, 50).runSpeed - b.runSpeed;
+    expect(gain(heavy)).toBeGreaterThan(gain(light));
+    expect(gain(light)).toBeGreaterThanOrEqual(0);
+    // 换回来就是原样
+    expect(withWeight(withOverload(heavy, 50), heavy.stats.wgt)).toEqual(heavy);
+  });
+
+  it('腕炮只挂在站重拳上', () => {
+    const b = pa();
+    expect(b.moveData[b.normals.stand.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(moveOf(b, b.normals.crouch.HP).extraShot).toBeUndefined();
+    expect(moveOf(b, b.normals.air.HP).extraShot).toBeUndefined();
+  });
+
+  it('过载中被打坏装备：换上的构成照样提速', () => {
     const s = fight(pa(), itemsBuild([byId('claws')], []), 70);
     s.fighters[0].meter = 1000;
     run(s, [...QCB(IN.LP), ...idle(30)]);
@@ -254,6 +276,7 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     s.fighters[1].x = s.fighters[0].x + 70 * SUB;
     for (let t = 0; t < 30; t++) step(s, [0, t === 0 ? IN.DOWN | IN.LK : IN.DOWN]);
     expect(s.gear[0][5]).toBe(0);
-    expect(s.builds[0].speedPct).toBe(fast);
+    expect(fast).toBeGreaterThan(0);
+    expect(s.builds[0].runSpeed).toBeGreaterThan(withWeight(s.builds[0], s.builds[0].stats.wgt).runSpeed);
   });
 });
