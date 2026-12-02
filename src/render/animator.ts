@@ -98,6 +98,8 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'knockdown':
       return g('down', 0);
     case 'getup':
+      // 受身：落地翻滚起身（滚的方向和面朝的方向一样 = 前滚）
+      if (f.techRoll) return g(f.techRoll === f.facing ? 'tech_roll_f' : 'tech_roll_b', f.stateFrame);
       return g('getup', f.stateFrame);
     case 'ko':
       return f.y === 0 && f.vy === 0 ? g('down', 0) : a('fall', 0);

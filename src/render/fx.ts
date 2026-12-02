@@ -52,6 +52,7 @@ const CALLOUTS: Partial<Record<HitEvent['kind'], [string, string]>> = {
   parry: [tr('招架！', 'DEFLECT!'), '#9ff4ff'],
   break: [tr('破甲！', 'GEAR BREAK!'), '#ffb21f'],
   repair: [tr('修复！', 'REPAIRED!'), '#7dff9a'],
+  ukemi: [tr('受身！', 'TECH ROLL!'), '#5dffa8'],
 };
 
 export class Fx {
@@ -352,6 +353,11 @@ export class Fx {
     if (call) this.callouts.push({ x: e.x, y: Math.max(e.y, 150) + 20, text: call[0], color: call[1], t: 40 });
     // 装备被打坏：只要字，火花和震屏是打中的那一下自己带的
     if (e.kind === 'break') return;
+    if (e.kind === 'ukemi') {
+      // 受身：落地那一下扬起一点土
+      this.dust(e.x, 5, 0, 1);
+      return;
+    }
     if (e.kind === 'repair') {
       // 过载结束自检修复：全身往上冒一圈绿色的亮点
       for (let i = 0; i < 20; i++) {

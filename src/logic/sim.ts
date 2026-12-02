@@ -34,6 +34,9 @@ export const MATCH_END_FRAMES = 240;
 export const ROUNDS_TO_WIN = 2;
 const START_X: readonly [number, number] = [500, 780];
 
+/** 四个攻击键（受身：按哪个都行） */
+const ATTACK_BUTTONS = IN.LP | IN.LK | IN.HP | IN.HK;
+
 const ACTIONABLE: ReadonlySet<StateKind> = new Set<StateKind>(['idle', 'walkF', 'walkB', 'run', 'crouch']);
 const AUTO_FACE: ReadonlySet<StateKind> = new Set<StateKind>([
   'idle', 'walkF', 'walkB', 'run', 'crouch', 'jumpSquat', 'land',
@@ -209,6 +212,7 @@ function regenerate(s: GameState): void {
   s.fighters.forEach((f, i) => {
     f.calm++;
     if (f.shield) f.shield--;
+    if (f.wakeInv) f.wakeInv--;
     if (f.overload && --f.overload === 0) {
       f.overloadPct = undefined;
       s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
@@ -337,14 +341,27 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (canAct && !grabNoTech(s, i === 0 ? 1 : 0) && throwPressed(s, f)) techThrow(s, i);
       else if (--f.stun <= 0) landThrow(s, i === 0 ? 1 : 0);
       break;
-    case 'airHit':
+    case 'airHit': {
+      // 受身：落地前按任意攻击键，落地时翻滚起身，不倒地
+      if (canAct && !f.ukemi && b.passives.includes('air_tech') && f.inputs[0] & ATTACK_BUTTONS & ~f.inputs[1]) f.ukemi = true;
+      const vx = f.vx;
       airPhysics(f, b);
       if (f.y <= 0) {
         stopOnGround(f);
-        enter(f, 'knockdown');
-        f.stun = CHAR.knockdownLie;
+        if (f.ukemi) {
+          f.ukemi = undefined;
+          enter(f, 'getup');
+          f.stun = CHAR.techRoll;
+          // 顺着被打飞的方向滚开
+          f.techRoll = vx > 0 ? 1 : vx < 0 ? -1 : f.facing === 1 ? -1 : 1;
+          s.events.push({ kind: 'ukemi', attacker: i, x: Math.trunc(f.x / SUB), y: 40, heavy: false, combo: 0, damage: 0 });
+        } else {
+          enter(f, 'knockdown');
+          f.stun = CHAR.knockdownLie;
+        }
       }
       break;
+    }
     case 'knockdown':
       if (--f.stun <= 0) {
         enter(f, 'getup');
@@ -352,7 +369,14 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       }
       break;
     case 'getup':
-      if (--f.stun <= 0) enter(f, 'idle');
+      if (f.techRoll && f.stateFrame <= CHAR.techRoll - CHAR.techRollLand) {
+        f.x += f.techRoll * Math.trunc((CHAR.techRollDist * SUB) / (CHAR.techRoll - CHAR.techRollLand));
+      }
+      if (--f.stun <= 0) {
+        f.techRoll = undefined;
+        enter(f, 'idle');
+        f.wakeInv = CHAR.wakeInvuln;
+      }
       break;
     case 'ko':
       if (f.y > 0 || f.vy > 0) {
@@ -568,6 +592,8 @@ function takePress(
 
 function startMove(f: Fighter, b: FighterBuild, id: string): void {
   f.move = { id, frame: 0, contact: false, hit: false, armored: false };
+  // 起身无敌只护着投技（起身投不被压制的轻拳打断），出别的招就没了
+  if (f.wakeInv && !moveOf(b, id).grab) f.wakeInv = 0;
   enter(f, 'attack');
   f.crouching = moveOf(b, id).stance === 'crouch';
   f.vx = 0;
@@ -1459,7 +1485,7 @@ export function hurtStance(f: Fighter, b: FighterBuild): HurtStance {
 /** b：该角色的配装（修正过的招式会改变受击延伸框） */
 export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
   const stance = hurtStance(f, b);
-  if (stance === 'none') return [];
+  if (stance === 'none' || f.wakeInv) return [];
   const boxes = b.hurt[stance];
   if (f.state === 'backdash' && f.stateFrame <= b.backdashInvuln) return [];
   if (f.move) {

@@ -83,7 +83,7 @@ function report(r) {
   for (const p of r.problems) console.log(`  ✗ ${p}`);
   if (!r.pack) return;
   const t = r.pack.total;
-  console.log(`  全套属性（含角色本身的 10）：力 ${t.str} / 敏 ${t.agi} / 耐 ${t.end} / 魔 ${t.mag} / 重量 ${t.wgt}`);
+  console.log(`  全套属性（含角色本身的 10）：力 ${t.str} / 敏 ${t.agi} / 耐 ${t.end} / 魔 ${t.mag}${t.tech ? ` / 科技 ${t.tech}` : ''} / 重量 ${t.wgt}`);
   if (r.pack.missing.length) console.log(`  没做的部位：${r.pack.missing.map((s) => SLOT_NAMES[s]).join('、')}`);
   for (const m of r.pack.moves ?? []) {
     const how = m.bind.kind === 'motion' ? `${m.bind.input}${m.bind.button}` : m.bind.kind === 'command' ? `${m.bind.dir}${m.bind.button}` : `换掉 ${m.bind.slot}`;

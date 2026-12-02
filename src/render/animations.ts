@@ -1332,6 +1332,24 @@ export const CLIPS: Record<string, Clip> = {
     [22, { ...CROUCH, pelvis: 360 }],
     [28, { ...GUARD, pelvis: 360 }],
   ]),
+  /** 受身翻滚（落地不倒，抱团滚一圈起身）：后滚（顺着被打飞的方向，背朝那边）。和 CHAR.techRoll 一样 20 帧 */
+  tech_roll_b: clip(20, false, [
+    [0, { ...TUCK, pelvis: 0, rootY: 30 }],
+    [4, { ...TUCK, pelvis: -120, rootY: 50 }],
+    [8, { ...TUCK, pelvis: -240, rootY: 52 }],
+    [12, { ...TUCK, pelvis: -360, rootY: 40 }],
+    [16, { ...CROUCH, pelvis: -360 }],
+    [20, { ...GUARD, pelvis: -360 }],
+  ]),
+  /** 受身翻滚：往前滚（被打得往自己面朝的方向飞，也就是背后挨打的时候） */
+  tech_roll_f: clip(20, false, [
+    [0, { ...TUCK, pelvis: 0, rootY: 30 }],
+    [4, { ...TUCK, pelvis: 120, rootY: 50 }],
+    [8, { ...TUCK, pelvis: 240, rootY: 52 }],
+    [12, { ...TUCK, pelvis: 360, rootY: 40 }],
+    [16, { ...CROUCH, pelvis: 360 }],
+    [20, { ...GUARD, pelvis: 360 }],
+  ]),
   /** 化劲：前手张开往外拨，后手护脸；架势帧保持 */
   pr_deflect: clip(33, false, [
     [0, GUARD],
@@ -1686,6 +1704,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   jump2: { ref: 'stand', override: ['pelvis'] },
   jump2_back: { ref: 'stand', override: ['pelvis'] },
   dg_roll: { ref: 'absolute' },
+  tech_roll_b: { ref: 'absolute' },
+  tech_roll_f: { ref: 'absolute' },
   pr_deflect: { ref: 'stand', override: ARMS },
   s_lp: { ref: 'stand', strike: 'arm_R' },
   s_hp: { ref: 'stand', strike: 'arm_L' },

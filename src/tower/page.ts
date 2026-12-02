@@ -256,7 +256,7 @@ function sideHtml(run: TowerRun): string {
     <div class="card"><h2>${tr('装备', 'Gear')}</h2>
       <div class="slots">${slots}</div>
       <div class="stats">
-        <span>${tr('力', 'STR')} <b>${st.str}</b></span><span>${tr('敏', 'AGI')} <b>${st.agi}</b></span><span>${tr('耐', 'END')} <b>${st.end}</b></span><span>${tr('魔', 'MAG')} <b>${st.mag}</b></span>
+        <span>${tr('力', 'STR')} <b>${st.str}</b></span><span>${tr('敏', 'AGI')} <b>${st.agi}</b></span><span>${tr('耐', 'END')} <b>${st.end}</b></span><span>${tr('魔', 'MAG')} <b>${st.mag}</b></span>${st.tech ? `<span>${tr('科', 'TECH')} <b>${st.tech}</b></span>` : ''}
         <span class="${over ? 'over' : ''}">${tr('重量', 'Weight')} <b>${st.wgt}</b> / ${WEIGHT_LIMIT}</span><span>${tr('体力', 'HP')} <b>${b.maxHp}</b></span>
       </div>
     </div>
@@ -294,6 +294,7 @@ function statLine(e: EquipItem): string {
     s.end && tr(`耐${s.end > 0 ? '+' : ''}${s.end}`, `END${s.end > 0 ? '+' : ''}${s.end}`),
     s.wgt && tr(`重${s.wgt}`, `WT${s.wgt}`),
     s.mag && tr(`魔+${s.mag}`, `MAG+${s.mag}`),
+    s.tech && tr(`科+${s.tech}`, `TECH+${s.tech}`),
     e.carry && tr(`助力${e.carry}%`, `Carry ${e.carry}%`),
   ]
     .filter(Boolean)
@@ -341,8 +342,8 @@ function itemCard(run: TowerRun, t: TowerItem): string {
   const cur = equippedItems(run).find((x) => x.slot === e.slot);
   const base = BUILTIN_ITEMS.find((b) => b.id === t.base)!;
   const img = base.parts[0]?.image ?? '';
-  const keys = ['str', 'agi', 'end', 'wgt', 'mag'] as const;
-  const names = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'WT'), mag: tr('魔', 'MAG') };
+  const keys = ['str', 'agi', 'end', 'wgt', 'mag', 'tech'] as const;
+  const names = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'WT'), mag: tr('魔', 'MAG'), tech: tr('科', 'TECH') };
   const delta = keys
     .map((k) => {
       const v = e.stats[k] ?? 0;

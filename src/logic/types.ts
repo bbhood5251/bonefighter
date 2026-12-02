@@ -104,6 +104,12 @@ export interface Fighter {
   overloadPct?: number;
   /** 过载结束时各部位回复满耐久的百分之几（MoveData.overload.repair） */
   overloadRepair?: number;
+  /** 起身无敌剩余帧（CHAR.wakeInvuln）：起身后这几帧打不到也投不到；期间出投技以外的招就没了 */
+  wakeInv?: number;
+  /** 受身（被动 air_tech）：被打飞、落地前按了键，落地时翻滚起身 */
+  ukemi?: boolean;
+  /** 正在受身翻滚（getup 状态里）：往哪边滚（世界方向 ±1） */
+  techRoll?: 1 | -1;
   /** 当前这段防御硬直防住的攻击是哪个段位（防反看它；拆投的硬直没有） */
   blockedLevel?: HitLevel;
 }
@@ -132,7 +138,7 @@ export interface Projectile {
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
 export interface HitEvent {
-  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel' | 'break' | 'repair';
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel' | 'break' | 'repair' | 'ukemi';
   /** kind = 'break'：被打坏的是哪个部位的装备（attacker 是打坏它的人）。kind = 'repair'：过载结束修好了装备（attacker 是自己） */
   slot?: string;
   /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */

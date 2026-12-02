@@ -44,7 +44,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 `requires` 三种条件，全部满足才解锁：
 - `tags: { fire: 2 }`：全身至少 2 件装备带 fire（每件算一次）。
 - `slotTags: { hands: ['claw'] }`：手部那件装备带其中任一标签。
-- `stats: { str: 16 }`：总属性下限（装备 + 基础 10）。
+- `stats: { str: 16 }`：总属性下限（装备 + 基础 10；科技 `tech` 基础是 0，只有高科技装备给，科技技能用它做门槛）。
 - `requires: {}`：人人都有（爆裂拳就是这样，保证没配装也有超必杀可用）。
 
 **规则顺序有意义**：
@@ -156,7 +156,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 ## 四、被动（只有新被动需要）
 
 1. `src/data/skills.ts` 的 `PassiveId` 加 id。
-2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`））。
+2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`）/ air_tech（受身，`airHit` 状态落地时进 `getup` 并带 `Fighter.techRoll`，动画 `tech_roll_f` / `tech_roll_b`））。
+   起身无敌：`getup` 结束（倒地起身、受身翻滚）给 `Fighter.wakeInv = CHAR.wakeInvuln` 帧，期间 `hurtboxes` 为空（打击、飞行道具、投都不中）；出投技以外的招（`startMove`）就清零，所以起身投不会被压制的轻拳打断，但起身乱按别的招没有无敌。
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。
 5. 规则里写了 `slotTags` 的技能是「绑在那个部位上」的：那件装备被打坏（`logic/gear.ts`，耐久归零）技能就失效。只写 `tags`（按件数）和 `stats` 的不受影响。想让一个技能可以被针对、拆掉，就用 `slotTags`。想要「要穿着那件才能解锁，但打坏了不丢」，规则上加 `unbreakable: true`（旋风腿就是这样；出招表会标「不怕部位破坏」）。招式编辑器能勾（`CustomMove.unbreakable`；内置规则的全服修改是 `RulePatch.unbreakable`）。

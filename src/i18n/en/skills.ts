@@ -11,6 +11,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Overload',
     desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and you move as if you weighed half as much. The heavier you are, the bigger the boost. Your weight itself is unchanged, so jumping and how far you get knocked stay the same. When it runs out, a self-repair restores 20% durability to every piece of gear (broken pieces come back too)',
   },
+  air_tech: {
+    name: 'Tech Roll',
+    notation: 'Press any attack button before landing after being knocked down',
+    desc: 'After being launched or knocked down, press any attack button before you land: you roll and get straight back up instead of lying down (fully invulnerable during the roll, with the usual wake-up invulnerability after)',
+  },
   wrist_cannon: {
     name: 'Wrist Cannon',
     desc: 'After a standing heavy punch the gauntlet vents a burst of high-pressure gas one body length further (an extra projectile that does not use up your projectile slot)',

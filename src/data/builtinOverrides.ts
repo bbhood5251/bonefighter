@@ -139,7 +139,7 @@ export function previewMove(id: string, edited: MoveData): MoveData {
   return merged(id, diffMove(id, edited));
 }
 
-const STAT_KEYS: readonly (keyof Stats)[] = ['str', 'agi', 'end', 'wgt', 'mag'];
+const STAT_KEYS: readonly (keyof Stats)[] = ['str', 'agi', 'end', 'wgt', 'mag', 'tech'];
 
 function cleanStatsMax(v: unknown): Partial<Stats> | undefined {
   if (!isObj(v)) return undefined;

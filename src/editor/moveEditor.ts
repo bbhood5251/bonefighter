@@ -569,7 +569,7 @@ const LEVEL_NAMES = {
   mid: tr('普通（站蹲都能防）', 'Mid (block standing or crouching)'),
   low: tr('下段（必须蹲防）', 'Low (must block crouching)'),
 };
-const STAT_NAMES: Record<keyof Stats, string> = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'Weight'), mag: tr('魔', 'MAG') };
+const STAT_NAMES: Record<keyof Stats, string> = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'Weight'), mag: tr('魔', 'MAG'), tech: tr('科技', 'TECH') };
 const SLOT_NAMES: Record<string, string> = {
   head: tr('头', 'Head'),
   torso: tr('躯干', 'Body'),

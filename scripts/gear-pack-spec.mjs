@@ -41,7 +41,7 @@ export const BODY_IDS = ['standard', 'lithe', 'agile'];
 /** 体格（大小 / 胖瘦，百分比）能写的范围，和 src/data/bodies.ts 的 FRAME_RANGE 一致 */
 export const FRAME_LIMITS = { size: [80, 125], girth: [80, 130] };
 export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz'];
-export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag'];
+export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag', 'tech'];
 const LAYERS = ['behind', 'under', 'body', 'over', 'front'];
 
 /** 位图至少画到几倍，低了镜头拉近会糊 */
@@ -232,7 +232,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
   }
 
   const seen = new Set();
-  const total = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 };
+  const total = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10, tech: 0 };
   const items = [];
   for (const it of Array.isArray(p.items) ? p.items : []) {
     if (!it || typeof it !== 'object') continue;
@@ -263,6 +263,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
       if (stats.wgt < 1) warnings.push(`${where}：重量至少给 1`);
     }
     if (!stats.mag) delete stats.mag;
+    if (!stats.tech) delete stats.tech;
 
     const tags = !cosmetic && Array.isArray(it.tags) ? it.tags.filter((t) => typeof t === 'string').slice(0, 12) : [];
     for (const t of tags) if (!KNOWN_TAGS.includes(t)) warnings.push(`${where}：标签 ${t} 游戏里没有对应的技能，只是个名字`);

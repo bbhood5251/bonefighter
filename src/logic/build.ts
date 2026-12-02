@@ -17,6 +17,8 @@ export interface Stats {
   wgt: number;
   /** 魔：魔法招式（MoveData.magic）的伤害；很多魔法技能的解锁门槛。装备不写就是 0 */
   mag?: number;
+  /** 科技：高科技装备（动力甲）的属性，科技技能的解锁门槛（不影响数值）。角色本身是 0，装备不写就是 0 */
+  tech?: number;
 }
 
 /** 一键技能槽最多几个（技能键 / → / ↓ / ← + 技能键） */
@@ -25,7 +27,7 @@ export const QUICK_MAX = 4;
 export const QUICK_DMG_PCT = 80;
 
 /** 角色本身（无装备）的属性 */
-export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10 };
+export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10, tech: 0 };
 /** 总重量超过此值后额外减速 */
 export const WEIGHT_LIMIT = 50;
 
@@ -124,9 +126,10 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function addStats(...list: Stats[]): Required<Stats> {
-  const out = { str: 0, agi: 0, end: 0, wgt: 0, mag: 0 };
+  const out = { str: 0, agi: 0, end: 0, wgt: 0, mag: 0, tech: 0 };
   for (const s of list) {
     out.mag += Math.trunc(s.mag ?? 0);
+    out.tech += Math.trunc(s.tech ?? 0);
     out.str += Math.trunc(s.str);
     out.agi += Math.trunc(s.agi);
     out.end += Math.trunc(s.end);

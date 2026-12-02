@@ -39,6 +39,12 @@ export const CHAR = {
   pushHeight: 140,
   knockdownLie: 40,
   getup: 24,
+  /** 起身（倒地起身、受身翻滚）后这么多帧无敌（打击、飞行道具、投都不中）；期间出投技以外的招就没了，所以起身投不会被压制的轻拳打断 */
+  wakeInvuln: 8,
+  /** 受身翻滚：总帧数（全程无敌）、滚多远（像素，最后 rollLand 帧不动） */
+  techRoll: 20,
+  techRollDist: 70,
+  techRollLand: 5,
   airHitVy: 900,
   airHitVx: 350,
   sweepVy: 500,

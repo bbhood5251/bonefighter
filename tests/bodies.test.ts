@@ -42,7 +42,7 @@ describe('体型进构成', () => {
   it('轻灵：属性按修正变，跑得快、打得轻、血少、更容易被打飞', () => {
     const base = itemsBuild([], []);
     const lithe = itemsBuild([], [], undefined, undefined, 'lithe');
-    expect(itemsStats([], 'lithe')).toEqual({ str: 6, agi: 15, end: 9, wgt: 8, mag: 10 });
+    expect(itemsStats([], 'lithe')).toEqual({ str: 6, agi: 15, end: 9, wgt: 8, mag: 10, tech: 0 });
     expect(lithe.speedPct).toBeGreaterThan(base.speedPct);
     expect(lithe.runSpeed).toBeGreaterThan(base.runSpeed);
     expect(lithe.dmgPct).toBeLessThan(base.dmgPct);

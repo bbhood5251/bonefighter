@@ -123,7 +123,7 @@ describe('外观部位：发型、身体外观、表情图', () => {
     expect(hair.parts[0]).toMatchObject({ assetId: 'pk_puppet_h_head', extra: {} });
     // 没做装备：七个装备部位都算没做，但不是问题
     expect(r.pack.missing).toEqual(Object.keys(SLOT_BONES));
-    expect(r.pack.total).toEqual({ str: 10, agi: 10, end: 10, wgt: 10, mag: 10 });
+    expect(r.pack.total).toEqual({ str: 10, agi: 10, end: 10, wgt: 10, mag: 10, tech: 0 });
     expect(r.warnings.join()).not.toMatch(/重量至少给 1/);
     expect(packAssetId('puppet', 'head')).toBe('pk_puppet_head');
     expect(packImageRefs(skinPack({ faces: { hurt: 'hurt.png' } })).sort()).toEqual(['arm.png', 'h.png', 'h_q.png', 'hurt.png', 't.png']);
@@ -261,7 +261,7 @@ describe('检查方案包', () => {
     expect(r.warnings).toEqual([]);
     expect(r.pack.items[0]).toMatchObject({ id: 'custom_test_set_hands', slot: 'hands', stats: { str: 3, agi: 1, end: 0, wgt: 2 } });
     expect(r.pack.items[0].parts[0]).toMatchObject({ bone: 'hand_R', assetId: 'pk_test_set_hand', size: [24, 20], pivot: [4, 10], px: [96, 80], custom: false });
-    expect(r.pack.total).toEqual({ str: 13, agi: 11, end: 10, wgt: 12, mag: 10 });
+    expect(r.pack.total).toEqual({ str: 13, agi: 11, end: 10, wgt: 12, mag: 10, tech: 0 });
     expect(r.pack.missing).toEqual(['head', 'torso', 'back', 'arms', 'legs', 'feet']);
   });
 

@@ -18,8 +18,8 @@ export const TAG_NAMES: Record<string, string> = localizeMap<string>(
 );
 
 const STAT_NAMES: Record<keyof Stats, string> = localizeMap<keyof Stats>(
-  { str: '力', agi: '敏', end: '耐', wgt: '重量', mag: '魔' },
-  { str: 'STR', agi: 'AGI', end: 'END', wgt: 'Weight', mag: 'MAG' },
+  { str: '力', agi: '敏', end: '耐', wgt: '重量', mag: '魔', tech: '科技属性' },
+  { str: 'STR', agi: 'AGI', end: 'END', wgt: 'Weight', mag: 'MAG', tech: 'TECH' },
 );
 const ARROWS: Record<string, string> = { '1': '↙', '2': '↓', '3': '↘', '4': '←', '6': '→', '7': '↖', '8': '↑', '9': '↗' };
 const BUTTONS: Record<string, string> = localizeMap<string>(

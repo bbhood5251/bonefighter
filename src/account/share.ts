@@ -179,8 +179,8 @@ export function describeShare(s: Share): string {
   if (s.kind === 'item' && p.item) {
     const st = p.item.stats ?? { str: 0, agi: 0, end: 0, wgt: 0 };
     return tr(
-      `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt}${st.mag ? ` 魔 ${st.mag}` : ''} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`,
-      `Slot ${p.item.slot} · STR ${st.str} AGI ${st.agi} END ${st.end} WT ${st.wgt}${st.mag ? ` MAG ${st.mag}` : ''} · Tags ${(p.item.tags ?? []).join(' ') || 'none'}`,
+      `部位 ${p.item.slot} · 力 ${st.str} 敏 ${st.agi} 耐 ${st.end} 重 ${st.wgt}${st.mag ? ` 魔 ${st.mag}` : ''}${st.tech ? ` 科 ${st.tech}` : ''} · 标签 ${(p.item.tags ?? []).join(' ') || '无'}`,
+      `Slot ${p.item.slot} · STR ${st.str} AGI ${st.agi} END ${st.end} WT ${st.wgt}${st.mag ? ` MAG ${st.mag}` : ''}${st.tech ? ` TECH ${st.tech}` : ''} · Tags ${(p.item.tags ?? []).join(' ') || 'none'}`,
     );
   }
   if (s.kind === 'move' && p.move) return tr(`招式「${p.move.move?.name ?? ''}」`, `Move "${p.move.move?.name ?? ''}"`);

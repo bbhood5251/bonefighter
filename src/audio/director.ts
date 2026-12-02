@@ -63,6 +63,9 @@ export class SoundDirector {
           // 装备被打坏：一声金属碎裂
           this.player.play('clash', { pan });
           break;
+        case 'ukemi':
+          this.player.play('evade', { pan });
+          break;
         case 'repair':
           this.player.play('parry', { pan, volume: 0.6 });
           break;

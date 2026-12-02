@@ -243,8 +243,8 @@ export function openPackImport(onDone: () => void): void {
     q('[data-stats]').innerHTML = '';
     const p1 = document.createElement('div');
     p1.textContent = tr(
-      `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10} / 重量 ${s.wgt}`,
-      `Total Stats (${[`${bodyById(bodyOf()).name} build`, frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}): STR ${s.str} / AGI ${s.agi} / END ${s.end} / MAG ${s.mag ?? 10} / Weight ${s.wgt}`,
+      `全套属性（${[bodyById(bodyOf()).name + '体型', frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}）：力 ${s.str} / 敏 ${s.agi} / 耐 ${s.end} / 魔 ${s.mag ?? 10}${s.tech ? ` / 科 ${s.tech}` : ''} / 重量 ${s.wgt}`,
+      `Total Stats (${[`${bodyById(bodyOf()).name} build`, frameLabel(bodyById(bodyOf()))].filter(Boolean).join(' · ')}): STR ${s.str} / AGI ${s.agi} / END ${s.end} / MAG ${s.mag ?? 10}${s.tech ? ` / TECH ${s.tech}` : ''} / Weight ${s.wgt}`,
     );
     const p2 = document.createElement('div');
     p2.textContent = names.length
@@ -372,8 +372,8 @@ export function openPackImport(onDone: () => void): void {
       row.querySelector('small')!.textContent = COSMETIC_SLOTS.has(it.slot)
         ? tr(`只改样子，不带属性 · ${bones}${faceNote}`, `Cosmetic only, no Stats · ${bones}${faceNote}`)
         : tr(
-            `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${bones}`,
-            `STR ${st.str} AGI ${st.agi} END ${st.end}${st.mag ? ` MAG ${st.mag}` : ''} Weight ${st.wgt} · ${it.tags.map(tagName).join(' ') || 'No tags'} · ${bones}`,
+            `力 ${st.str} 敏 ${st.agi} 耐 ${st.end}${st.mag ? ` 魔 ${st.mag}` : ''}${st.tech ? ` 科 ${st.tech}` : ''} 重 ${st.wgt} · ${it.tags.map(tagName).join(' ') || '无标签'} · ${bones}`,
+            `STR ${st.str} AGI ${st.agi} END ${st.end}${st.mag ? ` MAG ${st.mag}` : ''}${st.tech ? ` TECH ${st.tech}` : ''} Weight ${st.wgt} · ${it.tags.map(tagName).join(' ') || 'No tags'} · ${bones}`,
           );
       host.appendChild(row);
     }

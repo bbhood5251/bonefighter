@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -493,6 +493,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'double_jump', name: '二段跳', kind: 'passive', grants: 'double_jump', notation: '空中 ↑',
     desc: '空中再按一次上可再跳一次（带前翻）',
     requires: { slotTags: { back: ['wings'] } },
+  },
+  {
+    // 动力甲的科技技能：要背着动力背包凑科技属性（背包 +3）
+    id: 'air_tech', name: '受身', kind: 'passive', grants: 'air_tech', notation: '被打飞落地前按任意攻击键',
+    desc: '被打飞、击倒后落地前按任意攻击键：落地时翻滚起身，不倒地（翻滚全程无敌，起身后照常有起身无敌）',
+    requires: { slotTags: { feet: ['tech'] }, stats: { tech: 5 } },
   },
   {
     id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑ / →→ / ←←',

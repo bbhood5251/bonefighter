@@ -269,7 +269,7 @@ export class LoadoutPanel {
     const body = bodyById(this.bodies[p]);
     const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
     const bodyOpts = BODIES.map((x) => {
-      const d = (['str', 'agi', 'end', 'wgt', 'mag'] as const).filter((k) => x.stats[k]).map((k) => `${STAT_SHORT[k]}${sign(x.stats[k] ?? 0)}`);
+      const d = (['str', 'agi', 'end', 'wgt', 'mag', 'tech'] as const).filter((k) => x.stats[k]).map((k) => `${STAT_SHORT[k]}${sign(x.stats[k] ?? 0)}`);
       return `<option value="${x.id}" title="${esc(x.desc)}"${x.id === body.base ? ' selected' : ''}>${esc(x.name)}${d.length ? `　${d.join(' ')}` : ''}</option>`;
     }).join('');
     const bodyRow = `<label title="${esc(body.desc)}"><span>${tr('体型', 'Build')}</span><select data-body="${p}">${bodyOpts}</select></label>`;
@@ -322,7 +322,7 @@ export class LoadoutPanel {
         <div class="lp-power" title="${esc(powerTip(pw))}">${tr('战力', 'Power')} <b>${pw.total}</b><small>${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}</small></div>
         ${gearRow(full.gear)}
         <div class="lp-stats">
-          <span title="${tr('主要加力的装备，轮廓泛这个颜色的光', 'Gear that mainly adds STR glows this color')}"><i style="color:${RIM_COLORS.str}">${STAT_SHORT.str}</i> <b>${st.str}</b></span><span title="${tr('主要加敏的装备，轮廓泛这个颜色的光', 'Gear that mainly adds AGI glows this color')}"><i style="color:${RIM_COLORS.agi}">${STAT_SHORT.agi}</i> <b>${st.agi}</b></span><span title="${tr('主要加耐的装备，轮廓泛这个颜色的光', 'Gear that mainly adds END glows this color')}"><i style="color:${RIM_COLORS.end}">${STAT_SHORT.end}</i> <b>${st.end}</b></span><span title="${tr('魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光', 'Magic move damage and magic Skill unlocks. Gear that mainly adds MAG glows this color')}"><i style="color:${RIM_COLORS.mag}">${STAT_SHORT.mag}</i> <b>${st.mag}</b></span>
+          <span title="${tr('主要加力的装备，轮廓泛这个颜色的光', 'Gear that mainly adds STR glows this color')}"><i style="color:${RIM_COLORS.str}">${STAT_SHORT.str}</i> <b>${st.str}</b></span><span title="${tr('主要加敏的装备，轮廓泛这个颜色的光', 'Gear that mainly adds AGI glows this color')}"><i style="color:${RIM_COLORS.agi}">${STAT_SHORT.agi}</i> <b>${st.agi}</b></span><span title="${tr('主要加耐的装备，轮廓泛这个颜色的光', 'Gear that mainly adds END glows this color')}"><i style="color:${RIM_COLORS.end}">${STAT_SHORT.end}</i> <b>${st.end}</b></span><span title="${tr('魔法招式的伤害、魔法技能的解锁门槛。主要加魔的装备，轮廓泛这个颜色的光', 'Magic move damage and magic Skill unlocks. Gear that mainly adds MAG glows this color')}"><i style="color:${RIM_COLORS.mag}">${STAT_SHORT.mag}</i> <b>${st.mag}</b></span>${st.tech ? `<span title="${tr('科技：高科技装备的属性，科技技能的解锁门槛。主要加科技的装备，轮廓泛这个颜色的光', 'TECH: stat of high-tech gear, the unlock threshold for tech skills. Gear that mainly adds TECH glows this color')}"><i style="color:${RIM_COLORS.tech}">${STAT_SHORT.tech}</i> <b>${st.tech}</b></span>` : ''}
           <span${relief ? ` title="${tr('带助力的装备减掉了其他装备的一部分重量', 'Carry gear offsets part of the other Gear\'s Weight')}"` : ''}>${tr('重量', 'Weight')} <b class="${over ? 'down' : ''}">${st.wgt}</b> / ${WEIGHT_LIMIT}${over ? tr('（超重）', ' (over)') : ''}${relief ? `<small>${tr(`（助力 −${relief}）`, ` (carry −${relief})`)}</small>` : ''}</span>
         </div>
         <div class="lp-derived">
@@ -416,9 +416,9 @@ export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: stri
   }</p>`;
 }
 
-function statLine(s: { str: number; agi: number; end: number; wgt: number; mag?: number }): string {
+function statLine(s: { str: number; agi: number; end: number; wgt: number; mag?: number; tech?: number }): string {
   const f = (k: string, v: number) => (v ? `${k}${v > 0 ? '+' : ''}${v}` : '');
-  return [f(STAT_SHORT.str, s.str), f(STAT_SHORT.agi, s.agi), f(STAT_SHORT.end, s.end), f(STAT_SHORT.wgt, s.wgt), f(STAT_SHORT.mag, s.mag ?? 0)].filter(Boolean).join(' ');
+  return [f(STAT_SHORT.str, s.str), f(STAT_SHORT.agi, s.agi), f(STAT_SHORT.end, s.end), f(STAT_SHORT.wgt, s.wgt), f(STAT_SHORT.mag, s.mag ?? 0), f(STAT_SHORT.tech, s.tech ?? 0)].filter(Boolean).join(' ');
 }
 
 /** 属性的短名：力 / 敏 / 耐 / 重 / 魔 */
@@ -428,6 +428,7 @@ const STAT_SHORT = {
   end: tr('耐', 'END'),
   wgt: tr('重', 'WGT'),
   mag: tr('魔', 'MAG'),
+  tech: tr('科', 'TECH'),
 } as const;
 
 function esc(s: string): string {

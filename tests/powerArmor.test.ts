@@ -307,3 +307,109 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(s.builds[0].runSpeed).toBeGreaterThan(withWeight(s.builds[0], s.builds[0].stats.wgt).runSpeed);
   });
 });
+
+describe('科技属性、受身、起身无敌', () => {
+  const byId = (id: string) => getAllItems().find((it) => it.id === id)!;
+  const PA = ['pa_helm', 'pa_chest', 'pa_pauldron', 'pa_gauntlet', 'pa_greaves', 'pa_boots', 'pa_jumppack'];
+  const build = (ids: string[]) => itemsBuild(ids.map(byId), []);
+  const naked = () => itemsBuild([], []);
+  function fight(b0: ReturnType<typeof naked>, b1: ReturnType<typeof naked>, gap: number) {
+    const s = createGame([b0, b1]);
+    s.phase = 'fight';
+    s.phaseFrame = 100;
+    s.fighters[1].x = s.fighters[0].x + gap * SUB;
+    return s;
+  }
+  /** P1 被打飞到半空、往后飞 */
+  function launched(s: ReturnType<typeof fight>) {
+    const f = s.fighters[0];
+    f.state = 'airHit';
+    f.stateFrame = 0;
+    f.y = 80 * SUB;
+    f.vy = 0;
+    f.vx = -300;
+  }
+
+  it('动力甲全套科技 10，背包 +3；没穿科技装备是 0', () => {
+    expect(build(PA).stats.tech).toBe(10);
+    expect(byId('pa_jumppack').stats.tech).toBe(3);
+    expect(naked().stats.tech).toBe(0);
+  });
+
+  it('受身：动力靴 + 科技 5 才有', () => {
+    expect(build(PA).passives).toContain('air_tech');
+    // 靴 1 + 背包 3 + 胸甲 2 = 6
+    expect(build(['pa_boots', 'pa_jumppack', 'pa_chest']).passives).toContain('air_tech');
+    // 不背背包：靴 1 + 胸甲 2 + 头 1 = 4
+    expect(build(['pa_boots', 'pa_chest', 'pa_helm']).passives).not.toContain('air_tech');
+    // 科技够、没穿动力靴
+    expect(build(PA.filter((id) => id !== 'pa_boots')).passives).not.toContain('air_tech');
+  });
+
+  it('受身：落地前按键，落地翻滚起身，不倒地；不按照常倒地', () => {
+    const s = fight(build(PA), naked(), 300);
+    launched(s);
+    const x0 = s.fighters[0].x;
+    const states = new Set<string>();
+    let ukemi = false;
+    for (let t = 0; t < 60; t++) {
+      step(s, [t === 2 ? IN.LP : 0, 0]);
+      states.add(s.fighters[0].state);
+      if (s.events.some((e) => e.kind === 'ukemi' && e.attacker === 0)) ukemi = true;
+    }
+    expect(ukemi).toBe(true);
+    expect(states.has('knockdown')).toBe(false);
+    expect(s.fighters[0].state).toBe('idle');
+    // 顺着被打飞的方向滚开
+    expect(s.fighters[0].x).toBeLessThan(x0);
+
+    const plain = fight(build(PA), naked(), 300);
+    launched(plain);
+    let down = false;
+    for (let t = 0; t < 40; t++) {
+      step(plain, [0, 0]);
+      if (plain.fighters[0].state === 'knockdown') down = true;
+    }
+    expect(down).toBe(true);
+    // 没有受身的配装按键也没用
+    const none = fight(naked(), naked(), 300);
+    launched(none);
+    let down2 = false;
+    for (let t = 0; t < 40; t++) {
+      step(none, [t === 2 ? IN.LP : 0, 0]);
+      if (none.fighters[0].state === 'knockdown') down2 = true;
+    }
+    expect(down2).toBe(true);
+  });
+
+  it('起身无敌：起身后几帧压制的轻拳打不到，起身投不会被打断', () => {
+    for (let k = 0; k < 8; k++) {
+      const s = fight(naked(), naked(), 60);
+      s.fighters[0].state = 'getup';
+      s.fighters[0].stateFrame = 20;
+      s.fighters[0].stun = 1;
+      let p1Hit = false;
+      let grabbed = false;
+      for (let t = 0; t < 30; t++) {
+        // P2 在不同的时机压制轻拳；P1 一能动就投
+        const p2 = t === k ? IN.LP : 0;
+        const p1 = t === 1 ? IN.LP | IN.LK : 0;
+        step(s, [p1, p2]);
+        if (s.events.some((e) => e.kind === 'hit' && e.attacker === 1)) p1Hit = true;
+        if (s.events.some((e) => e.kind === 'grab' && e.attacker === 0)) grabbed = true;
+      }
+      expect({ k, p1Hit }).toEqual({ k, p1Hit: false });
+      expect({ k, grabbed }).toEqual({ k, grabbed: true });
+    }
+  });
+
+  it('起身无敌：出投技以外的招就没了', () => {
+    const s = fight(naked(), naked(), 300);
+    s.fighters[0].state = 'getup';
+    s.fighters[0].stun = 1;
+    step(s, [0, 0]);
+    expect(s.fighters[0].wakeInv).toBeGreaterThan(0);
+    step(s, [IN.LP, 0]);
+    expect(s.fighters[0].wakeInv).toBe(0);
+  });
+});

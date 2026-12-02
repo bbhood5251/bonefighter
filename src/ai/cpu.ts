@@ -92,6 +92,8 @@ export class CpuController implements Controller {
       this.queue = [];
       return 0;
     }
+    // 受身：被打飞、还没按过就按一下（隔帧按，保证是「按下」）
+    if (f.state === 'airHit' && !f.ukemi && s.builds[me].passives.includes('air_tech')) return s.frame % 2 ? IN.LP : 0;
     return this.think(s, me) ?? this.out(f, { d: 5, b: 0 });
   }
 

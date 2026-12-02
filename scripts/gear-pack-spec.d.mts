@@ -43,7 +43,7 @@ export interface PackMove {
   /** 要穿这一套里的几件 */
   pieces: number;
   /** 属性门槛 */
-  stats: Partial<Record<'str' | 'agi' | 'end' | 'wgt' | 'mag', number>>;
+  stats: Partial<Record<'str' | 'agi' | 'end' | 'wgt' | 'mag' | 'tech', number>>;
   /** 改了的数值 */
   over: Record<string, unknown>;
 }
@@ -88,7 +88,7 @@ export interface PackItem {
   id: string;
   slot: 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'face' | 'hair' | 'skin';
   name: string;
-  stats: { str: number; agi: number; end: number; wgt: number; mag?: number };
+  stats: { str: number; agi: number; end: number; wgt: number; mag?: number; tech?: number };
   tags: string[];
   parts: PackPart[];
 }
@@ -117,7 +117,7 @@ export interface GearPack {
   /** 简介（选人界面） */
   blurb?: string;
   items: PackItem[];
-  total: { str: number; agi: number; end: number; wgt: number; mag: number };
+  total: { str: number; agi: number; end: number; wgt: number; mag: number; tech: number };
   missing: string[];
 }
 

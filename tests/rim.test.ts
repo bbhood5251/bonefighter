@@ -36,8 +36,8 @@ describe('主属性和描边颜色', () => {
     expect(rimColor({ str: 0, agi: 2, end: 0, wgt: 0 })).toBe(RIM_COLORS.agi);
   });
 
-  it('四种颜色各不相同', () => {
-    expect(new Set(Object.values(RIM_COLORS)).size).toBe(4);
+  it('五种颜色各不相同', () => {
+    expect(new Set(Object.values(RIM_COLORS)).size).toBe(5);
   });
 });
 
@@ -63,7 +63,7 @@ describe('整理绘制数据时标上颜色', () => {
     for (const p of partsOf([item({})])) expect(p.rim).toBeUndefined();
   });
 
-  it('内置装备：有正加成的都有颜色，四种颜色都用上了', () => {
+  it('内置装备：有正加成的都有颜色，五种颜色都用上了', () => {
     const seen = new Set<string>();
     for (const it0 of BUILTIN_ITEMS) {
       if (COSMETIC_SLOTS.has(it0.slot)) continue;
@@ -72,7 +72,7 @@ describe('整理绘制数据时标上颜色', () => {
       expect(!!c, it0.id).toBe(pos);
       if (c) seen.add(c);
     }
-    expect(seen.size).toBe(4);
+    expect(seen.size).toBe(5);
   });
 });
 
