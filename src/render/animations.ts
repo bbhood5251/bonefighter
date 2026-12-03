@@ -1097,6 +1097,33 @@ export const CLIPS: Record<string, Clip> = {
     [44, AXE],
     [48, JUMP],
   ]),
+  /**
+   * 地旋刃：蹲一下，往后翻一个跟头（骨盆逆时针转一整圈，每段不超过 120°），踢出的右腿伸直、比身子先转：
+   * 从身前低处挑到正上方再到头顶后上方，脚刀划一道弧；翻过来收腿落地
+   */
+  sp_flipblade: clip(37, false, [
+    [0, GUARD],
+    [3, { ...SQUAT, torso: -96, neck: -10, upper_arm_R: 205, forearm_R: -20, upper_arm_L: 215, forearm_L: -20, pelvis: 0 }],
+    [5, {
+      ...GUARD, pelvis: -30, torso: -110, neck: 10, head: 5, upper_arm_R: 20, forearm_R: -10, upper_arm_L: 35, forearm_L: -10,
+      thigh_R: -10, shin_R: 0, foot_R: -40, thigh_L: 100, shin_L: 20, foot_L: -120, rootY: -8,
+    }],
+    [7, {
+      ...GUARD, pelvis: -80, torso: -105, neck: 12, head: 5, upper_arm_R: 20, forearm_R: -10, upper_arm_L: 35, forearm_L: -10,
+      thigh_R: -10, shin_R: 0, foot_R: -40, thigh_L: 60, shin_L: 100, foot_L: -120, rootY: -72,
+    }],
+    [10, {
+      ...GUARD, pelvis: -150, torso: -100, neck: 14, head: 5, upper_arm_R: 30, forearm_R: -20, upper_arm_L: 45, forearm_L: -20,
+      thigh_R: 40, shin_R: 0, foot_R: -40, thigh_L: 10, shin_L: 130, foot_L: -100, rootY: -104,
+    }],
+    [13, { ...TUCK, pelvis: -220, torso: -100, neck: -20, rootY: -92 }],
+    [18, { ...TUCK, pelvis: -300, torso: -90, neck: -25, rootY: -46 }],
+    [23, { ...SQUAT, pelvis: -360, torso: -82, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 165, forearm_L: -60, rootY: 0 }],
+    [30, { ...GUARD, pelvis: -360 }],
+    [37, { ...GUARD, pelvis: -360 }],
+  ]),
+  /** 空旋刃：收腿抱成一个球，往前滚着转（骨盆顺时针一直转），转到落地 */
+  sp_spinball: clip(49, false, spinBallKeys()),
   // ---------------- 站姿专属动作（stances.ts 的 clips 替换表）和装备只换动画的修正（MoveMod.anim）。
   // 帧号按 CLIP_META 里 timing 指的那一招写，判定框也是那一招的
   /** 拳击 · 站重拳 → 后手勾拳：拧身蓄力（yaw），判定帧拧回来，屈着肘横着抡进去 */
@@ -1617,6 +1644,22 @@ function spinKeys(): [number, Pose][] {
 }
 
 /** 千刃舞：贴地滑行中伸直腿连转三圈（yaw 0 → 1080，每帧 72°），最后一圈把腿挑到头顶 */
+/** 空旋刃：抱成球以后每 3 帧转 120°（每段不超过 120°，方向才不会反过来），一直转到第 45 帧 */
+function spinBallKeys(): [number, Pose][] {
+  const ball: Pose = {
+    ...TUCK, torso: -30, neck: -45, head: -10, upper_arm_R: 95, forearm_R: -150, upper_arm_L: 105, forearm_L: -150,
+    thigh_R: -70, shin_R: 160, foot_R: -90, thigh_L: -62, shin_L: 160, foot_L: -95,
+  };
+  const keys: [number, Pose][] = [[0, { ...JUMP, pelvis: 0 }], [3, { ...TUCK, pelvis: 60 }], [5, { ...ball, pelvis: 140 }]];
+  let a = 140;
+  for (let f = 8; f <= 44; f += 3) {
+    a += 120;
+    keys.push([f, { ...ball, pelvis: a }]);
+  }
+  keys.push([49, { ...ball, pelvis: a + 120 }]);
+  return keys;
+}
+
 function thousandKeys(): [number, Pose][] {
   const whirl: Pose = {
     ...GUARD, torso: -98, neck: 8, upper_arm_R: 105, forearm_R: -15, upper_arm_L: 260, forearm_L: -20,
@@ -1818,6 +1861,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_quake: { ref: 'stand', strike: 'arm_R' },
   sp_wheelrush: { ref: 'stand', strike: 'leg_R' },
   sp_heeldrop: { ref: 'stand', strike: 'leg_R' },
+  // 身子翻着转着出判定：整身和站姿无关（facing.test 检查判定帧脚在判定框里）
+  sp_flipblade: { ref: 'stand', strike: 'leg_R', override: [...WHOLE, 'pelvis'], overrideIn: [0, 3, 30, 37], trail: true },
+  sp_spinball: { ref: 'stand', override: [...WHOLE, 'pelvis'], overrideIn: [0, 3, 44, 49], trail: true },
   s_hp_hook: { ref: 'stand', strike: 'arm_L', timing: 's_hp' },
   c_hp_upper: { ref: 'crouch', strike: 'arm_R', timing: 'c_hp' },
   s_lk_spin: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },

@@ -51,7 +51,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `normal`：多条规则替换同一位置时，排在前面的生效，后面的显示为被覆盖。
 - 同一搓招指令有多招时（如三招都是 `236236P`），排在前面的优先；能量/条件不够就往后落。所以更强、条件更苛刻的放前面。
 - `requires.statsMax: { wgt: 34 }`：属性上限（和 `stats` 的下限相反），用来做「轻装才使得动」的招。现在用在剑技上（`sword_chop` / `sword_air` / `sword_low`：背着剑、力敏够高、重量 ≤ 34，依次把蹲重拳、跳重拳、蹲轻拳换成剑）。拿武器的招写 `wield: true`、`weapon`（长度）和 `weaponDir`（砍到位时武器指的方向，0 水平朝前、正的往下）。
-- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换下重脚（后腿扫）和跳重脚（侧身飞踢）；铁舞的站重拳、蹲重拳是腿（直踢、冲天踢）；空中的招忍者三个、重装一个、铁舞三个。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
+- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选。**铁舞的招（铁舞站姿、铁舞术）突出「转」**：照跳重脚翻身双踢的样子，整个身子翻跟头（骨盆 `pelvis` 转整圈）或旋身（`yaw`），判定用 `boxSteps` 跟着脚的弧线走——例如地旋刃（后空翻、脚刀从身前低处挑过头顶）、空旋刃（缩成球滚着斜砸、`passThrough` 穿到对手身后）；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换下重脚（后腿扫）和跳重脚（侧身飞踢）；铁舞的站重拳、蹲重拳是腿（直踢、冲天踢）；空中的招忍者三个、重装一个、铁舞三个。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
 - `modifier`：在替换之后按顺序叠加；`modify.moves` 可以按招式 id 修正必杀技（例如「需先能用升龙」的炎龙拳）。
 - 必杀技之间按 `MOTIONS` 里指令的顺序排优先级（长指令优先）。
 
@@ -84,6 +84,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 倒地追击：`otg: true`（只打 knockdown 状态、躺在地上的人；打中后对手接着躺，自己的收招对齐到对手起身的那一帧，见 `MoveInstance.until`），常配 `faceFoe: true`（出招先转向对手）。参考碾压 `fu_crush`（接在投技后面的衍生技）。
 - 举盾冲锋：`frontGuard: [from, to]`（正面的飞行道具和轻攻击弹开，不掉血不硬直）+ `endOnContact: true`（撞上就停，跳到收招）。参考 `sp_shield_charge`。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。
+- 穿身不闪避：`passThrough: [from, to]`，这几帧不和对手推挤（地上、空中都行），打中、被防、打空都能穿过去，但照样挨打（空旋刃 `sp_spinball`）。
 - 打背后：`reverse: true`（判定框写在身后、击退往身后，回身踢）；`turnFoe: true`（打中后自己转过来、对手背对自己）；`slipBehind: { vx, gap }`（打中后穿过推挤滑到对手身后再转身，穿影投：投技也能用，松手后才穿）。对手背对着、在硬直里不会转回来，所以收招后能接着打背后。
 - 转身招：`turnAround: true`（一出手朝向就反过来，判定框按转过去以后写，片段从 yaw 180 转回 360，背刺）。贴近：`closeIn: { vx, gap }`（打中后往对手那边靠到 gap 像素）。空中特殊技：`stance: 'air'` + `command`，空中按键按拳 / 脚分组、方向只看左右。
 - 替身 / 分身：`decoy: { kind: 'sub' | 'clone', frame }`，放出来的东西在 `GameState.decoys`，模拟在 `sim.ts` 的 `updateDecoys`，画在 `renderer.ts` 的 `drawDecoy`（照主人的样子画）。替身被打中炸开用 `fx_sub_blast`，分身的拳用 `fx_clone_punch`（`fx_` 开头的招不是能出的招，编辑器里不列）。`freeFrom: N`：第 N 帧起可以取消出任何招。

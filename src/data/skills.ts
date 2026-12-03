@@ -92,6 +92,12 @@ const RULES_ZH: SkillRule[] = [
     unbreakable: true,
   },
   {
+    // 铁舞术。排在飞身蹬前面：同一个指令 623K，义体凑够了就用这个
+    id: 'flipblade', name: '地旋刃', kind: 'move', grants: 'sp_flipblade', notation: '623K',
+    desc: '往后翻一个跟头，脚刀从身前低处一路挑过头顶：对空好用，起手短暂无敌，命中挑飞；被防或打空落地破绽大',
+    requires: { tags: { wheel: 1, cyborg: 4 } },
+  },
+  {
     id: 'dropkick', name: '飞身蹬', kind: 'move', grants: 'sp_dropkick', notation: '623K',
     desc: '助跑飞身，双脚蹬出去：飞得远、伤害高、击倒；落地要爬起来，被防或打空破绽很大',
     requires: { slotTags: { feet: ['kick'] }, stats: { str: 13 } },
@@ -613,6 +619,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'heeldrop', name: '落雷踵', kind: 'move', grants: 'sp_heeldrop', notation: '空中 214K',
     desc: '空中几乎垂直地砸下脚跟，中段（必须站防），命中击倒',
     requires: { tags: { cyborg: 3 }, stats: { agi: 20 } },
+  },
+  {
+    id: 'spinball', name: '空旋刃', kind: 'move', grants: 'sp_spinball', notation: '空中 623K',
+    desc: '空中缩成一个球往斜下方滚着砸下去，三段，中段（必须站防）。不推挤：打中、被防、打空都会穿过对手、落在他身后',
+    requires: { tags: { blade: 1, cyborg: 4 } },
   },
   {
     id: 'readpalm', name: '见势掌', kind: 'move', grants: 'pr_readpalm', notation: '4HP',

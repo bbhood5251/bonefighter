@@ -115,6 +115,11 @@ export interface MoveData {
    * 然后转身、对手背对自己（同 turnFoe）。对手贴着版边时穿不过去，就停在原地
    */
   slipBehind?: { vx: number; gap: number };
+  /**
+   * 穿身（不闪避）：招式的 from~to 帧里不和对手推挤，可以从对手身上穿过去（打中、被防、打空都一样）。
+   * 和 evade.through 不同，这几帧照样会挨打。空中招式也能用（空旋刃：缩成球斜着砸下去，穿到对手身后落地）
+   */
+  passThrough?: [number, number];
   /** 打中后往对手那边靠过去（每帧 vx 子像素），靠到两人中心相距 gap 像素为止，方便接下一招（空中的招会先停掉水平飘移） */
   closeIn?: { vx: number; gap: number };
   /** 放出替身 / 分身（logic/decoys.ts）：第 frame 帧在自己身前放出来 */
@@ -948,6 +953,38 @@ const list: MoveData[] = [
     multi: { count: 4, gap: 4, damage: 45 },
     damage: 125, hitstun: 0, blockstun: 20, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
+  },
+  // 铁舞的招突出「转」：整个身子翻、旋，判定跟着脚转（同翻身双踢）
+  {
+    // 地旋刃：往后翻一个跟头，翻的时候踢出的那条腿从身前低处往上一路挑过头顶，脚上的刃划出一道弧。
+    // 判定跟着脚走：先在身前低处、再到身前高处、最后在头顶上方偏后——对空好用。起手短暂无敌，
+    // 翻完落地收招长，被防或打空要挨打
+    id: 'sp_flipblade', name: '地旋刃', stance: 'stand', ...HEAVY, special: true, hitstop: 13,
+    motion: { input: '623', button: 'K', window: 14 },
+    startup: 6, active: 8, recovery: 24,
+    invuln: [0, 6],
+    advance: { from: 7, to: 22, vx: -320 },
+    hitboxes: [{ x: 22, y: 30, w: 66, h: 64 }],
+    boxSteps: [
+      { from: 8, boxes: [{ x: 10, y: 92, w: 72, h: 76 }] },
+      { from: 10, boxes: [{ x: -34, y: 150, w: 84, h: 64 }] },
+    ],
+    hurtExtend: { x: 10, y: 60, w: 60, h: 90 },
+    damage: 105, hitstun: 0, blockstun: 14, level: 'mid', launch: true,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_slash' },
+  },
+  {
+    // 空旋刃：空中缩成一个球，滚着往斜下方砸下去，三段（身上的刃转着削），不推挤——打中、被防、打空都从对手身上穿过去，
+    // 落在对手身后。判定是包着身子的一圈，所以穿过去之后背后那一段也打得到。中段（必须站防）
+    id: 'sp_spinball', name: '空旋刃', stance: 'air', ...HEAVY, special: true, hitstop: 9,
+    motion: { input: '623', button: 'K', window: 14 },
+    startup: 6, active: 40, recovery: 4,
+    dive: { vx: 1150, vy: 720 },
+    passThrough: [4, 49],
+    hitboxes: [{ x: -30, y: 20, w: 66, h: 96 }],
+    multi: { count: 3, gap: 4, damage: 28, hitstop: 3 },
+    damage: 52, hitstun: 20, blockstun: 12, level: 'high', push: 200,
+    sound: { swing: 'whoosh_light', hit: 'hit_slash' },
   },
   // ---------------- 大剑：背上背着大剑（后背装备带 blade）才解锁。出招时剑拔到手上（wield），剑的样子由背上那件装备决定
   {

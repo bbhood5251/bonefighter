@@ -847,10 +847,14 @@ function evading(f: Fighter, b: FighterBuild): boolean {
 /** 翻滚穿身：闪避帧内不和对手推挤 */
 function passing(s: GameState, i: 0 | 1): boolean {
   const f = s.fighters[i];
-  if (f.state !== 'attack' || !f.move) return false;
+  if (!f.move || (f.state !== 'attack' && f.state !== 'air')) return false;
+  const m = moveOf(s.builds[i], f.move.id);
+  // 穿身的招（地上、空中都行）：这几帧不推挤
+  if (m.passThrough && f.move.frame >= m.passThrough[0] && f.move.frame <= m.passThrough[1]) return true;
+  if (f.state !== 'attack') return false;
   // 穿身招打中后正往对手身后穿
   if (f.move.slip) return true;
-  const ev = moveOf(s.builds[i], f.move.id).evade;
+  const ev = m.evade;
   return !!ev?.through && f.move.frame >= ev.frames[0] && f.move.frame <= ev.frames[1];
 }
 

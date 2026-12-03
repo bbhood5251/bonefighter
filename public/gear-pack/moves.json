@@ -905,6 +905,31 @@
    "launch"
   ]
  },
+ "sp_flipblade": {
+  "name": "地旋刃",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 6,
+  "active": 8,
+  "recovery": 24,
+  "damage": 105,
+  "level": "mid",
+  "input": "623K",
+  "flags": [
+   "launch"
+  ]
+ },
+ "sp_spinball": {
+  "name": "空旋刃",
+  "stance": "air",
+  "kind": "special",
+  "startup": 6,
+  "active": 40,
+  "recovery": 4,
+  "damage": 52,
+  "level": "high",
+  "input": "623K"
+ },
  "sp_sword_rise": {
   "name": "破魔升斩",
   "stance": "stand",

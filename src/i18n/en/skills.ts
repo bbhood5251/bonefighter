@@ -40,6 +40,10 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Whirlwind Kick',
     desc: 'Spins forward while kicking. Knocks down on hit; can be ducked',
   },
+  flipblade: {
+    name: 'Ground Blade Flip',
+    desc: 'Backflip while the bladed foot sweeps from low in front up over your head: a strong anti-air, briefly invincible on startup, launches on hit. Very punishable on block or whiff',
+  },
   dropkick: {
     name: 'Flying Dropkick',
     desc: 'Running leap into a two-footed dropkick: long range, high damage, knockdown. You have to get back up after landing, so it\'s very punishable on block or whiff',
@@ -458,6 +462,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Thunder Heel',
     notation: 'Air 214K',
     desc: 'Drop the heel almost straight down from the air. Overhead (must be blocked standing), knocks down on hit',
+  },
+  spinball: {
+    name: 'Air Blade Spin',
+    notation: 'Air 623K',
+    desc: 'Curl into a ball and roll diagonally down through three hits. Overhead (must be blocked standing). No pushbox: on hit, block or whiff you roll through the opponent and land behind them',
   },
   readpalm: {
     name: 'Reading Palm',

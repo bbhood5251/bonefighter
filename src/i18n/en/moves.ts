@@ -79,6 +79,8 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_wheelrush: { name: 'Wheel Rush' },
   fu_wheelspin: { name: 'Blade Wheel Kick' },
   sp_heeldrop: { name: 'Thunder Heel' },
+  sp_flipblade: { name: 'Ground Blade Flip' },
+  sp_spinball: { name: 'Air Blade Spin' },
   sp_sword_rise: { name: 'Demonbane Ascension' },
   sp_sword_thrust: { name: 'Stigmata Thrust' },
   sp_flamepillar: { name: 'Flame Pillar' },

@@ -67,7 +67,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'pa_body', face: 'pa_face', head: 'pa_helm', torso: 'pa_chest', arms: 'pa_pauldron', hands: 'pa_gauntlet', legs: 'pa_greaves', feet: 'pa_boots', back: 'pa_jumppack' },
   },
   {
-    id: 'waltz', name: '铁舞竞速', blurb: '疾轮突、回旋刃踢、落雷踵、见势掌、残影步、千刃舞、见切、鹰落踢、旋风腿',
+    id: 'waltz', name: '铁舞竞速', blurb: '疾轮突、回旋刃踢、地旋刃、空旋刃、落雷踵、见势掌、残影步、千刃舞、见切、鹰落踢、旋风腿',
     stance: 'ironwaltz', victory: 'spin', body: 'lithe:95:95', tagline: '轮滑义体，读招、穿身、旋踢',
     colors: 'hair:ff4fd8,skin:e2b8a0,gi:2a2440,pants:1d1a2e,neon:ff4fd8',
     loadout: { skin: 'mb_body', face: 'mb_face', hair: 'mb_hair', head: 'mb_visor', torso: 'mb_suit', arms: 'mb_blades', hands: 'mb_knuckles', legs: 'mb_greaves', feet: 'mb_skates' },

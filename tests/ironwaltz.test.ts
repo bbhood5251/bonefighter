@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHAR } from '../src/data/character';
+import { BUILTIN_ITEMS } from '../src/data/equipment';
 import { KITS } from '../src/data/kits';
 import { itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import type { FighterBuild } from '../src/logic/build';
@@ -95,5 +96,48 @@ describe('铁舞术', () => {
     const hits = ev.filter((e) => e.kind === 'hit' && e.move === 'su_thousand');
     expect(hits).toHaveLength(4);
     expect(hits.reduce((t, e) => t + e.damage, 0)).toBeGreaterThanOrEqual(200);
+  });
+});
+
+describe('铁舞术 · 旋刃', () => {
+  it('配装：轮 1 义体 4 解锁地旋刃，刃 1 义体 4 解锁空旋刃；义体不够时 623K 还是飞身蹬', () => {
+    const b = waltz();
+    expect(b.specials).toEqual(expect.arrayContaining(['sp_flipblade', 'sp_spinball']));
+    const few = itemsBuild(['mb_skates', 'mb_blades', 'mb_suit'].map((id) => BUILTIN_ITEMS.find((it) => it.id === id)!), []);
+    expect(few.specials).not.toContain('sp_flipblade');
+    expect(few.specials).not.toContain('sp_spinball');
+    expect(few.specials).toContain('sp_dropkick');
+  });
+
+  it('地旋刃：623K 往后翻，脚刀把跳进来的对手挑飞', () => {
+    const s = fight(waltz(), undefined, 170);
+    // 对手往这边跳，快落到头顶时出 623K（面朝右：→ ↓ ↘ + 脚）
+    const p1 = (t: number) => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R, D, D | R | IN.HK][t] ?? 0;
+    const ev = run(s, 60, p1, (t) => (t < 2 ? IN.UP | L : 0));
+    const hit = ev.find((e) => e.kind === 'hit' && e.attacker === 0);
+    expect(hit?.move).toBe('sp_flipblade');
+    // 翻的时候往后退了一截
+    expect(s.fighters[0].x).toBeLessThan(500 * SUB);
+  });
+
+  it('空旋刃：空中 623K 缩成球斜着砸下去，连打几段、穿过对手落到他身后', () => {
+    // 前跳，跳到最高点附近出空中 623K
+    const s = fight(waltz(), undefined, 150);
+    const p1 = (t: number) => (t < 2 ? IN.UP | R : [R, D, D | R | IN.LK][t - 13] ?? 0);
+    const ev = run(s, 70, p1);
+    const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_spinball');
+    expect(hits.length).toBe(3);
+    expect(s.fighters[0].y).toBe(0);
+    expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
+  });
+
+  it('空旋刃被站防住也照样穿过去', () => {
+    // 前跳，跳到最高点附近出空中 623K
+    const s = fight(waltz(), undefined, 150);
+    const p1 = (t: number) => (t < 2 ? IN.UP | R : [R, D, D | R | IN.LK][t - 13] ?? 0);
+    const ev = run(s, 70, p1, () => R);
+    expect(ev.some((e) => e.kind === 'block' && e.attacker === 0)).toBe(true);
+    expect(ev.some((e) => e.kind === 'hit' && e.attacker === 0)).toBe(false);
+    expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
   });
 });
