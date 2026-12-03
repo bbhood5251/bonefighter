@@ -45,12 +45,18 @@ export function matchMotion(
 ): boolean {
   let idx = motion.length - 1;
   const last = motion.charCodeAt(idx) - 48;
+  const first = motion.charCodeAt(0) - 48;
+  const half = (first === 4 && last === 6) || (first === 6 && last === 4);
+  const mid = motion.indexOf('2');
   const end = Math.min(inputs.length, from + window);
   for (let k = from; k < end; k++) {
     const d = numpad(inputs[k], facing);
     // 指令的最后一个方向之后（离按键更近的帧）只能是回中或挨着它的方向：
     // 后 → 下 → 623 里有 4-2-6，但 6 之后又搓了 2-3，那是 623 不是 41236
     if (idx === motion.length - 1 && d !== last && d !== 5 && !ADJACENT[last].includes(d)) return false;
+    // 半圈（41236 / 63214）：从后转到下的这一段里不能先按过终点那边的正方向——先前后下是 623 的起手，
+    // 后 → 前 → 下 → 前下 是升龙，不是半圈
+    if (half && idx <= mid && (d === last || d === last + 3)) return false;
     if (d === motion.charCodeAt(idx) - 48) idx--;
     // 正在找的是可以跳过的斜方向，而这一帧已经是它前面那个方向了：跳过斜方向，前面那个也算找到
     else if (optionalDiag(motion, idx) && d === motion.charCodeAt(idx - 1) - 48) idx -= 2;

@@ -59,7 +59,14 @@ describe('623 和 41236 分得开', () => {
     for (const hold of [1, 3, 5]) {
       expect(input(b, [4, 2, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
       expect(input(b, [4, 2, 3, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
+      // 搓完 623 顺手滑到前、或者 前下 → 前 → 前下：前面按过后也一样
+      // 五个方向按太慢会超出 623 的窗口，这两条只看正常速度
+      if (hold < 5) expect(input(b, [4, 6, 2, 3, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
+      // 五个方向按太慢会超出 623 的窗口，这两条只看正常速度
+      if (hold < 5) expect(input(b, [4, 6, 2, 6, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
+      expect(input(b, [1, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
       expect(input(b, [4, 1, 2, 3, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
+      expect(input(b, [4, 2, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
     }
   });
 });
