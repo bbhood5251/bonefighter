@@ -67,6 +67,11 @@ describe('623 和 41236 分得开', () => {
       expect(input(b, [1, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
       expect(input(b, [4, 1, 2, 3, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
       expect(input(b, [4, 2, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
+      // 半圈最后的 → 可以不按：← ↙ ↓ ↘ 就出
+      expect(input(b, [4, 1, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
+      expect(input(b, [4, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
+      // 斜方向这一步要按：← ↙ ↓ 只是普通的蹲脚
+      expect(input(b, [4, 1, 2], hold, IN.LK), `hold ${hold}`).not.toBe('sp_wheelrush');
     }
   });
 });
