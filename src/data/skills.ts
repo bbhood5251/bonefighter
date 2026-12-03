@@ -622,7 +622,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'spinball', name: '空旋刃', kind: 'move', grants: 'sp_spinball', notation: '空中 623K',
-    desc: '空中缩成一个球往斜下方滚着砸下去，三段，中段（必须站防）。不推挤：打中、被防、打空都会穿过对手、落在他身后',
+    desc: '空中缩成一个球往斜下方滚着砸下去，三段，中段（必须站防），三段打满把人打倒（接不上追击）。不推挤：打中、被防、打空都会穿过对手、落在他身后',
     requires: { tags: { blade: 1, cyborg: 4 } },
   },
   {

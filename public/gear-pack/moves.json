@@ -928,7 +928,10 @@
   "recovery": 4,
   "damage": 52,
   "level": "high",
-  "input": "623K"
+  "input": "623K",
+  "flags": [
+   "knockdown"
+  ]
  },
  "sp_sword_rise": {
   "name": "破魔升斩",

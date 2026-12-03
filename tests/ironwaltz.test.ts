@@ -127,6 +127,9 @@ describe('铁舞术 · 旋刃', () => {
     const ev = run(s, 70, p1);
     const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_spinball');
     expect(hits.length).toBe(3);
+    // 第三下把人打倒，前两下不倒
+    expect(hits[2].damage).toBeGreaterThan(hits[0].damage);
+    expect(['airHit', 'knockdown', 'getup']).toContain(s.fighters[1].state);
     expect(s.fighters[0].y).toBe(0);
     expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
   });

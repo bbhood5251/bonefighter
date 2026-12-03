@@ -466,7 +466,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   spinball: {
     name: 'Air Blade Spin',
     notation: 'Air 623K',
-    desc: 'Curl into a ball and roll diagonally down through three hits. Overhead (must be blocked standing). No pushbox: on hit, block or whiff you roll through the opponent and land behind them',
+    desc: 'Curl into a ball and roll diagonally down through three hits. Overhead (must be blocked standing); the third hit knocks down, so no follow-up. No pushbox: on hit, block or whiff you roll through the opponent and land behind them',
   },
   readpalm: {
     name: 'Reading Palm',

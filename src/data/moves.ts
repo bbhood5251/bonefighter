@@ -975,7 +975,8 @@ const list: MoveData[] = [
   },
   {
     // 空旋刃：空中缩成一个球，滚着往斜下方砸下去，三段（身上的刃转着削），不推挤——打中、被防、打空都从对手身上穿过去，
-    // 落在对手身后。判定是包着身子的一圈，所以穿过去之后背后那一段也打得到。中段（必须站防）
+    // 落在对手身后。判定是包着身子的一圈，所以穿过去之后背后那一段也打得到。中段（必须站防）。
+    // 三段打满第三下把人打倒（原地倒，不往外推——这时候自己多半已经穿到对手身后了），落地接不上追击
     id: 'sp_spinball', name: '空旋刃', stance: 'air', ...HEAVY, special: true, hitstop: 9,
     motion: { input: '623', button: 'K', window: 14 },
     startup: 6, active: 40, recovery: 4,
@@ -983,7 +984,7 @@ const list: MoveData[] = [
     passThrough: [4, 49],
     hitboxes: [{ x: -30, y: 20, w: 66, h: 96 }],
     multi: { count: 3, gap: 4, damage: 28, hitstop: 3 },
-    damage: 52, hitstun: 20, blockstun: 12, level: 'high', push: 200,
+    damage: 52, hitstun: 0, blockstun: 12, level: 'high', push: 200, knockdown: true, launchVx: 0,
     sound: { swing: 'whoosh_light', hit: 'hit_slash' },
   },
   // ---------------- 大剑：背上背着大剑（后背装备带 blade）才解锁。出招时剑拔到手上（wield），剑的样子由背上那件装备决定
