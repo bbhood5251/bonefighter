@@ -73,7 +73,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'mb_body', face: 'mb_face', hair: 'mb_hair', head: 'mb_visor', torso: 'mb_suit', arms: 'mb_blades', hands: 'mb_knuckles', legs: 'mb_greaves', feet: 'mb_skates' },
   },
   {
-    id: 'blood', name: '血爪', blurb: '吸血、裂爪突·追爪·裂空爪、低爪撩、二段跳',
+    id: 'blood', name: '血爪', blurb: '吸血、血扑、裂爪突·追爪·裂空爪、低爪撩、扑爪、二段跳',
     stance: 'boxing', victory: 'cross', body: 'standard:100:95', tagline: '钢爪连段、吸血续航的野兽',
     colors: 'hair:f2f2f2,skin:b9a39a,gi:3a1018,pants:1c1216,neon:ff2a4a',
     loadout: { skin: 'bl_body', face: 'bl_face', hair: 'bl_hair', head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },

@@ -339,7 +339,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     case 'thrown':
       // 拆投窗口内按投技 = 拆投；窗口结束就被投出去
       if (canAct && !grabNoTech(s, i === 0 ? 1 : 0) && throwPressed(s, f)) techThrow(s, i);
-      else if (--f.stun <= 0) landThrow(s, i === 0 ? 1 : 0);
+      else {
+        f.stun--;
+        grabBeat(s, i === 0 ? 1 : 0);
+        if (f.stun <= 0) landThrow(s, i === 0 ? 1 : 0);
+      }
       break;
     case 'airHit': {
       // 受身：落地前按任意攻击键，落地时翻滚起身，不倒地
@@ -1687,6 +1691,29 @@ function startGrab(s: GameState, ai: 0 | 1): void {
   s.events.push({ kind: 'grab', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 100, heavy: false, combo: 0, damage: 0 });
 }
 
+/** 抓住期间的连打（grab.beats）：抓住后第 gap、2gap……帧各打一下。打不死人，最后投出去那一下才结算击倒 */
+function grabBeat(s: GameState, ai: 0 | 1): void {
+  const a = s.fighters[ai];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  if (!a.move) return;
+  const m = moveOf(s.builds[ai], a.move.id);
+  const bt = m.grab?.beats;
+  if (!bt) return;
+  const t = (m.grab!.hold ?? CHAR.throwTech) - d.stun;
+  if (t <= 0 || t % bt.gap !== 0 || t / bt.gap > bt.count) return;
+  let raw = Math.trunc((bt.damage * s.builds[ai].dmgPct) / 100);
+  if (a.move.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
+  const dmg = Math.min(d.hp - 1, guardCut(s, di, Math.max(1, raw)));
+  if (dmg <= 0) return;
+  d.hp -= dmg;
+  d.calm = 0;
+  drain(s, ai, dmg, m);
+  gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+  gainMeter(s, di, dmg / 2);
+  s.events.push({ kind: 'hit', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 96, heavy: false, combo: 0, damage: dmg, move: m.id });
+}
+
 /** 拆投：双方弹开，硬直相同 */
 function techThrow(s: GameState, di: 0 | 1): void {
   const d = s.fighters[di];
@@ -1879,7 +1906,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     const dmg = guardCut(s, di, Math.max(1, Math.trunc((base * pct) / 100)));
     d.hp = Math.max(0, d.hp - dmg);
     d.calm = 0;
-    drain(s, ai, dmg);
+    drain(s, ai, dmg, m);
     s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
     wearGear(s, ai, h, dmg, false, projectile);
     if (d.hp > 0) return;
@@ -1926,7 +1953,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
       a.move.hit = true;
       a.move.until = a.move.frame + d.stun + CHAR.getup;
     }
-    drain(s, ai, dmg);
+    drain(s, ai, dmg, m);
     gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
     gainMeter(s, di, dmg / 2);
     s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
@@ -1956,7 +1983,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   d.move = null;
   if (!projectile && a.move) a.move.hit = true;
   if (!projectile && a.move && m.endOnContact) endRun(a, m);
-  drain(s, ai, dmg);
+  drain(s, ai, dmg, m);
   // 能量：打中攒得最多（力量越高越快）；挨打的一方也攒一些。超必杀本身不攒
   if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
@@ -2022,12 +2049,12 @@ function lightAttack(b: FighterBuild, id: string): boolean {
   return false;
 }
 
-/** 被动「吸血」：回复造成伤害的 20% */
-function drain(s: GameState, ai: 0 | 1, dmg: number): void {
+/** 吸血：被动「吸血」回复造成伤害的 20%，招式自带的（MoveData.drain）再加上它的 % */
+function drain(s: GameState, ai: 0 | 1, dmg: number, m?: MoveData): void {
   const a = s.fighters[ai];
-  if (a.hp > 0 && s.builds[ai].passives.includes('vampire')) {
-    a.hp = Math.min(s.builds[ai].maxHp, a.hp + Math.trunc(dmg / 5));
-  }
+  if (a.hp <= 0) return;
+  const pct = (s.builds[ai].passives.includes('vampire') ? 20 : 0) + (m?.drain ?? 0);
+  if (pct > 0) a.hp = Math.min(s.builds[ai].maxHp, a.hp + Math.trunc((dmg * pct) / 100));
 }
 
 // ---------------------------------------------------------------- 训练：帧优势

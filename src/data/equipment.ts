@@ -138,7 +138,7 @@ const ITEMS: EquipItem[] = [
   { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2, mag: 1 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
 
   { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },
-  { id: 'claws', name: '钢爪', slot: 'hands', stats: { str: 3, agi: 3, end: 0, wgt: 2 }, tags: ['blade', 'claw'], parts: [pair('hand_R', 'claws', [5, 11])] },
+  { id: 'claws', name: '钢爪', slot: 'hands', stats: { str: 3, agi: 3, end: 0, wgt: 2 }, tags: ['blade', 'claw', 'blood'], parts: [pair('hand_R', 'claws', [5, 11])] },
   { id: 'gloves_wind', name: '疾风手甲', slot: 'hands', stats: { str: 2, agi: 3, end: 0, wgt: 1 }, tags: ['wind', 'fist'], parts: [pair('hand_R', 'gloves_wind', [4, 10])] },
   { id: 'gauntlet_flame', name: '炎拳套', slot: 'hands', stats: { str: 4, agi: 0, end: 0, wgt: 3, mag: 1 }, tags: ['fire', 'fist'], parts: [pair('hand_R', 'gauntlet_flame', [6, 15])] },
 

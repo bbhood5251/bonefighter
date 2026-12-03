@@ -32,12 +32,12 @@ describe('站姿解锁', () => {
       for (const b of STAND) expect(slotsOf(id), `${id} stand.${b}`).toContain(`stand.${b}`);
       if (id !== 'sword') expect(slotsOf(id), id).toContain('crouch.HK');
     }
-    // 空中：忍者三招，重装一招，铁舞三招；拳击、剑客用默认的
+    // 空中：忍者三招，重装一招，铁舞三招，拳击一招；剑客用默认的
     const air = (id: string) => slotsOf(id).filter((x) => x!.startsWith('air.'));
     expect(air('ninja')).toEqual(['air.HK', 'air.HP', 'air.LP']);
     expect(air('heavy')).toEqual(['air.HK']);
     expect(air('ironwaltz')).toEqual(['air.HK', 'air.HP', 'air.LK']);
-    expect(air('boxing')).toEqual([]);
+    expect(air('boxing')).toEqual(['air.HP']);
     expect(air('sword')).toEqual([]);
   });
 
@@ -343,7 +343,8 @@ describe('各站姿空中的招', () => {
     const m = MOVES[build('heavy').normals.air.HK];
     expect(m.id).toBe('j_hk_heavy');
     expect(m.startup).toBeGreaterThan(MOVES.j_hk.startup);
-    for (const st of STANCES.filter((x) => x.id !== 'heavy' && x.id !== 'ironwaltz' && x.id !== 'ninja')) {
+    // 铁舞、忍者、拳击（扑爪一直扎到落地）各有自己留得久的空中招，只和默认的比
+    for (const st of STANCES.filter((x) => x.id !== 'heavy' && x.id !== 'ironwaltz' && x.id !== 'ninja' && x.id !== 'boxing')) {
       const o = build(st.id);
       for (const k of ['LP', 'HP', 'LK', 'HK'] as const) expect(m.active, `${st.id} ${k}`).toBeGreaterThan(MOVES[o.normals.air[k]].active);
     }

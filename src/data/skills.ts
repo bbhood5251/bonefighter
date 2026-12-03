@@ -129,6 +129,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { stats: { wgt: 30 } },
   },
   {
+    id: 'blood_pounce', name: '血扑', kind: 'move', grants: 'sp_blood_pounce', notation: '63214K',
+    desc: '延迟投技：往前扑出一大段，途中碰到对手就扑上去按住连抓四下、最后一爪把人掀飞；防不住、不能拆，自带吸血（造成伤害的一半）。对手跳起来或在硬直里抓不到，扑空收招很长。绑在爪子上',
+    requires: { tags: { blood: 3 }, slotTags: { hands: ['claw'] } },
+  },
+  {
     id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
     desc: '蹲轻拳变为下段爪击，距离更远，必须蹲防',
     requires: { slotTags: { hands: ['claw'] } },
@@ -180,7 +185,7 @@ const RULES_ZH: SkillRule[] = [
     desc: '空手道站姿：下重脚用后面那条腿往前扫，远一点、慢一帧',
     requires: { stance: ['karate'] },
   },
-  // 空中的招：忍者三招、重装的跳重脚、铁舞三招（拳击、剑客用默认的）。忍者起跳还带一个筋斗（纯动作，见 render/stances.ts 的 jump）
+  // 空中的招：忍者三招、重装的跳重脚、铁舞三招、拳击的跳重拳（剑客用默认的）。忍者起跳还带一个筋斗（纯动作，见 render/stances.ts 的 jump）
   {
     id: 'st_ninja_jlp', name: '下劈', kind: 'normal', grants: 'j_lp_ninja', replaces: 'air.LP',
     desc: '忍者站姿：跳轻拳变成缩着身子往正下方的一劈，拳头在全身最下面，跳过对手头顶也打得到（对手要换方向防）',
@@ -215,6 +220,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'st_waltz_jlk', name: '二连踢', kind: 'normal', grants: 'j_lk_waltz', replaces: 'air.LK',
     desc: '铁舞站姿：跳轻脚两条腿各踢一下',
     requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_boxing_jhp', name: '扑爪', kind: 'normal', grants: 'j_hp_boxing', replaces: 'air.HP',
+    desc: '拳击站姿：跳重拳变成头朝下往斜下方扎的一爪，比忍者的斜掌更朝下，判定一直留到打中或落地',
+    requires: { stance: ['boxing'] },
   },
   {
     id: 'st_boxing_lp', name: '刺拳', kind: 'normal', grants: 's_lp_boxing', replaces: 'stand.LP',

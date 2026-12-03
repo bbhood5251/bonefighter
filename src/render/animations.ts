@@ -300,6 +300,22 @@ const DIVEPALM: Pose = {
   ...JUMP, torso: 18, neck: -42, head: 8, upper_arm_R: 22, forearm_R: 0, hand_R: -30, upper_arm_L: 150, forearm_L: -150,
   thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
 };
+/** 拳击 · 扑爪：比斜掌扎得更朝下，出爪的手臂几乎朝着脚下伸直，另一只手和两条腿收拢 */
+const CLAWDIVE: Pose = {
+  ...JUMP, torso: 34, neck: -48, head: 8, upper_arm_R: 26, forearm_R: 0, hand_R: -20, upper_arm_L: 150, forearm_L: -150,
+  thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
+};
+/** 血扑：整个人压低朝前扑出去，两只爪子张开在身前 */
+const POUNCE: Pose = {
+  ...GUARD, torso: -22, neck: -52, upper_arm_R: 20, forearm_R: -10, hand_R: -25, upper_arm_L: 32, forearm_L: -12, hand_L: -25,
+  ...legs(14, 40, 162, 10), rootX: 12,
+};
+/** 血扑按住对手：弓着身子压在对手身上 */
+const MAUL: Pose = { ...GUARD, torso: -52, neck: -26, ...legs(40, 52, 126, 16), rootX: 8 };
+const MAUL_RAISE_R: Pose = { ...MAUL, upper_arm_R: 205, forearm_R: -60, hand_R: -10, upper_arm_L: 82, forearm_L: -20 };
+const MAUL_HIT_R: Pose = { ...MAUL, torso: -42, upper_arm_R: 62, forearm_R: 0, hand_R: 25, upper_arm_L: 82, forearm_L: -20 };
+const MAUL_RAISE_L: Pose = { ...MAUL, upper_arm_L: 212, forearm_L: -60, hand_L: -10, upper_arm_R: 82, forearm_R: -20 };
+const MAUL_HIT_L: Pose = { ...MAUL, torso: -42, upper_arm_L: 66, forearm_L: 0, hand_L: 25, upper_arm_R: 82, forearm_R: -20 };
 /** 忍者 · 飞膝：前腿提膝、小腿折到底，膝盖顶在身前；另一条腿收在身下，双手收在胸前 */
 const AIRKNEE: Pose = {
   ...JUMP, torso: -70, neck: -14, upper_arm_R: 150, forearm_R: -125, upper_arm_L: 162, forearm_L: -135,
@@ -639,6 +655,14 @@ export const CLIPS: Record<string, Clip> = {
     [6, DIVEPALM],
     [13, DIVEPALM],
     [19, JUMP],
+  ]),
+  /** 拳击 · 扑爪：收手翻身，头朝下往斜下方扎下去，一直扎到落地（落地就切回落地动作） */
+  j_hp_boxing: clip(56, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -20, neck: -30, upper_arm_R: 130, forearm_R: -140, upper_arm_L: 150, forearm_L: -150, thigh_R: 90, shin_R: 120, thigh_L: 110, shin_L: 120 }],
+    [7, CLAWDIVE],
+    [51, CLAWDIVE],
+    [56, JUMP],
   ]),
   /** 飞膝：提膝撞出去，一直顶着 */
   j_hk_ninja: clip(21, false, [
@@ -1554,6 +1578,30 @@ export const CLIPS: Record<string, Clip> = {
     [12, { ...GUARD, torso: -100, neck: 6, upper_arm_R: 60, forearm_R: -80, upper_arm_L: 70, forearm_L: -90, ...legs(60, 30, 108, 16), rootX: 6 }],
     [20, { ...GUARD, torso: -150, neck: 30, upper_arm_R: 330, forearm_R: -20, upper_arm_L: 340, forearm_L: -20, ...legs(70, 60, 100, 50), rootX: -4 }],
   ]),
+  /** 血扑：缩身蓄力 → 压低扑出去（判定期间一直张着爪）；抓到后（投出去之后）是最后一爪掀出去、收回来 */
+  sp_blood_pounce: clip(53, false, [
+    [0, GUARD],
+    [5, { ...GUARD, torso: -56, neck: -24, upper_arm_R: 200, forearm_R: -30, upper_arm_L: 210, forearm_L: -20, ...legs(30, 70, 140, 20) }],
+    [9, POUNCE],
+    [22, POUNCE],
+    [25, { ...MAUL, torso: -46, upper_arm_R: 40, forearm_R: 0, hand_R: 30, upper_arm_L: 50, forearm_L: 0, hand_L: 30 }],
+    [38, { ...MAUL, torso: -66 }],
+    [53, GUARD],
+  ]),
+  /** 血扑按住对手连抓：右、左、右、左，最后双爪举起来（接着投出去的那一爪） */
+  sp_blood_pounce_hold: clip(44, false, [
+    [0, POUNCE],
+    [5, MAUL_RAISE_R],
+    [9, MAUL_HIT_R],
+    [14, MAUL_RAISE_L],
+    [18, MAUL_HIT_L],
+    [23, MAUL_RAISE_R],
+    [27, MAUL_HIT_R],
+    [32, MAUL_RAISE_L],
+    [36, MAUL_HIT_L],
+    [42, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
+    [44, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
+  ]),
   /** 碎岳投：扑上去抓住；举过头顶之后跨步把人扔出去 */
   su_grave: clip(47, false, [
     [0, GUARD],
@@ -1779,6 +1827,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hk_karate: { ref: 'stand', strike: 'leg_R' },
   j_lp_ninja: { ref: 'stand', strike: 'arm_R' },
   j_hp_ninja: { ref: 'stand', strike: 'arm_R' },
+  j_hp_boxing: { ref: 'stand', strike: 'arm_R' },
   // 飞膝用的是膝盖不是脚尖，不做对准（判定框就按动作里膝盖的位置定的）
   j_hk_ninja: { ref: 'stand' },
   jump_flip: { ref: 'stand', override: ['pelvis'] },
@@ -1822,6 +1871,12 @@ export const CLIP_META: Record<string, ClipMeta> = {
     grabHold: { clip: 'su_grave_hold', carry: [[0, 52, 0, 0], [6, 44, 4, 0], [14, 30, 70, 50], [21, 14, 146, 90], [28, 14, 150, 90]] },
   },
   su_grave_hold: { ref: 'absolute' },
+  // 血扑：按住的时候对手被压得往后仰（头朝远离自己那边倒一点），最后一帧和 grab.release 对上
+  sp_blood_pounce: {
+    ref: 'stand', override: ARMS,
+    grabHold: { clip: 'sp_blood_pounce_hold', carry: [[0, 52, 0, 0], [6, 58, 0, -14], [44, 58, 0, -16]] },
+  },
+  sp_blood_pounce_hold: { ref: 'stand', override: ARMS },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },

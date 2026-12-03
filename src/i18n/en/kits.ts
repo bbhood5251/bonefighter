@@ -36,7 +36,7 @@ export const EN_KITS: Record<string, En> = {
   },
   blood: {
     name: 'Blood Claw',
-    blurb: 'Lifesteal, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Double Jump',
+    blurb: 'Lifesteal, Blood Pounce, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Pouncing Claw, Double Jump',
     tagline: 'A beast that chains steel-claw combos and drinks blood to keep going',
   },
   exorcist: {

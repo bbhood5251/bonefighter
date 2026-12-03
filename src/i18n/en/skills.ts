@@ -52,6 +52,10 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
+  blood_pounce: {
+    name: 'Blood Pounce',
+    desc: 'Delayed grab: lunge a long way forward; touch the opponent on the way and you pin them, claw four times, then fling them off with a last swipe. Cannot be blocked or teched, and drains half the damage dealt. Misses jumping opponents and opponents in hitstun; long recovery on whiff. Bound to the claws',
+  },
   clawrush: {
     name: 'Rending Rush',
     desc: 'High-speed dashing slash. Slow recovery even on hit, so it can be punished; with enough AGI you can cancel into follow-ups',
@@ -113,6 +117,10 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   st_ninja_jhp: {
     name: 'Diving Palm',
     desc: 'Ninja stance: Jumping HP becomes a head-first diagonal diving palm with the arm fully extended. Long-lasting hitbox',
+  },
+  st_boxing_jhp: {
+    name: 'Pouncing Claw',
+    desc: 'Boxing stance: Jumping HP becomes a head-first claw stabbing down at a steeper angle than the Diving Palm. The hitbox stays out until it hits or you land',
   },
   st_ninja_jhk: {
     name: 'Flying Knee',

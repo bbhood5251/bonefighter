@@ -160,7 +160,14 @@ export interface MoveData {
     hold?: number;
     /** 投出去的那一刻被投方在哪：相对投方的位置（像素，x 朝投方面朝方向为正，y 离地高度）。不写 = 身前地面上 */
     release?: { x: number; y: number };
+    /**
+     * 抓住期间的连打：定住的 hold 帧里每隔 gap 帧打一下（一共 count 下，count * gap 要 < hold），每下 damage（按力加成）。
+     * 不推、不击倒，打不死人（最多打到剩 1 血），最后投出去那一下才用招式本身的伤害 / 击倒
+     */
+    beats?: { count: number; gap: number; damage: number };
   };
+  /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
+  drain?: number;
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
   /** 超必杀：消耗几格能量（1 或 2）。出招时全场定格一下 */
@@ -423,6 +430,14 @@ const list: MoveData[] = [
     startup: 7, active: 8, recovery: 5,
     hitboxes: [{ x: 50, y: 0, w: 62, h: 52 }],
     damage: 75, hitstun: 17, blockstun: 13, level: 'high',
+  },
+  {
+    // 拳击站姿的跳重拳「扑爪」：照忍者斜掌的样子头朝下扎，但更朝下（判定在身前偏下、脚底以下也打得到），
+    // 判定一直留到打中或落地（打中就收手）。出手比斜掌慢一帧，伤害低一点
+    id: 'j_hp_boxing', name: '扑爪', stance: 'air', ...HEAVY, hitstop: 9,
+    startup: 8, active: 44, recovery: 5, endOnContact: true,
+    hitboxes: [{ x: 18, y: -28, w: 56, h: 62 }],
+    damage: 70, hitstun: 17, blockstun: 13, level: 'high',
   },
   {
     // 飞膝：提膝撞出去。够不远，但出得快、判定留得久，位置偏高，空对空好用
@@ -1394,6 +1409,18 @@ const list: MoveData[] = [
     startup: 6, active: 3, recovery: 36,
     hitboxes: [], grab: { range: 86, noTech: true, back: true, hold: 20, release: { x: -62, y: 60 } },
     damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: -700, launchVx: 150,
+  },
+  {
+    // 血扑：往前扑出一大段，扑的途中碰到（够得着、能被投的）对手就扑倒抓住，按着连抓四下，最后一爪把人掀飞。
+    // 投技防不住、不能拆；自带吸血（造成伤害的一半）。扑空收招很长，跳起来、在硬直里都抓不到
+    id: 'sp_blood_pounce', name: '血扑', stance: 'stand', hitstop: 10, push: 0, special: true,
+    motion: { input: '63214', button: 'K', window: 18 },
+    startup: 10, active: 14, recovery: 30,
+    advance: { from: 5, to: 23, vx: 900 },
+    hitboxes: [], grab: { range: 80, noTech: true, hold: 44, release: { x: 58, y: 0 }, beats: { count: 4, gap: 9, damage: 22 } },
+    damage: 70, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 900, launchVx: 420,
+    drain: 50, endOnContact: true,
+    sound: { swing: 'whoosh_light', hit: 'hit_claw' },
   },
   {
     id: 'cmd_slide', name: '滑铲', stance: 'crouch', ...HEAVY,

@@ -223,6 +223,16 @@
   "damage": 75,
   "level": "high"
  },
+ "j_hp_boxing": {
+  "name": "扑爪",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 8,
+  "active": 44,
+  "recovery": 5,
+  "damage": 70,
+  "level": "high"
+ },
  "j_hk_ninja": {
   "name": "飞膝",
   "stance": "air",
@@ -1436,6 +1446,21 @@
   "damage": 190,
   "level": "mid",
   "input": "63214P",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
+ "sp_blood_pounce": {
+  "name": "血扑",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 10,
+  "active": 14,
+  "recovery": 30,
+  "damage": 70,
+  "level": "mid",
+  "input": "63214K",
   "flags": [
    "knockdown",
    "grab"

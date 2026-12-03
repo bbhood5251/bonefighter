@@ -703,7 +703,9 @@ export class CpuController implements Controller {
       let score: number;
       if (o.m.grab) {
         // 投技：只在投得到的距离考虑；对手越爱防越想投（防御挡不住投）
-        if (gap > o.m.grab.range - 6) continue;
+        // 扑过去抓的（血扑）：算上判定期间前冲的距离
+        const lunge = o.m.advance && o.m.advance.vx > 0 ? Math.trunc(((Math.min(o.m.advance.to, o.m.startup - 1 + o.m.active) - o.m.advance.from) * o.m.advance.vx) / SUB) : 0;
+        if (gap > o.m.grab.range + Math.max(0, lunge) - 6) continue;
         score = 0.2 + this.guardiness * 2.4 + st.aggression * 0.3 + urgency * 0.4;
       } else if (o.m.overload) {
         // 过载：拉开距离、还没开着的时候开（花一格能量，options 已经筛过能量够不够）
