@@ -52,3 +52,14 @@ describe('指令用过就作废', () => {
     expect(input(blood, [2, 3, 6, 2, 3, 6], 2, IN.LK, 3000)).toBe('su_clawstorm');
   });
 });
+
+describe('623 和 41236 分得开', () => {
+  it('按着后、再按下、接着搓 623K 出地旋刃，不会被认成疾轮突（41236 的 6 之后又搓了 2-3）', () => {
+    const b = kit('waltz');
+    for (const hold of [1, 3, 5]) {
+      expect(input(b, [4, 2, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
+      expect(input(b, [4, 2, 3, 6, 2, 3], hold, IN.LK), `hold ${hold}`).toBe('sp_flipblade');
+      expect(input(b, [4, 1, 2, 3, 6], hold, IN.LK), `hold ${hold}`).toBe('sp_wheelrush');
+    }
+  });
+});
