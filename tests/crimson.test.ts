@@ -9,7 +9,7 @@ import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState, HitEvent } from '../src/logic/types';
 
-// 绯红法师：火系远程法师套装，以及靠「火」的件数解锁的两个远程招式（炎柱、陨炎弹）。
+// 绯红法师：火系远程法师套装，以及靠「火」的件数解锁的远程招式（炎柱、炎弹、炎龙波）。
 
 const R = IN.RIGHT;
 const D = IN.DOWN;
@@ -54,7 +54,7 @@ describe('绯红法师套装', () => {
     expect(st.agi).toBeGreaterThan(st.str);
   });
 
-  it('解锁的是远程火系：波动、炎柱、陨炎弹；没有升龙', () => {
+  it('解锁的是远程火系：波动、炎柱、炎龙波；没有升龙', () => {
     const b = mage();
     expect(b.specials).toEqual(expect.arrayContaining(['sp_fireball', 'sp_flamepillar', 'su_flare']));
     expect(b.specials).not.toContain('sp_uppercut');
@@ -63,7 +63,7 @@ describe('绯红法师套装', () => {
     expect(b.moveData.sp_fireball.startup).toBe(MOVES.sp_fireball.startup - 2);
   });
 
-  it('凑不够件数就没有：四件火有炎柱没有陨炎弹，三件都没有', () => {
+  it('凑不够件数就没有：四件火有炎柱没有炎龙波，三件都没有', () => {
     const fire = ['cm_hair', 'cm_tunic', 'cm_cape', 'cm_pauldron', 'cm_gloves'].map(item);
     expect(itemsBuild(fire.slice(0, 4), []).specials).toContain('sp_flamepillar');
     expect(itemsBuild(fire.slice(0, 4), []).specials).not.toContain('su_flare');
@@ -99,21 +99,66 @@ describe('炎柱', () => {
   });
 });
 
-describe('陨炎弹', () => {
-  it('一格能量的飞行道具超必杀：隔着大半个场地打中，击倒，伤害两百多', () => {
-    const s = fight(mage(), 500);
+describe('炎龙波', () => {
+  it('一格能量的飞行道具超必杀：隔着大半个场地打中五下，最后一下击倒，总伤害两百多', () => {
+    const s = fight(mage(), 400);
     s.fighters[0].meter = CHAR.meterBar;
-    const ev = run(s, qcb2(IN.HK), 120);
+    const hp = s.fighters[1].hp;
+    const ev = run(s, qcb2(IN.HK), 160);
     expect(ev.some((e) => e.kind === 'super' && e.move === 'su_flare')).toBe(true);
-    const hit = ev.find((e) => e.kind === 'hit' && e.move === 'su_flare');
-    expect(hit?.damage).toBeGreaterThanOrEqual(200);
+    const hits = ev.filter((e) => e.kind === 'hit' && e.move === 'su_flare');
+    expect(hits).toHaveLength(5);
+    expect(hp - s.fighters[1].hp).toBeGreaterThanOrEqual(200);
+    expect(hits[4].damage).toBeGreaterThan(hits[0].damage * 2);
     expect(s.fighters[0].meter).toBeLessThan(CHAR.meterBar);
   });
 
-  it('飞得比波动快；没能量出不来', () => {
-    expect(MOVES.su_flare.projectile!.vx).toBeGreaterThan(MOVES.sp_fireball.projectile!.vx * 2);
+  it('被防也是五下，最后一下之后火龙就没了', () => {
+    const s = fight(mage(), 300);
+    s.fighters[0].meter = CHAR.meterBar;
+    const ev = run(s, qcb2(IN.HK), 160, R);
+    expect(ev.filter((e) => e.kind === 'block' && e.move === 'su_flare')).toHaveLength(5);
+    expect(s.projectiles.some((p) => p.moveId === 'su_flare')).toBe(false);
+  });
+
+  it('冲掉对手的波动接着走', () => {
+    expect(MOVES.su_flare.projectile!.pierce).toBe(true);
+  });
+
+  it('没能量出不来', () => {
     const s = fight(mage(), 500);
     const ev = run(s, qcb2(IN.HK), 30);
     expect(ev.some((e) => e.kind === 'super')).toBe(false);
+  });
+});
+
+describe('炎弹', () => {
+  const jumpThenQcf = (btn: number) => [IN.UP, 0, 0, 0, 0, 0, 0, 0, 0, 0, D, D | R, R | btn];
+
+  it('魔 25 + 火 ×4 解锁；法师有，四件火但魔不够的没有', () => {
+    expect(mage().specials).toContain('sp_flamebullet');
+    const fire = loadoutItems(kit.loadout).filter((it) => it.tags.includes('fire'));
+    const weak = itemsBuild(fire.slice(0, 4), []);
+    expect(weak.specials).not.toContain('sp_flamebullet');
+  });
+
+  it('空中往斜下方打一发火球，反冲把自己往后推', () => {
+    const s = fight(mage(), 260);
+    const ev: HitEvent[] = [];
+    let shot = false;
+    let backX = 0;
+    for (let t = 0; t < 70; t++) {
+      step(s, [jumpThenQcf(IN.HP)[t] ?? 0, 0]);
+      ev.push(...s.events);
+      const p = s.projectiles.find((q) => q.moveId === 'sp_flamebullet');
+      if (p && !shot) {
+        shot = true;
+        expect(p.vy).toBeLessThan(0);
+        expect(p.vx).toBeGreaterThan(0);
+      }
+      if (s.fighters[0].move?.id === 'sp_flamebullet' && s.fighters[0].vx < 0) backX = s.fighters[0].vx;
+    }
+    expect(shot).toBe(true);
+    expect(backX).toBeLessThan(0);
   });
 });

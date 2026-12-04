@@ -452,6 +452,7 @@ export class CpuController implements Controller {
       const m = moveOf(b, id);
       // 空中的特殊技（背刺）归空中层管
       if (m.evade || m.parry || m.stance === 'air') continue;
+      if (meterCost(s.fighters[me], m) > s.fighters[me].meter) continue;
       out.push({ id, habit: 'command', m, steps: [{ d: m.command!.dir, b: BTN[m.command!.button] }] });
     }
     // 投技：背后离墙近时用后投把对手扔进墙角
@@ -483,7 +484,9 @@ export class CpuController implements Controller {
 
   /** 闪避招 */
   private dodges(b: FighterBuild, s: GameState, me: 0 | 1): Option | undefined {
-    return this.commandOpts(b).find((x) => x.m.evade) ?? this.specials(b, s, me).find((x) => x.m.evade);
+    // 要能量的闪避（瞬身半格）能量不够就不考虑
+    const f = s.fighters[me];
+    return this.commandOpts(b).find((x) => x.m.evade && meterCost(f, x.m) <= f.meter) ?? this.specials(b, s, me).find((x) => x.m.evade);
   }
 
   private commandOpts(b: FighterBuild): Option[] {

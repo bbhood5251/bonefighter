@@ -46,7 +46,7 @@ export const EN_KITS: Record<string, En> = {
   },
   crimson: {
     name: 'Crimson Mage',
-    blurb: 'Hadou Wave · Blaze Wave, Flame Pillar, Fire Mine, Magic Shield, Blink, Flame Bind, Meteor Flare',
+    blurb: 'Hadou Wave · Blaze Wave, Flame Pillar, Fire Mine, Magic Shield, Blink, Flame Bind, Flame Bullet, Flame Dragon Wave',
     tagline: 'A long-range mage who commands fire',
   },
 };

@@ -900,6 +900,105 @@ export class Renderer {
       ctx.restore();
       return;
     }
+    if (pd?.look === 'dragon') {
+      // 炎龙波：一条粗大的火龙贴地往前游。身子是一串由粗到细、上下起伏的火团（相位往后传，像在游），
+      // 外层属性色、中层橙、里层黄白；龙头在判定框前端，张着嘴、两只角、一只亮眼，嘴里喷着火舌
+      const age = pd.life - p.life;
+      const fade = Math.min(1, p.life / 12);
+      const W = (b.x1 - b.x0) / SUB;
+      const H = (b.y1 - b.y0) / SUB;
+      const head = cx + dir * W * 0.42;
+      const len = Math.min(W * 1.9, 40 + age * 12);
+      const at = (t: number) => {
+        const x = head - dir * t * len;
+        const y = cy + H * 0.08 + Math.sin(t * 7 - s.frame * 0.45) * H * 0.2 * Math.min(1, t * 2.5);
+        return [x, y] as const;
+      };
+      ctx.save();
+      ctx.globalAlpha = fade;
+      const N = 16;
+      const layers: ((t: number) => string)[] = [
+        (t) => `rgba(${hue[0]},${hue[1]},${hue[2]},${0.3 - t * 0.15})`,
+        (t) => `rgba(255,${110 + Math.round(t * 40)},30,${0.85 - t * 0.45})`,
+        (t) => `rgba(255,${225 - Math.round(t * 50)},130,${0.95 - t * 0.6})`,
+      ];
+      const radii = [0.5, 0.36, 0.2];
+      layers.forEach((color, li) => {
+        for (let k = N; k >= 0; k--) {
+          const t = k / N;
+          const [x, y] = at(t);
+          const wob = 1 + Math.sin(s.frame * 0.8 + k * 1.7) * 0.08;
+          const rr = H * radii[li] * (1 - t * 0.7) * wob * flick;
+          ctx.fillStyle = color(t);
+          ctx.beginPath();
+          ctx.arc(x, y, rr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      // 背上的火焰鬃毛：一排往后上方甩的火舌
+      for (let k = 1; k < 9; k++) {
+        const t = k / 10;
+        const [x, y] = at(t);
+        const rr = H * 0.36 * (1 - t * 0.7);
+        const tip = rr * (1.1 + Math.sin(s.frame * 0.9 + k * 2.3) * 0.35);
+        ctx.fillStyle = `rgba(255,${170 + k * 6},60,${0.8 - t * 0.5})`;
+        ctx.beginPath();
+        ctx.moveTo(x + dir * rr * 0.5, y - rr * 0.6);
+        ctx.quadraticCurveTo(x - dir * rr * 0.2, y - rr - tip * 0.6, x - dir * rr * 1.1, y - rr - tip);
+        ctx.quadraticCurveTo(x - dir * rr * 0.2, y - rr * 0.8, x - dir * rr * 0.6, y - rr * 0.4);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // 龙头
+      const [hx, hy] = at(0);
+      const hr = H * 0.32;
+      const jaw = Math.sin(s.frame * 0.35) * 0.12 + 0.22;
+      ctx.fillStyle = 'rgba(255,140,40,0.95)';
+      ctx.beginPath();
+      // 上颚
+      ctx.moveTo(hx - dir * hr * 0.9, hy - hr * 0.7);
+      ctx.quadraticCurveTo(hx + dir * hr * 0.6, hy - hr * 1.0, hx + dir * hr * 1.6, hy - hr * jaw);
+      ctx.lineTo(hx + dir * hr * 0.4, hy - hr * 0.05);
+      // 下颚
+      ctx.lineTo(hx + dir * hr * 1.3, hy + hr * (0.35 + jaw));
+      ctx.quadraticCurveTo(hx + dir * hr * 0.2, hy + hr * 0.9, hx - dir * hr * 0.9, hy + hr * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,230,150,0.9)';
+      ctx.beginPath();
+      ctx.moveTo(hx - dir * hr * 0.5, hy - hr * 0.35);
+      ctx.quadraticCurveTo(hx + dir * hr * 0.6, hy - hr * 0.6, hx + dir * hr * 1.2, hy - hr * jaw * 0.8);
+      ctx.lineTo(hx + dir * hr * 0.3, hy + hr * 0.1);
+      ctx.lineTo(hx + dir * hr * 1.0, hy + hr * (0.3 + jaw));
+      ctx.quadraticCurveTo(hx, hy + hr * 0.5, hx - dir * hr * 0.5, hy + hr * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      // 两只角，往后上方
+      ctx.strokeStyle = 'rgba(255,200,90,0.95)';
+      ctx.lineCap = 'round';
+      for (const [ox, len2, w] of [[-0.1, 1.1, 5], [-0.45, 0.85, 4]] as const) {
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(hx + dir * hr * ox, hy - hr * 0.75);
+        ctx.quadraticCurveTo(hx - dir * hr * (0.3 - ox), hy - hr * 1.5, hx - dir * hr * (0.6 - ox + len2 * 0.4), hy - hr * (1.2 + len2 * 0.5));
+        ctx.stroke();
+      }
+      // 眼睛
+      ctx.fillStyle = '#fffbe8';
+      ctx.beginPath();
+      ctx.ellipse(hx + dir * hr * 0.35, hy - hr * 0.48, hr * 0.16, hr * 0.09, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 嘴里喷出的火舌
+      ctx.fillStyle = `rgba(255,245,200,${0.7 + Math.sin(s.frame * 1.1) * 0.2})`;
+      ctx.beginPath();
+      ctx.moveTo(hx + dir * hr * 0.5, hy - hr * 0.08);
+      ctx.quadraticCurveTo(hx + dir * hr * 1.6, hy - hr * 0.2, hx + dir * hr * (1.9 + Math.sin(s.frame * 0.9) * 0.2), hy + hr * 0.1);
+      ctx.quadraticCurveTo(hx + dir * hr * 1.5, hy + hr * 0.3, hx + dir * hr * 0.5, hy + hr * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     if (pd?.look === 'wave') {
       // 蛇形剑气：一条上下扭动的光带，头在前、身子拖在后面（最长 150 像素），停住后慢慢淡掉
       const moved = Math.min(pd.stop ?? pd.life, pd.life - p.life);

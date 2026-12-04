@@ -143,6 +143,10 @@ export interface Projectile {
   quick?: boolean;
   /** 被反射过（刃反）：招式数据在这一方的构成里（owner 已换成反射的人） */
   src?: 0 | 1;
+  /** 多段的飞行道具（projectile.hits）已经打了几下 */
+  hit?: number;
+  /** 多段的飞行道具：还要等几帧才判定下一下 */
+  cd?: number;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

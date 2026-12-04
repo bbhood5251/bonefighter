@@ -477,6 +477,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
   },
   {
+    id: 'flame_bullet', name: '炎弹', kind: 'move', grants: 'sp_flamebullet', notation: '空中 236P',
+    desc: '空中朝斜下方的地面打出一发火球，反冲把自己往后上方推开。和波动共用「场上只能有一发」',
+    requires: { tags: { fire: 4 }, stats: { mag: 25 } },
+  },
+  {
     // 排在抱摔后面：同一个指令
     id: 'flamegrab', name: '炎缚', kind: 'move', grants: 'sp_flamegrab', notation: '63214P',
     desc: '指令投：隔着一段距离掐住对手，拎起来烧半秒再引爆，把人炸上天。抓得比别的投都远，但出手慢（看到了能跳开）；不能拆、防不住，抓空破绽大',
@@ -586,13 +591,13 @@ const RULES_ZH: SkillRule[] = [
   // ---------------- 闪避类 / 招架类
   {
     // 排在翻滚 / 闪身前面：同一个指令，魔够的配装出瞬身
-    id: 'blink', name: '瞬身', kind: 'move', grants: 'dg_blink', notation: '6LK',
-    desc: '人消失，出现在前面三个身位处，能穿过对手和飞行道具。消失的那几帧打不到',
+    id: 'blink', name: '瞬身', kind: 'move', grants: 'dg_blink', notation: '3LK',
+    desc: '半格能量：人消失，出现在前面三个身位处，能穿过对手和飞行道具。消失的那几帧打不到',
     requires: { stats: { mag: 22 } },
   },
   {
-    id: 'blink_back', name: '瞬身·退', kind: 'move', grants: 'dg_blink_back', notation: '4LK',
-    desc: '往后闪三个身位，拉开距离',
+    id: 'blink_back', name: '瞬身·退', kind: 'move', grants: 'dg_blink_back', notation: '1LK',
+    desc: '半格能量：往后闪三个身位，拉开距离',
     requires: { stats: { mag: 22 } },
   },
   {
@@ -723,8 +728,8 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     // 排在铁山崩后面：同一个指令
-    id: 'flare', name: '陨炎弹', kind: 'move', grants: 'su_flare', notation: '214214K',
-    desc: '一格能量的飞行道具超必杀：一人多高的大火球，飞得很快，起手无敌，命中击倒',
+    id: 'flare', name: '炎龙波', kind: 'move', grants: 'su_flare', notation: '214214K',
+    desc: '一格能量的飞行道具超必杀：一条粗大的火龙贴地往前游，缠住对手连烧五下、最后一下击倒；能冲掉对手的飞行道具。起手无敌',
     requires: { tags: { fire: 5 }, stats: { mag: 22 } },
   },
   {

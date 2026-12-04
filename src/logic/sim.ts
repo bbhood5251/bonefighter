@@ -627,7 +627,8 @@ function chooseGroundMove(
   const dir = numpad(f.inputs[k], f.facing);
   for (const id of build.commands) {
     const c = moveOf(build, id).command!;
-    if (moveOf(build, id).stance !== 'air' && c.button === b && c.dir === dir && allow(id)) return id;
+    // 能量不够的（瞬身要半格）当没这招，落到同一个指令的下一招或普通技
+    if (moveOf(build, id).stance !== 'air' && c.button === b && c.dir === dir && canUseMove(s, i, id) && allow(id)) return id;
   }
   const stance = dir <= 3 ? 'crouch' : 'stand';
   const id = normalsOf(s, i)[stance][b];
@@ -1375,6 +1376,8 @@ function updateProjectiles(s: GameState): void {
     // 到了最远距离就停住（波动剑的剑气）
     const stop = projMove(s, p).projectile?.stop;
     if (stop === undefined || projMove(s, p).projectile!.life - p.life < stop) p.x += p.vx;
+    // 多段的飞行道具（炎龙波）打中一下后隔几帧才判定下一下
+    if (p.cd) p.cd--;
     if (p.vy) {
       p.y += p.vy;
       // 斜着飞的碰到地面就没了
@@ -1405,7 +1408,7 @@ function updateProjectiles(s: GameState): void {
       if (p.life <= 0) continue;
       const di = p.owner === 0 ? 1 : 0;
       const d = s.fighters[di];
-      if (p.dodged) continue;
+      if (p.dodged || p.cd) continue;
       const pm = projMove(s, p);
       // 陷阱刚放下的一小会儿还没生效
       if (pm.projectile!.trap && pm.projectile!.life - p.life < (pm.projectile!.arm ?? 0)) continue;
@@ -1444,10 +1447,20 @@ function updateProjectiles(s: GameState): void {
           const dir = p.vx > 0 || (p.vx === 0 && d.x >= s.fighters[p.owner].x) ? 1 : -1;
           // 连投：前面几枚伤害低、不击倒，最后一枚才是招式本身的
           const v = pm.projectile!.volley;
-          const hm = v && (p.n ?? 0) < v.count - 1 ? { ...pm, damage: v.damage, hitstun: v.hitstun, knockdown: false, launch: false, hitstop: Math.min(pm.hitstop, 6) } : pm;
+          // 多段（炎龙波）：前面几下伤害低、几乎不推、不击倒，最后一下才是招式本身的
+          const mh = pm.projectile!.hits;
+          const more = !!mh && (p.hit ?? 0) < mh.count - 1;
+          const hm = v && (p.n ?? 0) < v.count - 1
+            ? { ...pm, damage: v.damage, hitstun: v.hitstun, knockdown: false, launch: false, hitstop: Math.min(pm.hitstop, 6) }
+            : more
+              ? { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: false, hitstop: 5, push: 150 }
+              : pm;
           applyHit(s, p.owner, { m: hm, ...center(o), dir, quick: p.quick }, true);
           // 附带的小飞行道具（腕炮喷射）打中了也接着喷完（画得出来），只是不再打第二下
-          if (pm.projectile!.free) p.dodged = true;
+          if (more) {
+            p.hit = (p.hit ?? 0) + 1;
+            p.cd = mh!.gap;
+          } else if (pm.projectile!.free) p.dodged = true;
           else p.life = 0;
           break;
         }

@@ -74,7 +74,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile' | 'wave';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile' | 'wave' | 'dragon';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -95,6 +95,11 @@ export interface MoveData {
     pierce?: boolean;
     /** 飞了这么多帧就停在原地（到了最远攻击距离），剩下的 life 帧原地不动、照样有判定 */
     stop?: number;
+    /**
+     * 多段：打中（或被防）后不消失，接着往前走，每隔 gap 帧再判定一次，一共 count 下（炎龙波）。
+     * 前面几下伤害 damage、硬直 hitstun、几乎不击退、不击倒；最后一下用招式本身的伤害 / 击倒 / 顿帧
+     */
+    hits?: { count: number; gap: number; damage: number; hitstun: number };
   };
   /**
    * 附加飞行道具：第 frame 帧（默认发生帧后 2 帧，拳头打出去之后）从这一招判定框的前端再放出 move 这一招的飞行道具（一般是 fx_ 开头、带 free 的）。
@@ -1314,9 +1319,10 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_fire' },
   },
   {
-    // 瞬身：人消失，出现在前面三个身位处（能穿过对手）。消失的那几帧打不到，但投技抓得到起手和落点
+    // 瞬身：花半格能量。人消失，出现在前面三个身位处（能穿过对手）。消失的那几帧打不到，但投技抓得到起手和落点。
+    // 指令是斜下前（3LK）：不和前走 + 轻脚撞，能量不够时落到残影步 / 蹲轻脚
     id: 'dg_blink', name: '瞬身', stance: 'stand', hitstop: 0, push: 0,
-    command: { dir: 6, button: 'LK' },
+    command: { dir: 3, button: 'LK' }, cost: 500,
     startup: 1, active: 12, recovery: 12,
     evade: { frames: [2, 10], through: true }, vanish: [3, 9],
     advance: { from: 3, to: 9, vx: 3200 },
@@ -1325,9 +1331,9 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_fire' },
   },
   {
-    // 瞬身·退：往后闪三个身位，拉开距离接着放波动
+    // 瞬身·退：花半格能量。往后闪三个身位，拉开距离接着放波动。指令是斜下后（1LK）
     id: 'dg_blink_back', name: '瞬身·退', stance: 'stand', hitstop: 0, push: 0,
-    command: { dir: 4, button: 'LK' },
+    command: { dir: 1, button: 'LK' }, cost: 500,
     startup: 1, active: 12, recovery: 14,
     evade: { frames: [2, 10] }, vanish: [3, 9],
     advance: { from: 3, to: 9, vx: -2800 },
@@ -1346,14 +1352,18 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_fire', hit: 'hit_fire' },
   },
   {
-    // 陨炎弹：一格能量的飞行道具超必杀。一人多高的大火球，飞得很快，起手无敌，命中击倒
-    id: 'su_flare', name: '陨炎弹', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16, magic: true,
+    // 炎龙波：一格能量的飞行道具超必杀。一条又粗又长的火龙贴着地面慢慢往前游，碰到对手就缠着连烧五下，
+    // 最后一下击倒。能冲掉对手的飞行道具接着走（pierce）。起手无敌；走得慢，对手离得远能跳过去
+    id: 'su_flare', name: '炎龙波', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 16, magic: true,
     motion: { input: '214214', button: 'K', window: 28 },
     startup: 9, active: 1, recovery: 28,
     invuln: [0, 9],
     hitboxes: [],
-    projectile: { frame: 8, x: 70, y: 50, w: 96, h: 130, vx: 1500, life: 80 },
-    damage: 210, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    projectile: {
+      frame: 8, x: 80, y: 10, w: 150, h: 150, vx: 700, life: 110, look: 'dragon', pierce: true,
+      hits: { count: 5, gap: 7, damage: 32, hitstun: 22 },
+    },
+    damage: 112, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
   {
@@ -1388,6 +1398,18 @@ const list: MoveData[] = [
     projectile: { frame: 5, x: 50, y: 60, w: 26, h: 26, vx: 950, vy: -750, life: 60, look: 'star' },
     damage: 35, hitstun: 14, blockstun: 9, level: 'mid', hitstop: 6,
     sound: { projectile: 'projectile_wind' },
+  },
+  {
+    // 炎弹：空中朝斜下方的地面打出一发火球，反冲把自己往后上方推开一段（打完就拉开距离）。
+    // 占「场上只能有一个自己的飞行道具」的名额，和地上的波动共用；碰到地面就没了
+    id: 'sp_flamebullet', name: '炎弹', stance: 'air', ...HEAVY, special: true, magic: true, hitstop: 9,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 7, active: 1, recovery: 16,
+    hitboxes: [],
+    leap: { frame: 7, vx: -650, vy: 520 },
+    projectile: { frame: 6, x: 46, y: 50, w: 40, h: 40, vx: 760, vy: -880, life: 60 },
+    damage: 70, hitstun: 20, blockstun: 12, level: 'high', anim: 'sp_shuriken_air',
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
   {
     // 回身踢：空中往身后踹一脚（跳过对手头顶之后打他背后）。打中后自己转过来、对手被踢得背对自己，落地还能接着打

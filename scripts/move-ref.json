@@ -1288,7 +1288,7 @@
   "recovery": 12,
   "damage": 0,
   "level": "mid",
-  "input": "6LK",
+  "input": "3LK",
   "flags": [
    "evade"
   ]
@@ -1302,7 +1302,7 @@
   "recovery": 14,
   "damage": 0,
   "level": "mid",
-  "input": "4LK",
+  "input": "1LK",
   "flags": [
    "evade"
   ]
@@ -1324,13 +1324,13 @@
   ]
  },
  "su_flare": {
-  "name": "陨炎弹",
+  "name": "炎龙波",
   "stance": "stand",
   "kind": "super",
   "startup": 9,
   "active": 1,
   "recovery": 28,
-  "damage": 210,
+  "damage": 112,
   "level": "mid",
   "input": "214214K",
   "flags": [
@@ -1378,6 +1378,21 @@
   "level": "mid",
   "input": "214P",
   "flags": [
+   "projectile"
+  ]
+ },
+ "sp_flamebullet": {
+  "name": "炎弹",
+  "stance": "air",
+  "kind": "special",
+  "startup": 7,
+  "active": 1,
+  "recovery": 16,
+  "damage": 70,
+  "level": "high",
+  "input": "236P",
+  "flags": [
+   "magic",
    "projectile"
   ]
  },

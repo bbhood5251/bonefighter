@@ -180,32 +180,51 @@ describe('魔法护盾', () => {
 });
 
 describe('瞬身', () => {
-  it('往前闪三个身位，能穿过对手', () => {
+  it('↘LK 往前闪三个身位，能穿过对手；花半格能量', () => {
     const s = fight(mage(), 90);
-    run(s, [R | IN.LK], 30);
+    s.fighters[0].meter = CHAR.meterBar;
+    run(s, [D | R | IN.LK], 30);
     const moved = (s.fighters[0].x - 300 * SUB) / SUB;
     expect(moved).toBeGreaterThan(150);
     expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
+    expect(s.fighters[0].meter).toBe(CHAR.meterBar - 500);
   });
 
-  it('消失的那几帧打不到', () => {
+  it('能量不到半格出不来；→LK、←LK 不再是瞬身', () => {
+    const s = fight(mage(), 90);
+    s.fighters[0].meter = 499;
+    run(s, [D | R | IN.LK], 3);
+    expect(s.fighters[0].move?.id).not.toBe('dg_blink');
+    expect(s.fighters[0].meter).toBe(499);
+    for (const dir of [R, L]) {
+      const s2 = fight(mage(), 200);
+      s2.fighters[0].meter = CHAR.meterBar;
+      run(s2, [dir | IN.LK], 3);
+      expect(s2.fighters[0].move?.id ?? '').not.toMatch(/^dg_blink/);
+    }
+  });
+
+  it('↙LK 往后闪；消失的那几帧打不到', () => {
     const s = fight(mage(), 70);
+    s.fighters[0].meter = CHAR.meterBar;
     // 对手的重拳第 9 帧左右出判定，这时法师刚好消失
-    const ev = run(s, [0, 0, 0, 0, 0, L | IN.LK], 30, (t) => (t === 0 ? IN.HP : 0));
+    const ev = run(s, [0, 0, 0, 0, 0, D | L | IN.LK], 30, (t) => (t === 0 ? IN.HP : 0));
+    expect(s.fighters[0].meter).toBe(CHAR.meterBar - 500 + CHAR.evadeMeter);
     expect(ev.some((e) => e.kind === 'hit')).toBe(false);
     expect((300 * SUB - s.fighters[0].x) / SUB).toBeGreaterThan(120);
   });
 });
 
 describe('和体型搭配', () => {
-  it('法师配轻灵体型（敏捷够旋风腿和翻滚了）：214K 还是地雷，6LK 还是瞬身', () => {
+  it('法师配轻灵体型（敏捷够旋风腿和翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
     const b = loadoutBuild(kit('crimson').loadout, undefined, undefined, 'lithe');
     expect(b.specials).toContain('sp_spinkick');
     const s = fight(b, 500);
     run(s, qcb(IN.HK), 30);
     expect(s.projectiles.map((p) => p.moveId)).toEqual(['sp_firemine']);
     const s2 = fight(b, 500);
-    run(s2, [R | IN.LK], 3);
+    s2.fighters[0].meter = CHAR.meterBar;
+    run(s2, [D | R | IN.LK], 3);
     expect(s2.fighters[0].move?.id).toBe('dg_blink');
   });
 });

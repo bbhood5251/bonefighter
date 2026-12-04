@@ -337,6 +337,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Flame Bind',
     desc: 'Command throw: seize the opponent from a distance, hold them up and burn them for half a second, then detonate to blast them skyward. Longest-range grab, but slow startup (can be jumped on reaction); can\'t be teched or blocked, very punishable on whiff',
   },
+  flame_bullet: {
+    name: 'Flame Bullet',
+    notation: 'Air 236P',
+    desc: 'In the air, fire a fireball diagonally down at the ground; the recoil pushes you back and up. Shares the one-projectile limit with Hadou Wave',
+  },
   slide: {
     name: 'Slide',
     desc: 'A low sliding attack along the ground. Knocks down on hit',
@@ -442,11 +447,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   blink: {
     name: 'Blink',
-    desc: 'Vanish and reappear three character-widths ahead, passing through the opponent and projectiles. Invincible during the frames you\'re gone',
+    desc: 'Half a bar: vanish and reappear three character-widths ahead, passing through the opponent and projectiles. Invincible during the frames you\'re gone',
   },
   blink_back: {
     name: 'Blink: Retreat',
-    desc: 'Blink three character-widths backward to create space',
+    desc: 'Half a bar: blink three character-widths backward to create space',
   },
   sidestep: {
     name: 'Sway',
@@ -535,8 +540,8 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     desc: '1 bar of Meter: a full-body charge. The highest-damage 1-bar Super',
   },
   flare: {
-    name: 'Meteor Flare',
-    desc: '1-bar projectile Super: a person-sized fireball that travels fast. Invincible on startup, knocks down on hit',
+    name: 'Flame Dragon Wave',
+    desc: '1-bar projectile Super: a thick dragon of fire crawls forward along the ground, coiling around the opponent for five hits; the last one knocks down. Plows through enemy projectiles. Invincible on startup',
   },
   burst: {
     name: 'Burst Fist',

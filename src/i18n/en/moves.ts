@@ -96,6 +96,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_flamegrab: { name: 'Flame Bind' },
   sp_shuriken: { name: 'Shuriken' },
   sp_shuriken_air: { name: 'Air Shuriken' },
+  sp_flamebullet: { name: 'Flame Bullet' },
   sp_backkick: { name: 'Turnback Kick' },
   sp_backstab: { name: 'Backstab' },
   sp_substitute: { name: 'Substitution' },
@@ -134,6 +135,6 @@ export const EN_MOVES: Record<string, { name: string }> = {
   su_shuriken: { name: 'Fuma Shuriken' },
   su_meteor: { name: 'Meteor Fall' },
   su_grave: { name: 'Mountain Breaker' },
-  su_flare: { name: 'Meteor Flare' },
+  su_flare: { name: 'Flame Dragon Wave' },
   su_quake: { name: 'Iron Avalanche' },
 };
