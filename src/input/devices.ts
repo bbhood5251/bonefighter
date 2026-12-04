@@ -42,8 +42,21 @@ export const DUMMY_LABELS: Record<DummyMode, string> = {
   block: tr('木桩·自动防御', 'Dummy·Auto Block'),
 };
 
+/**
+ * 左右同时按着时只留后按下的那个（键盘上换方向常常是新方向先按下、旧方向后松开）。
+ * 不这样的话逻辑层两个都收到，一律当成「前」：跑着按后没反应，要等松开前才认。
+ * last = 左 / 右里最后按下的那一位（0 = 不知道，这时两个都去掉）
+ */
+export function cleanSides(bits: number, last: number): number {
+  const both = IN.LEFT | IN.RIGHT;
+  if ((bits & both) !== both) return bits;
+  return (bits & ~both) | (last & both);
+}
+
 export class InputDevices {
   private keys: [number, number] = [0, 0];
+  /** 每位玩家键盘上左 / 右里最后按下的那一个 */
+  private lastSide: [number, number] = [0, 0];
   dummy: DummyMode = 'human';
   onHotkey: (code: string) => void = () => {};
   /** 额外的 P1 输入源（触屏键） */
@@ -55,6 +68,7 @@ export class InputDevices {
       const m = KEYMAP[e.code];
       if (m) {
         this.keys[m[0]] |= m[1];
+        if (m[1] === IN.LEFT || m[1] === IN.RIGHT) this.lastSide[m[0]] = m[1];
         e.preventDefault();
       } else if (/^Digit[0-9]$/.test(e.code) || e.code === 'Escape') {
         this.onHotkey(e.code);
@@ -70,8 +84,8 @@ export class InputDevices {
   }
 
   read(): [number, number] {
-    const p1 = this.keys[0] | readPad(0) | this.extraP1();
-    let p2 = this.keys[1] | readPad(1);
+    const p1 = cleanSides(this.keys[0], this.lastSide[0]) | readPad(0) | this.extraP1();
+    let p2 = cleanSides(this.keys[1], this.lastSide[1]) | readPad(1);
     switch (this.dummy) {
       case 'cpu':
       case 'stand':
