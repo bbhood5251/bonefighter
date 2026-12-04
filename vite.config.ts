@@ -24,6 +24,8 @@ export default defineConfig({
         moves: resolve(root, 'moves.html'),
         play: resolve(root, 'play.html'),
         tower: resolve(root, 'tower.html'),
+        brawl: resolve(root, 'brawl.html'),
+        mapedit: resolve(root, 'mapedit.html'),
         assets: resolve(root, 'assets.html'),
       },
     },

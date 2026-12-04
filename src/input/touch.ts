@@ -40,7 +40,8 @@ export class TouchControls {
   /** 每个触点当前按着的按钮位 */
   private held = new Map<number, number>();
 
-  constructor(parent: HTMLElement = document.body) {
+  /** buttons：右下角放哪些键（不传 = 格斗模式的六个）。横板过关只要拳、脚、跳、技能 */
+  constructor(parent: HTMLElement = document.body, buttons: readonly { label: string; bits: number; cls: string }[] = BUTTONS) {
     this.root = el('div', 'touch-ui');
     this.stickZone = el('div', 'touch-stick-zone');
     this.base = el('div', 'touch-stick-base');
@@ -49,7 +50,7 @@ export class TouchControls {
     this.stickZone.append(this.base);
 
     this.pad = el('div', 'touch-pad');
-    for (const b of BUTTONS) {
+    for (const b of buttons) {
       const btn = el('div', `touch-btn ${b.cls}`);
       btn.textContent = b.label;
       btn.dataset.bits = String(b.bits);

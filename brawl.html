@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title data-en="Bone Fighter · Brawl">Bone Fighter · 横板过关</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .stage { position: relative; margin-top: 8px; }
+      #game {
+        width: min(100vw, calc((100vh - 110px) * 16 / 9), 1280px);
+        aspect-ratio: 16 / 9;
+        display: block;
+        border-radius: 6px;
+        background: #08090e;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+      }
+      .help { display: flex; gap: 6px 28px; flex-wrap: wrap; justify-content: center; font-size: 13px; line-height: 1.7; padding: 10px 16px; max-width: 1280px; }
+      .help b { color: #ffd166; font-weight: 600; }
+      kbd { background: #23252f; border: 1px solid #3a3d4a; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-family: Consolas, monospace; font-size: 12px; }
+      button { font: inherit; color: #e8e8f0; background: #2a2d3a; border: 1px solid #454a5c; border-radius: 5px; padding: 4px 12px; cursor: pointer; }
+      button:hover { background: #343848; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.primary:hover { background: #d8633c; }
+      .topbar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
+      .topbar a { color: #7cc8ff; text-decoration: none; }
+      .topbar .mode { color: #ffd166; font-weight: bold; }
+      .lang-picker { font: inherit; font-size: 12px; color: #d8d8e0; cursor: pointer; background: rgba(30, 32, 44, 0.86); border: 1px solid #454a5c; border-radius: 6px; padding: 2px 6px; }
+
+      #pausemenu, #result { position: absolute; inset: 0; z-index: 7; display: flex; align-items: center; justify-content: center; background: rgba(8, 9, 14, 0.62); border-radius: 6px; }
+      #pausemenu[hidden], #result[hidden], #select[hidden] { display: none; }
+      .menu-box { display: flex; flex-direction: column; gap: 8px; min-width: 260px; max-width: 80%; padding: 18px 26px; background: rgba(22, 23, 33, 0.96); border: 1px solid #343747; border-radius: 10px; text-align: center; }
+      .menu-box h2 { margin: 0 0 4px; color: #ffd166; letter-spacing: 3px; }
+      .menu-box p { margin: 0 0 6px; color: #c8ccda; font-size: 14px; }
+      .menu-box button { padding: 7px 14px; }
+
+      /* 开局：选站姿和一件装备 */
+      #select {
+        position: absolute; inset: 0; z-index: 6; overflow: auto; border-radius: 6px;
+        background: radial-gradient(ellipse at 50% 20%, rgba(52, 28, 40, 0.98), rgba(8, 9, 14, 0.99));
+      }
+      .bs-wrap { padding: 10px 16px 14px; box-sizing: border-box; }
+      .bs-wrap h2 { margin: 0; text-align: center; color: #ffd166; font-size: 22px; letter-spacing: 4px; }
+      .bs-note { margin: 4px auto 10px; max-width: 900px; text-align: center; color: #9aa0b4; font-size: 13px; line-height: 1.5; }
+      .bs-cols { display: grid; grid-template-columns: 230px minmax(0, 1fr) 240px; gap: 14px; align-items: start; }
+      .bs-col h3 { margin: 0 0 6px; font-size: 15px; color: #ffd166; }
+      .bs-col h4 { margin: 10px 0 4px; font-size: 13px; color: #9aa0b4; font-weight: normal; }
+      .bs-stance { display: block; width: 100%; text-align: left; margin-bottom: 5px; padding: 5px 10px; border-width: 2px; }
+      .bs-stance b { display: block; color: #fff; }
+      .bs-stance span { display: block; color: #8b8fa3; font-size: 12px; line-height: 1.35; }
+      .bs-stance.on, .bs-item.on { border-color: #ff9a1f; background: rgba(200, 83, 46, 0.28); box-shadow: 0 0 12px rgba(255, 154, 31, 0.35); }
+      .bs-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; align-items: start; margin-bottom: 6px; }
+      .bs-row > i { font-style: normal; color: #9aa0b4; font-size: 13px; padding-top: 8px; }
+      .bs-items { display: flex; flex-wrap: wrap; gap: 5px; }
+      .bs-item { display: flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border-width: 2px; font-size: 13px; }
+      .bs-item img { width: 28px; height: 28px; object-fit: contain; }
+      .bs-stats { margin: 0; color: #7ee2a0; font-size: 13px; }
+      .bs-skills { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; max-height: 250px; overflow: auto; }
+      .bs-skills li.passive { color: #9ee7ff; }
+      .bs-skills li.none { color: #8b8fa3; list-style: none; margin-left: -18px; }
+      .bs-quick { margin: 8px 0 0; color: #d9c8ff; font-size: 13px; }
+      .bs-best { margin: 6px 0 0; color: #8b8fa3; font-size: 12px; }
+      .bs-map { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; color: #b9bdd0; }
+      .bs-map select { flex: 1; min-width: 0; }
+      .bs-map a { color: #8fb8ff; white-space: nowrap; }
+      .bs-go { display: block; width: 100%; margin-top: 12px; padding: 10px; font-size: 17px; letter-spacing: 6px; }
+      @media (max-width: 900px) { .bs-cols { grid-template-columns: minmax(0, 1fr); } }
+
+      /* ---------------- 触屏（手机/平板） ---------------- */
+      body.touch { min-height: 100svh; justify-content: center; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+      body.touch .help, body.touch .topbar { display: none; }
+      body.touch .stage { margin: 0; }
+      body.touch #game { width: min(100vw, 100svh * 16 / 9); border-radius: 0; box-shadow: none; }
+      @media (orientation: portrait) {
+        body.touch { justify-content: flex-start; padding-top: max(env(safe-area-inset-top), 24px); }
+        body.touch .rotate-hint { display: block; }
+      }
+      .rotate-hint { display: none; color: #8b8fa3; font-size: 13px; line-height: 1.6; text-align: center; margin-top: 12px; padding: 0 16px; }
+      .touch-ui[hidden], .touch-top[hidden] { display: none; }
+      .touch-stick-zone { position: fixed; left: 0; bottom: 0; width: 46vw; height: 62svh; z-index: 5; touch-action: none; }
+      .touch-stick-base {
+        position: absolute; left: 22%; top: 62%; width: 104px; height: 104px; margin: -52px 0 0 -52px;
+        border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.18); background: rgba(10, 12, 20, 0.28);
+        transition: opacity 0.15s; opacity: 0.55; pointer-events: none;
+      }
+      .touch-stick-base.on { opacity: 1; transition: none; }
+      .touch-stick-knob {
+        position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5), rgba(255, 154, 31, 0.35) 60%, rgba(255, 154, 31, 0.15));
+        border: 2px solid rgba(255, 178, 80, 0.75); box-shadow: 0 0 14px rgba(255, 154, 31, 0.45);
+      }
+      /* 下面一排 拳 / 脚 / 跳，技能键在右上 */
+      .touch-pad {
+        position: fixed; z-index: 5; touch-action: none;
+        right: max(env(safe-area-inset-right), 14px); bottom: max(env(safe-area-inset-bottom), 14px);
+        display: grid; grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(2, 66px); gap: 10px;
+        grid-template-areas: ". . sp" "lp lk hk";
+      }
+      .touch-btn {
+        display: flex; align-items: center; justify-content: center; border-radius: 50%;
+        font-size: 16px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000;
+        background: rgba(14, 16, 26, 0.45); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c) inset; opacity: 0.85;
+      }
+      .touch-btn.on { background: var(--c); opacity: 1; transform: scale(0.94); }
+      .touch-btn.lp { grid-area: lp; --c: rgba(31, 228, 255, 0.7); }
+      .touch-btn.lk { grid-area: lk; --c: rgba(40, 240, 180, 0.7); }
+      .touch-btn.hk { grid-area: hk; --c: rgba(255, 154, 31, 0.8); }
+      .touch-btn.sp { grid-area: sp; --c: rgba(160, 120, 255, 0.75); font-size: 14px; }
+      .touch-top { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 4; display: flex; gap: 8px; }
+      .touch-menu { width: 34px; height: 34px; padding: 0; border-radius: 8px; font-size: 17px; line-height: 1; background: rgba(14, 16, 26, 0.55); border-color: rgba(255, 255, 255, 0.25); }
+      @media (orientation: portrait) {
+        .touch-pad { bottom: max(env(safe-area-inset-bottom), 40px); }
+        .touch-stick-zone { height: 55svh; width: 50vw; }
+        .touch-stick-base { top: 60%; left: 40%; }
+      }
+      body:has(#pausemenu:not([hidden]), #result:not([hidden]), #select:not([hidden])) :is(.touch-stick-zone, .touch-pad, .touch-top) { display: none; }
+      body.touch .menu-box button { padding: 9px 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <a href="./index.html" data-en="← Main menu">← 主菜单</a>
+      <span class="mode" data-en="Brawl">横板过关</span>
+      <span style="color:#8b8fa3" data-en-html="&lt;kbd&gt;Esc&lt;/kbd&gt; Pause menu"><kbd>Esc</kbd> 暂停菜单</span>
+      <span data-lang-picker></span>
+    </div>
+    <div class="stage">
+      <canvas id="game"></canvas>
+      <div id="select"></div>
+      <div id="pausemenu" hidden></div>
+      <div id="result" hidden></div>
+    </div>
+    <div class="rotate-hint" data-en="Turn your phone sideways · drag on the left for the stick, buttons on the right">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是按键</div>
+    <div class="help">
+      <div data-en-html="&lt;b&gt;Keys&lt;/b&gt;　Move &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; (W / S walk into and out of the screen)　Punch &lt;kbd&gt;U&lt;/kbd&gt;　Kick &lt;kbd&gt;J&lt;/kbd&gt;　Jump &lt;kbd&gt;K&lt;/kbd&gt; / &lt;kbd&gt;Space&lt;/kbd&gt;　Skill &lt;kbd&gt;O&lt;/kbd&gt; / &lt;kbd&gt;I&lt;/kbd&gt;"><b>按键</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（W / S 往里、往外走）　拳 <kbd>U</kbd>　脚 <kbd>J</kbd>　跳 <kbd>K</kbd> / <kbd>空格</kbd>　技能 <kbd>O</kbd> / <kbd>I</kbd></div>
+      <div data-en-html="&lt;b&gt;Combos&lt;/b&gt;　Mash &lt;kbd&gt;Punch&lt;/kbd&gt; or &lt;kbd&gt;Kick&lt;/kbd&gt;: light → heavy → finisher (a Super if you have Meter). Punch + Kick together = Throw"><b>连招</b>　连按 <kbd>拳</kbd> 或 <kbd>脚</kbd>：轻 → 重 → 收尾（有能量放超必杀）。拳 + 脚一起按 = 投</div>
+      <div data-en-html="&lt;b&gt;Skills&lt;/b&gt;　&lt;kbd&gt;Skill&lt;/kbd&gt; / &lt;kbd&gt;←→&lt;/kbd&gt;+Skill / &lt;kbd&gt;↓&lt;/kbd&gt;+Skill / &lt;kbd&gt;↑&lt;/kbd&gt;+Skill fire the four slotted Skills; the list is under your health bar"><b>技能</b>　<kbd>技能</kbd> / <kbd>←→</kbd>+技能 / <kbd>↓</kbd>+技能 / <kbd>↑</kbd>+技能 放四个槽里的招，槽里是什么看血条下面</div>
+      <div data-en-html="&lt;b&gt;Gear&lt;/b&gt;　Stand on a drop and press &lt;kbd&gt;Punch&lt;/kbd&gt; to wear it. Picked-up gear breaks for good; your starting piece (gold frame) never breaks. Run: tap a direction twice"><b>装备</b>　站到掉落的装备上按 <kbd>拳</kbd> 捡起来穿。捡来的打坏就没了；初始那件（金框）不会坏。奔跑：同方向点两下</div>
+    </div>
+    <script type="module" src="/src/entries/brawl.ts"></script>
+  </body>
+</html>

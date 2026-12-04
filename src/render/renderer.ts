@@ -99,7 +99,7 @@ function hexAlpha(hex: string, a: number): string {
 }
 
 export class Renderer {
-  private ctx: CanvasRenderingContext2D;
+  protected ctx: CanvasRenderingContext2D;
   private dpr: number;
   private glow: CanvasRenderingContext2D | null = null;
   private stage: Stage;
@@ -238,11 +238,11 @@ export class Renderer {
     this.stage.setTheme(stageById(id));
   }
 
-  private drawStage(): void {
+  protected drawStage(): void {
     this.stage.draw(this.ctx, performance.now());
   }
 
-  private drawShadow(f: Fighter, build: FighterBuild): void {
+  protected drawShadow(f: Fighter, build: FighterBuild): void {
     const ctx = this.ctx;
     const h = f.y / SUB;
     const k = Math.max(0.35, 1 - h / 260);
@@ -256,7 +256,7 @@ export class Renderer {
 
   // ---------------------------------------------------------------- 角色
 
-  private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean, awake = false): void {
+  protected drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean, awake = false): void {
     const ctx = this.ctx;
     // 赢了这一回合、站稳之后摆胜利动作（纯表现：只看回合阶段和赢家是谁）
     const won = (s.phase === 'roundEnd' || s.phase === 'matchEnd') && s.winner === idx && f.state === 'idle';
@@ -504,7 +504,7 @@ export class Renderer {
   }
 
   /** 碎片：每个模拟帧飞一步（落地弹一下），画成带深色边的小三角 */
-  private drawDebris(s: GameState): void {
+  protected drawDebris(s: GameState): void {
     if (!this.debris.length) return;
     if (s.frame !== this.debrisFrame) {
       // 回滚、重开：帧号往回跳了就全清掉
@@ -766,7 +766,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawProjectile(s: GameState, p: Projectile): void {
+  protected drawProjectile(s: GameState, p: Projectile): void {
     const ctx = this.ctx;
     const b = projectileBox(s, p);
     const pd = projMove(s, p).projectile;
@@ -1195,7 +1195,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  private drawParticles(fx: Fx): void {
+  protected drawParticles(fx: Fx): void {
     const ctx = this.ctx;
     for (const p of fx.particles) {
       const y = GROUND_Y - p.y;
@@ -1437,7 +1437,7 @@ export class Renderer {
     }
   }
 
-  private banner(text: string, y: number, size: number, color: string): void {
+  protected banner(text: string, y: number, size: number, color: string): void {
     const ctx = this.ctx;
     ctx.font = `bold ${size}px ${FONT}`;
     ctx.textAlign = 'center';

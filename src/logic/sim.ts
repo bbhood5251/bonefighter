@@ -2281,3 +2281,12 @@ export function hashState(s: GameState): string {
   }
   return (h >>> 0).toString(16).padStart(8, '0');
 }
+
+// ---------------------------------------------------------------- 横板过关（src/brawl）
+
+/**
+ * 横板过关模式用：把一帧里的几步单独拿出去。那边场上不止两个人，做法是每次拿「自己 + 一个对手」拼一个两人局面，
+ * 在上面调这几步（出招、判定、结算都还是这里的同一套规则），再把结果收回去。step() 自己不用这个
+ */
+export const SIM_PARTS = { newFighter, updateFighter, regenerate, canGrab, startGrab, findHit, applyHit, overlap, center };
+export type { HitInfo };
