@@ -41,7 +41,7 @@ export const EN_KITS: Record<string, En> = {
   },
   exorcist: {
     name: 'Silversworn Exorcist',
-    blurb: 'Demonbane Ascension, Stigmata Thrust, Greatsword, Suplex, Iron Shoulder, Super Armor, Iron Avalanche',
+    blurb: 'Oath Awakening, Wave Sword, Demonbane Ascension, Stigmata Thrust, Greatsword, Suplex, Iron Shoulder, Super Armor',
     tagline: 'A swordswoman with an exorcist greatsword, strong and quick; her charged thrust cannot be blocked',
   },
   crimson: {

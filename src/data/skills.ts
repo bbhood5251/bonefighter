@@ -64,6 +64,12 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
   },
   {
+    // 排在波动前面：同一个指令，背着剑又有火的配装出波动剑（能量不够一格时落到波动）
+    id: 'wave_sword', name: '波动剑', kind: 'move', grants: 'sp_wave_sword', notation: '236P',
+    desc: '花一格能量：拔剑举过头顶慢慢劈下，一道蛇形剑气贴着地面往前爬，爬到 350 像素远就停住、再留一会儿。伤害高、击倒，能把对手的飞行道具打掉、自己接着走。出手慢、收招长，贴身放会挨打',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 15, mag: 5 } },
+  },
+  {
     id: 'fireball', name: '波动', kind: 'move', grants: 'sp_fireball', notation: '236P',
     desc: '飞行道具，同时只能存在一发',
     requires: { tags: { fire: 2 } },
@@ -185,7 +191,7 @@ const RULES_ZH: SkillRule[] = [
     desc: '空手道站姿：下重脚用后面那条腿往前扫，远一点、慢一帧',
     requires: { stance: ['karate'] },
   },
-  // 空中的招：忍者三招、重装的跳重脚、铁舞三招、拳击的跳重拳（剑客用默认的）。忍者起跳还带一个筋斗（纯动作，见 render/stances.ts 的 jump）
+  // 空中的招：忍者三招、重装的跳重脚、铁舞三招、拳击的跳重拳、剑客的跳轻拳。忍者起跳还带一个筋斗（纯动作，见 render/stances.ts 的 jump）
   {
     id: 'st_ninja_jlp', name: '下劈', kind: 'normal', grants: 'j_lp_ninja', replaces: 'air.LP',
     desc: '忍者站姿：跳轻拳变成缩着身子往正下方的一劈，拳头在全身最下面，跳过对手头顶也打得到（对手要换方向防）',
@@ -200,6 +206,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'st_ninja_jhk', name: '飞膝', kind: 'normal', grants: 'j_hk_ninja', replaces: 'air.HK',
     desc: '忍者站姿：跳重脚变成提膝撞出去，判定贴身、偏高，出得快、留得久，空对空好用',
     requires: { stance: ['ninja'] },
+  },
+  {
+    id: 'st_sword_jlp', name: '推掌', kind: 'normal', grants: 'j_lp_sword', replaces: 'air.LP',
+    desc: '剑客低架站姿：跳轻拳变成手掌朝前平推出去，判定一直留着，空对空、压对手起跳好用，伤害低',
+    requires: { stance: ['sword'] },
   },
   {
     id: 'st_heavy_jhk', name: '双腿蹬', kind: 'normal', grants: 'j_hk_heavy', replaces: 'air.HK',
@@ -644,6 +655,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'afterimage', name: '残影步', kind: 'move', grants: 'dg_afterimage', notation: '3LK',
     desc: '闪避：压低身子高速滑过对手身边，闪避 + 穿身，比翻滚快、收招短',
     requires: { tags: { cyborg: 2 }, stats: { agi: 22 } },
+  },
+  {
+    // 排在千刃舞、千刃裂空前面：同一个指令（236236K），两格能量时放觉醒，不够就往后落
+    id: 'oath', name: '誓言觉醒', kind: 'move', grants: 'su_oath', notation: '236236K',
+    desc: '两格能量：把剑竖在身前起誓，全身散发金光，变身 20 秒：期间所有招少花一格能量（一格的超必杀、波动剑、圣痕突都不花能量了），站轻拳换成拔剑直刺的高速剑（更远、能连点）。起手无敌，本身不打人；变身中不能再放，不跨回合',
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 18, mag: 7 } },
   },
   {
     id: 'thousand', name: '千刃舞', kind: 'move', grants: 'su_thousand', notation: '236236K',

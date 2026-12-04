@@ -189,7 +189,9 @@ export class Renderer {
       const sup = !!f.move && f.state === 'attack' && (!!moveOf(s.builds[i], f.move.id).super || fullyCharged(f, moveOf(s.builds[i], f.move.id)));
       // 瞬身消失的那几帧不画人
       const van = f.move && f.state === 'attack' ? moveOf(s.builds[i], f.move.id).vanish : undefined;
-      if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup);
+      // 誓言觉醒：变身期间一直发更厚的金光（最后 2 秒一闪一闪）
+      const awake = (f.awaken ?? 0) > 0 && ((f.awaken ?? 0) > 120 || s.frame % 8 < 5);
+      if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup || awake, awake);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
       if ((f.overload ?? 0) > 0) this.drawOverload(s, f);
     }
@@ -254,7 +256,7 @@ export class Renderer {
 
   // ---------------------------------------------------------------- 角色
 
-  private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean): void {
+  private drawFighter(s: GameState, f: Fighter, idx: number, look: FighterLook, armorGlow: boolean, awake = false): void {
     const ctx = this.ctx;
     // 赢了这一回合、站稳之后摆胜利动作（纯表现：只看回合阶段和赢家是谁）
     const won = (s.phase === 'roundEnd' || s.phase === 'matchEnd') && s.winner === idx && f.state === 'idle';
@@ -305,6 +307,16 @@ export class Renderer {
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
+      if (awake) {
+        // 变身：先贴两层大范围的金光（一层脉动），再照常贴一次，描边厚得多
+        ctx.shadowColor = '#ffd24a';
+        ctx.shadowBlur = 30 + Math.sin(s.frame * 0.25) * 6;
+        ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
+        ctx.shadowBlur = 20;
+        ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
+        ctx.shadowColor = '#fff2b0';
+        ctx.shadowBlur = 10;
+      }
       ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
       ctx.restore();
       this.drawStreak(idx, pal.neon);
@@ -885,6 +897,55 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    if (pd?.look === 'wave') {
+      // 蛇形剑气：一条上下扭动的光带，头在前、身子拖在后面（最长 150 像素），停住后慢慢淡掉
+      const moved = Math.min(pd.stop ?? pd.life, pd.life - p.life);
+      const len = Math.min(150, 30 + moved * 6);
+      const head = cx + dir * ((b.x1 - b.x0) / SUB / 2);
+      const still = pd.stop !== undefined && pd.life - p.life >= pd.stop;
+      const fade = still ? Math.max(0, p.life / Math.max(1, pd.life - pd.stop!)) : 1;
+      const amp = r * 0.42;
+      const at = (t: number) => {
+        // t = 0 是头，1 是尾巴；越往后摆得越大，相位随时间往后传，看着像蛇往前爬
+        const x = head - dir * t * len;
+        const y = cy + Math.sin(t * 9 - s.frame * 0.55) * amp * (0.35 + t * 0.65);
+        return [x, y] as const;
+      };
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const N = 22;
+      // 三层：外面一道宽的属性色、中间一道金色、里面细的白芯；越往尾巴越细越淡
+      const layers: [string, number][] = [
+        [`rgba(${hue[0]},${hue[1]},${hue[2]},0.28)`, 26],
+        ['rgba(255,214,110,0.75)', 13],
+        ['rgba(255,255,240,1)', 5],
+      ];
+      for (const [color, width] of layers) {
+        ctx.strokeStyle = color;
+        for (let k = 0; k < N; k++) {
+          const [x0, y0] = at(k / N);
+          const [x1, y1] = at((k + 1) / N);
+          ctx.lineWidth = Math.max(1, width * (1 - (k / N) * 0.8));
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+      // 蛇头：一片朝前的剑刃形亮光
+      const [hx, hy] = at(0);
+      ctx.fillStyle = 'rgba(255,248,220,0.95)';
+      ctx.beginPath();
+      ctx.moveTo(hx + dir * 22, hy);
+      ctx.quadraticCurveTo(hx, hy - r * 0.5, hx - dir * 10, hy - r * 0.18);
+      ctx.lineTo(hx - dir * 10, hy + r * 0.18);
+      ctx.quadraticCurveTo(hx, hy + r * 0.5, hx + dir * 22, hy);
+      ctx.fill();
       ctx.restore();
       return;
     }

@@ -213,6 +213,10 @@ function regenerate(s: GameState): void {
     f.calm++;
     if (f.shield) f.shield--;
     if (f.wakeInv) f.wakeInv--;
+    if (f.awaken && --f.awaken === 0) {
+      f.awakenCut = undefined;
+      f.awakenMove = undefined;
+    }
     if (f.overload && --f.overload === 0) {
       f.overloadPct = undefined;
       s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
@@ -343,6 +347,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
       if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
       if (m.overload && mv.frame === m.overload.frame) startOverload(s, i, m.overload);
+      if (m.awaken && mv.frame === m.awaken.frame) {
+        f.awaken = Math.max(1, m.awaken.life);
+        f.awakenCut = m.awaken.cut;
+        f.awakenMove = m.id;
+      }
       if (m.extraShot && mv.frame === extraShotFrame(m)) spawnExtraShot(s, i, m);
       if (m.decoy && mv.frame === m.decoy.frame) spawnDecoy(s, i, m.decoy.kind);
       if (mv.frame >= (mv.until ?? moveDuration(m, b))) {
@@ -531,11 +540,42 @@ function buttonMatches(group: 'P' | 'K', b: ButtonName): boolean {
   return group === 'P' ? b === 'LP' || b === 'HP' : b === 'LK' || b === 'HK';
 }
 
+/** 变身（誓言觉醒）中每招少花多少能量 */
+function meterCut(f: Fighter): number {
+  return (f.awaken ?? 0) > 0 ? (f.awakenCut ?? 0) : 0;
+}
+
+/** 这一招实际要花多少能量（超必杀的格数 + cost，变身中减掉 awakenCut，最少 0）。防反另算（guardCost） */
+export function meterCost(f: Fighter, m: MoveData): number {
+  const raw = (m.super ?? 0) * CHAR.meterBar + (m.cost ?? 0);
+  return raw ? Math.max(0, raw - meterCut(f)) : 0;
+}
+
+function guardCost(f: Fighter, m: MoveData): number {
+  return Math.max(0, (m.guardCancel ?? 0) - meterCut(f));
+}
+
+/** 这一方现在的普通技表：变身中按变身招的 normals 换掉几个位置 */
+export function normalsOf(s: GameState, i: 0 | 1): FighterBuild['normals'] {
+  const b = s.builds[i];
+  const f = s.fighters[i];
+  if (!f || !(f.awaken ?? 0) || !f.awakenMove) return b.normals;
+  const swap = moveOf(b, f.awakenMove).awaken?.normals;
+  if (!swap) return b.normals;
+  const out = { stand: { ...b.normals.stand }, crouch: { ...b.normals.crouch }, air: { ...b.normals.air } } as FighterBuild['normals'];
+  for (const [slot, id] of Object.entries(swap)) {
+    const [st, btn] = slot.split('.') as [keyof FighterBuild['normals'], ButtonName];
+    if (id) (out[st] as Record<string, string>)[btn] = id;
+  }
+  return out;
+}
+
 function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   const m = moveOf(s.builds[i], id);
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
-  if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
-  if (m.cost && s.fighters[i].meter < m.cost) return false;
+  if ((m.super || m.cost) && s.fighters[i].meter < meterCost(s.fighters[i], m)) return false;
+  // 变身中不能再变身
+  if (m.awaken && (s.fighters[i].awaken ?? 0) > 0) return false;
   // 空中的招要离地够高才放得出来（扑袭）
   if (m.minHeight && s.fighters[i].y < m.minHeight * SUB) return false;
   // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
@@ -554,7 +594,7 @@ function gainMeter(s: GameState, i: 0 | 1, amount: number): void {
 /** 放超必杀：扣能量、全场定格 */
 function startSuper(s: GameState, i: 0 | 1, m: MoveData): void {
   const f = s.fighters[i];
-  f.meter -= m.super! * CHAR.meterBar;
+  f.meter -= meterCost(f, m);
   s.freeze = CHAR.superFreeze;
   s.events.push({ kind: 'super', attacker: i, x: Math.trunc(f.x / SUB), y: 120, heavy: true, combo: 0, damage: 0, move: m.id });
 }
@@ -589,7 +629,7 @@ function chooseGroundMove(
     if (moveOf(build, id).stance !== 'air' && c.button === b && c.dir === dir && allow(id)) return id;
   }
   const stance = dir <= 3 ? 'crouch' : 'stand';
-  const id = build.normals[stance][b];
+  const id = normalsOf(s, i)[stance][b];
   return allow(id, `${stance}.${b}`) ? id : null;
 }
 
@@ -738,7 +778,7 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
     const m = moveOf(b, id);
     // 空中技、当身、闪避、投技（硬直里抓不到）不适合收尾；能量不够的超必杀、还在场上的飞行道具出不了
     // 花能量的必杀技（cost）也不选：一键连招不偷偷用掉能量，能量留给超必杀
-    if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || !canUseMove(s, i, id)) continue;
+    if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || m.awaken || !canUseMove(s, i, id)) continue;
     // 超必杀永远优先于普通必杀技，越贵越优先；其次是接得上的（发生不超过上一招的命中硬直）；最后比伤害
     const links = m.startup <= cur.hitstun ? 1 : 0;
     // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）
@@ -766,7 +806,7 @@ function beginMove(s: GameState, i: 0 | 1, id: string, quick = false): void {
     if (o.x !== f.x) f.facing = o.x > f.x ? 1 : -1;
   }
   if (m.super) startSuper(s, i, m);
-  if (m.cost) s.fighters[i].meter -= m.cost;
+  else if (m.cost) s.fighters[i].meter -= meterCost(s.fighters[i], m);
 }
 
 /**
@@ -845,7 +885,7 @@ function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
   const id = takePress(s, f, (btn, k) => {
     for (const gid of b.guards) {
       const m = moveOf(b, gid);
-      if (f.meter < m.guardCancel!) continue;
+      if (f.meter < guardCost(f, m)) continue;
       if (!guardLevelOk(m, f)) continue;
       if (m.command) {
         if (m.command.button === btn && m.command.dir === numpad(f.inputs[k], f.facing)) return gid;
@@ -857,7 +897,7 @@ function tryGuardCancel(s: GameState, i: 0 | 1): boolean {
   });
   if (!id) return false;
   const m = moveOf(b, id);
-  f.meter -= m.guardCancel!;
+  f.meter -= guardCost(f, m);
   f.stun = 0;
   startMove(f, b, id);
   s.events.push({ kind: 'guardcancel', attacker: i, x: Math.trunc(f.x / SUB), y: 110, heavy: true, combo: 0, damage: 0, move: id });
@@ -955,7 +995,7 @@ function beginAirMove(s: GameState, i: 0 | 1, id: string, quick: boolean): void 
   // 转身招（背刺）：一出手就转过去，判定框按转过去以后的方向
   if (m.turnAround) f.facing = (-f.facing) as 1 | -1;
   if (m.super) startSuper(s, i, m);
-  if (m.cost) f.meter -= m.cost;
+  else if (m.cost) f.meter -= meterCost(f, m);
 }
 
 function tryAirAttack(s: GameState, f: Fighter): void {
@@ -1004,7 +1044,7 @@ function airPress(s: GameState, i: 0 | 1, normals: boolean): void {
     const cmd = airCommand(s, i, btn, k);
     if (cmd) return cmd;
     if (!normals) return null;
-    const n = unused(b.normals.air[btn]);
+    const n = unused(normalsOf(s, i).air[btn]);
     if (n || !dance || btn !== AUTO_BUTTON) return n;
     const next = airAutoNext(s, i);
     auto = !!next;
@@ -1043,7 +1083,8 @@ export function airAutoNext(s: GameState, i: 0 | 1): string | null {
   if (!canAirAct(f, b)) return null;
   const used = (id: string) => !!f.airUsed?.includes(id);
   const last = (f.airActs ?? 0) >= CHAR.airDanceActs - 1;
-  const normal = AIR_ROUTE.map((k) => b.normals.air[k]).find((id) => id && !used(id)) ?? null;
+  const air = normalsOf(s, i).air;
+  const normal = AIR_ROUTE.map((k) => air[k]).find((id) => id && !used(id)) ?? null;
   if (normal && !last) return normal;
   const enders = b.specials.filter((id) => {
     const m = moveOf(b, id);
@@ -1329,7 +1370,9 @@ function clashes(s: GameState, p: Projectile): boolean {
 
 function updateProjectiles(s: GameState): void {
   for (const p of s.projectiles) {
-    p.x += p.vx;
+    // 到了最远距离就停住（波动剑的剑气）
+    const stop = projMove(s, p).projectile?.stop;
+    if (stop === undefined || projMove(s, p).projectile!.life - p.life < stop) p.x += p.vx;
     if (p.vy) {
       p.y += p.vy;
       // 斜着飞的碰到地面就没了
@@ -1345,8 +1388,11 @@ function updateProjectiles(s: GameState): void {
       if (!clashes(s, ps[a]) || !clashes(s, ps[c])) continue;
       const o = overlap(projectileBox(s, ps[a]), projectileBox(s, ps[c]));
       if (o) {
-        ps[a].life = 0;
-        ps[c].life = 0;
+        // 破坏飞行道具的（波动剑）：只打掉对方的，自己接着走；两边都是就一起没
+        const pa = !!projMove(s, ps[a]).projectile?.pierce;
+        const pc = !!projMove(s, ps[c]).projectile?.pierce;
+        if (!pa || pc) ps[a].life = 0;
+        if (!pc || pa) ps[c].life = 0;
         const { x, y } = center(o);
         s.events.push({ kind: 'clash', attacker: ps[a].owner, x, y, heavy: false, combo: 0, damage: 0 });
       }
@@ -1684,7 +1730,8 @@ function lightToThrow(s: GameState, i: 0 | 1): boolean {
   const b = s.builds[i];
   const mv = f.move;
   if (!mv || mv.frame > 2 || mv.contact) return false;
-  const lights = [b.normals.stand.LP, b.normals.stand.LK, b.normals.crouch.LP, b.normals.crouch.LK];
+  const nm = normalsOf(s, i);
+  const lights = [nm.stand.LP, nm.stand.LK, nm.crouch.LP, nm.crouch.LK];
   if (!lights.includes(mv.id)) return false;
   // 轻攻击已经消耗了先按的那个键，这里只要求两键都按着、且另一个是这一帧刚按下的
   const both = IN.LP | IN.LK;
@@ -1940,7 +1987,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
     d.move!.frame <= fm.frontGuard[1] &&
     h.dir !== d.facing &&
     !m.grab &&
-    (projectile || lightAttack(s.builds[ai], m.id))
+    (projectile || lightAttack(normalsOf(s, ai), m.id))
   ) {
     d.hitstop = Math.min(d.hitstop, 4);
     if (!projectile && a.move && m.endOnContact) endRun(a, m);
@@ -2114,8 +2161,8 @@ function endRun(a: Fighter, m: MoveData): void {
 }
 
 /** 轻攻击：攻击方普通技表里轻拳 / 轻脚位置上的招 */
-function lightAttack(b: FighterBuild, id: string): boolean {
-  for (const row of Object.values(b.normals)) if (row.LP === id || row.LK === id) return true;
+function lightAttack(normals: FighterBuild['normals'], id: string): boolean {
+  for (const row of Object.values(normals)) if (row.LP === id || row.LK === id) return true;
   return false;
 }
 

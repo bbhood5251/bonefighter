@@ -231,6 +231,21 @@ const SWORD_LUNGE: Pose = {
   ...GUARD, torso: -70, neck: -20, upper_arm_R: 60, forearm_R: 0, hand_R: 0, upper_arm_L: 200, forearm_L: -20,
   ...legs(20, 35, 145, 5), rootX: 14, yaw: 360,
 };
+/** 波动剑：剑高高举过头顶，剑尖朝后 */
+const WAVE_RAISE: Pose = {
+  ...GUARD, torso: -96, neck: 6, upper_arm_R: -24, forearm_R: -30, hand_R: -20, upper_arm_L: 10, forearm_L: -70,
+  ...legs(48, 40, 120, 10), rootX: -4, rootY: 2,
+};
+/** 波动剑：劈到底，剑尖朝前下方压着，弓步 */
+const WAVE_CUT: Pose = {
+  ...GUARD, torso: -62, neck: -18, upper_arm_R: 96, forearm_R: -6, hand_R: 8, upper_arm_L: 190, forearm_L: -40,
+  ...legs(32, 58, 130, 6), rootX: 12, rootY: -8,
+};
+/** 誓言觉醒：剑竖在面前，剑尖朝天 */
+const OATH: Pose = {
+  ...GUARD, torso: -92, neck: 4, upper_arm_R: 120, forearm_R: -120, hand_R: 30, upper_arm_L: 150, forearm_L: -150,
+  ...legs(30, 20, 105, 5),
+};
 const DRAW: Pose = {
   ...GUARD, torso: -72, neck: -12, upper_arm_L: 70, forearm_L: -5, upper_arm_R: 185, forearm_R: -30,
   ...legs(42, 52, 122, 8), rootX: 14,
@@ -299,6 +314,10 @@ const AIRCHOP: Pose = {
 const DIVEPALM: Pose = {
   ...JUMP, torso: 18, neck: -42, head: 8, upper_arm_R: 22, forearm_R: 0, hand_R: -30, upper_arm_L: 150, forearm_L: -150,
   thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
+};
+/** 剑客 · 推掌：前手平平地推出去，手腕往上翘、掌心朝前 */
+const PUSHPALM: Pose = {
+  ...JUMP, torso: -84, neck: -10, upper_arm_R: 90, forearm_R: 0, hand_R: -45, upper_arm_L: 160, forearm_L: -140,
 };
 /** 拳击 · 扑爪：比斜掌扎得更朝下，出爪的手臂几乎朝着脚下伸直，另一只手和两条腿收拢 */
 const CLAWDIVE: Pose = {
@@ -638,6 +657,14 @@ export const CLIPS: Record<string, Clip> = {
     [9, FLYKICK],
     [13, FLYKICK],
     [20, JUMP],
+  ]),
+  /** 剑客 · 推掌：身子立起来，前手平推出去、掌心朝前（腕子往上翘），一直推着；后手收在腰边 */
+  j_lp_sword: clip(21, false, [
+    [0, JUMP],
+    [2, { ...JUMP, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -110, hand_R: -40, upper_arm_L: 150, forearm_L: -140 }],
+    [4, PUSHPALM],
+    [17, { ...PUSHPALM, upper_arm_R: 88, rootX: 2 }],
+    [21, JUMP],
   ]),
   // ---------------- 忍者的空中三招
   /** 下劈：手举过头顶，身子一缩，劈到正下方 */
@@ -1269,6 +1296,28 @@ export const CLIPS: Record<string, Clip> = {
     [50, GUARD],
   ]),
   /**
+   * 波动剑：右手拔剑、一路举过头顶（剑尖朝后）→ 停一下 → 慢慢往前下方劈（第 12~20 帧），
+   * 劈到身前偏下时放出剑气（第 19 帧）→ 剑尖压在身前地面上停住，收招长
+   */
+  sp_wave_sword: clip(50, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -40, hand_R: 20, upper_arm_L: 150, forearm_L: -130, ...legs(55, 40, 118, 10) }],
+    [9, WAVE_RAISE],
+    [12, { ...WAVE_RAISE, upper_arm_R: -14 }],
+    [16, { ...WAVE_RAISE, torso: -80, upper_arm_R: 30, forearm_R: -15, hand_R: -5, rootX: 4, rootY: -2 }],
+    [20, WAVE_CUT],
+    [34, { ...WAVE_CUT, upper_arm_R: 102 }],
+    [50, GUARD],
+  ]),
+  /** 誓言觉醒：右手把剑竖起来举在面前（剑尖朝天），左手按在胸口；起誓的那一下（第 15 帧）身子挺直 */
+  su_oath: clip(32, false, [
+    [0, GUARD],
+    [6, { ...OATH, torso: -84, rootY: -6 }],
+    [15, OATH],
+    [26, OATH],
+    [32, GUARD],
+  ]),
+  /**
    * 圣痕突：第 6 帧拉剑蓄势（剑横在腰边、剑尖朝前，蓄力时就停在这个姿势）→ 冲出去的途中整个人旋一圈 →
    * 转回正面时右手把剑笔直刺出去。生效帧 yaw 是 360，IK 照常把剑尖对准判定框
    */
@@ -1864,6 +1913,10 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_lp_ninja: { ref: 'stand', strike: 'arm_R' },
   j_hp_ninja: { ref: 'stand', strike: 'arm_R' },
   j_hp_boxing: { ref: 'stand', strike: 'arm_R' },
+  j_lp_sword: { ref: 'stand', strike: 'arm_R' },
+  // 没有判定框（剑气是飞行道具），手臂直接取片段的值，各站姿劈出来一样
+  sp_wave_sword: { ref: 'stand', override: ARMS, trail: true },
+  su_oath: { ref: 'stand', override: ARMS },
   // 飞膝用的是膝盖不是脚尖，不做对准（判定框就按动作里膝盖的位置定的）
   j_hk_ninja: { ref: 'stand' },
   jump_flip: { ref: 'stand', override: ['pelvis'] },

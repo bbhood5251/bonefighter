@@ -3,7 +3,7 @@ import { MOVES, moveTotal, type MoveData, type NormalSlot } from '../data/moves'
 import { moveOf, type FighterBuild } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import { IN, type ButtonName } from '../logic/input';
-import { STAGE_WIDTH, canAirAct, guardLevelOk, isActionable, moveDuration } from '../logic/sim';
+import { STAGE_WIDTH, canAirAct, guardLevelOk, isActionable, meterCost, moveDuration, normalsOf } from '../logic/sim';
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import type { Controller } from './controller';
 import { dirBits } from './dirs';
@@ -436,7 +436,7 @@ export class CpuController implements Controller {
     const ownProj = s.projectiles.some((p) => p.owner === me);
     for (const stance of ['stand', 'crouch'] as const) {
       for (const btn of ['LP', 'HP', 'LK', 'HK'] as const) {
-        const id = b.normals[stance][btn];
+        const id = normalsOf(s, me)[stance][btn];
         out.push({ id, habit: `${stance}.${btn}`, m: moveOf(b, id), steps: [{ d: stance === 'crouch' ? 2 : 5, b: BTN[btn] }] });
       }
     }
@@ -444,7 +444,8 @@ export class CpuController implements Controller {
       if (x.m.projectile && ownProj) continue;
       // 空中必杀技（空中层管）、当身（反应层管）不在地面立回里用
       if (x.m.stance === 'air' || x.m.parry || x.m.evade) continue;
-      if (x.m.super && !supers) continue;
+      // 变身（誓言觉醒）不打人，立回里看时机开
+      if (x.m.super && !supers && !x.m.awaken) continue;
       out.push(x);
     }
     for (const id of b.commands) {
@@ -465,7 +466,8 @@ export class CpuController implements Controller {
   private specials(b: FighterBuild, s: GameState, me: 0 | 1): Option[] {
     // 超必杀：能量不够的不算（同一个指令能量不够时游戏会放普通必杀技，这里干脆不考虑）
     const meter = s.fighters[me].meter;
-    return b.specials.filter((id) => (moveOf(b, id).super ?? 0) * CHAR.meterBar + (moveOf(b, id).cost ?? 0) <= meter).map((id) => {
+    const f = s.fighters[me];
+    return b.specials.filter((id) => meterCost(f, moveOf(b, id)) <= meter && !(moveOf(b, id).awaken && (f.awaken ?? 0) > 0)).map((id) => {
       const m = moveOf(b, id);
       const digits = [...m.motion!.input].map(Number);
       const btn = m.motion!.button === 'P' ? (m.damage > 80 ? IN.HP : IN.LP) : m.damage > 80 ? IN.HK : IN.LK;
@@ -713,6 +715,10 @@ export class CpuController implements Controller {
         const lunge = o.m.advance && o.m.advance.vx > 0 ? Math.trunc(((Math.min(o.m.advance.to, o.m.startup - 1 + o.m.active) - o.m.advance.from) * o.m.advance.vx) / SUB) : 0;
         if (gap > o.m.grab.range + Math.max(0, lunge) - 6) continue;
         score = 0.2 + this.guardiness * 2.4 + st.aggression * 0.3 + urgency * 0.4;
+      } else if (o.m.awaken) {
+        // 誓言觉醒：离得远、还没变身的时候开（两格能量，options 已经筛过）
+        if ((s.fighters[me].awaken ?? 0) > 0 || gap < 200) continue;
+        score = 0.7 + st.aggression * 0.6;
       } else if (o.m.overload) {
         // 过载：拉开距离、还没开着的时候开（花一格能量，options 已经筛过能量够不够）
         if ((s.fighters[me].overload ?? 0) > 0 || gap < 220) continue;

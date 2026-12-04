@@ -74,7 +74,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile' | 'wave';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -91,6 +91,10 @@ export interface MoveData {
     trap?: boolean;
     /** 陷阱放下后多少帧才生效（之前踩上去没事） */
     arm?: number;
+    /** 破坏飞行道具：和对手的飞行道具相撞时只有对手的那个没了，自己接着飞（波动剑） */
+    pierce?: boolean;
+    /** 飞了这么多帧就停在原地（到了最远攻击距离），剩下的 life 帧原地不动、照样有判定 */
+    stop?: number;
   };
   /**
    * 附加飞行道具：第 frame 帧（默认发生帧后 2 帧，拳头打出去之后）从这一招判定框的前端再放出 move 这一招的飞行道具（一般是 fx_ 开头、带 free 的）。
@@ -104,6 +108,11 @@ export interface MoveData {
    * repair：时间到自然结束时，每个部位的装备耐久回复满值的 repair%（打坏的也修回来，丢的技能跟着回来）
    */
   overload?: { frame: number; life: number; pct: number; repair?: number };
+  /**
+   * 变身（誓言觉醒）：第 frame 帧起 life 帧内，所有招式少花 cut 能量（超必杀、cost、防反都算，最少 0），
+   * normals 里的普通技位置换成别的招（logic/sim.ts 的 normalsOf）。变身中不能再放变身招。不跨回合
+   */
+  awaken?: { frame: number; life: number; cut: number; normals?: Partial<Record<NormalSlot, string>> };
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
   /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
@@ -716,6 +725,23 @@ const list: MoveData[] = [
     cancelInto: ['stand.HP', 'crouch.HK'], specialCancel: true,
     wield: true, weapon: 60, weaponDir: 8, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
+  {
+    // 剑客低架的跳轻拳「推掌」：手掌朝前平推出去，判定一直留着（空对空、压起跳），伤害低
+    id: 'j_lp_sword', name: '推掌', stance: 'air', ...LIGHT,
+    startup: 4, active: 14, recovery: 4,
+    hitboxes: [{ x: 34, y: 66, w: 46, h: 36 }],
+    damage: 34, hitstun: 14, blockstun: 10, level: 'high',
+  },
+  {
+    // 誓言觉醒期间的站轻拳「高速剑」：拔剑直刺，比柄刺远一大截、和刺拳一样快，能连点
+    id: 's_lp_swift', name: '高速剑', stance: 'stand', ...LIGHT, anim: 's_lp_thrust',
+    startup: 4, active: 3, recovery: 6,
+    hitboxes: [{ x: 46, y: 102, w: 74, h: 24 }],
+    hurtExtend: { x: 28, y: 104, w: 60, h: 22 },
+    damage: 32, hitstun: 14, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'crouch.HK'], specialCancel: true,
+    wield: true, weapon: 60, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {
     id: 'c_lp_claw', name: '低爪撩', stance: 'crouch', ...LIGHT,
@@ -1033,6 +1059,31 @@ const list: MoveData[] = [
     hurtExtend: { x: 0, y: 90, w: 90, h: 150 },
     damage: 130, hitstun: 0, blockstun: 14, level: 'mid', launch: true,
     sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 波动剑：花一格能量。拔剑举过头顶、慢慢往下劈，劈到身前时放出一道蛇形剑气贴着地面往前爬，
+    // 爬到 350 像素（剑气前端离自己）就停住、再留一会儿。能把对手的飞行道具打掉、自己接着走。出手慢、收招长
+    id: 'sp_wave_sword', name: '波动剑', stance: 'stand', ...HEAVY, special: true, wield: true, hitstop: 12,
+    motion: { input: '236', button: 'P', window: 12 },
+    cost: 1000,
+    startup: 20, active: 1, recovery: 30,
+    hitboxes: [],
+    // 中心从 80 出发，每帧 9 像素，走 28 帧到 332，前端（+18）正好 350；再停 10 帧
+    projectile: { frame: 19, x: 80, y: 20, w: 36, h: 90, vx: 900, life: 38, stop: 28, look: 'wave', pierce: true },
+    damage: 110, hitstun: 24, blockstun: 16, level: 'mid', knockdown: true, push: 1000,
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash', projectile: 'projectile_wind' },
+  },
+  {
+    // 誓言觉醒：两格能量的超必杀，不打人。把剑竖在身前起誓，全身金光，20 秒内所有招少花一格能量、
+    // 站轻拳换成高速剑。起手无敌
+    id: 'su_oath', name: '誓言觉醒', stance: 'stand', hitstop: 0, push: 0, special: true, super: 2, wield: true,
+    motion: { input: '236236', button: 'K', window: 28 },
+    startup: 16, active: 1, recovery: 16,
+    invuln: [0, 32],
+    hitboxes: [],
+    awaken: { frame: 15, life: 1200, cut: 1000, normals: { 'stand.LP': 's_lp_swift' } },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+    sound: { swing: 'whoosh_blade' },
   },
   {
     // 圣痕突：花一格能量。拉剑蓄势时按住拳键可以蓄力（最多 2 秒），松开就旋身突刺出去，距离很远、命中击倒。

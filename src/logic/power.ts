@@ -84,7 +84,7 @@ export function powerScore(b: FighterBuild): number {
 }
 
 /** 联机房间可选的战力上限（0 = 不限） */
-export const POWER_CAPS: readonly number[] = [0, 1500, 1700, 1900, 2100];
+export const POWER_CAPS: readonly number[] = [0, 1500, 1700, 1900, 2100, 2300];
 
 /** 两边各自想要的上限合起来：都不限 = 不限，否则取设了的里面更严的那个 */
 export function mergeCaps(a: number, b: number): number {

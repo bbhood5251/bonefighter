@@ -192,7 +192,7 @@ const ITEMS: EquipItem[] = [
     parts: [pair('thigh_R', 'cm_thigh', [3, 11]), pair('shin_R', 'cm_boottop', [4, 10])],
   },
   { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 0, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
-  // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22。
+  // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22、魔 1（大剑上的圣印）。
   // 躯干、肩甲、大剑带「重型」，拿得到重装那一套（霸体、抱摔、铁山靠、铁山崩、碎岳投），但每件都轻，敏捷不掉。
   // 手不是拳套：623P 是大剑的升龙斩。图在 gear-packs/silver-exorcist.cjs
   { id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] },
@@ -202,7 +202,7 @@ const ITEMS: EquipItem[] = [
     parts: [torso('ex_suit', [26, 56]), part('pelvis', 'ex_tasset', [20, 13])],
   },
   {
-    id: 'ex_sword', name: '驱魔大剑', slot: 'back', stats: { str: 5, agi: 0, end: 0, wgt: 7 }, tags: ['metal', 'heavy', 'blade'],
+    id: 'ex_sword', name: '驱魔大剑', slot: 'back', stats: { str: 5, agi: 0, end: 0, wgt: 7, mag: 1 }, tags: ['metal', 'heavy', 'blade'],
     // 白披风和大剑都挂在背上；剑的挂点和背负大剑一样
     parts: [cape('ex_cape', [40, 22]), back('ex_sword', [11, 50], -118, [-4, 16])],
     // 拔剑的招式：剑到手上，披风留在背上

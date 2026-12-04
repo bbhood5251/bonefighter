@@ -79,7 +79,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'bl_body', face: 'bl_face', hair: 'bl_hair', head: 'mask_oni', torso: 'robe_blood', hands: 'claws', back: 'wings', feet: 'boots_wind' },
   },
   {
-    id: 'exorcist', name: '银誓驱魔士', blurb: '破魔升斩、圣痕突、大剑、抱摔、铁山靠、霸体、铁山崩',
+    id: 'exorcist', name: '银誓驱魔士', blurb: '誓言觉醒、波动剑、破魔升斩、圣痕突、大剑、抱摔、铁山靠、霸体',
     stance: 'sword', victory: 'bow', body: 'agile', tagline: '背着驱魔大剑的剑士，力敏兼备，蓄满的突刺防不住',
     colors: 'hair:e9d9a6,skin:e8c4ad,gi:e8e8ee,pants:3a3f52,neon:9fd6ff',
     loadout: { skin: 'ex_body', face: 'ex_face', head: 'ex_hair', torso: 'ex_suit', back: 'ex_sword', arms: 'ex_pauldron', hands: 'ex_gloves', legs: 'ex_legs', feet: 'ex_boots' },

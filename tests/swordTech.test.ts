@@ -118,7 +118,8 @@ describe('剑技落到套装上', () => {
     expect(moveOf(b, b.normals.stand.HP).wield).toBe(true);
     // 没换的位置照旧
     expect(b.normals.crouch.LK).toBe(MOVE_TABLE.crouch.LK);
-    expect(b.normals.air.LP).toBe(MOVE_TABLE.air.LP);
+    // 跳轻拳是剑客低架站姿的推掌
+    expect(b.normals.air.LP).toBe('j_lp_sword');
   });
 
   it('重装（一身重甲背着大剑）：太重、不够快，只有站重拳的拔剑横斩', () => {

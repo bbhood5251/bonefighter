@@ -109,6 +109,10 @@ export interface Fighter {
   overloadPct?: number;
   /** 过载结束时各部位回复满耐久的百分之几（MoveData.overload.repair） */
   overloadRepair?: number;
+  /** 变身（MoveData.awaken，誓言觉醒）剩余帧：期间招式少花 awakenCut 能量，普通技按 awakenMove 那一招的 normals 换 */
+  awaken?: number;
+  awakenCut?: number;
+  awakenMove?: string;
   /** 起身无敌剩余帧（CHAR.wakeInvuln）：起身后这几帧打不到也投不到；期间出投技以外的招就没了 */
   wakeInv?: number;
   /** 受身（被动 air_tech）：被打飞、落地前按了键，落地时翻滚起身 */

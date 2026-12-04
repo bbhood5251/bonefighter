@@ -32,13 +32,13 @@ describe('站姿解锁', () => {
       for (const b of STAND) expect(slotsOf(id), `${id} stand.${b}`).toContain(`stand.${b}`);
       if (id !== 'sword') expect(slotsOf(id), id).toContain('crouch.HK');
     }
-    // 空中：忍者三招，重装一招，铁舞三招，拳击一招；剑客用默认的
+    // 空中：忍者三招，重装一招，铁舞三招，拳击一招，剑客一招
     const air = (id: string) => slotsOf(id).filter((x) => x!.startsWith('air.'));
     expect(air('ninja')).toEqual(['air.HK', 'air.HP', 'air.LP']);
     expect(air('heavy')).toEqual(['air.HK']);
     expect(air('ironwaltz')).toEqual(['air.HK', 'air.HP', 'air.LK']);
     expect(air('boxing')).toEqual(['air.HP']);
-    expect(air('sword')).toEqual([]);
+    expect(air('sword')).toEqual(['air.LP']);
   });
 
   it('不传站姿、或传不认识的站姿：站姿的规则一条都不中，只有默认那套普通技，没有连携小技', () => {

@@ -115,6 +115,18 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Rear-Leg Sweep',
     desc: 'Karate stance: Crouching HK sweeps with the rear leg. A bit more range, 1 frame slower',
   },
+  st_sword_jlp: {
+    name: 'Push Palm',
+    desc: 'Swordsman low guard: the jumping light punch becomes a flat palm push straight ahead whose hitbox stays out. Good air-to-air and against jumps, low damage',
+  },
+  wave_sword: {
+    name: 'Wave Sword',
+    desc: 'Costs one meter bar: raise the sword overhead and bring it down slowly; a serpentine sword wave crawls forward along the ground, stops 350 px out and lingers briefly. High damage, knocks down, and it destroys enemy projectiles and keeps going. Slow to come out and long recovery, so it gets punished up close',
+  },
+  oath: {
+    name: 'Oath Awakening',
+    desc: 'Two meter bars: hold the sword up and swear the oath. You glow with a thick golden aura and transform for 20 seconds: every move costs one bar less (one-bar supers, Wave Sword and Stigmata Thrust become free) and standing light punch becomes Swift Blade, a drawn-sword thrust that reaches further and chains into itself. Invulnerable startup, deals no damage itself; cannot be used again while active and does not carry over between rounds',
+  },
   st_ninja_jlp: {
     name: 'Plunging Chop',
     desc: 'Ninja stance: Jumping LP becomes a tucked chop straight down. The fist is the lowest point of the body, so it hits even when crossing over the opponent\'s head (they have to block the other way)',
