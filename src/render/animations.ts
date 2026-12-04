@@ -1603,13 +1603,13 @@ export const CLIPS: Record<string, Clip> = {
     [44, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
   ]),
   /**
-   * 扑袭：一蹲 → 蹬地往前小跳（离地之后是空中状态，高度由模拟决定，这里只管姿势），
-   * 身子前倾、双爪朝前张开、两腿收起来扑过去；打中后（招式在空中结束）接回普通的跳跃姿势落下
+   * 扑袭（空中必杀技）：空中收身、双爪往后一拉（振翅蓄力）→ 第 3 帧弹出去，身子前倾、双爪朝前张开、两腿收起来扑下去；
+   * 高度由模拟决定，这里只管姿势。打中后接撑头翻越（sp_pounce_vault），扑空就这么落地
    */
   sp_pounce: clip(53, false, [
-    [0, GUARD],
-    [4, { ...GUARD, torso: -60, neck: -20, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 215, forearm_L: -30, ...legs(40, 80, 138, 30) }],
-    [7, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [0, JUMP],
+    [3, { ...JUMP, torso: -70, neck: -20, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 160, forearm_L: -50, ...legs(60, 110, 90, 100) }],
+    [6, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
     [46, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
     [53, JUMP],
   ]),

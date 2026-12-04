@@ -129,8 +129,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { stats: { wgt: 30 } },
   },
   {
-    id: 'pounce', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '63214K',
-    desc: '往前小跳、双爪朝前扑过去，防不住。碰到对手只造成轻拳的伤害，但从他头上越过去落在身后，对手重重往后一仰、背对着你，正好接着打。打空收招不短。绑在爪子上',
+    id: 'pounce', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
+    desc: '跳到够高（离地 110 像素以上，小跳够不着）振一下翅膀、双爪朝前扑下去，防不住。碰到对手只造成轻拳的伤害，但从他头上越过去落在身后，对手重重往后一仰、背对着你，正好接着打。打空收招不短。绑在爪子上',
     requires: { tags: { wings: 1, blood: 2 }, slotTags: { hands: ['claw'] } },
   },
   {

@@ -169,11 +169,16 @@ export interface MoveData {
   /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
   drain?: number;
   /**
-   * 跳起来的地面招（扑袭）：第 frame 帧离地，进入空中状态（vx 往前、vy 往上，子像素/帧，照常受重力），
-   * 招式接着在空中走完；落地就结束招式。用空中的受击框、会被对空打下来。
+   * 跳起来的招（扑袭）：地面招第 frame 帧离地，进入空中状态；空中招第 frame 帧把速度换成这个（振翅弹一下）。
+   * vx 往前、vy 往上，子像素/帧，照常受重力，招式接着在空中走完；落地就结束招式。用空中的受击框、会被对空打下来。
    * landing：没打中就落地（扑空）时多停这么多帧落地硬直。判定一直留到落地（打中一下就不再打）
    */
   leap?: { frame: number; vx: number; vy: number; landing?: number };
+  /**
+   * 空中的招离地至少多少像素才放得出来（扑袭：小跳够不着、大跳刚起跳也不行，得跳到一定高度），
+   * 防止落地马上起跳再放一次接成无限连
+   */
+  minHeight?: number;
   /**
    * 撑头翻越（空中的招，扑袭）：打中站在地上的对手后，一手按住对手的头、往前翻一整圈越过去，落在对手身后 gap 像素处。
    * 一共 frames 帧，路线是一条经过对手头顶正上方的弧线（最高处手正好按在头上），动作片段 <招式 id>_vault
@@ -1437,14 +1442,16 @@ const list: MoveData[] = [
     damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: -700, launchVx: 150,
   },
   {
-    // 扑袭：蹲一下、张开翅膀往前小跳（真的离地，是空中状态，对空能打下来），双爪朝前扑过去，防不住。
+    // 扑袭（空中必杀技）：跳到离地 110 像素以上才放得出来（小跳够不着，落地马上起跳也得等一会儿，接不成无限连），
+    // 振一下翅膀往前上方弹出去、双爪朝前扑下来，防不住。人在空中，对空能打下来。
     // 碰到对手只有轻拳的伤害，一手按住对手的头往前翻一整圈越过去，落在身后；对手被扑得重重往后一仰（长硬直），
     // 背对着落地的你，正好接着打背后。打空落地有硬直
-    id: 'sp_pounce', name: '扑袭', stance: 'stand', special: true, hitstop: 8, push: 0,
+    id: 'sp_pounce', name: '扑袭', stance: 'air', special: true, hitstop: 8, push: 0,
     motion: { input: '63214', button: 'K', window: 18 },
-    startup: 8, active: 40, recovery: 6,
-    leap: { frame: 5, vx: 680, vy: 1150, landing: 14 },
-    passThrough: [5, 60],
+    startup: 7, active: 40, recovery: 6,
+    minHeight: 110,
+    leap: { frame: 3, vx: 680, vy: 420, landing: 14 },
+    passThrough: [3, 60],
     vault: { frames: 18, gap: 46 },
     hitboxes: [{ x: 0, y: -30, w: 46, h: 72 }],
     unblockable: true,

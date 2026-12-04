@@ -54,7 +54,8 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   pounce: {
     name: 'Pounce Strike',
-    desc: 'Hop forward with both claws out. Cannot be blocked. On contact it only does light-punch damage, but you vault over and land behind them while they reel far back with their back to you: free follow-up. Long recovery on whiff. Bound to the claws',
+    notation: 'Air 63214K',
+    desc: 'In the air, once high enough (110px up; a short hop is too low), flap once and swoop down claws first. Cannot be blocked. On contact it only does light-punch damage, but you vault over and land behind them while they reel far back with their back to you: free follow-up. Long recovery on whiff. Bound to the claws',
   },
   blood_kill: {
     name: 'Blood Kill',

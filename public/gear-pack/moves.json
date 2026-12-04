@@ -1468,9 +1468,9 @@
  },
  "sp_pounce": {
   "name": "扑袭",
-  "stance": "stand",
+  "stance": "air",
   "kind": "special",
-  "startup": 8,
+  "startup": 7,
   "active": 40,
   "recovery": 6,
   "damage": 30,

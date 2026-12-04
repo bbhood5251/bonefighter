@@ -277,6 +277,11 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         vaultStep(s, i, dm.vault.frames);
         break;
       }
+      // 空中的扑袭：振翅一下，往前上方弹出去，之后跟着重力落
+      if (dm?.leap && f.move!.frame === dm.leap.frame) {
+        f.vx = dm.leap.vx * f.facing;
+        f.vy = dm.leap.vy;
+      }
       if (dm?.dive && f.move!.frame >= dm.startup - 1) {
         f.jetDash = 0;
         f.vx = dm.dive.vx * f.facing;
@@ -531,6 +536,8 @@ function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
   if (m.super && s.fighters[i].meter < m.super * CHAR.meterBar) return false;
   if (m.cost && s.fighters[i].meter < m.cost) return false;
+  // 空中的招要离地够高才放得出来（扑袭）
+  if (m.minHeight && s.fighters[i].y < m.minHeight * SUB) return false;
   // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
   if (m.projectile && !m.projectile.trap && !m.projectile.free) return !s.projectiles.some((p) => p.owner === i && limited(s, p));
   return true;
@@ -1466,7 +1473,8 @@ function startVault(s: GameState, ai: 0 | 1, v: { frames: number; gap: number })
   const di = ai === 0 ? 1 : 0;
   const d = s.fighters[di];
   const ab = s.builds[ai];
-  const dir = d.x >= a.x ? 1 : -1;
+  // 往自己面朝的方向翻（从高处扑下来时人可能已经到了对手头顶，按位置判断会翻回来）
+  const dir = a.facing;
   let head = 0;
   for (const h of s.builds[di].hurt.stand) head = Math.max(head, h.y + h.h);
   // 骨盆到倒立的指尖：躯干到肩 42 + 手臂 61；画的时候空中骨盆离逻辑 y 高 72（都按自己的体格缩放）

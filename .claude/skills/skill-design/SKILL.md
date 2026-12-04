@@ -67,7 +67,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - **护盾** `shield: { frame, life }`：给自己套一层，期间挨的第一下打击只掉四分之一的血、不进硬直（投技和超必杀不管）。
 - **瞬移** `evade` + 很大的 `advance` + `vanish: [from, to]`（这几帧不画人）。
 - **投技的抓住阶段** `grab: { range, hold, release }`：`hold` = 抓住后定住多少帧（举起来、烧一会儿），`release` = 投出去那一刻对手相对自己的位置（头顶、身后）。配合 `launchVy` / `launchVx` 决定扔多远。动作在 `CLIP_META` 的 `grabHold`（投方的抓住片段 + 被投方的轨迹）里写，见 README「指令投各有各的动作」。`grab.beats: { count, gap, damage }` = 抓住期间每 `gap` 帧打一下（血杀）；配 `advance` 就是扑过去抓的延迟投（电脑按前冲距离算够不够得着）。
-- **跳起来的地面招** `leap: { frame, vx, vy, landing? }`：第 `frame` 帧离地进入空中状态（招式保留、用空中受击框、受重力），落地结束招式；`landing` = 没打中就落地时多加的落地硬直。配 `passThrough` 就能从对手头上越过去（扑袭）。`vault: { frames, gap }` = 空中打中站着的对手后撑着他的头翻过去落到身后（路线和按头的点存在 `MoveInstance.vault`，动作片段 `<招式 id>_vault`，双手按头的 IK 在 `fighterPose.ts`）。
+- **跳起来的招** `leap: { frame, vx, vy, landing? }`：地面招第 `frame` 帧离地进入空中状态（招式保留、用空中受击框、受重力），空中招第 `frame` 帧把速度换成 `vx/vy`（振翅弹一下）；落地结束招式，`landing` = 没打中就落地时多加的落地硬直。配 `passThrough` 就能从对手头上越过去（扑袭）。`vault: { frames, gap }` = 空中打中站着的对手后撑着他的头往面朝方向翻过去落到身后（路线和按头的点存在 `MoveInstance.vault`，动作片段 `<招式 id>_vault`，双手按头的 IK 在 `fighterPose.ts`）。
+- **空中招的高度限制** `minHeight`（像素）：离地不够高放不出来（`canUseMove` 里判断，电脑也走这里）。打中后自己有大优势、落地马上起跳又能再放的空中招要加，防止接成无限连（扑袭 110：小跳够不着，大跳升到 110 时对手已经缓过来）。
 - **防不住的打击** `unblockable: true`（扑袭）。受击硬直 ≥ 28 帧自动播重后仰 `hit_stagger`，想要「对手踉跄好追击」就把 `hitstun` 写到 28 以上。
 - **招式自带吸血** `drain: 50`：打中回复造成伤害的这么多 %，和被动「吸血」的 20% 叠加。
 - **同一个指令的两招**都解锁时，`SKILL_RULES` 里排在前面的那条生效。新招要抢指令就排到前面，并在注释里写明。

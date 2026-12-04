@@ -583,6 +583,12 @@ export class CpuController implements Controller {
       if (k && this.roll(`airagain:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, 0.5 + this.p.style.aggression * 0.4)) return tap(k);
       return null;
     }
+    // 扑袭：跳到够高了、对手站在前面不远，扑过去（落在身后接着打）
+    const pounce = airSp.find((x) => x.m.leap && x.m.minHeight);
+    if (pounce && !behind && o.y === 0 && gap > 80 && gap < 220 && f.y >= (pounce.m.minHeight! + 15) * SUB) {
+      const p = Math.min(0.85, (0.3 + this.p.style.aggression * 0.4) * this.p.habits.special);
+      if (this.roll(`airpounce:${s.frame - f.stateFrame}`, p)) return this.press(pounce);
+    }
     if (star && !ownShot && gap > 150 && f.vy <= 200 && f.y > 80 * SUB) {
       const p = Math.min(0.9, (0.25 + this.p.style.range * 0.6) * this.p.habits.special);
       if (this.roll(`airstar:${s.frame - f.stateFrame}:${f.airActs ?? 0}`, p)) return this.press(star);
