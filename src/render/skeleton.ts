@@ -131,7 +131,7 @@ const otherSide = (n: string): string => (n.endsWith('_L') ? `${n.slice(0, -1)}R
  */
 export const SLOTS_TURNED: readonly SlotDef[] = SLOTS.map((s) => ({ ...SLOTS.find((o) => o.name === otherSide(s.name))!, far: s.far }));
 
-function thickness(a: Attachment): number {
+export function thickness(a: Attachment): number {
   switch (a.kind) {
     case 'limb':
       return a.width / 2;

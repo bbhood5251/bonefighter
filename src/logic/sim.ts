@@ -6,6 +6,7 @@ import {
   type MoveData,
   type NormalSlot, hitboxesAt } from '../data/moves';
 import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withOverload, withWeight, type FighterBuild } from './build';
+import { moveHurtBoxes } from './moveHurt';
 import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
 import { FPS, SUB } from './fixed';
 import {
@@ -929,6 +930,7 @@ function passing(s: GameState, i: 0 | 1): boolean {
 /** 不算无敌/闪避时本来的受击框（用来判断闪避有没有「躲开」东西） */
 function bodyBoxes(f: Fighter, b: FighterBuild): Box[] {
   const stance = hurtStance(f, b);
+  // 闪避、擦身这类「本来会不会打到」的判断按平时的身体算，不跟着招式的动作挪（不然闪身一后仰就连擦都擦不到了）
   return stance === 'none' ? [] : b.hurt[stance];
 }
 
@@ -1599,11 +1601,21 @@ export function hurtStance(f: Fighter, b: FighterBuild): HurtStance {
   }
 }
 
+/**
+ * 这个姿态现在的身体框：平时是站姿自己的；出招时跟着这一招的动作挪（前倾、后仰、压低、腾空），
+ * 挪多少在 data/moveHurt.json 里（logic/moveHurt.ts）
+ */
+function stanceBoxes(f: Fighter, b: FighterBuild, stance: 'stand' | 'crouch' | 'air'): Box[] {
+  const own = b.hurt[stance];
+  if (!f.move) return own;
+  return moveHurtBoxes(f.move.id, moveOf(b, f.move.id)?.anim, f.move.frame, stance, own, b.sizePct);
+}
+
 /** b：该角色的配装（修正过的招式会改变受击延伸框） */
 export function hurtboxes(f: Fighter, b: FighterBuild): Box[] {
   const stance = hurtStance(f, b);
   if (stance === 'none' || f.wakeInv) return [];
-  const boxes = b.hurt[stance];
+  const boxes = stanceBoxes(f, b, stance);
   if (f.state === 'backdash' && f.stateFrame <= b.backdashInvuln) return [];
   if (f.move) {
     const m = moveOf(b, f.move.id);
