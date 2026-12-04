@@ -13,7 +13,7 @@ describe('爬塔对战里的样子', () => {
   const worn = [item('helm_iron', 'head', 3), item('boots_wind', 'feet', 5)];
   const ids = (l: EquipItem[]) => l.map((it) => it.id).sort();
 
-  it('默认（mix）：塔里穿了的部位画塔里那件，空着的部位画自己的', () => {
+  it('mix：塔里穿了的部位画塔里那件，空着的部位画自己的', () => {
     const shown = towerLookItems('mix', mine, worn);
     expect(ids(shown)).toEqual(['boots_wind', 'helm_iron', 'my_face', 'my_suit']);
     expect(shown.find((it) => it.id === 'helm_iron')!.stats.str).toBe(3);
@@ -32,7 +32,7 @@ describe('爬塔对战里的样子', () => {
     expect(shown[1].stats).toEqual(ZERO);
   });
 
-  it('gear：只画塔里穿的，外观部位（脸）还是自己的', () => {
+  it('默认（gear）：只画塔里穿的，外观部位（脸）还是自己的', () => {
     expect(ids(towerLookItems('gear', mine, worn))).toEqual(['boots_wind', 'helm_iron', 'my_face']);
   });
 

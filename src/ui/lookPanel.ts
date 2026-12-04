@@ -111,7 +111,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('衣服 · 装备', 'Clothes · Gear')}<small>${tr('和对战页配装面板是同一份', 'Same as the Loadout panel')}</small></h3>
       ${gearRows()}
-      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。脸、发型、躯体只改样子。爬塔里还没捡到装备的部位，显示的就是这里选的。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. Face, Hair and Physique are looks only. In the Tower, slots with no gear yet show what you pick here.')}</p>
+      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。脸、发型、躯体只改样子，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. Face, Hair and Physique are looks only and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
       <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>

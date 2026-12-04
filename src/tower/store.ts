@@ -43,19 +43,19 @@ export function saveTower(save: TowerSave): void {
 
 /**
  * 爬塔对战里玩家的样子（属性和技能永远按塔里穿的算，这里只管画什么）：
- * mix = 塔里穿了的部位画塔里那件，空着的部位画自己保存的配装里那件（默认：开局空手时就是主界面那一身，捡到什么换什么）；
- * mine = 整身都照自己保存的配装画；gear = 只画塔里穿的装备（脸、发型、躯体这些外观还是自己的）。只存在这台设备上
+ * gear = 只画塔里穿的装备，没穿的部位就空着（默认：开局空手就是什么都不穿）；脸、发型、躯体这三个外观部位一直是自己的；
+ * mix = 塔里穿了的部位画塔里那件，空着的部位画自己保存的配装里那件；mine = 整身都照自己保存的配装画。只存在这台设备上
  */
 export type TowerLook = 'mix' | 'mine' | 'gear';
-export const TOWER_LOOKS: readonly TowerLook[] = ['mix', 'mine', 'gear'];
+export const TOWER_LOOKS: readonly TowerLook[] = ['gear', 'mix', 'mine'];
 const LOOK_KEY = 'bf.towerLook';
 
 export function loadTowerLook(): TowerLook {
   try {
     const v = localStorage.getItem(LOOK_KEY) as TowerLook;
-    return TOWER_LOOKS.includes(v) ? v : 'mix';
+    return TOWER_LOOKS.includes(v) ? v : 'gear';
   } catch {
-    return 'mix';
+    return 'gear';
   }
 }
 

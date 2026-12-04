@@ -105,7 +105,7 @@ function introHtml(): string {
       <li>装备有 +1 / +2 强化版：主属性更高，+2 还更轻；<span class="t3">极·</span>极品更强（主属性 +6、副属性 +2、轻 2）</li>
       <li>一共 ${MAX_HEARTS} 颗心：输一场扣一颗，可以换装备再打同一个对手；心扣光这一局就结束了</li>
       <li>对手越往上越强：难度从简单到大师，装备越来越多。塔顶守卫穿一整套 +2 装备</li>
-      <li>爬塔只用内置装备和招式（自定义招式不带进来）。对战里角色的样子：塔里还没有装备的部位（比如头、衣服）显示你自己的配装（主界面「自定义角色」那一身），捡到装备穿上就换成塔里那件；属性和技能只按塔里穿的算。想整身都用自己的样子，在右边「对战里的样子」里换</li>
+      <li>爬塔只用内置装备和招式（自定义招式不带进来）。对战里角色只穿塔里的装备，开局什么都不穿；脸、发型、躯体、体型和配色一直是你自己的（主界面「自定义角色」里设的）。想让空着的部位显示自己配装里的衣服，在右边「对战里的样子」里换</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">开始爬塔</button></p>
   </div>`,
@@ -119,7 +119,7 @@ function introHtml(): string {
       <li>Gear comes in +1 / +2 upgrades: higher main stat, and +2 is lighter too; <span class="t3">Legendary</span> items are stronger still (main stat +6, secondary +2, 2 lighter)</li>
       <li>You have ${MAX_HEARTS} hearts: each loss costs one, and you can change gear and retry the same opponent; lose them all and the run is over</li>
       <li>Opponents get stronger as you climb: difficulty rises from Easy to Master and they wear more gear. The Summit guardian wears a full +2 set</li>
-      <li>The Tower only uses built-in gear and moves (custom moves are left behind). In fights, slots with no Tower gear yet (head, clothes…) show your own loadout (the one on the main menu) and switch to the Tower piece once you wear one; stats and skills only come from Tower gear. Use “Look in fights” on the right to keep your own look all over</li>
+      <li>The Tower only uses built-in gear and moves (custom moves are left behind). In fights your fighter only wears Tower gear, so you start bare; Face, Hair, Physique, body and colors are always your own (set in Customize Fighter on the main menu). To show your own loadout in empty slots, switch “Look in fights” on the right</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">Start the Tower</button></p>
   </div>`,
@@ -258,9 +258,9 @@ function sideHtml(run: TowerRun): string {
       <div class="slots">${slots}</div>
       <div class="look"><span>${tr('对战里的样子', 'Look in fights')}</span><select data-look title="${tr('只改样子：属性和技能永远按上面塔里穿的算', 'Looks only: stats and skills always come from the Tower gear above')}">${(
         [
+          ['gear', tr('只显示塔里穿的（没穿就空着）', 'Tower gear only (empty slots stay bare)')],
           ['mix', tr('塔里的装备，空着的部位用我的', 'Tower gear; my own where a slot is empty')],
           ['mine', tr('整身都用我的配装', 'My loadout all over')],
-          ['gear', tr('只显示塔里穿的', 'Tower gear only')],
         ] as const
       )
         .map(([id, name]) => `<option value="${id}"${look === id ? ' selected' : ''}>${name}</option>`)
