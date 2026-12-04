@@ -91,3 +91,50 @@ export const HURT: Record<'stand' | 'crouch' | 'air', Box[]> = {
   crouch: [{ x: -28, y: 0, w: 58, h: 104 }],
   air: [{ x: -22, y: 28, w: 44, h: 134 }],
 };
+
+/**
+ * 各站姿自己的受击框和推挤盒（站着 / 蹲着；空中大家一样）。照着每个站姿实际站 / 蹲的样子量出来的：
+ * 拳击手站得直、两脚收得窄——高而窄；重装敞着架子——矮一点、宽；剑客、忍者、铁舞压低重心、上身前探——矮，但头往前伸。
+ * 每个站姿两个框：身体一个（脚底到下巴）、头一个（跟着头实际的位置，前探的站姿头框就靠前）。
+ * 蹲着也是两个框：蹲下去头还露在外面，够高的上段照样打得到头，只是要打得更准。
+ * 不认识的站姿、没给站姿的用通用的 HURT。
+ */
+export interface StanceFrame {
+  stand: Box[];
+  crouch: Box[];
+  pushHalfWidth: number;
+  pushHeight: number;
+}
+
+export const STANCE_FRAMES: Record<string, StanceFrame> = {
+  karate: {
+    stand: [{ x: -20, y: 0, w: 44, h: 129 }, { x: -3, y: 129, w: 26, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 60, h: 92 }, { x: 18, y: 92, w: 26, h: 27 }],
+    pushHalfWidth: 24, pushHeight: 140,
+  },
+  boxing: {
+    stand: [{ x: -18, y: 0, w: 38, h: 133 }, { x: -8, y: 133, w: 25, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 57, h: 104 }, { x: 15, y: 104, w: 22, h: 28 }],
+    pushHalfWidth: 22, pushHeight: 144,
+  },
+  heavy: {
+    stand: [{ x: -24, y: 0, w: 54, h: 125 }, { x: -10, y: 125, w: 25, h: 33 }],
+    crouch: [{ x: -26, y: 0, w: 59, h: 91 }, { x: 13, y: 91, w: 24, h: 27 }],
+    pushHalfWidth: 27, pushHeight: 137,
+  },
+  ironwaltz: {
+    stand: [{ x: -20, y: 0, w: 48, h: 120 }, { x: 3, y: 120, w: 25, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 65, h: 81 }, { x: 23, y: 81, w: 25, h: 28 }],
+    pushHalfWidth: 24, pushHeight: 132,
+  },
+  ninja: {
+    stand: [{ x: -20, y: 0, w: 50, h: 119 }, { x: 6, y: 119, w: 27, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 58, h: 93 }, { x: 16, y: 93, w: 23, h: 28 }],
+    pushHalfWidth: 24, pushHeight: 131,
+  },
+  sword: {
+    stand: [{ x: -22, y: 0, w: 52, h: 118 }, { x: 4, y: 118, w: 27, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 67, h: 82 }, { x: 25, y: 82, w: 25, h: 27 }],
+    pushHalfWidth: 25, pushHeight: 130,
+  },
+};

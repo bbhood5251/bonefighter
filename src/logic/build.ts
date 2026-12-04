@@ -1,4 +1,4 @@
-import { CHAR, HURT, type Box } from '../data/character';
+import { CHAR, HURT, STANCE_FRAMES, type Box } from '../data/character';
 import { MOTIONS, MOVES, modifyMoves, normalTable, type MoveData, type NormalTable } from '../data/moves';
 import { SUB } from './fixed';
 import { NO_SKILLS, type Skills } from './skills';
@@ -169,6 +169,8 @@ export function resolveQuick(slots: number, candidates: readonly string[], assig
 export interface Frame {
   size: number;
   girth: number;
+  /** 站姿 id：站着 / 蹲着的受击框和推挤盒用这个站姿自己的（data/character.ts 的 STANCE_FRAMES）。不写、不认识 = 基准（空手道） */
+  stance?: string;
 }
 
 /** 按百分比缩放一个长度（整数，向零取整）。100% 原样返回 */
@@ -188,12 +190,15 @@ export function frameGeometry(frame?: Frame): Pick<FighterBuild, 'sizePct' | 'gi
   const sizePct = clamp(Math.trunc(frame?.size ?? 100) || 100, 50, 200);
   const girthPct = clamp(Math.trunc(frame?.girth ?? 100) || 100, 50, 200);
   const boxes = (list: Box[]) => list.map((b) => scaleBox(b, sizePct, girthPct));
+  // 站姿自己的框（站 / 蹲），空中的大家一样
+  const sf = frame?.stance !== undefined && Object.hasOwn(STANCE_FRAMES, frame.stance) ? STANCE_FRAMES[frame.stance] : null;
+  const base = sf ? { stand: sf.stand, crouch: sf.crouch, air: HURT.air } : HURT;
   return {
     sizePct,
     girthPct,
-    pushHalf: scalePx(scalePx(CHAR.pushHalfWidth, sizePct), girthPct),
-    pushHeight: scalePx(CHAR.pushHeight, sizePct),
-    hurt: sizePct === 100 && girthPct === 100 ? HURT : { stand: boxes(HURT.stand), crouch: boxes(HURT.crouch), air: boxes(HURT.air) },
+    pushHalf: scalePx(scalePx(sf ? sf.pushHalfWidth : CHAR.pushHalfWidth, sizePct), girthPct),
+    pushHeight: scalePx(sf ? sf.pushHeight : CHAR.pushHeight, sizePct),
+    hurt: sizePct === 100 && girthPct === 100 ? base : { stand: boxes(base.stand), crouch: boxes(base.crouch), air: boxes(base.air) },
   };
 }
 

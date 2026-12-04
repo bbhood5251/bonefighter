@@ -307,7 +307,7 @@ export class LoadoutPanel {
     ).join('')}${this.colors[p] ? `<button type="button" data-color-reset="${p}" title="${tr('恢复这一侧默认的配色', "Restore this side's default Colors")}">${tr('默认', 'Default')}</button>` : ''}</div>`;
 
     const st = loadoutStats(l, body.id);
-    const b = computeBuild(st, undefined, undefined, body);
+    const b = computeBuild(st, undefined, undefined, { size: body.size, girth: body.girth, stance: this.stances[p] });
     const full = loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p]);
     const pw = powerOf(full);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];

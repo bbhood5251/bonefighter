@@ -227,7 +227,8 @@ export function itemsBuild(
   const stats = itemsStats(items, body);
   const cs = customs ?? activeCustomMoves();
   const base = itemsSkills(items, cs, stance, body);
-  const build = computeBuild(stats, base.skills, quick, { size, girth });
+  const frame = { size, girth, ...(stance !== undefined ? { stance } : {}) };
+  const build = computeBuild(stats, base.skills, quick, frame);
   // 装备耐久：每个穿了装备的部位一个上限
   const max = GEAR_SLOTS.map((slot) => {
     const it = items.find((x) => x.slot === slot);
@@ -243,7 +244,7 @@ export function itemsBuild(
     ...(stance !== undefined ? { stance } : {}),
     customs: [...cs],
     ...(quick ? { quick: [...quick] } : {}),
-    frame: { size, girth },
+    frame,
   };
   build.gear = { max, bound, inputs: JSON.stringify(inputs) };
   return build;
