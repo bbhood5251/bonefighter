@@ -1709,7 +1709,8 @@ function grabBeat(s: GameState, ai: 0 | 1): void {
   d.hp -= dmg;
   d.calm = 0;
   drain(s, ai, dmg, m);
-  gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+  // 超必杀（血杀）不攒能量
+  if (!m.super) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
   s.events.push({ kind: 'hit', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 96, heavy: false, combo: 0, damage: dmg, move: m.id });
 }
@@ -1759,6 +1760,7 @@ function landThrow(s: GameState, ai: 0 | 1): void {
 }
 
 function canBlock(s: GameState, di: 0 | 1, m: MoveData): boolean {
+  if (m.unblockable) return false;
   const d = s.fighters[di];
   if (!isActionable(d) && d.state !== 'blockstun') return false;
   if (di === 1 && s.training.p2AutoBlock) return true;

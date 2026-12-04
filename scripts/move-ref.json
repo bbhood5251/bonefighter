@@ -1154,6 +1154,21 @@
    "grab"
   ]
  },
+ "su_bloodkill": {
+  "name": "血杀",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 10,
+  "active": 14,
+  "recovery": 34,
+  "damage": 120,
+  "level": "mid",
+  "input": "214214K",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
  "su_grave": {
   "name": "碎岳投",
   "stance": "stand",
@@ -1451,20 +1466,16 @@
    "grab"
   ]
  },
- "sp_blood_pounce": {
-  "name": "血扑",
+ "sp_pounce": {
+  "name": "扑袭",
   "stance": "stand",
   "kind": "special",
-  "startup": 10,
-  "active": 14,
-  "recovery": 30,
-  "damage": 70,
+  "startup": 9,
+  "active": 8,
+  "recovery": 14,
+  "damage": 30,
   "level": "mid",
-  "input": "63214K",
-  "flags": [
-   "knockdown",
-   "grab"
-  ]
+  "input": "63214K"
  },
  "cmd_slide": {
   "name": "滑铲",

@@ -168,6 +168,8 @@ export interface MoveData {
   };
   /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
   drain?: number;
+  /** 防不住（打击技）：对手按着后也照样挨打（扑袭）。当身、举盾、护盾照常管用 */
+  unblockable?: boolean;
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
   /** 超必杀：消耗几格能量（1 或 2）。出招时全场定格一下 */
@@ -1190,6 +1192,19 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_light', hit: 'hit_heavy' },
   },
   {
+    // 血杀：一格能量的投技超必杀。起手无敌，往前扑出一大段，扑的途中碰到（站在地上、没在硬直里的）对手就扑倒按住，
+    // 右左右左连抓四下，最后一爪把人掀飞。防不住、不能拆，自带吸血（造成伤害的一半）。扑空收招很长，能量照扣
+    id: 'su_bloodkill', name: '血杀', stance: 'stand', hitstop: 14, push: 0, special: true, super: 1,
+    motion: { input: '214214', button: 'K', window: 28 },
+    startup: 10, active: 14, recovery: 34,
+    invuln: [0, 9],
+    advance: { from: 5, to: 23, vx: 1000 },
+    hitboxes: [], grab: { range: 84, noTech: true, hold: 44, release: { x: 58, y: 0 }, beats: { count: 4, gap: 9, damage: 30 } },
+    damage: 120, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 900, launchVx: 420,
+    drain: 50, endOnContact: true,
+    sound: { swing: 'whoosh_light', hit: 'hit_claw' },
+  },
+  {
     // 碎岳投：投技超必杀。抓得比抱摔还远、起手无敌、不能拆、防不住；抓住后把人举过头顶，扔到对面的版边去。
     // 抓空收招很长，能量照扣
     id: 'su_grave', name: '碎岳投', stance: 'stand', hitstop: 18, push: 0, special: true, super: 1,
@@ -1411,15 +1426,16 @@ const list: MoveData[] = [
     damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: -700, launchVx: 150,
   },
   {
-    // 血扑：往前扑出一大段，扑的途中碰到（够得着、能被投的）对手就扑倒抓住，按着连抓四下，最后一爪把人掀飞。
-    // 投技防不住、不能拆；自带吸血（造成伤害的一半）。扑空收招很长，跳起来、在硬直里都抓不到
-    id: 'sp_blood_pounce', name: '血扑', stance: 'stand', hitstop: 10, push: 0, special: true,
+    // 扑袭：往前小跳、双爪朝前扑出去，防不住。碰到对手只有轻拳的伤害，但从他头上越过去落在身后、转身，
+    // 对手被扑得重重往后一仰（长硬直、背对自己），落地正好接着打背后。打空收招不短
+    id: 'sp_pounce', name: '扑袭', stance: 'stand', special: true, hitstop: 8, push: 0,
     motion: { input: '63214', button: 'K', window: 18 },
-    startup: 10, active: 14, recovery: 30,
-    advance: { from: 5, to: 23, vx: 900 },
-    hitboxes: [], grab: { range: 80, noTech: true, hold: 44, release: { x: 58, y: 0 }, beats: { count: 4, gap: 9, damage: 22 } },
-    damage: 70, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 900, launchVx: 420,
-    drain: 50, endOnContact: true,
+    startup: 9, active: 8, recovery: 14,
+    advance: { from: 2, to: 16, vx: 700 },
+    hitboxes: [{ x: 16, y: 44, w: 62, h: 70 }],
+    unblockable: true, endOnContact: true,
+    slipBehind: { vx: 1400, gap: 48 },
+    damage: 30, hitstun: 36, blockstun: 0, level: 'mid',
     sound: { swing: 'whoosh_light', hit: 'hit_claw' },
   },
   {

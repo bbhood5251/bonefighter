@@ -52,9 +52,13 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
-  blood_pounce: {
-    name: 'Blood Pounce',
-    desc: 'Delayed grab: lunge a long way forward; touch the opponent on the way and you pin them, claw four times, then fling them off with a last swipe. Cannot be blocked or teched, and drains half the damage dealt. Misses jumping opponents and opponents in hitstun; long recovery on whiff. Bound to the claws',
+  pounce: {
+    name: 'Pounce Strike',
+    desc: 'Hop forward with both claws out. Cannot be blocked. On contact it only does light-punch damage, but you vault over and land behind them while they reel far back with their back to you: free follow-up. Long recovery on whiff. Bound to the claws',
+  },
+  blood_kill: {
+    name: 'Blood Kill',
+    desc: '1-bar grab super: invincible start, lunge a long way forward; touch the opponent on the way and you pin them, claw four times, then fling them off with a last swipe. Cannot be blocked or teched, and drains half the damage dealt. Misses jumping opponents and opponents in hitstun; huge recovery on whiff. Bound to the claws',
   },
   clawrush: {
     name: 'Rending Rush',

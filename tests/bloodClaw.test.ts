@@ -4,10 +4,13 @@ import { MOVES, hitboxesAt } from '../src/data/moves';
 import { getAllItems, itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
+import { CHAR } from '../src/data/character';
 import { createGame, step } from '../src/logic/sim';
+import { STAGGER_STUN } from '../src/render/animator';
 import type { FighterBuild } from '../src/logic/build';
 
-// 血爪：拳击站姿的跳重拳「扑爪」（一直扎到打中或落地）、延迟投技「血扑」（血 3 + 爪，扑过去按住连抓、吸血）。
+// 血爪：拳击站姿的跳重拳「扑爪」（一直扎到打中或落地）、投技超必杀「血杀」（血 3 + 爪，扑过去按住连抓、吸血）、
+// 扑袭（羽翼 + 血 2 + 爪：小跳扑过去，防不住，越到身后、对手重后仰）。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 const blood = KITS.find((k) => k.id === 'blood')!;
@@ -25,26 +28,31 @@ function fight(p1: FighterBuild, gap: number) {
 const L = IN.LEFT;
 const R = IN.RIGHT;
 const D = IN.DOWN;
+/** 214214K（面朝右） */
+const KILL = [D, D | L, L, 0, D, D | L, L | IN.LK];
 /** 63214K（面朝右） */
 const POUNCE = [R, D | R, D, D | L, L | IN.LK];
 
-describe('血扑', () => {
-  it('血 3 件 + 手上是爪子才解锁：血爪套装有，少一件血的没有', () => {
-    expect(bloodBuild().specials).toContain('sp_blood_pounce');
-    expect(itemsBuild(['claws', 'mask_oni', 'robe_blood'].map(item), []).specials).toContain('sp_blood_pounce');
-    expect(itemsBuild(['claws', 'mask_oni'].map(item), []).specials).not.toContain('sp_blood_pounce');
+describe('血杀', () => {
+  it('一格能量的超必杀；血 3 件 + 手上是爪子才解锁：血爪套装有，少一件血的没有', () => {
+    expect(MOVES.su_bloodkill.super).toBe(1);
+    expect(MOVES.su_bloodkill.motion!.input).toBe('214214');
+    expect(bloodBuild().specials).toContain('su_bloodkill');
+    expect(itemsBuild(['claws', 'mask_oni', 'robe_blood'].map(item), []).specials).toContain('su_bloodkill');
+    expect(itemsBuild(['claws', 'mask_oni'].map(item), []).specials).not.toContain('su_bloodkill');
     // 血够了但手上不是爪子
-    expect(itemsBuild(['mask_oni', 'robe_blood'].map(item), []).specials).not.toContain('sp_blood_pounce');
+    expect(itemsBuild(['mask_oni', 'robe_blood'].map(item), []).specials).not.toContain('su_bloodkill');
   });
 
-  it('从一大段距离外扑过去抓住，按着连抓四下再掀飞；对手按着后防不住，自己回血', () => {
+  it('能量满：扑过去抓住，按着连抓四下再掀飞；防不住，自己回血，用掉一格能量', () => {
     const s = fight(bloodBuild(), 200);
     s.fighters[0].hp = 600;
+    s.fighters[0].meter = CHAR.meterBar;
     const hits: number[] = [];
     let grabbed = false;
-    for (let t = 0; t < 140; t++) {
+    for (let t = 0; t < 200; t++) {
       // p2 一直蹲防（按着后下，不会走开）
-      step(s, [POUNCE[t] ?? 0, IN.RIGHT | IN.DOWN]);
+      step(s, [KILL[t] ?? 0, IN.RIGHT | IN.DOWN]);
       for (const e of s.events) {
         if (e.kind === 'grab' && e.attacker === 0) grabbed = true;
         if (e.kind === 'hit' && e.attacker === 0) hits.push(e.damage);
@@ -52,22 +60,68 @@ describe('血扑', () => {
       }
     }
     expect(grabbed).toBe(true);
-    expect(hits).toHaveLength(MOVES.sp_blood_pounce.grab!.beats!.count + 1);
+    expect(hits).toHaveLength(MOVES.su_bloodkill.grab!.beats!.count + 1);
     const total = hits.reduce((a, b) => a + b, 0);
+    expect(total).toBeGreaterThanOrEqual(200);
     expect(s.fighters[1].hp).toBe(1000 - total);
     // 自带一半吸血 + 被动吸血 20%
     expect(s.fighters[0].hp).toBeGreaterThanOrEqual(600 + Math.trunc(total * 0.6));
-    expect(s.fighters[1].state === 'airHit' || s.fighters[1].state === 'knockdown' || s.fighters[1].state === 'getup').toBe(true);
+    // 超必杀不攒能量
+    expect(s.fighters[0].meter).toBe(0);
   });
 
-  it('对手跳起来就扑空，收招长', () => {
+  it('没能量放不出来；对手跳起来就扑空', () => {
     const s = fight(bloodBuild(), 160);
+    for (let t = 0; t < 30; t++) {
+      step(s, [KILL[t] ?? 0, 0]);
+      expect(s.fighters[0].move?.id).not.toBe('su_bloodkill');
+    }
+    const s2 = fight(bloodBuild(), 160);
+    s2.fighters[0].meter = CHAR.meterBar;
     let grabbed = false;
-    for (let t = 0; t < 60; t++) {
-      step(s, [POUNCE[t] ?? 0, t >= 2 && t < 6 ? IN.UP : 0]);
-      if (s.events.some((e) => e.kind === 'grab')) grabbed = true;
+    for (let t = 0; t < 90; t++) {
+      step(s2, [KILL[t] ?? 0, t >= 5 && t < 9 ? IN.UP : 0]);
+      if (s2.events.some((e) => e.kind === 'grab')) grabbed = true;
     }
     expect(grabbed).toBe(false);
+  });
+});
+
+describe('扑袭', () => {
+  it('羽翼 + 血 2 件 + 手上是爪子才解锁', () => {
+    expect(bloodBuild().specials).toContain('sp_pounce');
+    expect(itemsBuild(['claws', 'mask_oni', 'wings'].map(item), []).specials).toContain('sp_pounce');
+    // claws 自带血标签：钢爪 + 鬼面 = 血 2
+    expect(itemsBuild(['claws', 'mask_oni'].map(item), []).specials).not.toContain('sp_pounce');
+    expect(itemsBuild(['mask_oni', 'robe_blood', 'wings'].map(item), []).specials).not.toContain('sp_pounce');
+  });
+
+  it('防不住，只有轻拳的伤害；越到对手身后，对手背对自己、重后仰，硬直长到能接着打', () => {
+    const s = fight(bloodBuild(), 150);
+    let hit = -1;
+    for (let t = 0; t < 40; t++) {
+      // p2 一直蹲防（按着后下，不会走开）
+      step(s, [POUNCE[t] ?? 0, IN.RIGHT | IN.DOWN]);
+      for (const e of s.events) {
+        expect(e.kind).not.toBe('block');
+        if (e.kind === 'hit' && e.attacker === 0) {
+          hit = t;
+          expect(e.damage).toBeLessThanOrEqual(Math.ceil((MOVES.s_lp.damage * bloodBuild().dmgPct) / 100));
+        }
+      }
+      if (hit >= 0 && !s.fighters[0].move) break;
+    }
+    expect(hit).toBeGreaterThan(0);
+    const [a, d] = s.fighters;
+    expect(MOVES.sp_pounce.damage).toBe(MOVES.s_lp.damage);
+    // 落在身后：自己在对手右边，两人都朝左（对手背对自己）
+    expect(a.x).toBeGreaterThan(d.x);
+    expect(a.facing).toBe(-1);
+    expect(d.facing).toBe(-1);
+    expect(d.state).toBe('hitstun');
+    expect(MOVES.sp_pounce.hitstun).toBeGreaterThanOrEqual(STAGGER_STUN);
+    // 自己已经能动了，对手还要硬直一阵子
+    expect(d.stun).toBeGreaterThan(8);
   });
 });
 

@@ -86,6 +86,8 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
       return mv(true);
     }
     case 'hitstun':
+      // 硬直很长的一下（扑袭、穿影投……）：重重往后一仰
+      if (f.stateFrame + f.stun >= STAGGER_STUN) return g('hit_stagger', f.stateFrame);
       return g(f.crouching ? 'hit_crouch' : 'hit', f.stateFrame);
     case 'blockstun':
       // 被动「格挡」：用盾挡
@@ -105,6 +107,9 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
       return f.y === 0 && f.vy === 0 ? g('down', 0) : a('fall', 0);
   }
 }
+
+/** 受击硬直（进入时的帧数）有这么长就播重后仰 hit_stagger */
+export const STAGGER_STUN = 28;
 
 const FALLBACK_CLIP: Record<MoveData['stance'], string> = { stand: 's_lp', crouch: 'c_lp', air: 'j_lk' };
 

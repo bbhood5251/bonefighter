@@ -129,9 +129,9 @@ const RULES_ZH: SkillRule[] = [
     requires: { stats: { wgt: 30 } },
   },
   {
-    id: 'blood_pounce', name: '血扑', kind: 'move', grants: 'sp_blood_pounce', notation: '63214K',
-    desc: '延迟投技：往前扑出一大段，途中碰到对手就扑上去按住连抓四下、最后一爪把人掀飞；防不住、不能拆，自带吸血（造成伤害的一半）。对手跳起来或在硬直里抓不到，扑空收招很长。绑在爪子上',
-    requires: { tags: { blood: 3 }, slotTags: { hands: ['claw'] } },
+    id: 'pounce', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '63214K',
+    desc: '往前小跳、双爪朝前扑过去，防不住。碰到对手只造成轻拳的伤害，但从他头上越过去落在身后，对手重重往后一仰、背对着你，正好接着打。打空收招不短。绑在爪子上',
+    requires: { tags: { wings: 1, blood: 2 }, slotTags: { hands: ['claw'] } },
   },
   {
     id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
@@ -686,6 +686,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'fuma', name: '风魔手里剑', kind: 'move', grants: 'su_shuriken', notation: '214214P',
     desc: '一格能量：两手轮流连甩五枚手里剑，一高一低，前四枚把人钉住，最后一枚大的打倒。起手无敌。绑在手上',
     requires: { slotTags: { hands: ['wind'] }, tags: { wind: 3 } },
+  },
+  {
+    // 排在铁山崩前面：同一个指令（214214K）
+    id: 'blood_kill', name: '血杀', kind: 'move', grants: 'su_bloodkill', notation: '214214K',
+    desc: '一格能量的投技超必杀：起手无敌，往前扑出一大段，途中碰到对手就扑上去按住连抓四下、最后一爪把人掀飞；防不住、不能拆，自带吸血（造成伤害的一半）。对手跳起来或在硬直里抓不到，扑空破绽很大。绑在爪子上',
+    requires: { tags: { blood: 3 }, slotTags: { hands: ['claw'] } },
   },
   {
     id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',

@@ -305,12 +305,12 @@ const CLAWDIVE: Pose = {
   ...JUMP, torso: 34, neck: -48, head: 8, upper_arm_R: 26, forearm_R: 0, hand_R: -20, upper_arm_L: 150, forearm_L: -150,
   thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
 };
-/** 血扑：整个人压低朝前扑出去，两只爪子张开在身前 */
+/** 血杀 / 扑袭：整个人压低朝前扑出去，两只爪子张开在身前 */
 const POUNCE: Pose = {
   ...GUARD, torso: -22, neck: -52, upper_arm_R: 20, forearm_R: -10, hand_R: -25, upper_arm_L: 32, forearm_L: -12, hand_L: -25,
   ...legs(14, 40, 162, 10), rootX: 12,
 };
-/** 血扑按住对手：弓着身子压在对手身上 */
+/** 血杀按住对手：弓着身子压在对手身上 */
 const MAUL: Pose = { ...GUARD, torso: -52, neck: -26, ...legs(40, 52, 126, 16), rootX: 8 };
 const MAUL_RAISE_R: Pose = { ...MAUL, upper_arm_R: 205, forearm_R: -60, hand_R: -10, upper_arm_L: 82, forearm_L: -20 };
 const MAUL_HIT_R: Pose = { ...MAUL, torso: -42, upper_arm_R: 62, forearm_R: 0, hand_R: 25, upper_arm_L: 82, forearm_L: -20 };
@@ -1578,18 +1578,18 @@ export const CLIPS: Record<string, Clip> = {
     [12, { ...GUARD, torso: -100, neck: 6, upper_arm_R: 60, forearm_R: -80, upper_arm_L: 70, forearm_L: -90, ...legs(60, 30, 108, 16), rootX: 6 }],
     [20, { ...GUARD, torso: -150, neck: 30, upper_arm_R: 330, forearm_R: -20, upper_arm_L: 340, forearm_L: -20, ...legs(70, 60, 100, 50), rootX: -4 }],
   ]),
-  /** 血扑：缩身蓄力 → 压低扑出去（判定期间一直张着爪）；抓到后（投出去之后）是最后一爪掀出去、收回来 */
-  sp_blood_pounce: clip(53, false, [
+  /** 血杀：缩身蓄力 → 压低扑出去（判定期间一直张着爪）；抓到后（投出去之后）是最后一爪掀出去、收回来 */
+  su_bloodkill: clip(57, false, [
     [0, GUARD],
     [5, { ...GUARD, torso: -56, neck: -24, upper_arm_R: 200, forearm_R: -30, upper_arm_L: 210, forearm_L: -20, ...legs(30, 70, 140, 20) }],
     [9, POUNCE],
     [22, POUNCE],
     [25, { ...MAUL, torso: -46, upper_arm_R: 40, forearm_R: 0, hand_R: 30, upper_arm_L: 50, forearm_L: 0, hand_L: 30 }],
-    [38, { ...MAUL, torso: -66 }],
-    [53, GUARD],
+    [40, { ...MAUL, torso: -66 }],
+    [57, GUARD],
   ]),
-  /** 血扑按住对手连抓：右、左、右、左，最后双爪举起来（接着投出去的那一爪） */
-  sp_blood_pounce_hold: clip(44, false, [
+  /** 血杀按住对手连抓：右、左、右、左，最后双爪举起来（接着投出去的那一爪） */
+  su_bloodkill_hold: clip(44, false, [
     [0, POUNCE],
     [5, MAUL_RAISE_R],
     [9, MAUL_HIT_R],
@@ -1601,6 +1601,31 @@ export const CLIPS: Record<string, Clip> = {
     [36, MAUL_HIT_L],
     [42, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
     [44, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
+  ]),
+  /**
+   * 扑袭：一蹲 → 蹬地往前小跳（rootY 抬起来），双爪朝前张开扑出去 → 落地缓冲。
+   * 打中后从对手头上越过去（逻辑上是 slipBehind 穿到身后），落地转身
+   */
+  sp_pounce: clip(30, false, [
+    [0, GUARD],
+    [3, { ...GUARD, torso: -60, neck: -20, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 215, forearm_L: -30, ...legs(40, 80, 138, 30), rootY: -6 }],
+    [8, { ...POUNCE, torso: -30, ...legs(-10, 110, 150, 60), rootY: 46 }],
+    [16, { ...POUNCE, torso: -30, ...legs(-10, 110, 150, 60), rootY: 40 }],
+    [21, { ...MAUL, upper_arm_R: 60, forearm_R: -20, upper_arm_L: 70, forearm_L: -20, rootY: 0 }],
+    [30, GUARD],
+  ]),
+  /** 重后仰（硬直 ≥ 28 帧的受击：扑袭、穿影投、回身踢……）：被打得整个上身往后仰、双手甩开，慢慢站回来 */
+  hit_stagger: clip(40, false, [
+    [0, GUARD],
+    [4, {
+      ...GUARD, torso: -128, neck: 32, head: 14, upper_arm_R: 230, forearm_R: -30,
+      upper_arm_L: 245, forearm_L: -20, ...legs(40, 45, 112, 6), rootX: -10, yaw: 22,
+    }],
+    [24, {
+      ...GUARD, torso: -122, neck: 26, head: 10, upper_arm_R: 215, forearm_R: -45,
+      upper_arm_L: 232, forearm_L: -35, ...legs(42, 42, 112, 8), rootX: -8, yaw: 18,
+    }],
+    [40, GUARD],
   ]),
   /** 碎岳投：扑上去抓住；举过头顶之后跨步把人扔出去 */
   su_grave: clip(47, false, [
@@ -1871,12 +1896,14 @@ export const CLIP_META: Record<string, ClipMeta> = {
     grabHold: { clip: 'su_grave_hold', carry: [[0, 52, 0, 0], [6, 44, 4, 0], [14, 30, 70, 50], [21, 14, 146, 90], [28, 14, 150, 90]] },
   },
   su_grave_hold: { ref: 'absolute' },
-  // 血扑：按住的时候对手被压得往后仰（头朝远离自己那边倒一点），最后一帧和 grab.release 对上
-  sp_blood_pounce: {
+  // 血杀：按住的时候对手被压得往后仰（头朝远离自己那边倒一点），最后一帧和 grab.release 对上
+  su_bloodkill: {
     ref: 'stand', override: ARMS,
-    grabHold: { clip: 'sp_blood_pounce_hold', carry: [[0, 52, 0, 0], [6, 58, 0, -14], [44, 58, 0, -16]] },
+    grabHold: { clip: 'su_bloodkill_hold', carry: [[0, 52, 0, 0], [6, 58, 0, -14], [44, 58, 0, -16]] },
   },
-  sp_blood_pounce_hold: { ref: 'stand', override: ARMS },
+  su_bloodkill_hold: { ref: 'stand', override: ARMS },
+  sp_pounce: { ref: 'stand', override: ARMS },
+  hit_stagger: { ref: 'stand' },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },

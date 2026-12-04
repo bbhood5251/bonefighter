@@ -66,7 +66,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - **陷阱** `projectile: { ..., vx: 0, trap: true, arm: 24, look: 'mine' }`：留在原地的飞行道具，放下 `arm` 帧后才生效；不占「场上只能有一个自己的飞行道具」的名额，但同一时间只有一个。
 - **护盾** `shield: { frame, life }`：给自己套一层，期间挨的第一下打击只掉四分之一的血、不进硬直（投技和超必杀不管）。
 - **瞬移** `evade` + 很大的 `advance` + `vanish: [from, to]`（这几帧不画人）。
-- **投技的抓住阶段** `grab: { range, hold, release }`：`hold` = 抓住后定住多少帧（举起来、烧一会儿），`release` = 投出去那一刻对手相对自己的位置（头顶、身后）。配合 `launchVy` / `launchVx` 决定扔多远。动作在 `CLIP_META` 的 `grabHold`（投方的抓住片段 + 被投方的轨迹）里写，见 README「指令投各有各的动作」。`grab.beats: { count, gap, damage }` = 抓住期间每 `gap` 帧打一下（血扑）；配 `advance` 就是扑过去抓的延迟投（电脑按前冲距离算够不够得着）。
+- **投技的抓住阶段** `grab: { range, hold, release }`：`hold` = 抓住后定住多少帧（举起来、烧一会儿），`release` = 投出去那一刻对手相对自己的位置（头顶、身后）。配合 `launchVy` / `launchVx` 决定扔多远。动作在 `CLIP_META` 的 `grabHold`（投方的抓住片段 + 被投方的轨迹）里写，见 README「指令投各有各的动作」。`grab.beats: { count, gap, damage }` = 抓住期间每 `gap` 帧打一下（血杀）；配 `advance` 就是扑过去抓的延迟投（电脑按前冲距离算够不够得着）。
+- **防不住的打击** `unblockable: true`（扑袭）。受击硬直 ≥ 28 帧自动播重后仰 `hit_stagger`，想要「对手踉跄好追击」就把 `hitstun` 写到 28 以上。
 - **招式自带吸血** `drain: 50`：打中回复造成伤害的这么多 %，和被动「吸血」的 20% 叠加。
 - **同一个指令的两招**都解锁时，`SKILL_RULES` 里排在前面的那条生效。新招要抢指令就排到前面，并在注释里写明。
 
