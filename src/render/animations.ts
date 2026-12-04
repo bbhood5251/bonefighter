@@ -1559,6 +1559,61 @@ export const CLIPS: Record<string, Clip> = {
     [46, { ...WIN_STAND, torso: -95, neck: 12, head: 6, upper_arm_R: 352, forearm_R: -2, hand_R: 0, upper_arm_L: 205, forearm_L: -70, yaw: 395 }],
   ]),
 
+  // ---------------- 主界面的待机小动作（render/menuIdle.ts）：从站姿开始、回到站姿结束，夹在站姿自己的呼吸之间播
+  /**
+   * 整备：收势站直、转向镜头，抬起前臂低头看一眼，后手过来把护手拽紧两下，
+   * 然后一拳砸进掌心，抬头，回到架势
+   */
+  menu_gear: clip(156, false, [
+    [0, GUARD],
+    [14, { ...WIN_STAND, upper_arm_R: 172, forearm_R: -24, upper_arm_L: 186, forearm_L: -22, yaw: 26 }],
+    [30, { ...WIN_STAND, torso: -86, neck: -16, head: -10, upper_arm_R: 150, forearm_R: -128, hand_R: -8, upper_arm_L: 150, forearm_L: -84, yaw: 34 }],
+    [38, { ...WIN_STAND, torso: -86, neck: -18, head: -12, upper_arm_R: 148, forearm_R: -126, hand_R: -8, upper_arm_L: 136, forearm_L: -96, hand_L: -20, yaw: 34 }],
+    // 拽两下：后手往回带，前臂跟着晃
+    [44, { ...WIN_STAND, torso: -88, neck: -18, head: -12, upper_arm_R: 154, forearm_R: -136, hand_R: -8, upper_arm_L: 146, forearm_L: -108, hand_L: -20, rootY: 1, yaw: 36 }],
+    [50, { ...WIN_STAND, torso: -86, neck: -18, head: -12, upper_arm_R: 148, forearm_R: -126, hand_R: -8, upper_arm_L: 136, forearm_L: -96, hand_L: -20, yaw: 34 }],
+    [56, { ...WIN_STAND, torso: -88, neck: -18, head: -12, upper_arm_R: 154, forearm_R: -136, hand_R: -8, upper_arm_L: 146, forearm_L: -108, hand_L: -20, rootY: 1, yaw: 36 }],
+    [64, { ...WIN_STAND, torso: -87, neck: -14, head: -8, upper_arm_R: 150, forearm_R: -124, hand_R: 14, upper_arm_L: 150, forearm_L: -90, yaw: 34 }],
+    // 转转手腕，握拳
+    [74, { ...WIN_STAND, torso: -88, neck: -10, head: -6, upper_arm_R: 152, forearm_R: -120, hand_R: -22, upper_arm_L: 168, forearm_L: -70, yaw: 32 }],
+    // 拳头拉开 → 砸进掌心（身子沉一下）
+    [86, { ...WIN_STAND, torso: -92, neck: -4, upper_arm_R: 178, forearm_R: -112, upper_arm_L: 132, forearm_L: -70, hand_L: -30, yaw: 30 }],
+    [91, { ...WIN_STAND, torso: -84, neck: -8, upper_arm_R: 134, forearm_R: -92, upper_arm_L: 128, forearm_L: -82, hand_L: -30, ...legs(76, 20, 100, 14), rootY: 3, yaw: 28 }],
+    [96, { ...WIN_STAND, torso: -86, neck: -6, upper_arm_R: 136, forearm_R: -96, upper_arm_L: 130, forearm_L: -86, hand_L: -30, yaw: 28 }],
+    [116, { ...WIN_STAND, torso: -92, neck: 6, head: 4, upper_arm_R: 138, forearm_R: -98, upper_arm_L: 132, forearm_L: -88, hand_L: -30, yaw: 28 }],
+    [136, { ...GUARD, torso: -84, neck: -2, ...legs(68, 26, 108, 8), yaw: 10 }],
+    [156, GUARD],
+  ]),
+  /**
+   * 热身：垫着脚原地轻跳三下、甩松双手，低头仰头活动一下脖子，
+   * 朝前空打一记刺拳接一记后手直拳，呼一口气，回到架势
+   */
+  menu_warmup: clip(176, false, [
+    [0, GUARD],
+    [10, { ...WIN_STAND, upper_arm_R: 170, forearm_R: -40, upper_arm_L: 184, forearm_L: -36, ...legs(72, 28, 104, 18), rootY: 4, yaw: 20 }],
+    [16, { ...WIN_STAND, torso: -91, upper_arm_R: 176, forearm_R: -14, hand_R: 20, upper_arm_L: 190, forearm_L: -12, hand_L: 20, ...legs(84, 6, 96, 6), rootY: -12, yaw: 20 }],
+    [22, { ...WIN_STAND, upper_arm_R: 168, forearm_R: -44, hand_R: -20, upper_arm_L: 182, forearm_L: -40, hand_L: -20, ...legs(72, 26, 104, 18), rootY: 3, yaw: 20 }],
+    [28, { ...WIN_STAND, torso: -91, upper_arm_R: 176, forearm_R: -14, hand_R: 20, upper_arm_L: 190, forearm_L: -12, hand_L: 20, ...legs(84, 6, 96, 6), rootY: -12, yaw: 20 }],
+    [34, { ...WIN_STAND, upper_arm_R: 168, forearm_R: -44, hand_R: -20, upper_arm_L: 182, forearm_L: -40, hand_L: -20, ...legs(72, 26, 104, 18), rootY: 3, yaw: 20 }],
+    [40, { ...WIN_STAND, torso: -91, upper_arm_R: 176, forearm_R: -14, hand_R: 20, upper_arm_L: 190, forearm_L: -12, hand_L: 20, ...legs(84, 6, 96, 6), rootY: -9, yaw: 20 }],
+    [47, { ...WIN_STAND, upper_arm_R: 172, forearm_R: -30, upper_arm_L: 186, forearm_L: -28, ...legs(74, 24, 102, 16), rootY: 3, yaw: 20 }],
+    [56, { ...WIN_STAND, upper_arm_R: 176, forearm_R: -18, upper_arm_L: 188, forearm_L: -16, yaw: 22 }],
+    // 活动脖子：低头 → 仰头 → 回正
+    [68, { ...WIN_STAND, torso: -88, neck: -30, head: -18, upper_arm_R: 176, forearm_R: -18, upper_arm_L: 188, forearm_L: -16, yaw: 22 }],
+    [82, { ...WIN_STAND, torso: -93, neck: 20, head: 14, upper_arm_R: 178, forearm_R: -14, upper_arm_L: 190, forearm_L: -12, yaw: 22 }],
+    [92, { ...WIN_STAND, upper_arm_R: 176, forearm_R: -18, upper_arm_L: 188, forearm_L: -16, yaw: 20 }],
+    // 抬手成架势，空打刺拳 + 后手直拳
+    [102, { ...GUARD, torso: -82, upper_arm_R: 138, forearm_R: -118, upper_arm_L: 152, forearm_L: -142, yaw: 0 }],
+    [106, { ...GUARD, torso: -76, upper_arm_R: 80, forearm_R: -2, upper_arm_L: 155, forearm_L: -142, rootX: 4, yaw: -8 }],
+    [111, { ...GUARD, torso: -80, upper_arm_R: 132, forearm_R: -112, upper_arm_L: 160, forearm_L: -130, rootX: 2, yaw: 6 }],
+    [116, { ...GUARD, torso: -66, neck: -14, upper_arm_R: 160, forearm_R: -130, upper_arm_L: 72, forearm_L: -4, ...legs(48, 44, 124, 6), rootX: 9, yaw: -24 }],
+    [121, { ...GUARD, torso: -66, neck: -14, upper_arm_R: 160, forearm_R: -130, upper_arm_L: 74, forearm_L: -6, ...legs(48, 44, 124, 6), rootX: 9, yaw: -24 }],
+    [132, { ...GUARD, torso: -82, upper_arm_R: 140, forearm_R: -114, upper_arm_L: 154, forearm_L: -136, yaw: 0 }],
+    // 呼气：肩膀松下来再提起
+    [148, { ...GUARD, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -84, upper_arm_L: 164, forearm_L: -100, ...legs(64, 40, 114, 12), rootY: 2, yaw: 6 }],
+    [176, GUARD],
+  ]),
+
   /** 投技：双手前伸抓 → 抓住（拆投窗口里定在这一帧）→ 拧身甩出 → 收回。打空时同样播完，破绽一目了然 */
   throw_f: clip(29, false, [
     [0, GUARD],
@@ -2001,6 +2056,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   win_bow: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 9999, 10000] },
   win_flex: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 9999, 10000] },
   win_spin: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 9999, 10000] },
+  // 主界面的待机小动作：中间整身直接取值（所有站姿做出来一样），首尾各十来帧接各自的站姿
+  menu_gear: { ref: 'stand', override: WHOLE, overrideIn: [0, 12, 138, 156] },
+  menu_warmup: { ref: 'stand', override: WHOLE, overrideIn: [0, 10, 150, 176] },
   // 连打时两只手轮流出，不能只让一只手对准判定框：双臂直接取值，不写 strike
   su_burst: { ref: 'stand', override: ARMS },
   // 肩撞：蓄力时侧身（yaw），判定帧转回正面，所以折在胸前的前手照常用 IK 对准判定框

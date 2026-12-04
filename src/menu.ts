@@ -1,23 +1,22 @@
-import { createController, type Controller } from './ai/controller';
-import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
-import { Rng } from './ai/rng';
-import { KITS, type Kit } from './data/kits';
-import { buildEquipViews, loadoutBuild, loadoutItems } from './equipment/registry';
-import { createGame, resetMatch, step } from './logic/sim';
-import { Fx } from './render/fx';
-import { Renderer, type FighterLook } from './render/renderer';
-import { DEFAULT_STANCE, STANCES, stanceById } from './render/stances';
-import { paletteFor } from './render/colors';
-import { STAGES } from './render/stage';
-import { VICTORIES } from './render/victory';
-import { BODIES, bodyById } from './data/bodies';
+import { DIFFICULTIES, DIFFICULTY_NAMES, type Difficulty } from './ai/personality';
+import { buildEquipViews, loadLoadouts, loadoutBuild, loadoutItems } from './equipment/registry';
+import { createGame } from './logic/sim';
+import { powerScore } from './logic/power';
+import { poseFighter } from './render/fighterPose';
+import { drawRig } from './render/rig';
+import { RIM_REST } from './render/light';
+import { MENU_IDLES, menuIdleAt, nextMenuIdle } from './render/menuIdle';
+import { DEFAULT_STANCE, stanceById } from './render/stances';
+import { loadColors, paletteFor } from './render/colors';
+import { bodyById, loadBodies } from './data/bodies';
 import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
+import { dataKey } from './account/session';
 import { loadTower } from './tower/store';
 import { currentFloor } from './tower/run';
 import { tr } from './i18n/lang';
 
-// 主菜单：左边选模式，背景是两个随机电脑对手的实况对打（不出声）。
+// 主菜单：左边选模式，右边是 P1 现在这身配装的角色在待机（render/menuIdle.ts），不显示对战画面。
 
 // ---------------------------------------------------------------- 账户与分享链接
 
@@ -86,55 +85,143 @@ try {
   /* 没有记录 */
 }
 
-// ---------------------------------------------------------------- 背景实况
+// ---------------------------------------------------------------- 角色展示
 
 const canvas = document.getElementById('bg') as HTMLCanvasElement;
-const renderer = new Renderer(canvas);
-// 主菜单背景的实况：每次打开随机一个舞台
-renderer.setStage(STAGES[Math.floor(Math.random() * STAGES.length)].id);
-let fx = new Fx();
+const ctx = canvas.getContext('2d')!;
 
-interface Side {
-  kit: Kit;
-  cpu: Controller;
-  stance: string;
-  victory: string;
-  body: string;
+/** 站着的角色大约多高（游戏里的像素，头顶到脚底），用来算放多大 */
+const BODY_H = 165;
+
+function loadStance(): string {
+  try {
+    const v = JSON.parse(localStorage.getItem(dataKey('bf.stances')) ?? 'null');
+    if (Array.isArray(v) && v.length === 2) return String(v[0]);
+  } catch {
+    /* 用默认值 */
+  }
+  return DEFAULT_STANCE;
 }
 
-function side(): Side {
-  const seed = randomSeed();
-  const rng = new Rng(seed);
+/** P1 现在保存的那一身：装备、站姿、体型、配色 */
+function loadShow() {
+  const loadout = loadLoadouts()[0];
+  const stanceId = loadStance();
+  const bodyId = loadBodies(dataKey('bf.bodies'))[0];
+  const items = loadoutItems(loadout);
+  const build = loadoutBuild(loadout, undefined, stanceId, bodyId);
   return {
-    kit: KITS[rng.int(0, KITS.length - 1)],
-    cpu: createController('cpu', { seed, difficulty: 'hard' }),
-    stance: STANCES[rng.int(0, STANCES.length - 1)]?.id ?? DEFAULT_STANCE,
-    victory: VICTORIES[rng.int(0, VICTORIES.length - 1)].id,
-    body: BODIES[rng.int(0, BODIES.length - 1)].id,
+    build,
+    stance: stanceById(stanceId),
+    body: bodyById(bodyId).shape,
+    equip: buildEquipViews(items).equip,
+    palette: paletteFor(0, loadColors(dataKey('bf.colors'))[0]),
+    // 面朝左，对着菜单
+    fighter: { ...createGame().fighters[0], x: 0, facing: -1 as const },
+    power: powerScore(build),
   };
 }
 
-let sides: [Side, Side] = [side(), side()];
-const state = createGame([loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance, sides[0].body), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance, sides[1].body)]);
-let looks = makeLooks();
+let show = loadShow();
+// 在别的标签页改了配装、或者从对战页退回来：换成新的
+const reload = () => {
+  show = loadShow();
+};
+window.addEventListener('storage', reload);
+window.addEventListener('pageshow', reload);
 
-function makeLooks(): [FighterLook, FighterLook] {
-  const look = (sd: Side): FighterLook => ({ ...buildEquipViews(loadoutItems(sd.kit.loadout)), stance: stanceById(sd.stance), victory: sd.victory, body: bodyById(sd.body).shape, palette: paletteFor(sides.indexOf(sd), sd.kit.colors) });
-  return [look(sides[0]), look(sides[1])];
+let W = 0;
+let H = 0;
+let dpr = 1;
+function resize(): void {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+}
+resize();
+window.addEventListener('resize', resize);
+
+function hexA(hex: string, a: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return `rgba(255,255,255,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-function caption(): void {
-  document.getElementById('now')!.textContent = tr(`正在对打：${sides[0].kit.name} vs ${sides[1].kit.name}`, `Now fighting: ${sides[0].kit.name} vs ${sides[1].kit.name}`);
-}
-caption();
+let tick = 0;
+let shownIdle = '';
 
-function nextMatch(): void {
-  sides = [side(), side()];
-  resetMatch(state, [loadoutBuild(sides[0].kit.loadout, undefined, sides[0].stance, sides[0].body), loadoutBuild(sides[1].kit.loadout, undefined, sides[1].stance, sides[1].body)]);
-  looks = makeLooks();
-  fx = new Fx();
-  caption();
+function caption(name: string): void {
+  if (name === shownIdle) return;
+  shownIdle = name;
+  const base = tr(`当前配装 · ${show.stance.name} · 战力 ${show.power}`, `Current loadout · ${show.stance.name} · Power ${show.power}`);
+  document.getElementById('now')!.textContent = name ? `${base} · ${name}` : base;
 }
+
+function draw(): void {
+  const { stance, build, body, equip, palette, fighter } = show;
+  const a = menuIdleAt(tick, stance);
+  caption(a.idle?.name ?? '');
+  const { sk, pose, px, py, yaw } = poseFighter(fighter, build, stance, { clip: a.clip, frame: a.frame });
+
+  // 窄屏（菜单占满）时角色站中间，否则站在右边空出来的地方
+  const cx = W < 760 ? W * 0.5 : Math.max(W * 0.68, Math.min(W - 220, 560 + (W - 560) * 0.5));
+  const ground = H * 0.87;
+  const size = body.scale;
+  const k = Math.min((H * 0.64) / BODY_H, (W * 0.9) / BODY_H);
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // 背景：深色底，角色身后一团这身配色的霓虹光，脚下一圈地面的光
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#171322');
+  bg.addColorStop(1, '#08080d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  const pulse = 0.5 + 0.5 * Math.sin(tick / 70);
+  const gy = ground - BODY_H * k * 0.55;
+  const glow = ctx.createRadialGradient(cx, gy, 10, cx, gy, H * 0.62);
+  glow.addColorStop(0, hexA(palette.neon, 0.26 + 0.06 * pulse));
+  glow.addColorStop(0.5, hexA(palette.neon, 0.08));
+  glow.addColorStop(1, hexA(palette.neon, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  // 地面：一条亮线 + 往下淡出的反光
+  const floor = ctx.createLinearGradient(0, ground, 0, H);
+  floor.addColorStop(0, hexA(palette.neon, 0.16));
+  floor.addColorStop(0.25, 'rgba(20,18,30,0.9)');
+  floor.addColorStop(1, '#07070b');
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, ground, W, H - ground);
+  ctx.fillStyle = hexA(palette.neon, 0.5);
+  ctx.fillRect(0, ground - 1, W, 1.5);
+  // 脚下的影子：跳起来时变小变淡
+  const lift = Math.max(0, -(pose.rootY ?? 0));
+  ctx.save();
+  ctx.translate(cx, ground + 5 * k * 0.3);
+  ctx.scale(1, 0.2);
+  ctx.fillStyle = `rgba(0,0,0,${0.55 - lift * 0.02})`;
+  ctx.beginPath();
+  ctx.arc(0, 0, (58 - lift * 1.2) * k * size, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.translate(cx, ground);
+  ctx.scale(fighter.facing * k * size, k * size);
+  ctx.translate(px, -py);
+  // 一点微风，披风、头巾这些软的部件会飘
+  const wind: [number, number] = [-0.22 - 0.1 * Math.sin(tick / 47), 0.05 * Math.sin(tick / 31)];
+  drawRig(ctx, sk, palette, equip, { yaw, body, rim: RIM_REST + 0.15 * pulse, tick, wind });
+  ctx.restore();
+}
+
+// 点一下角色（右边空着的地方）：直接看下一段小动作
+canvas.addEventListener('click', () => {
+  if (!menuIdleAt(tick, show.stance).idle) tick = nextMenuIdle(tick, show.stance);
+});
+canvas.title = tr(`点一下看下一段待机动作（${MENU_IDLES.map((m) => m.name).join(' / ')}）`, `Click for the next idle animation (${MENU_IDLES.map((m) => m.name).join(' / ')})`);
 
 const DT = 1000 / 60;
 let acc = 0;
@@ -144,11 +231,9 @@ function loop(now: number): void {
   last = now;
   while (acc >= DT) {
     acc -= DT;
-    step(state, [sides[0].cpu.decide(state, 0), sides[1].cpu.decide(state, 1)]);
-    fx.step(state);
-    if (state.phase === 'matchEnd' && state.phaseFrame >= 150) nextMatch();
+    tick++;
   }
-  renderer.draw(state, fx, { debug: false, paused: false, p1Label: sides[0].kit.name, p2Label: sides[1].kit.name }, looks);
+  draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
