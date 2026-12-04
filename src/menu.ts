@@ -196,6 +196,8 @@ let shownIdle = '-';
 let mood: Mood | undefined;
 /** 面板里点了「看一遍」：先播这个片段（胜利动作播完多停一会儿），播完回到待机 */
 let preview: { clip: string; at: number; win: boolean } | null = null;
+/** 面板里的「角度」：预览时多转多少度 */
+let turn = 0;
 /** 面板开着 */
 let editing = false;
 
@@ -216,6 +218,9 @@ const panel = mountLookPanel(panelEl, look, {
     if (CLIPS[clip]) preview = { clip, at: 0, win };
   },
   onClose: () => openPanel(false),
+  onTurn(deg) {
+    turn = deg;
+  },
   covered: () => show.cover,
   onBare(on) {
     bare = on;
@@ -226,6 +231,7 @@ function openPanel(on: boolean): void {
   editing = on;
   document.body.classList.toggle('looking', on);
   if (!on) {
+    turn = 0;
     bare = false;
     show = loadShow();
     mood = undefined;
@@ -307,7 +313,7 @@ function draw(): void {
   ctx.translate(px, -py);
   // 一点微风，披风、头巾这些软的部件会飘
   const wind: [number, number] = [-0.22 - 0.1 * Math.sin(tick / 47), 0.05 * Math.sin(tick / 31)];
-  drawRig(ctx, sk, palette, equip, { yaw, body, rim: RIM_REST + 0.15 * pulse, tick, wind, mood: mood ?? (preview?.win ? 'win' : undefined) });
+  drawRig(ctx, sk, palette, equip, { yaw: yaw + turn, body, rim: RIM_REST + 0.15 * pulse, tick, wind, mood: mood ?? (preview?.win ? 'win' : undefined) });
   ctx.restore();
 }
 

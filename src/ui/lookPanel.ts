@@ -28,6 +28,8 @@ export interface LookHandlers {
   onClose(): void;
   /** 这身装备里盖住代码头的那件（「脸」外观之类）叫什么；没有 = null */
   covered(): string | null;
+  /** 预览时把角色转多少度看（0 = 平时的角度） */
+  onTurn(deg: number): void;
   /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
   onBare(on: boolean): void;
 }
@@ -38,6 +40,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
   let state = { ...initial };
   let mood: Mood | undefined;
   let bare = false;
+  let turn = 0;
 
   /** 现在的脸：自定义过就是它，没有就是体型原来那个头最接近的搭法（只用来标出选中项） */
   const shownFace = (): Face => {
@@ -72,6 +75,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       ${FACE_PARTS.map((p) => `<div class="lk-row"><span>${esc(p.name)}</span><div class="lk-chips">${chips(p.id, p.options)}</div></div>`).join('')}
       <p class="lk-tip">${tr('表情会跟着对战变：出招皱眉咬牙，挨打闭眼，赢了笑。戴全罩头盔不画头发；这身装备换了「脸」外观（头的图）时看不到这里捏的脸。', 'Expressions follow the fight: scowl when attacking, eyes shut when hit, a smile on a win. Full helmets hide the hair; a Face cosmetic (head image) replaces this face entirely.')}</p>
       <div class="lk-row"><span>${tr('表情预览', 'Expression')}</span><div class="lk-chips"><button data-mood="" class="${mood ? '' : 'on'}">${tr('平时', 'Neutral')}</button>${MOODS.map((m) => `<button data-mood="${m.id}" class="${mood === m.id ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div></div>
+      <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
       <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>
@@ -102,6 +106,15 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
         render();
       }),
     );
+    const slider = root.querySelector<HTMLInputElement>('[data-turn]')!;
+    const setTurn = (v: number): void => {
+      turn = v;
+      slider.value = String(v);
+      slider.nextElementSibling!.textContent = `${v}°`;
+      handlers.onTurn(v);
+    };
+    slider.addEventListener('input', () => setTurn(Number(slider.value)));
+    root.querySelector('[data-turn-reset]')!.addEventListener('click', () => setTurn(0));
     // 拖色盘时只换颜色不重画面板（重画会把色盘关掉），松手后才重画
     root.querySelectorAll<HTMLInputElement>('input[data-color]').forEach((inp) => {
       const set = (redraw: boolean): void => {
@@ -132,6 +145,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     set(s: LookState): void {
       state = { ...s };
       bare = false;
+      turn = 0;
       render();
     },
   };

@@ -1,5 +1,5 @@
 import type { EquipPart, EquipView, Mood } from '../equipment/types';
-import { drawFace, type Face } from './face';
+import { defaultFace, drawFace, type Face } from './face';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
 import { getImage, getRimImage, getShadedImage, getWornImage } from './images';
@@ -84,6 +84,9 @@ export interface RigOptions {
   /** 部位破坏：每个部位的装备坏到哪一步（render/wear.ts）。破损的换成有裂纹缺角的图，崩坏的缺一大块、不再发光。不给 = 都完好 */
   wear?: Partial<WearMap>;
 }
+
+/** 女性体型原来的脸（高马尾 / 短发） */
+const FEMALE_FACES = { ponytail: defaultFace(true, 'ponytail'), bob: defaultFace(true, 'bob') };
 
 /** 描边有多宽（游戏里的像素；装备图自己有缩放时按缩放换算回图片像素） */
 export const RIM_WIDTH = 1.3;
@@ -566,9 +569,10 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const len = b.length;
-  // 自定义了脸：头用 face.ts 的画法（女性体型的头小一圈）
-  if (a.kind === 'head' && pal.face) {
-    drawFace(p, len, a.radius - (body?.female ? 1 : 0), noHair, view.quarter ? (view.back ? 'back' : 'quarter') : 'side', pal.face, mood);
+  // 自定义了脸：头用 face.ts 的画法（女性体型的头小一圈）。女性体型没自定义时也走这里，用它原来那张脸的搭法
+  const face = a.kind === 'head' ? (pal.face ?? (body?.female ? FEMALE_FACES[body.hair] : undefined)) : undefined;
+  if (a.kind === 'head' && face) {
+    drawFace(p, len, a.radius - (body?.female ? 1 : 0), noHair, view.quarter ? (view.back ? 'back' : 'quarter') : 'side', face, mood);
     ctx.restore();
     return;
   }

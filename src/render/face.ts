@@ -195,16 +195,26 @@ export function drawFace(p: Pen, len: number, r: number, noHair: boolean, mode: 
     ctx.strokeStyle = 'rgba(140,40,40,0.7)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(...at(cx, side ? 96 : 84, r - 1.5));
-    ctx.lineTo(...at(cx, side ? 116 : 104, r - 7.5));
+    if (side) {
+      ctx.moveTo(...at(cx, 96, r - 1.5));
+      ctx.lineTo(...at(cx, 116, r - 7.5));
+    } else {
+      ctx.moveTo(cx + 0.5, 0);
+      ctx.lineTo(cx - 5.5, 4.5);
+    }
     ctx.stroke();
   } else if (f.mark === 'paint') {
     ctx.strokeStyle = p.tint(pal.neon);
     ctx.lineWidth = 1.8;
     for (const d of [0, 11]) {
       ctx.beginPath();
-      ctx.moveTo(...at(cx, (side ? 100 : 88) + d, r - 1.8));
-      ctx.lineTo(...at(cx, (side ? 106 : 94) + d, r - 7.5));
+      if (side) {
+        ctx.moveTo(...at(cx, 100 + d, r - 1.8));
+        ctx.lineTo(...at(cx, 106 + d, r - 7.5));
+      } else {
+        ctx.moveTo(cx + 0.2 - d * 0.22, -1);
+        ctx.lineTo(cx - 0.6 - d * 0.22, 4.6);
+      }
       ctx.stroke();
     }
   }
@@ -259,8 +269,9 @@ export function drawFace(p: Pen, len: number, r: number, noHair: boolean, mode: 
 
   // ---- 嘴（戴面罩看不到）
   if (f.jaw !== 'mask' && f.mouth !== 'none') {
-    const [mx, my] = at(cx, side ? 128 : 122, r - 2.6);
-    const k = side ? 1 : 1.3;
+    // 侧脸：嘴在脸的边上，往里一小段。斜着看：嘴横在两只眼下面的正中，宽一倍
+    const [mx, my] = side ? at(cx, 128, r - 2.6) : [cx - 6.6, 9.6];
+    const k = side ? 1 : 2;
     ctx.strokeStyle = f.jaw === 'metal' ? INK : 'rgba(120,40,50,0.85)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
@@ -300,7 +311,11 @@ export function drawFace(p: Pen, len: number, r: number, noHair: boolean, mode: 
   }
 
   // ---- 眼睛和眉毛。斜着看两只眼都看得到（远的那只小一点）
-  const eyes: [number, number, number][] = side ? [[74, r - 5.2, 1.9]] : [[58, r - 5, 1.9], [100, r - 4.6, 1.6]];
+  // 每只眼：[x, y, 大小, 前后方向压扁多少, 眉心在哪边]。斜着看两只眼一样高、一前一后排开，
+  // 靠脸边上那只（远的）小一点、窄一点
+  const eyes: [number, number, number, number, 1 | -1][] = side
+    ? [[...at(cx, 74, r - 5.2), 1.9, 1, 1]]
+    : [[cx + 3.4, 2.4, 1.9, 1, 1], [cx + 3.4, 10, 1.6, 0.7, -1]];
   if (f.eyes === 'visor') {
     const [a, b] = side ? [62, 104] : [40, 106];
     ctx.strokeStyle = OUTLINE;
@@ -311,17 +326,16 @@ export function drawFace(p: Pen, len: number, r: number, noHair: boolean, mode: 
     neonLine(p, () => ctx.arc(cx, 0, r - 1, (a + 2.5) * RAD, (b - 2.5) * RAD), 3);
     if (!side) neonDot(p, ...at(cx, 72, r - 7), 1.4);
   } else {
-    eyes.forEach(([t, rad, size], i) => {
-      const [ex, ey] = at(cx, t, rad);
+    eyes.forEach(([ex, ey, size, w, inner], i) => {
       // 单片镜只罩近的那只眼（侧脸就是唯一那只），另一只是普通的圆眼
       const kind = f.eyes === 'mono' && i > 0 ? 'round' : f.eyes;
-      eye(p, kind, ex, ey, size);
-      if (kind !== 'mono') brow(p, f.brow, ex, ey, size, t < 80 || side ? 1 : -1);
+      eye(p, kind, ex, ey, size, w);
+      if (kind !== 'mono') brow(p, f.brow, ex, ey, size, w, inner);
     });
   }
   if (f.mark === 'implant') {
     // 眼角下面的植入灯 + 太阳穴上的接口
-    const [lx, ly] = at(cx, side ? 100 : 78, r - 3.4);
+    const [lx, ly] = side ? at(cx, 100, r - 3.4) : [cx + 0.4, 5];
     neonLine(p, () => {
       ctx.moveTo(lx, ly);
       ctx.lineTo(lx - 3.4, ly - 0.6);
@@ -332,21 +346,25 @@ export function drawFace(p: Pen, len: number, r: number, noHair: boolean, mode: 
   // ---- 头顶的头发
   if (hair === 'mohawk') spikes(p, cx, r, 6, -115, 20, 9, false);
   else if (hair !== 'bald') {
-    // 发际线从额头斜着划到后颈，线后面整片都是头发
+    // 发际线从额头划到后颈，线后面整片都是头发。侧脸是一条斜线；斜着看脸露得多，
+    // 发际线先沿后脑往上、再横过额头，把两只眼让出来
     const from = side ? 50 : 40;
     ctx.beginPath();
     ctx.arc(cx, 0, r + 2.4, from * RAD, -152 * RAD, true);
-    ctx.quadraticCurveTo(cx - 1, side ? 1 : 4, ...at(cx, from, r + 2.4));
+    if (side) ctx.quadraticCurveTo(cx - 1, 1, ...at(cx, from, r + 2.4));
+    else ctx.quadraticCurveTo(cx + 10, -9, ...at(cx, from, r + 2.4));
     ctx.closePath();
     fillHair();
-    if (hair === 'spiky') spikes(p, cx, r + 1.5, 7, -140, from - 8, 13, true);
+    // 斜着看时前额的刺收短一些，别垂下来挡住眼睛
+    if (hair === 'spiky') spikes(p, cx, r + 1.5, side ? 7 : 6, -140, side ? from - 8 : 6, 13, true);
     else {
       // 刘海：两三撮从发际线搭到额头上
       ctx.lineWidth = 1.4;
-      for (const t of side ? [34, 52] : [26, 46, 68]) {
+      const tip = side ? r - 6.5 : r - 4.5;
+      for (const t of side ? [34, 52] : [20, 42]) {
         ctx.beginPath();
         ctx.moveTo(...at(cx, t - 12, r + 1.5));
-        ctx.quadraticCurveTo(...at(cx, t + 2, r + 2.5), ...at(cx, t + 14, r - 6.5));
+        ctx.quadraticCurveTo(...at(cx, t + 2, r + 2.5), ...at(cx, t + 14, tip));
         ctx.quadraticCurveTo(...at(cx, t + 2, r - 3), ...at(cx, t - 12, r - 4));
         ctx.closePath();
         ctx.fillStyle = p.tint(pal.hair);
@@ -389,7 +407,7 @@ function spikes(p: Pen, cx: number, r: number, n: number, a0: number, a1: number
 }
 
 /** 一只眼睛。局部坐标里 x 是上下（+x 朝头顶）、y 是前后 */
-function eye(p: Pen, kind: string, ex: number, ey: number, s: number): void {
+function eye(p: Pen, kind: string, ex: number, ey: number, s: number, w = 1): void {
   const { ctx } = p;
   ctx.lineWidth = 1.3;
   ctx.strokeStyle = INK;
@@ -408,47 +426,50 @@ function eye(p: Pen, kind: string, ex: number, ey: number, s: number): void {
     // 一道弧线：眯眼往下弯，笑眼往上拱，挨打时紧闭成一条斜线
     const bend = kind === 'happy' ? 1.1 : kind === 'closed' ? -0.9 : 0;
     ctx.beginPath();
-    ctx.moveTo(ex + (kind === 'shut' ? 0.8 : 0), ey - s * 1.4);
-    ctx.quadraticCurveTo(ex + bend * s, ey, ex - (kind === 'shut' ? 0.8 : 0), ey + s * 1.4);
+    ctx.moveTo(ex + (kind === 'shut' ? 0.8 : 0), ey - s * 1.4 * w);
+    ctx.quadraticCurveTo(ex + bend * s, ey, ex - (kind === 'shut' ? 0.8 : 0), ey + s * 1.4 * w);
     ctx.stroke();
     return;
   }
   const sharp = kind === 'sharp';
   ctx.beginPath();
-  ctx.ellipse(ex, ey, s * (sharp ? 0.5 : 0.8), s * (sharp ? 1.6 : 1.35), 0, 0, Math.PI * 2);
+  ctx.ellipse(ex, ey, s * (sharp ? 0.5 : 0.8), s * (sharp ? 1.6 : 1.35) * w, 0, 0, Math.PI * 2);
   ctx.fillStyle = INK;
   ctx.fill();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(ex + s * (sharp ? 0.1 : 0.35), ey + s * 0.4, s * (sharp ? 0.28 : 0.38), 0, Math.PI * 2);
+  ctx.arc(ex + s * (sharp ? 0.1 : 0.35), ey + s * 0.4 * w, s * (sharp ? 0.28 : 0.38), 0, Math.PI * 2);
   ctx.fill();
   if (sharp) {
     // 上眼线压下来，往后挑出去
     ctx.beginPath();
-    ctx.moveTo(ex + s * 0.75, ey + s * 1.7);
-    ctx.lineTo(ex + s * 0.75, ey - s * 1.6);
-    ctx.lineTo(ex + s * 1.5, ey - s * 2.6);
+    ctx.moveTo(ex + s * 0.75, ey + s * 1.7 * w);
+    ctx.lineTo(ex + s * 0.75, ey - s * 1.6 * w);
+    ctx.lineTo(ex + s * 1.5, ey - s * 2.6 * w);
     ctx.stroke();
   }
 }
 
 /** 一条眉毛，画在眼睛上方。inner = 眉心在哪一边（+1 = 脸朝的方向那边） */
-function brow(p: Pen, kind: string, ex: number, ey: number, s: number, inner: 1 | -1): void {
+function brow(p: Pen, kind: string, ex: number, ey: number, sz: number, w: number, inner: 1 | -1): void {
   if (kind === 'none') return;
   const { ctx } = p;
+  // 前后方向跟着眼睛一起压扁
+  const s = sz;
+  const sy = sz * w;
   const up = ex + s * 2.2;
   ctx.strokeStyle = INK;
   ctx.lineWidth = kind === 'thick' ? 2.6 : 1.5;
   ctx.beginPath();
   if (kind === 'angry') {
-    ctx.moveTo(up + s * 0.7, ey - inner * s * 1.7);
-    ctx.lineTo(up - s * 0.75, ey + inner * s * 1.7);
+    ctx.moveTo(up + s * 0.7, ey - inner * sy * 1.7);
+    ctx.lineTo(up - s * 0.75, ey + inner * sy * 1.7);
   } else if (kind === 'soft') {
-    ctx.moveTo(up - s * 0.3, ey - s * 1.8);
-    ctx.quadraticCurveTo(up + s * 0.9, ey, up - s * 0.3, ey + s * 1.8);
+    ctx.moveTo(up - s * 0.3, ey - sy * 1.8);
+    ctx.quadraticCurveTo(up + s * 0.9, ey, up - s * 0.3, ey + sy * 1.8);
   } else {
-    ctx.moveTo(up, ey - s * 1.7);
-    ctx.lineTo(up, ey + s * 1.7);
+    ctx.moveTo(up, ey - sy * 1.7);
+    ctx.lineTo(up, ey + sy * 1.7);
   }
   ctx.stroke();
 }
