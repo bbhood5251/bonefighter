@@ -174,6 +174,11 @@ export interface MoveData {
    * landing：没打中就落地（扑空）时多停这么多帧落地硬直。判定一直留到落地（打中一下就不再打）
    */
   leap?: { frame: number; vx: number; vy: number; landing?: number };
+  /**
+   * 撑头翻越（空中的招，扑袭）：打中站在地上的对手后，一手按住对手的头、往前翻一整圈越过去，落在对手身后 gap 像素处。
+   * 一共 frames 帧，路线是一条经过对手头顶正上方的弧线（最高处手正好按在头上），动作片段 <招式 id>_vault
+   */
+  vault?: { frames: number; gap: number };
   /** 防不住（打击技）：对手按着后也照样挨打（扑袭）。当身、举盾、护盾照常管用 */
   unblockable?: boolean;
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
@@ -1433,13 +1438,14 @@ const list: MoveData[] = [
   },
   {
     // 扑袭：蹲一下、张开翅膀往前小跳（真的离地，是空中状态，对空能打下来），双爪朝前扑过去，防不住。
-    // 碰到对手只有轻拳的伤害，人接着从对手头上飞过去落在身后；对手被扑得重重往后一仰（长硬直），
+    // 碰到对手只有轻拳的伤害，一手按住对手的头往前翻一整圈越过去，落在身后；对手被扑得重重往后一仰（长硬直），
     // 背对着落地的你，正好接着打背后。打空落地有硬直
     id: 'sp_pounce', name: '扑袭', stance: 'stand', special: true, hitstop: 8, push: 0,
     motion: { input: '63214', button: 'K', window: 18 },
     startup: 8, active: 40, recovery: 6,
     leap: { frame: 5, vx: 680, vy: 1150, landing: 14 },
     passThrough: [5, 60],
+    vault: { frames: 18, gap: 46 },
     hitboxes: [{ x: 0, y: -30, w: 46, h: 72 }],
     unblockable: true,
     damage: 30, hitstun: 40, blockstun: 0, level: 'mid',

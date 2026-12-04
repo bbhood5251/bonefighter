@@ -56,6 +56,11 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'land':
       return g('squat', 0);
     case 'air':
+      // 撑头翻越（扑袭打中后）：按翻越走了几帧播翻越片段
+      if (f.move?.vault) {
+        const vc = `${f.move.id}_vault`;
+        if (CLIPS[vc]) return a(vc, f.move.vault.t);
+      }
       if (f.move) return mv(false);
       if (f.airJumped && build.passives.includes('jet_jump')) {
         if (f.jetDir && f.stateFrame < 18) return a(f.jetDir > 0 ? 'jet_dash' : 'jet_back', f.stateFrame);

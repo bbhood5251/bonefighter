@@ -77,7 +77,27 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?:
       }
     }
   }
+  // 撑头翻越（扑袭打中后）：翻到上面那几帧，双手按在对手头顶（翻越开始时记下的那一点）
+  const v = f.move?.vault;
+  if (v && !force) {
+    const w = vaultGrip(v.t);
+    if (w > 0) {
+      const k = 100 / build.sizePct;
+      const lx = (((v.hx - f.x) * f.facing) / SUB) * k;
+      const ly = ((v.hy - f.y) / SUB) * k;
+      for (const limb of ['arm_R', 'arm_L'] as const) pose = reachTip(pose, limb, { x: lx - px, y: py - ly }, w);
+      sk = solvePose(pose);
+    }
+  }
   return { pose, sk, px, py, yaw };
+}
+
+/** 撑头翻越时双手按头的权重：第 4~6 帧伸手按上去，按到第 11 帧，13 帧前松开 */
+export function vaultGrip(t: number): number {
+  if (t <= 4 || t >= 13) return 0;
+  if (t < 6) return (t - 4) / 2;
+  if (t <= 11) return 1;
+  return (13 - t) / 2;
 }
 
 /** 判定生效前 3 帧逐渐对准，生效期间完全对准，收招后 4 帧内放开 */

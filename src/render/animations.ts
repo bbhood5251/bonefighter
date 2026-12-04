@@ -1613,6 +1613,18 @@ export const CLIPS: Record<string, Clip> = {
     [46, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
     [53, JUMP],
   ]),
+  /**
+   * 扑袭打中后撑头翻越（帧数 = MoveData.vault.frames）：骨盆往前转一整圈。
+   * 先探手按住头（转到 90°，身子横着），翻到倒立（180°，双臂笔直朝下撑在对手头顶，两腿朝天），
+   * 再翻过去收腿（270°），转回来准备落地（360°）。手臂角度是相对躯干的，0 = 顺着躯干伸过头顶
+   */
+  sp_pounce_vault: clip(18, false, [
+    [0, { ...POUNCE, pelvis: 0, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [5, { ...JUMP, pelvis: 70, torso: -90, neck: -10, head: -10, upper_arm_R: 4, forearm_R: 0, hand_R: 20, upper_arm_L: -4, forearm_L: 0, hand_L: 20, ...legs(40, 70, 70, 80) }],
+    [9, { ...JUMP, pelvis: 180, torso: -90, neck: -20, head: -10, upper_arm_R: 6, forearm_R: 0, hand_R: 30, upper_arm_L: -6, forearm_L: 0, hand_L: 30, ...legs(80, 6, 100, 10) }],
+    [13, { ...JUMP, pelvis: 270, torso: -90, neck: 0, upper_arm_R: 20, forearm_R: -10, upper_arm_L: 10, forearm_L: -10, ...legs(30, 100, 50, 110) }],
+    [18, { ...JUMP, pelvis: 360 }],
+  ]),
   /** 重后仰（硬直 ≥ 28 帧的受击：扑袭、穿影投、回身踢……）：被打得整个上身往后仰、双手甩开，慢慢站回来 */
   hit_stagger: clip(40, false, [
     [0, GUARD],
@@ -1903,6 +1915,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_bloodkill_hold: { ref: 'stand', override: ARMS },
   sp_pounce: { ref: 'stand', override: ARMS },
   hit_stagger: { ref: 'stand' },
+  sp_pounce_vault: { ref: 'stand', override: [...WHOLE, 'pelvis'] },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },

@@ -52,6 +52,11 @@ export interface MoveInstance {
   close?: 1 | -1;
   /** 倒地追击打中后：招式改到这一帧结束（和对手同时起身），不按招式总帧数 */
   until?: number;
+  /**
+   * 撑头翻越（MoveData.vault）：打中后走的路线（子像素，二次贝塞尔：起点 → 控制点 → 落点，落点在地上），
+   * t = 已经走了几帧，走满 MoveData.vault.frames 帧落地。hx / hy = 对手头顶那一点（画的时候双手按在这里，纯表现）
+   */
+  vault?: { t: number; x0: number; y0: number; x1: number; y1: number; x2: number; hx: number; hy: number };
 }
 
 export interface Fighter {

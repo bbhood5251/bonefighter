@@ -273,6 +273,10 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
       break;
     case 'air': {
       const dm = f.move ? moveOf(b, f.move.id) : null;
+      if (dm?.vault && f.move!.vault) {
+        vaultStep(s, i, dm.vault.frames);
+        break;
+      }
       if (dm?.dive && f.move!.frame >= dm.startup - 1) {
         f.jetDash = 0;
         f.vx = dm.dive.vx * f.facing;
@@ -1453,6 +1457,44 @@ function slipStep(s: GameState, i: 0 | 1, sb: { vx: number; gap: number }): void
   }
 }
 
+/**
+ * 撑头翻越：从现在的位置出发，经过「手按在对手头顶」的那一点，落到对手身后 gap 像素的地上。
+ * 最高点（t = 一半）骨盆正好在对手头顶上方一个「躯干 + 手臂」的高度，倒立的手按在头上
+ */
+function startVault(s: GameState, ai: 0 | 1, v: { frames: number; gap: number }): void {
+  const a = s.fighters[ai];
+  const di = ai === 0 ? 1 : 0;
+  const d = s.fighters[di];
+  const ab = s.builds[ai];
+  const dir = d.x >= a.x ? 1 : -1;
+  let head = 0;
+  for (const h of s.builds[di].hurt.stand) head = Math.max(head, h.y + h.h);
+  // 骨盆到倒立的指尖：躯干到肩 42 + 手臂 61；画的时候空中骨盆离逻辑 y 高 72（都按自己的体格缩放）
+  const midY = (head + scalePx(VAULT_REACH, ab.sizePct) - scalePx(VAULT_HIP, ab.sizePct)) * SUB;
+  const x2 = d.x + dir * v.gap * SUB;
+  a.move!.vault = {
+    t: 0, x0: a.x, y0: a.y, x2, hx: d.x, hy: head * SUB,
+    x1: 2 * d.x - Math.trunc((a.x + x2) / 2),
+    y1: 2 * midY - Math.trunc(a.y / 2),
+  };
+  a.vx = 0;
+  a.vy = 0;
+}
+
+/** 撑头翻越走一帧；走满就落地 */
+function vaultStep(s: GameState, i: 0 | 1, frames: number): void {
+  const f = s.fighters[i];
+  const v = f.move!.vault!;
+  v.t++;
+  const n = frames;
+  const t = Math.min(v.t, n);
+  const u = n - t;
+  f.x = Math.trunc((u * u * v.x0 + 2 * u * t * v.x1 + t * t * v.x2) / (n * n));
+  f.y = Math.trunc((u * u * v.y0 + 2 * u * t * v.y1) / (n * n));
+  clampX(f, s.builds[i]);
+  if (t >= n) land(f);
+}
+
 /** 贴近（MoveData.closeIn）：打中后往对手那边靠一帧，靠到中心相距 gap 像素以内就停 */
 function closeStep(s: GameState, i: 0 | 1, ci: { vx: number; gap: number }): void {
   const f = s.fighters[i];
@@ -1665,6 +1707,10 @@ function canGrab(s: GameState, ai: 0 | 1): boolean {
 export function grabRange(range: number, a: FighterBuild, d: FighterBuild): number {
   return scalePx(range, a.sizePct) + (a.pushHalf - scalePx(CHAR.pushHalfWidth, a.sizePct)) + (d.pushHalf - CHAR.pushHalfWidth);
 }
+
+/** 撑头翻越：骨盆到倒立时指尖的距离、空中骨盆离逻辑 y 的高度（像素，标准体格；和 render 的骨架 / AIR_HIP 对上） */
+const VAULT_REACH = 103;
+const VAULT_HIP = 72;
 
 /** 抓住时把被投方拉到离投方多远（像素）：不小于两人的推挤盒之和，免得抓住的一瞬间被挤开 */
 function holdDist(a: FighterBuild, d: FighterBuild): number {
@@ -2037,6 +2083,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   if (!projectile && a.move && d.hp > 0) {
     if (m.turnFoe) faceBack(a, d);
     if (m.slipBehind) a.move.slip = d.x >= a.x ? 1 : -1;
+    if (m.vault && a.state === 'air' && d.y === 0) startVault(s, ai, m.vault);
     if (m.closeIn) {
       a.move.close = d.x >= a.x ? 1 : -1;
       // 空中：不再往外飘，只按贴近的速度靠过去

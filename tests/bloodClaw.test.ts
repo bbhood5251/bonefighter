@@ -7,6 +7,9 @@ import { IN } from '../src/logic/input';
 import { CHAR } from '../src/data/character';
 import { createGame, step } from '../src/logic/sim';
 import { STAGGER_STUN } from '../src/render/animator';
+import { poseFighter } from '../src/render/fighterPose';
+import { limbTip } from '../src/render/ik';
+import { stanceById } from '../src/render/stances';
 import type { FighterBuild } from '../src/logic/build';
 
 // 血爪：拳击站姿的跳重拳「扑爪」（一直扎到打中或落地）、投技超必杀「血杀」（血 3 + 爪，扑过去按住连抓、吸血）、
@@ -131,6 +134,37 @@ describe('扑袭', () => {
     expect(MOVES.sp_pounce.hitstun).toBeGreaterThanOrEqual(STAGGER_STUN);
     // 自己落地能动了，对手还要硬直一阵子
     expect(d.stun).toBeGreaterThan(6);
+  });
+
+  it('打中后撑着对手的头往前翻一整圈：最高处双手按在对手头顶，然后落在身后', () => {
+    const b0 = bloodBuild();
+    const s = fight(b0, 150);
+    let vaulted = 0;
+    let onHead = 0;
+    let maxY = 0;
+    for (let t = 0; t < 80; t++) {
+      step(s, [POUNCE[t] ?? 0, IN.RIGHT | IN.DOWN]);
+      const [a, d] = s.fighters;
+      const v = a.move?.vault;
+      if (!v) continue;
+      vaulted++;
+      maxY = Math.max(maxY, a.y);
+      const fp = poseFighter(a, b0, stanceById('boxing'));
+      for (const limb of ['arm_R', 'arm_L'] as const) {
+        const tip = limbTip(fp.sk, limb);
+        const hx = a.x / SUB + a.facing * (tip.x + fp.px);
+        const hy = a.y / SUB + fp.py - tip.y;
+        if (Math.abs(hx - d.x / SUB) < 6 && Math.abs(hy - v.hy / SUB) < 6) onHead++;
+      }
+    }
+    expect(vaulted).toBeGreaterThanOrEqual(MOVES.sp_pounce.vault!.frames);
+    // 翻到比对手头顶还高
+    expect(maxY).toBeGreaterThan(150 * SUB);
+    // 两只手各按住好几帧
+    expect(onHead).toBeGreaterThanOrEqual(6);
+    const [a, d] = s.fighters;
+    expect(a.x - d.x).toBeGreaterThanOrEqual((MOVES.sp_pounce.vault!.gap - 2) * SUB);
+    expect(a.y).toBe(0);
   });
 
   it('扑空落地有硬直；人在空中，会被对空打下来', () => {
