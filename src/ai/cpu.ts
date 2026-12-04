@@ -753,6 +753,8 @@ export function reach(m: MoveData): number {
   if (m.projectile) r = Math.max(r, 1000);
   // 分身术：分身自己冲过去打
   if (m.decoy?.kind === 'clone') r = Math.max(r, 400);
+  // 跳起来扑过去的（扑袭）：大约是落地前飞出去的一半距离
+  if (m.leap) r += Math.trunc((m.leap.vx * m.leap.vy) / CHAR.gravity / SUB);
   if (m.advance && m.advance.vx > 0) {
     const frames = Math.max(0, Math.min(m.advance.to, m.startup - 1 + m.active) - m.advance.from);
     r += (m.advance.vx * frames) / SUB;

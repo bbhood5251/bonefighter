@@ -96,32 +96,71 @@ describe('扑袭', () => {
     expect(itemsBuild(['mask_oni', 'robe_blood', 'wings'].map(item), []).specials).not.toContain('sp_pounce');
   });
 
-  it('防不住，只有轻拳的伤害；越到对手身后，对手背对自己、重后仰，硬直长到能接着打', () => {
+  it('真的跳起来：离地飞过去，防不住，只有轻拳的伤害；落在对手身后，对手背对自己、重后仰，硬直长到能接着打', () => {
     const s = fight(bloodBuild(), 150);
     let hit = -1;
-    for (let t = 0; t < 40; t++) {
+    let maxY = 0;
+    let landedAt = -1;
+    for (let t = 0; t < 80; t++) {
       // p2 一直蹲防（按着后下，不会走开）
       step(s, [POUNCE[t] ?? 0, IN.RIGHT | IN.DOWN]);
+      maxY = Math.max(maxY, s.fighters[0].y);
       for (const e of s.events) {
         expect(e.kind).not.toBe('block');
         if (e.kind === 'hit' && e.attacker === 0) {
           hit = t;
+          expect(s.fighters[0].y).toBeGreaterThan(0);
           expect(e.damage).toBeLessThanOrEqual(Math.ceil((MOVES.s_lp.damage * bloodBuild().dmgPct) / 100));
         }
       }
-      if (hit >= 0 && !s.fighters[0].move) break;
+      if (hit >= 0 && s.fighters[0].state === 'idle') {
+        landedAt = t;
+        break;
+      }
     }
     expect(hit).toBeGreaterThan(0);
+    expect(landedAt).toBeGreaterThan(hit);
+    // 跳得起来：最高点离地五六十像素以上（从对手头上越过去）
+    expect(maxY).toBeGreaterThan(50 * SUB);
     const [a, d] = s.fighters;
     expect(MOVES.sp_pounce.damage).toBe(MOVES.s_lp.damage);
-    // 落在身后：自己在对手右边，两人都朝左（对手背对自己）
+    // 落在身后：自己在对手右边，对手还朝左（背对自己）
     expect(a.x).toBeGreaterThan(d.x);
-    expect(a.facing).toBe(-1);
     expect(d.facing).toBe(-1);
     expect(d.state).toBe('hitstun');
     expect(MOVES.sp_pounce.hitstun).toBeGreaterThanOrEqual(STAGGER_STUN);
-    // 自己已经能动了，对手还要硬直一阵子
-    expect(d.stun).toBeGreaterThan(8);
+    // 自己落地能动了，对手还要硬直一阵子
+    expect(d.stun).toBeGreaterThan(6);
+  });
+
+  it('扑空落地有硬直；人在空中，会被对空打下来', () => {
+    // 扑空：对手离得很远
+    const s = fight(bloodBuild(), 420);
+    let landLag = 0;
+    for (let t = 0; t < 70; t++) {
+      step(s, [POUNCE[t] ?? 0, 0]);
+      if (s.fighters[0].state === 'land') landLag++;
+    }
+    expect(landLag).toBeGreaterThanOrEqual(MOVES.sp_pounce.leap!.landing!);
+    // 对空：炎拳看到人跳起来扑过来（还隔着 130 像素）就搓升龙，把人从空中打下来
+    const flame = KITS.find((k) => k.id === 'flame')!;
+    const s2 = createGame([bloodBuild(), loadoutBuild(flame.loadout, undefined, flame.stance)]);
+    s2.phase = 'fight';
+    s2.phaseFrame = 100;
+    s2.fighters[0].x = 500 * SUB;
+    s2.fighters[1].x = 680 * SUB;
+    const DP = [L, D, D | L, L | IN.HP]; // 623P（面朝左）
+    let from = -1;
+    let knocked = false;
+    for (let t = 0; t < 50; t++) {
+      const [a, d] = s2.fighters;
+      if (from < 0 && a.y > 0 && Math.abs(d.x - a.x) < 130 * SUB) from = t;
+      step(s2, [POUNCE[t] ?? 0, from >= 0 ? (DP[t - from] ?? 0) : 0]);
+      if (s2.events.some((e) => e.kind === 'hit' && e.attacker === 1)) knocked = true;
+      expect(s2.events.some((e) => e.kind === 'hit' && e.attacker === 0)).toBe(false);
+    }
+    expect(knocked).toBe(true);
+    expect(['airHit', 'knockdown', 'getup']).toContain(s2.fighters[0].state);
   });
 });
 

@@ -168,6 +168,12 @@ export interface MoveData {
   };
   /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
   drain?: number;
+  /**
+   * 跳起来的地面招（扑袭）：第 frame 帧离地，进入空中状态（vx 往前、vy 往上，子像素/帧，照常受重力），
+   * 招式接着在空中走完；落地就结束招式。用空中的受击框、会被对空打下来。
+   * landing：没打中就落地（扑空）时多停这么多帧落地硬直。判定一直留到落地（打中一下就不再打）
+   */
+  leap?: { frame: number; vx: number; vy: number; landing?: number };
   /** 防不住（打击技）：对手按着后也照样挨打（扑袭）。当身、举盾、护盾照常管用 */
   unblockable?: boolean;
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
@@ -1426,16 +1432,17 @@ const list: MoveData[] = [
     damage: 190, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: -700, launchVx: 150,
   },
   {
-    // 扑袭：往前小跳、双爪朝前扑出去，防不住。碰到对手只有轻拳的伤害，但从他头上越过去落在身后、转身，
-    // 对手被扑得重重往后一仰（长硬直、背对自己），落地正好接着打背后。打空收招不短
+    // 扑袭：蹲一下、张开翅膀往前小跳（真的离地，是空中状态，对空能打下来），双爪朝前扑过去，防不住。
+    // 碰到对手只有轻拳的伤害，人接着从对手头上飞过去落在身后；对手被扑得重重往后一仰（长硬直），
+    // 背对着落地的你，正好接着打背后。打空落地有硬直
     id: 'sp_pounce', name: '扑袭', stance: 'stand', special: true, hitstop: 8, push: 0,
     motion: { input: '63214', button: 'K', window: 18 },
-    startup: 9, active: 8, recovery: 14,
-    advance: { from: 2, to: 16, vx: 700 },
-    hitboxes: [{ x: 16, y: 44, w: 62, h: 70 }],
-    unblockable: true, endOnContact: true,
-    slipBehind: { vx: 1400, gap: 48 },
-    damage: 30, hitstun: 36, blockstun: 0, level: 'mid',
+    startup: 8, active: 40, recovery: 6,
+    leap: { frame: 5, vx: 680, vy: 1150, landing: 14 },
+    passThrough: [5, 60],
+    hitboxes: [{ x: 0, y: -30, w: 46, h: 72 }],
+    unblockable: true,
+    damage: 30, hitstun: 40, blockstun: 0, level: 'mid',
     sound: { swing: 'whoosh_light', hit: 'hit_claw' },
   },
   {

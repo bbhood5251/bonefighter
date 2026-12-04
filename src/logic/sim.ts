@@ -294,7 +294,12 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
         f.x += f.vx;
         if (--f.jetDash === 0) f.vx = Math.trunc(f.vx / 3);
       } else airPhysics(f, b);
-      if (f.y <= 0) land(f);
+      if (f.y <= 0) {
+        // 跳起来的招没走完就落地（扑空）：落地硬直加长
+        const lag = f.move && !f.move.hit ? (dm?.leap?.landing ?? 0) : 0;
+        land(f);
+        if (lag) f.stateFrame = CHAR.landing - lag;
+      }
       else if (f.move && f.move.frame >= moveDuration(moveOf(b, f.move.id), b)) f.move = null;
       break;
     }
@@ -312,6 +317,14 @@ function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
     case 'attack': {
       const mv = f.move!;
       const m = moveOf(b, mv.id);
+      if (m.leap && mv.frame === m.leap.frame) {
+        // 跳起来的招（扑袭）：离地，接下来按空中状态走（招式保留）
+        enter(f, 'air');
+        f.vx = m.leap.vx * f.facing;
+        f.vy = m.leap.vy;
+        f.y += f.vy;
+        break;
+      }
       if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
       if (m.projectile) {
         const n = volleyIndex(m, mv.frame);

@@ -1470,9 +1470,9 @@
   "name": "扑袭",
   "stance": "stand",
   "kind": "special",
-  "startup": 9,
-  "active": 8,
-  "recovery": 14,
+  "startup": 8,
+  "active": 40,
+  "recovery": 6,
   "damage": 30,
   "level": "mid",
   "input": "63214K"

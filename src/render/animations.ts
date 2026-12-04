@@ -1603,16 +1603,15 @@ export const CLIPS: Record<string, Clip> = {
     [44, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
   ]),
   /**
-   * 扑袭：一蹲 → 蹬地往前小跳（rootY 抬起来），双爪朝前张开扑出去 → 落地缓冲。
-   * 打中后从对手头上越过去（逻辑上是 slipBehind 穿到身后），落地转身
+   * 扑袭：一蹲 → 蹬地往前小跳（离地之后是空中状态，高度由模拟决定，这里只管姿势），
+   * 身子前倾、双爪朝前张开、两腿收起来扑过去；打中后（招式在空中结束）接回普通的跳跃姿势落下
    */
-  sp_pounce: clip(30, false, [
+  sp_pounce: clip(53, false, [
     [0, GUARD],
-    [3, { ...GUARD, torso: -60, neck: -20, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 215, forearm_L: -30, ...legs(40, 80, 138, 30), rootY: -6 }],
-    [8, { ...POUNCE, torso: -30, ...legs(-10, 110, 150, 60), rootY: 46 }],
-    [16, { ...POUNCE, torso: -30, ...legs(-10, 110, 150, 60), rootY: 40 }],
-    [21, { ...MAUL, upper_arm_R: 60, forearm_R: -20, upper_arm_L: 70, forearm_L: -20, rootY: 0 }],
-    [30, GUARD],
+    [4, { ...GUARD, torso: -60, neck: -20, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 215, forearm_L: -30, ...legs(40, 80, 138, 30) }],
+    [7, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [46, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [53, JUMP],
   ]),
   /** 重后仰（硬直 ≥ 28 帧的受击：扑袭、穿影投、回身踢……）：被打得整个上身往后仰、双手甩开，慢慢站回来 */
   hit_stagger: clip(40, false, [
