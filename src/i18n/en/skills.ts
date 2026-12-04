@@ -121,7 +121,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   wave_sword: {
     name: 'Wave Sword',
-    desc: 'Costs one meter bar: raise the sword overhead and bring it down slowly; a serpentine sword wave crawls forward along the ground, stops 350 px out and lingers briefly. High damage, knocks down, and it destroys enemy projectiles and keeps going. Slow to come out and long recovery, so it gets punished up close',
+    desc: 'Costs half a meter bar: raise the sword overhead and bring it down slowly; a serpentine sword wave crawls forward along the ground, stops 350 px out and lingers briefly. High damage, knocks down, and it destroys enemy projectiles and keeps going. Slow to come out and long recovery, so it gets punished up close',
   },
   oath: {
     name: 'Oath Awakening',
@@ -290,7 +290,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   sword_thrust: {
     name: 'Stigmata Thrust',
-    desc: 'Costs 1 bar of Meter. Draw the sword and spin into a long-range thrust that knocks down. Hold P while drawing to charge; at a full 2-second charge the blade wraps in a whirlwind and the thrust becomes unblockable with more damage. You stand still while charging and can be interrupted',
+    desc: 'Costs half a bar of Meter. Draw the sword and spin into a long-range thrust that knocks down. Hold P while drawing to charge; at a full 2-second charge the blade wraps in a whirlwind and the thrust becomes unblockable with more damage. You stand still while charging and can be interrupted',
   },
   divekick: {
     name: 'Hawk Dive Kick',

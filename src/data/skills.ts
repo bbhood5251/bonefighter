@@ -64,9 +64,9 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
   },
   {
-    // 排在波动前面：同一个指令，背着剑又有火的配装出波动剑（能量不够一格时落到波动）
+    // 排在波动前面：同一个指令，背着剑又有火的配装出波动剑（能量不够半格时落到波动）
     id: 'wave_sword', name: '波动剑', kind: 'move', grants: 'sp_wave_sword', notation: '236P',
-    desc: '花一格能量：拔剑举过头顶慢慢劈下，一道蛇形剑气贴着地面往前爬，爬到 350 像素远就停住、再留一会儿。伤害高、击倒，能把对手的飞行道具打掉、自己接着走。出手慢、收招长，贴身放会挨打',
+    desc: '花半格能量：拔剑举过头顶慢慢劈下，一道蛇形剑气贴着地面往前爬，爬到 350 像素远就停住、再留一会儿。伤害高、击倒，能把对手的飞行道具打掉、自己接着走。出手慢、收招长，贴身放会挨打',
     requires: { slotTags: { back: ['blade'] }, stats: { str: 15, mag: 15 } },
   },
   {
@@ -405,7 +405,7 @@ const RULES_ZH: SkillRule[] = [
   {
     // 排在手里剑、炎柱后面：同一个指令
     id: 'sword_thrust', name: '圣痕突', kind: 'move', grants: 'sp_sword_thrust', notation: '214P',
-    desc: '花一格能量，拔剑旋身突刺，冲得很远、命中击倒。拉剑时按住拳键可以蓄力，蓄满 2 秒剑身卷起旋风：这一突不能防御、伤害更高。蓄力时站着不动，会被打断',
+    desc: '花半格能量，拔剑旋身突刺，冲得很远、命中击倒。拉剑时按住拳键可以蓄力，蓄满 2 秒剑身卷起旋风：这一突不能防御、伤害更高。蓄力时站着不动，会被打断',
     requires: { slotTags: { back: ['blade'] }, stats: { str: 16, agi: 16 } },
   },
   {

@@ -124,8 +124,8 @@ describe('誓言觉醒', () => {
 });
 
 describe('波动剑', () => {
-  it('花一格能量；剑气打得到 350 像素外的对手', () => {
-    const s = fight(knight(), 360, CHAR.meterBar);
+  it('花半格能量；剑气打得到 350 像素外的对手', () => {
+    const s = fight(knight(), 360, CHAR.meterBar / 2);
     const ev = run(s, qcf(IN.HP), 90);
     expect(s.fighters[0].meter).toBe(0);
     const hit = ev.find((e) => e.kind === 'hit' && e.attacker === 0);
@@ -149,8 +149,8 @@ describe('波动剑', () => {
     expect(front).toBe(350);
   });
 
-  it('能量不够一格就放不出来', () => {
-    const s = fight(knight(), 360, 0);
+  it('能量不够半格就放不出来', () => {
+    const s = fight(knight(), 360, CHAR.meterBar / 2 - 1);
     run(s, qcf(IN.HP), 60);
     expect(s.projectiles.some((x) => x.owner === 0)).toBe(false);
   });

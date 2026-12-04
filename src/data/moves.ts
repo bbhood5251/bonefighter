@@ -1061,11 +1061,11 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   {
-    // 波动剑：花一格能量。拔剑举过头顶、慢慢往下劈，劈到身前时放出一道蛇形剑气贴着地面往前爬，
+    // 波动剑：花半格能量。拔剑举过头顶、慢慢往下劈，劈到身前时放出一道蛇形剑气贴着地面往前爬，
     // 爬到 350 像素（剑气前端离自己）就停住、再留一会儿。能把对手的飞行道具打掉、自己接着走。出手慢、收招长
     id: 'sp_wave_sword', name: '波动剑', stance: 'stand', ...HEAVY, special: true, wield: true, hitstop: 12,
     motion: { input: '236', button: 'P', window: 12 },
-    cost: 1000,
+    cost: 500,
     startup: 20, active: 1, recovery: 30,
     hitboxes: [],
     // 中心从 80 出发，每帧 9 像素，走 28 帧到 332，前端（+18）正好 350；再停 10 帧
@@ -1086,11 +1086,11 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_blade' },
   },
   {
-    // 圣痕突：花一格能量。拉剑蓄势时按住拳键可以蓄力（最多 2 秒），松开就旋身突刺出去，距离很远、命中击倒。
+    // 圣痕突：花半格能量。拉剑蓄势时按住拳键可以蓄力（最多 2 秒），松开就旋身突刺出去，距离很远、命中击倒。
     // 蓄满 2 秒剑身卷起旋风：这一突不能防御，伤害更高。蓄力时站着不动，会被打断、会被投
     id: 'sp_sword_thrust', name: '圣痕突', stance: 'stand', ...HEAVY, special: true, hitstop: 14, wield: true,
     motion: { input: '214', button: 'P', window: 12 },
-    cost: 1000,
+    cost: 500,
     charge: { at: 6, full: 120, damage: 70 },
     startup: 14, active: 6, recovery: 24,
     advance: { from: 8, to: 18, vx: 1300 },

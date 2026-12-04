@@ -9,7 +9,7 @@ import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState, HitEvent } from '../src/logic/types';
 
-// 银誓驱魔士：高力高敏的大剑套装，以及「背上有大剑」才解锁的破魔升斩（623P）、圣痕突（214P，一格能量，可蓄力）。
+// 银誓驱魔士：高力高敏的大剑套装，以及「背上有大剑」才解锁的破魔升斩（623P）、圣痕突（214P，半格能量，可蓄力）。
 
 const R = IN.RIGHT;
 const D = IN.DOWN;
@@ -93,12 +93,12 @@ describe('破魔升斩', () => {
 });
 
 describe('圣痕突', () => {
-  it('要一格能量：没有能量出不来，有就扣掉一格', () => {
+  it('要半格能量：没有能量出不来，有就扣掉半格', () => {
     const s0 = fight(knight(), 200, 0);
     run(s0, thrustInputs(0), 6);
     expect(s0.fighters[0].move?.id).not.toBe('sp_sword_thrust');
 
-    const s = fight(knight(), 200, CHAR.meterBar + 300);
+    const s = fight(knight(), 200, CHAR.meterBar / 2 + 300);
     run(s, thrustInputs(0), 6);
     expect(s.fighters[0].move?.id).toBe('sp_sword_thrust');
     expect(s.fighters[0].meter).toBe(300);
