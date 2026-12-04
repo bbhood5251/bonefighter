@@ -1103,11 +1103,15 @@ export class Renderer {
       }
       return;
     }
-    // 拖尾
+    // 拖尾：沿飞行方向的反方向拖（斜着飞的炎弹尾巴朝后上方）
+    const tvy = -(p.vy ?? 0);
+    const tlen = Math.hypot(p.vx, tvy) || 1;
+    const tx = p.vx ? p.vx / tlen : dir;
+    const ty = p.vx ? tvy / tlen : 0;
     for (let k = 4; k >= 1; k--) {
       ctx.fillStyle = `rgba(${hue[0]},${hue[1]},${hue[2]},${0.12 * (5 - k)})`;
       ctx.beginPath();
-      ctx.arc(cx - dir * k * 9, cy, r * (1 - k * 0.12), 0, Math.PI * 2);
+      ctx.arc(cx - tx * k * 9, cy - ty * k * 9, r * (1 - k * 0.12), 0, Math.PI * 2);
       ctx.fill();
     }
     const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r * flick);
