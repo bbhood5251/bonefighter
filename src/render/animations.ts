@@ -317,7 +317,7 @@ const DIVEPALM: Pose = {
 };
 /** 剑客 · 推掌：前手平平地推出去，手腕往上翘、掌心朝前 */
 const PUSHPALM: Pose = {
-  ...JUMP, torso: -84, neck: -10, upper_arm_R: 90, forearm_R: 0, hand_R: -45, upper_arm_L: 160, forearm_L: -140,
+  ...JUMP, torso: -70, neck: -20, upper_arm_R: 80, forearm_R: 0, hand_R: -40, upper_arm_L: 175, forearm_L: -120, rootX: 8,
 };
 /** 拳击 · 扑爪：比斜掌扎得更朝下，出爪的手臂几乎朝着脚下伸直，另一只手和两条腿收拢 */
 const CLAWDIVE: Pose = {
@@ -663,7 +663,7 @@ export const CLIPS: Record<string, Clip> = {
     [0, JUMP],
     [2, { ...JUMP, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -110, hand_R: -40, upper_arm_L: 150, forearm_L: -140 }],
     [4, PUSHPALM],
-    [17, { ...PUSHPALM, upper_arm_R: 88, rootX: 2 }],
+    [17, { ...PUSHPALM, upper_arm_R: 78, rootX: 10 }],
     [21, JUMP],
   ]),
   // ---------------- 忍者的空中三招

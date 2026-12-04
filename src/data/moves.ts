@@ -729,7 +729,7 @@ const list: MoveData[] = [
     // 剑客低架的跳轻拳「推掌」：手掌朝前平推出去，判定一直留着（空对空、压起跳），伤害低
     id: 'j_lp_sword', name: '推掌', stance: 'air', ...LIGHT,
     startup: 4, active: 14, recovery: 4,
-    hitboxes: [{ x: 34, y: 66, w: 46, h: 36 }],
+    hitboxes: [{ x: 56, y: 70, w: 48, h: 34 }],
     damage: 34, hitstun: 14, blockstun: 10, level: 'high',
   },
   {
