@@ -192,12 +192,12 @@ const ITEMS: EquipItem[] = [
     parts: [pair('thigh_R', 'cm_thigh', [3, 11]), pair('shin_R', 'cm_boottop', [4, 10])],
   },
   { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 0, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
-  // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22、魔 1（大剑上的圣印）。
+  // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22、魔 7（每件都刻着圣印）。
   // 躯干、肩甲、大剑带「重型」，拿得到重装那一套（霸体、抱摔、铁山靠、铁山崩、碎岳投），但每件都轻，敏捷不掉。
   // 手不是拳套：623P 是大剑的升龙斩。图在 gear-packs/silver-exorcist.cjs
-  { id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] },
+  { id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] },
   {
-    id: 'ex_suit', name: '驱魔士·白战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 5, wgt: 5 }, tags: ['metal', 'heavy'],
+    id: 'ex_suit', name: '驱魔士·白战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 5, wgt: 5, mag: 1 }, tags: ['metal', 'heavy'],
     // 叶片裙甲单独一张贴在胯上
     parts: [torso('ex_suit', [26, 56]), part('pelvis', 'ex_tasset', [20, 13])],
   },
@@ -208,13 +208,13 @@ const ITEMS: EquipItem[] = [
     // 拔剑的招式：剑到手上，披风留在背上
     wield: [cape('ex_cape', [40, 22]), part('hand', 'ex_sword', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
   },
-  { id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] },
-  { id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] },
+  { id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4, mag: 1 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] },
+  { id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] },
   {
-    id: 'ex_legs', name: '驱魔士·银靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['metal'],
+    id: 'ex_legs', name: '驱魔士·银靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 2, mag: 1 }, tags: ['metal'],
     parts: [pair('thigh_R', 'ex_thigh', [3, 11]), pair('shin_R', 'ex_greave', [4, 10])],
   },
-  { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
+  { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
 ];
 
 /** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */

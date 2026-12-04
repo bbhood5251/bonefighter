@@ -40,10 +40,21 @@ function run(s: GameState, inputs: number[], frames: number, p2: number | number
 }
 
 describe('解锁', () => {
-  it('驱魔士：两招都有；驱魔大剑多了 1 点魔', () => {
+  it('驱魔士：两招都有；七件装备各 1 点魔，正好 17', () => {
     const b = knight();
     expect(b.specials).toEqual(expect.arrayContaining(['sp_wave_sword', 'su_oath']));
-    expect(b.stats.mag).toBe(11);
+    expect(b.stats.mag).toBe(17);
+  });
+
+  it('魔不够就没有：只穿驱魔大剑（魔 11）两招都没有；魔 15 有波动剑没有觉醒', () => {
+    const only = loadoutBuild({ ...kit.loadout, head: undefined, torso: undefined, arms: undefined, hands: undefined, legs: undefined, feet: undefined }, undefined, 'sword');
+    expect(only.stats.mag).toBe(11);
+    expect(only.specials).not.toContain('sp_wave_sword');
+    expect(only.specials).not.toContain('su_oath');
+    const five = loadoutBuild({ ...kit.loadout, legs: undefined, feet: undefined }, undefined, 'sword');
+    expect(five.stats.mag).toBe(15);
+    if (five.stats.str >= 15) expect(five.specials).toContain('sp_wave_sword');
+    expect(five.specials).not.toContain('su_oath');
   });
 
   it('背上没有剑就都没有；力不够也没有', () => {

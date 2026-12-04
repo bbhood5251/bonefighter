@@ -67,7 +67,7 @@ describe('技能规则引擎', () => {
       moveDefs: {},
     });
     expect(loadoutSkills(DEFAULT_LOADOUTS[1]).skills).toEqual({
-      moves: ['sp_wave_sword', 'sp_sword_rise', 'cmd_overhead', 'cmd_shoulder', 'su_quake', 'su_burst', ...CHAIN],
+      moves: ['sp_sword_rise', 'cmd_overhead', 'cmd_shoulder', 'su_quake', 'su_burst', ...CHAIN],
       passives: ['armor', 'quick_slot', 'quick_slot'],
       normals: { 'stand.LK': 's_lk_low' },
       mods: [SKILL_RULES.find((r) => r.id === 'greatsword')!.modify],

@@ -67,7 +67,7 @@ const RULES_ZH: SkillRule[] = [
     // 排在波动前面：同一个指令，背着剑又有火的配装出波动剑（能量不够一格时落到波动）
     id: 'wave_sword', name: '波动剑', kind: 'move', grants: 'sp_wave_sword', notation: '236P',
     desc: '花一格能量：拔剑举过头顶慢慢劈下，一道蛇形剑气贴着地面往前爬，爬到 350 像素远就停住、再留一会儿。伤害高、击倒，能把对手的飞行道具打掉、自己接着走。出手慢、收招长，贴身放会挨打',
-    requires: { slotTags: { back: ['blade'] }, stats: { str: 15, mag: 5 } },
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 15, mag: 15 } },
   },
   {
     id: 'fireball', name: '波动', kind: 'move', grants: 'sp_fireball', notation: '236P',
@@ -660,7 +660,7 @@ const RULES_ZH: SkillRule[] = [
     // 排在千刃舞、千刃裂空前面：同一个指令（236236K），两格能量时放觉醒，不够就往后落
     id: 'oath', name: '誓言觉醒', kind: 'move', grants: 'su_oath', notation: '236236K',
     desc: '两格能量：把剑竖在身前起誓，全身散发金光，变身 20 秒：期间所有招少花一格能量（一格的超必杀、波动剑、圣痕突都不花能量了），站轻拳换成拔剑直刺的高速剑（更远、能连点）。起手无敌，本身不打人；变身中不能再放，不跨回合',
-    requires: { slotTags: { back: ['blade'] }, stats: { str: 18, mag: 7 } },
+    requires: { slotTags: { back: ['blade'] }, stats: { str: 18, mag: 17 } },
   },
   {
     id: 'thousand', name: '千刃舞', kind: 'move', grants: 'su_thousand', notation: '236236K',
