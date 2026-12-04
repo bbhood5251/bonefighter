@@ -1,5 +1,6 @@
 import { DIFFICULTIES, DIFFICULTY_NAMES, type Difficulty } from './ai/personality';
-import { buildEquipViews, loadLoadouts, loadoutBuild, loadoutItems } from './equipment/registry';
+import { buildEquipViews, loadLoadouts, loadoutBuild, loadoutItems, saveCustomItem, saveLoadouts } from './equipment/registry';
+import { PHOTO_FACE_ID, photoFaceItem } from './ui/facePhoto';
 import { createGame } from './logic/sim';
 import { powerScore } from './logic/power';
 import { poseFighter } from './render/fighterPose';
@@ -133,6 +134,8 @@ function saveLook(s: LookState): void {
 }
 
 let look = loadLook();
+/** 换上图片脸之前戴的「脸」外观（只记在这台设备上） */
+const PREV_FACE_KEY = 'bf.facePrev';
 /** 面板里勾了「预览时先摘掉脸外观和头上的装备」 */
 let bare = false;
 
@@ -155,7 +158,7 @@ function loadShow() {
     // 面朝左，对着菜单
     fighter: { ...createGame().fighters[0], x: 0, facing: -1 as const },
     power: powerScore(build),
-    cover: cover?.name ?? null,
+    cover: cover ? { name: cover.name, face: cover.slot === 'face' } : null,
   };
 }
 
@@ -222,6 +225,35 @@ const panel = mountLookPanel(panelEl, look, {
     turn = deg;
   },
   covered: () => show.cover,
+  onPhoto(r) {
+    // 存成一件「脸」外观装备，穿到 P1 身上
+    const item = photoFaceItem(r.image, r.size, r.top);
+    saveCustomItem(item);
+    const l = loadLoadouts();
+    // 原来戴着别的「脸」外观：记下来，摘掉图片脸时换回去
+    try {
+      if (l[0].face && l[0].face !== item.id) localStorage.setItem(PREV_FACE_KEY, l[0].face);
+    } catch {
+      /* 记不了就算了 */
+    }
+    saveLoadouts([{ ...l[0], face: item.id }, l[1]]);
+    noteLocalChange();
+    show = loadShow();
+  },
+  onPhotoClear() {
+    const l = loadLoadouts();
+    const { face: worn, ...rest } = l[0];
+    let prev: string | null = null;
+    try {
+      prev = worn === PHOTO_FACE_ID ? localStorage.getItem(PREV_FACE_KEY) : null;
+      localStorage.removeItem(PREV_FACE_KEY);
+    } catch {
+      /* 没记就直接摘掉 */
+    }
+    saveLoadouts([prev ? { ...rest, face: prev } : rest, l[1]]);
+    noteLocalChange();
+    show = loadShow();
+  },
   onBare(on) {
     bare = on;
     show = loadShow();

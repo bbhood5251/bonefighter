@@ -6,6 +6,7 @@ import { FACE_PARTS, defaultFace, type Face, type FacePart } from '../render/fac
 import { MENU_IDLES } from '../render/menuIdle';
 import { STANCES } from '../render/stances';
 import { VICTORIES } from '../render/victory';
+import { mountFacePhoto, type PhotoResult } from './facePhoto';
 
 // 主界面的「自定义角色」面板：捏脸（render/face.ts）、配色、体型、站姿、胜利动作，改了右边的角色立刻跟着变。
 // 改的就是 P1 保存的那几项（和对战页配装面板里的是同一份），面板自己不存东西，交给外面存。
@@ -26,8 +27,12 @@ export interface LookHandlers {
   /** 播一遍某个片段（胜利动作 / 待机小动作） */
   onPlay(clip: string, win: boolean): void;
   onClose(): void;
-  /** 这身装备里盖住代码头的那件（「脸」外观之类）叫什么；没有 = null */
-  covered(): string | null;
+  /** 这身装备里盖住代码头的那件叫什么；face = 它是「脸」外观（可以直接摘掉），否则是带头的「躯体」。没有 = null */
+  covered(): { name: string; face: boolean } | null;
+  /** 传了一张图当脸（每次调整完都会来一次）：存成「脸」外观并穿上 */
+  onPhoto(r: PhotoResult): void;
+  /** 摘掉「脸」外观（图片脸或者别的），回到代码画的头 */
+  onPhotoClear(): void;
   /** 预览时把角色转多少度看（0 = 平时的角度） */
   onTurn(deg: number): void;
   /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
@@ -41,6 +46,17 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
   let mood: Mood | undefined;
   let bare = false;
   let turn = 0;
+  // 图片脸的裁剪器：面板每次重画都是整个换 HTML，它单独留着，重画完再放回原位
+  const photoHost = document.createElement('div');
+  const photo = mountFacePhoto(photoHost, (r) => {
+    // 正勾着「预览时先摘掉」的话取消掉，不然传上来的脸看不到
+    if (bare) {
+      bare = false;
+      handlers.onBare(false);
+    }
+    handlers.onPhoto(r);
+    render();
+  });
 
   /** 现在的脸：自定义过就是它，没有就是体型原来那个头最接近的搭法（只用来标出选中项） */
   const shownFace = (): Face => {
@@ -71,10 +87,13 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     root.innerHTML = `
       <div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b></div>
       <h3>${tr('脸', 'Face')}<small>${custom ? tr('自定义', 'Custom') : tr('体型原来的', 'Body default')}</small>${custom ? `<button data-face-reset>${tr('恢复原来的脸', 'Restore default')}</button>` : ''}</h3>
-      ${cover ? `<p class="lk-warn">${tr(`这身配装带着「${esc(cover)}」（头的图），捏的脸被它盖住，对战里看不到。`, `This loadout wears “${esc(cover)}” (a head image), which covers the custom face in fights.`)}<label><input type="checkbox" data-bare${bare ? ' checked' : ''}>${tr('预览时先摘掉它和头上的装备', 'Hide it and headgear in this preview')}</label></p>` : ''}
+      ${cover ? `<p class="lk-warn">${tr(`这身配装带着「${esc(cover.name)}」（头的图），下面捏的脸被它盖住，对战里看不到。`, `This loadout wears “${esc(cover.name)}” (a head image), which covers the face built below.`)}<label><input type="checkbox" data-bare${bare ? ' checked' : ''}>${tr('预览时先摘掉它和头上的装备', 'Hide it and headgear in this preview')}</label></p>` : ''}
       ${FACE_PARTS.map((p) => `<div class="lk-row"><span>${esc(p.name)}</span><div class="lk-chips">${chips(p.id, p.options)}</div></div>`).join('')}
       <p class="lk-tip">${tr('表情会跟着对战变：出招皱眉咬牙，挨打闭眼，赢了笑。戴全罩头盔不画头发；这身装备换了「脸」外观（头的图）时看不到这里捏的脸。', 'Expressions follow the fight: scowl when attacking, eyes shut when hit, a smile on a win. Full helmets hide the hair; a Face cosmetic (head image) replaces this face entirely.')}</p>
       <div class="lk-row"><span>${tr('表情预览', 'Expression')}</span><div class="lk-chips"><button data-mood="" class="${mood ? '' : 'on'}">${tr('平时', 'Neutral')}</button>${MOODS.map((m) => `<button data-mood="${m.id}" class="${mood === m.id ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div></div>
+      <h3>${tr('图片脸', 'Photo Face')}<button data-photo-open>${tr('上传图片当脸', 'Upload a picture')}</button>${cover?.face ? `<button data-photo-clear>${tr('摘掉', 'Remove')}</button>` : ''}</h3>
+      <p class="lk-tip">${tr('照片、表情包、随手画的都行：传上来拖一拖对到圈里，就是角色的头，还能把头放大。图只存在你的存档里，联机时会发给对手。', 'A photo, a meme, a doodle: upload it, drag it into the circle and it becomes the head — you can enlarge it too. The picture lives in your save and is sent to your opponent online.')}</p>
+      <div data-photo-slot></div>
       <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
@@ -87,6 +106,12 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <div class="lk-row"><span>${tr('待机动作', 'Idle')}</span><div class="lk-chips">${MENU_IDLES.map((m) => `<button data-idle="${m.clip}" title="${esc(m.desc)}">${esc(m.name)}</button>`).join('')}</div></div>
     `;
 
+    root.querySelector('[data-photo-slot]')!.replaceWith(photoHost);
+    root.querySelector('[data-photo-open]')!.addEventListener('click', () => photo.open());
+    root.querySelector('[data-photo-clear]')?.addEventListener('click', () => {
+      handlers.onPhotoClear();
+      render();
+    });
     root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
     root.querySelectorAll<HTMLElement>('[data-face]').forEach((b) =>
       b.addEventListener('click', () => {
