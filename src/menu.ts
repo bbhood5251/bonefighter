@@ -254,6 +254,17 @@ const panel = mountLookPanel(panelEl, look, {
     noteLocalChange();
     show = loadShow();
   },
+  loadout: () => loadLoadouts()[0],
+  onGear(slot, id) {
+    const l = loadLoadouts();
+    const next = { ...l[0] };
+    if (id) next[slot] = id;
+    else delete next[slot];
+    saveLoadouts([next, l[1]]);
+    noteLocalChange();
+    show = loadShow();
+    shownIdle = '-';
+  },
   onBare(on) {
     bare = on;
     show = loadShow();

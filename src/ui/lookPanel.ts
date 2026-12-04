@@ -1,5 +1,6 @@
 import { BODIES, bodyById } from '../data/bodies';
-import { MOODS, type Mood } from '../equipment/types';
+import { slotItems } from '../equipment/registry';
+import { COSMETIC_SLOTS, EQUIP_SLOTS, MOODS, type EquipSlot, type Loadout, type Mood } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { COLOR_KEYS, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { FACE_PARTS, defaultFace, type Face, type FacePart } from '../render/face';
@@ -33,6 +34,10 @@ export interface LookHandlers {
   onPhoto(r: PhotoResult): void;
   /** 摘掉「脸」外观（图片脸或者别的），回到代码画的头 */
   onPhotoClear(): void;
+  /** P1 现在保存的配装（每个部位穿的哪件） */
+  loadout(): Loadout;
+  /** 某个部位换了一件（id 空 = 不穿）：存进 P1 的配装 */
+  onGear(slot: EquipSlot, id: string): void;
   /** 预览时把角色转多少度看（0 = 平时的角度） */
   onTurn(deg: number): void;
   /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
@@ -83,6 +88,15 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       const extra = known ? '' : `<option value="${esc(state[key])}" selected>${esc(key === 'body' ? bodyById(state[key]).name : state[key])}</option>`;
       return `<select data-pick="${key}">${extra}${list.map((o) => `<option value="${o.id}" title="${esc(o.desc)}"${o.id === state[key] ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
     };
+    const worn = handlers.loadout();
+    const gearRows = (): string =>
+      EQUIP_SLOTS.map((slot) => {
+        const list = slotItems(slot.id);
+        const cur = worn[slot.id] ?? '';
+        const opts = list.map((it) => `<option value="${esc(it.id)}"${it.id === cur ? ' selected' : ''}>${it.custom ? '★ ' : ''}${esc(it.name)}</option>`).join('');
+        const none = COSMETIC_SLOTS.has(slot.id) ? tr('— 角色原来的 —', '— Default —') : tr('— 不穿 —', '— None —');
+        return `<div class="lk-row"><span>${esc(slot.name)}</span><select data-gear="${slot.id}"${list.length ? '' : ' disabled'}><option value="">${list.length ? none : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></div>`;
+      }).join('');
     const desc = (list: readonly { id: string; desc: string }[], id: string) => esc(list.find((o) => o.id === id)?.desc ?? '');
     root.innerHTML = `
       <div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b></div>
@@ -95,6 +109,9 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <p class="lk-tip">${tr('照片、表情包、随手画的都行：传上来拖一拖对到圈里，就是角色的头，还能把头放大。图只存在你的存档里，联机时会发给对手。', 'A photo, a meme, a doodle: upload it, drag it into the circle and it becomes the head — you can enlarge it too. The picture lives in your save and is sent to your opponent online.')}</p>
       <div data-photo-slot></div>
       <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
+      <h3>${tr('衣服 · 装备', 'Clothes · Gear')}<small>${tr('和对战页配装面板是同一份', 'Same as the Loadout panel')}</small></h3>
+      ${gearRows()}
+      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。脸、发型、躯体只改样子。爬塔里还没捡到装备的部位，显示的就是这里选的。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. Face, Hair and Physique are looks only. In the Tower, slots with no gear yet show what you pick here.')}</p>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
       <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>
@@ -153,6 +170,12 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       inp.addEventListener('change', () => set(true));
     });
     root.querySelector('[data-color-reset]')?.addEventListener('click', () => commit({ colors: colorSpec({}, faceOf(state.colors)) }));
+    root.querySelectorAll<HTMLSelectElement>('select[data-gear]').forEach((sel) =>
+      sel.addEventListener('change', () => {
+        handlers.onGear(sel.dataset.gear as EquipSlot, sel.value);
+        render();
+      }),
+    );
     root.querySelectorAll<HTMLSelectElement>('select[data-pick]').forEach((sel) =>
       sel.addEventListener('change', () => {
         const key = sel.dataset.pick as 'body' | 'stance' | 'victory';

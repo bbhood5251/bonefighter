@@ -114,10 +114,10 @@ if (tower) {
 function curItems(): [EquipItem[], EquipItem[]] {
   return tower ? [[...equippedItems(tower.run), ...cosmeticItems(loadouts[0])], [...tower.enemy.items, ...tower.enemy.looks]] : itemsOf(active());
 }
-/** 这一局拿去画的装备：一般就是上面那些；爬塔选了「照我的配装画」时，玩家画保存的那一身（属性、技能、声音还是按塔里的） */
+/** 这一局拿去画的装备：一般就是上面那些；爬塔时玩家身上塔里没穿的部位画自己保存的配装（tower/store.ts 的 towerLookItems；属性、技能、声音还是按塔里的） */
 function viewItems(): [EquipItem[], EquipItem[]] {
   const items = curItems();
-  if (tower && loadTowerLook() === 'mine') items[0] = towerLookItems(loadoutItems(loadouts[0]), items[0]);
+  if (tower) items[0] = towerLookItems(loadTowerLook(), loadoutItems(loadouts[0]), equippedItems(tower.run));
   return items;
 }
 function curBuilds(): [FighterBuild, FighterBuild] {

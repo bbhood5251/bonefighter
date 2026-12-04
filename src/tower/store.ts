@@ -42,17 +42,20 @@ export function saveTower(save: TowerSave): void {
 // ---------------------------------------------------------------- 对战里的样子
 
 /**
- * 爬塔对战里玩家的样子：mine = 照自己保存的配装画（主界面「自定义角色」里看到的那一身），属性和技能还是按塔里穿的算；
- * gear = 画塔里实际穿的装备。纯外观，只存在这台设备上
+ * 爬塔对战里玩家的样子（属性和技能永远按塔里穿的算，这里只管画什么）：
+ * mix = 塔里穿了的部位画塔里那件，空着的部位画自己保存的配装里那件（默认：开局空手时就是主界面那一身，捡到什么换什么）；
+ * mine = 整身都照自己保存的配装画；gear = 只画塔里穿的装备（脸、发型、躯体这些外观还是自己的）。只存在这台设备上
  */
-export type TowerLook = 'mine' | 'gear';
+export type TowerLook = 'mix' | 'mine' | 'gear';
+export const TOWER_LOOKS: readonly TowerLook[] = ['mix', 'mine', 'gear'];
 const LOOK_KEY = 'bf.towerLook';
 
 export function loadTowerLook(): TowerLook {
   try {
-    return localStorage.getItem(LOOK_KEY) === 'gear' ? 'gear' : 'mine';
+    const v = localStorage.getItem(LOOK_KEY) as TowerLook;
+    return TOWER_LOOKS.includes(v) ? v : 'mix';
   } catch {
-    return 'mine';
+    return 'mix';
   }
 }
 
@@ -64,10 +67,17 @@ export function saveTowerLook(v: TowerLook): void {
   }
 }
 
+const NO_STATS = { str: 0, agi: 0, end: 0, wgt: 0 };
+const COSMETIC = new Set(['face', 'hair', 'skin']);
+
 /**
- * 「照自己的配装画」时拿去画的那一身：样子用保存的配装（mine），每件的属性换成塔里同部位那件的
- * （没穿就是 0）——描边颜色是按属性来的，这样描边说的还是塔里真实的属性
+ * 爬塔对战里拿去画的那一身。mine = 自己保存的配装（带外观部位），worn = 塔里穿着的装备。
+ * 借来只当样子的那几件，属性换成塔里同部位那件的（没穿就是 0）——描边颜色是按属性来的，这样描边说的还是塔里真实的属性
  */
-export function towerLookItems(mine: readonly EquipItem[], worn: readonly EquipItem[]): EquipItem[] {
-  return mine.map((it) => ({ ...it, stats: worn.find((w) => w.slot === it.slot)?.stats ?? { str: 0, agi: 0, end: 0, wgt: 0 } }));
+export function towerLookItems(look: TowerLook, mine: readonly EquipItem[], worn: readonly EquipItem[]): EquipItem[] {
+  const wornAt = (slot: string) => worn.find((w) => w.slot === slot);
+  const lent = (it: EquipItem): EquipItem => ({ ...it, stats: wornAt(it.slot)?.stats ?? NO_STATS });
+  if (look === 'mine') return mine.map(lent);
+  if (look === 'gear') return [...worn, ...mine.filter((it) => COSMETIC.has(it.slot))];
+  return [...worn, ...mine.filter((it) => !wornAt(it.slot)).map(lent)];
 }
