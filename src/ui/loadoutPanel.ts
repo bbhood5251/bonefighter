@@ -13,7 +13,7 @@ import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../l
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
 import { STANCES } from '../render/stances';
-import { COLOR_KEYS, cleanColors, colorSpec, paletteFor, parseColors, type ColorKey } from '../render/colors';
+import { COLOR_KEYS, cleanColors, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { STAGES, loadStagePref, saveStagePref } from '../render/stage';
 import { VICTORIES, victoryById } from '../render/victory';
 import { BODIES, FRAME_RANGE, bodyById, bodySpec } from '../data/bodies';
@@ -186,7 +186,7 @@ export class LoadoutPanel {
         const [p, key] = inp.dataset.color!.split(':');
         const cur = parseColors(this.colors[Number(p)]);
         cur[key as ColorKey] = inp.value;
-        this.colors[Number(p)] = colorSpec(cur);
+        this.colors[Number(p)] = colorSpec(cur, faceOf(this.colors[Number(p)]));
         this.handlers.onColors?.([...this.colors]);
         if (redraw) this.render();
       };
@@ -195,7 +195,8 @@ export class LoadoutPanel {
     });
     this.root.querySelectorAll<HTMLButtonElement>('button[data-color-reset]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.colors[Number(btn.dataset.colorReset)] = '';
+        // 只清颜色，自定义的脸留着
+        this.colors[Number(btn.dataset.colorReset)] = colorSpec({}, faceOf(this.colors[Number(btn.dataset.colorReset)]));
         this.handlers.onColors?.([...this.colors]);
         this.render();
       });

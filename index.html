@@ -133,6 +133,56 @@
         h1 { font-size: 40px; }
         .veil { background: rgba(10, 11, 16, 0.86); }
       }
+      /* 自定义角色面板（src/ui/lookPanel.ts）：开着时代替左边的模式列表 */
+      #look {
+        display: none;
+        position: fixed;
+        z-index: 3;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: min(440px, 100vw);
+        box-sizing: border-box;
+        padding: 18px 22px 30px;
+        overflow-y: auto;
+        background: rgba(12, 13, 19, 0.9);
+        border-right: 1px solid #2c2f3c;
+        font-size: 13px;
+      }
+      body.looking #look { display: block; }
+      body.looking main { display: none; }
+      #look .lk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+      #look .lk-head b { font-size: 18px; color: #fff; }
+      #look h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #ffd166; font-weight: normal; letter-spacing: 2px; margin: 16px 0 8px; }
+      #look h3 small { color: #8b8fa3; letter-spacing: 0; }
+      #look h3 button { margin-left: auto; }
+      #look button, #look select {
+        font: inherit;
+        font-size: 12px;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 12px;
+        padding: 3px 11px;
+        cursor: pointer;
+      }
+      #look select { border-radius: 6px; flex: 1; min-width: 0; }
+      #look button:hover { border-color: #e0703f; }
+      #look button.on { background: #c8532e; border-color: #e0703f; }
+      #look .lk-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+      #look .lk-row > span { width: 62px; flex: none; color: #9aa0b4; }
+      #look .lk-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      #look .lk-tip { color: #7d8196; font-size: 12px; line-height: 1.6; margin: 4px 0 8px; }
+      #look .lk-warn { color: #ffb86b; font-size: 12px; line-height: 1.6; margin: 4px 0 8px; padding: 6px 10px; border: 1px solid #6b4a24; border-radius: 8px; background: rgba(60, 40, 16, 0.5); }
+      #look .lk-warn label { display: block; color: #e8e8f0; cursor: pointer; margin-top: 2px; }
+      #look .lk-colors { display: flex; gap: 12px; flex-wrap: wrap; }
+      #look .lk-colors label { display: grid; justify-items: center; gap: 3px; color: #9aa0b4; cursor: pointer; }
+      #look .lk-colors i { font-style: normal; font-size: 12px; }
+      #look .lk-colors input { width: 40px; height: 28px; padding: 0; border: 1px solid #454a5c; border-radius: 6px; background: none; cursor: pointer; }
+      @media (max-width: 759px) {
+        #look { top: 48vh; width: 100vw; border-right: none; border-top: 1px solid #2c2f3c; padding: 12px 14px 24px; }
+        body.looking .veil { display: none; }
+      }
       .touch-only { display: none; }
       @media (pointer: coarse) {
         .keys { display: none; }
@@ -166,6 +216,7 @@
           <div class="diffs" id="diffs"></div>
         </div>
         <a class="mode hero" href="./tower.html"><b data-en="Tower">爬塔</b><i id="tower-rec"></i><span data-en="Roguelike: start at the bottom empty-handed, pick one of 2–3 paths per floor, collect gear to build skills, and fight your way to the Summit on Floor 15.">Roguelike：从塔底空手出发，每层 2~3 条路，捡装备凑技能，打到第 15 层塔顶。</span></a>
+        <div class="mode" id="look-open" tabindex="0"><b data-en="Customize Fighter">自定义角色</b><i data-en="Face · Colors · Stance">脸 · 配色 · 站姿</i><span data-en="Build a face from parts, pick colors, body, stance and victory pose — the fighter on the right updates as you go.">捏脸、换配色、体型、站姿和胜利动作，右边的角色跟着变。</span></div>
         <a class="mode" href="./play.html?mode=versus"><b data-en="Versus">双人对战</b><i data-en="Same PC">同一台电脑</i><span data-en="P1 uses WASD, P2 uses the arrow keys + numpad. Two gamepads work too.">P1 用 WASD，P2 用方向键 + 小键盘，也支持两个手柄。</span></a>
         <a class="mode" href="./play.html?mode=online"><b data-en="Online">联机对战</b><i data-en="Rollback netcode">回滚网络</i><span data-en="Fight across two tabs in the same browser, or across computers via a relay server.">同一浏览器的两个标签页，或通过中继服务器跨电脑对战。</span></a>
         <a class="mode" href="./play.html?mode=watch"><b data-en="Watch">观战</b><i data-en="CPU vs CPU">电脑 vs 电脑</i><span data-en="Two random opponents fight back to back — see how different gear combos play out.">两个随机对手连续对打，看看各种装备组合怎么打。</span></a>
@@ -186,6 +237,7 @@
       </div>
       <div class="keys touch-only" data-en="Phone/tablet: landscape recommended. Press and drag anywhere on the left half of the screen for the stick; LP / HP / LK / HK / Throw are at the bottom right. ☰ at the top opens the menu, ⛶ goes fullscreen. Versus needs a keyboard or gamepads.">手机/平板：建议横屏。左半屏任意位置按下拖动就是摇杆，右下角是 轻拳 / 重拳 / 轻脚 / 重脚 / 投；画面上方 ☰ 打开菜单，⛶ 全屏。双人对战需要键盘或手柄。</div>
     </main>
+    <aside id="look"></aside>
     <div class="now" id="now"></div>
     <script type="module" src="/src/entries/menu.ts"></script>
   </body>

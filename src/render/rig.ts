@@ -1,4 +1,5 @@
 import type { EquipPart, EquipView, Mood } from '../equipment/types';
+import { drawFace, type Face } from './face';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
 import { getImage, getRimImage, getShadedImage, getWornImage } from './images';
@@ -14,6 +15,8 @@ export const OUTLINE = '#0b0a10';
 const RAD = Math.PI / 180;
 
 export interface Palette extends Record<Paint, string> {
+  /** 自定义的脸（render/face.ts）；没有 = 用体型原来的头 */
+  face?: Face;
   hair: string;
   /** 霓虹色：义眼、灯条、胸口能源核 */
   neon: string;
@@ -122,7 +125,7 @@ export function drawRig(
     if (eq) for (const p of eq.under) part(b, p, slot.far, slim);
     // 外观（图层 body）：这一段身体画图，不用代码画
     if (eq?.body.length) for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body));
-    else if (slot.attachment && !opts.hideBody && !(slot.name === 'neck' && skinTorso)) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body);
+    else if (slot.attachment && !opts.hideBody && !(slot.name === 'neck' && skinTorso)) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body, opts.mood);
     if (eq) for (const p of eq.over) part(b, p, slot.far, slim);
   }
   whole(turned ? 'behind' : 'front');
@@ -420,6 +423,8 @@ export interface Pen {
   pal: Palette;
   tint(c: string): string;
   far: boolean;
+  /** 表情（自定义的脸会跟着变） */
+  mood?: Mood;
 }
 
 /** 锥形段（骨骼局部：沿 +x，起点粗 w0、终点粗 w1，两端圆头） */
@@ -548,8 +553,8 @@ function isCyberLeg(slot: string, pal: Palette): boolean {
 
 // ---------------------------------------------------------------- 身体部件
 
-function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string, a: Attachment, pal: Palette, far: boolean, noHair: boolean, view: YawView, body?: BodyShape): void {
-  const p: Pen = { ctx, pal, far, tint: (c: string) => (far ? shade(c, FAR_SHADE) : c) };
+function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string, a: Attachment, pal: Palette, far: boolean, noHair: boolean, view: YawView, body?: BodyShape, mood?: Mood): void {
+  const p: Pen = { ctx, pal, far, mood, tint: (c: string) => (far ? shade(c, FAR_SHADE) : c) };
   ctx.save();
   ctx.translate(b.x, b.y);
   ctx.rotate(b.angle * RAD);
@@ -561,6 +566,12 @@ function drawAttachment(ctx: CanvasRenderingContext2D, b: BoneView, slot: string
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const len = b.length;
+  // 自定义了脸：头用 face.ts 的画法（女性体型的头小一圈）
+  if (a.kind === 'head' && pal.face) {
+    drawFace(p, len, a.radius - (body?.female ? 1 : 0), noHair, view.quarter ? (view.back ? 'back' : 'quarter') : 'side', pal.face, mood);
+    ctx.restore();
+    return;
+  }
   // 女性体型：整套身体换一种画法
   if (body?.female) {
     drawFemalePart(p, slot, a, len, view, noHair, body);

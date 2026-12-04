@@ -7,11 +7,15 @@ import { drawRig } from './render/rig';
 import { RIM_REST } from './render/light';
 import { MENU_IDLES, menuIdleAt, nextMenuIdle } from './render/menuIdle';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
-import { loadColors, paletteFor } from './render/colors';
-import { bodyById, loadBodies } from './data/bodies';
+import { loadColors, paletteFor, saveColors } from './render/colors';
+import { loadVictories, saveVictories } from './render/victory';
+import { CLIPS } from './render/animations';
+import { bodyById, loadBodies, saveBodies } from './data/bodies';
+import type { Mood } from './equipment/types';
+import { mountLookPanel, type LookState } from './ui/lookPanel';
 import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
-import { dataKey } from './account/session';
+import { dataKey, noteLocalChange } from './account/session';
 import { loadTower } from './tower/store';
 import { currentFloor } from './tower/run';
 import { tr } from './i18n/lang';
@@ -103,29 +107,65 @@ function loadStance(): string {
   return DEFAULT_STANCE;
 }
 
-/** P1 现在保存的那一身：装备、站姿、体型、配色 */
+/** P1 现在保存的外观：配色（带自定义的脸）、站姿、胜利动作、体型 */
+function loadLook(): LookState {
+  return {
+    colors: loadColors(dataKey('bf.colors'))[0],
+    stance: loadStance(),
+    victory: loadVictories(dataKey('bf.victory'))[0],
+    body: loadBodies(dataKey('bf.bodies'))[0],
+  };
+}
+
+/** 存回去（只动 P1 那一份，P2 的原样留着），并通知账户同步 */
+function saveLook(s: LookState): void {
+  saveColors([s.colors, loadColors(dataKey('bf.colors'))[1]], dataKey('bf.colors'));
+  saveVictories([s.victory, loadVictories(dataKey('bf.victory'))[1]], dataKey('bf.victory'));
+  saveBodies([s.body, loadBodies(dataKey('bf.bodies'))[1]], dataKey('bf.bodies'));
+  try {
+    const key = dataKey('bf.stances');
+    const old = JSON.parse(localStorage.getItem(key) ?? 'null');
+    localStorage.setItem(key, JSON.stringify([s.stance, Array.isArray(old) && old.length === 2 ? String(old[1]) : DEFAULT_STANCE]));
+  } catch {
+    /* 存不了就算了 */
+  }
+  noteLocalChange();
+}
+
+let look = loadLook();
+/** 面板里勾了「预览时先摘掉脸外观和头上的装备」 */
+let bare = false;
+
+/** P1 现在保存的那一身：装备 + 上面的外观 */
 function loadShow() {
   const loadout = loadLoadouts()[0];
-  const stanceId = loadStance();
-  const bodyId = loadBodies(dataKey('bf.bodies'))[0];
-  const items = loadoutItems(loadout);
+  const stanceId = look.stance;
+  const bodyId = look.body;
+  const all = loadoutItems(loadout);
+  // 盖住代码头的那件：「脸」外观，或者带头的「躯体」外观
+  const cover = all.find((it) => it.parts.some((p) => p.slot === 'head' && p.layer === 'body'));
+  const items = bare ? all.filter((it) => it !== cover && it.slot !== 'face' && it.slot !== 'hair' && it.slot !== 'head') : all;
   const build = loadoutBuild(loadout, undefined, stanceId, bodyId);
   return {
     build,
     stance: stanceById(stanceId),
     body: bodyById(bodyId).shape,
     equip: buildEquipViews(items).equip,
-    palette: paletteFor(0, loadColors(dataKey('bf.colors'))[0]),
+    palette: paletteFor(0, look.colors),
     // 面朝左，对着菜单
     fighter: { ...createGame().fighters[0], x: 0, facing: -1 as const },
     power: powerScore(build),
+    cover: cover?.name ?? null,
   };
 }
 
 let show = loadShow();
 // 在别的标签页改了配装、或者从对战页退回来：换成新的
 const reload = () => {
+  look = loadLook();
   show = loadShow();
+  shownIdle = '-';
+  panel.set(look);
 };
 window.addEventListener('storage', reload);
 window.addEventListener('pageshow', reload);
@@ -151,7 +191,58 @@ function hexA(hex: string, a: number): string {
 }
 
 let tick = 0;
-let shownIdle = '';
+let shownIdle = '-';
+/** 面板里选的表情预览 */
+let mood: Mood | undefined;
+/** 面板里点了「看一遍」：先播这个片段（胜利动作播完多停一会儿），播完回到待机 */
+let preview: { clip: string; at: number; win: boolean } | null = null;
+/** 面板开着 */
+let editing = false;
+
+// ---------------------------------------------------------------- 自定义角色面板
+
+const panelEl = document.getElementById('look')!;
+const panel = mountLookPanel(panelEl, look, {
+  onChange(next) {
+    look = next;
+    saveLook(look);
+    show = loadShow();
+    shownIdle = '-';
+  },
+  onMood(m) {
+    mood = m;
+  },
+  onPlay(clip, win) {
+    if (CLIPS[clip]) preview = { clip, at: 0, win };
+  },
+  onClose: () => openPanel(false),
+  covered: () => show.cover,
+  onBare(on) {
+    bare = on;
+    show = loadShow();
+  },
+});
+function openPanel(on: boolean): void {
+  editing = on;
+  document.body.classList.toggle('looking', on);
+  if (!on) {
+    bare = false;
+    show = loadShow();
+    mood = undefined;
+    preview = null;
+    panel.set(look);
+  }
+}
+{
+  const btn = document.getElementById('look-open')!;
+  btn.addEventListener('click', () => openPanel(true));
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') openPanel(true);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editing) openPanel(false);
+  });
+}
 
 function caption(name: string): void {
   if (name === shownIdle) return;
@@ -162,15 +253,18 @@ function caption(name: string): void {
 
 function draw(): void {
   const { stance, build, body, equip, palette, fighter } = show;
-  const a = menuIdleAt(tick, stance);
-  caption(a.idle?.name ?? '');
+  const idle = menuIdleAt(tick, stance);
+  const a = preview ? { clip: preview.clip, frame: Math.min(preview.at, CLIPS[preview.clip].length), idle: null } : idle;
+  caption(preview ? '' : (idle.idle?.name ?? ''));
   const { sk, pose, px, py, yaw } = poseFighter(fighter, build, stance, { clip: a.clip, frame: a.frame });
 
   // 窄屏（菜单占满）时角色站中间，否则站在右边空出来的地方
   const cx = W < 760 ? W * 0.5 : Math.max(W * 0.68, Math.min(W - 220, 560 + (W - 560) * 0.5));
-  const ground = H * 0.87;
+  // 手机上开着面板：面板占下半屏，角色挪到上半屏
+  const half = editing && W < 760;
+  const ground = half ? H * 0.44 : H * 0.87;
   const size = body.scale;
-  const k = Math.min((H * 0.64) / BODY_H, (W * 0.9) / BODY_H);
+  const k = Math.min((H * (half ? 0.36 : 0.64)) / BODY_H, (W * 0.9) / BODY_H);
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // 背景：深色底，角色身后一团这身配色的霓虹光，脚下一圈地面的光
@@ -213,13 +307,14 @@ function draw(): void {
   ctx.translate(px, -py);
   // 一点微风，披风、头巾这些软的部件会飘
   const wind: [number, number] = [-0.22 - 0.1 * Math.sin(tick / 47), 0.05 * Math.sin(tick / 31)];
-  drawRig(ctx, sk, palette, equip, { yaw, body, rim: RIM_REST + 0.15 * pulse, tick, wind });
+  drawRig(ctx, sk, palette, equip, { yaw, body, rim: RIM_REST + 0.15 * pulse, tick, wind, mood: mood ?? (preview?.win ? 'win' : undefined) });
   ctx.restore();
 }
 
 // 点一下角色（右边空着的地方）：直接看下一段小动作
 canvas.addEventListener('click', () => {
-  if (!menuIdleAt(tick, show.stance).idle) tick = nextMenuIdle(tick, show.stance);
+  if (preview) preview = null;
+  else if (!menuIdleAt(tick, show.stance).idle) tick = nextMenuIdle(tick, show.stance);
 });
 canvas.title = tr(`点一下看下一段待机动作（${MENU_IDLES.map((m) => m.name).join(' / ')}）`, `Click for the next idle animation (${MENU_IDLES.map((m) => m.name).join(' / ')})`);
 
@@ -232,6 +327,14 @@ function loop(now: number): void {
   while (acc >= DT) {
     acc -= DT;
     tick++;
+    if (preview) {
+      preview.at++;
+      // 胜利动作播完停住一秒多再回去；待机小动作播完就回去。回去时从呼吸的开头接上
+      if (preview.at > CLIPS[preview.clip].length + (preview.win ? 80 : 0)) {
+        preview = null;
+        tick = 0;
+      }
+    }
   }
   draw();
   requestAnimationFrame(loop);

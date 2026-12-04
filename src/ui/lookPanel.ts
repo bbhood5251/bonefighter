@@ -1,0 +1,138 @@
+import { BODIES, bodyById } from '../data/bodies';
+import { MOODS, type Mood } from '../equipment/types';
+import { tr } from '../i18n/lang';
+import { COLOR_KEYS, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
+import { FACE_PARTS, defaultFace, type Face, type FacePart } from '../render/face';
+import { MENU_IDLES } from '../render/menuIdle';
+import { STANCES } from '../render/stances';
+import { VICTORIES } from '../render/victory';
+
+// 主界面的「自定义角色」面板：捏脸（render/face.ts）、配色、体型、站姿、胜利动作，改了右边的角色立刻跟着变。
+// 改的就是 P1 保存的那几项（和对战页配装面板里的是同一份），面板自己不存东西，交给外面存。
+
+export interface LookState {
+  /** 配色规格（里面带着自定义的脸） */
+  colors: string;
+  stance: string;
+  victory: string;
+  body: string;
+}
+
+export interface LookHandlers {
+  /** 改了任何一项 */
+  onChange(next: LookState): void;
+  /** 预览表情（undefined = 平时） */
+  onMood(mood: Mood | undefined): void;
+  /** 播一遍某个片段（胜利动作 / 待机小动作） */
+  onPlay(clip: string, win: boolean): void;
+  onClose(): void;
+  /** 这身装备里盖住代码头的那件（「脸」外观之类）叫什么；没有 = null */
+  covered(): string | null;
+  /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
+  onBare(on: boolean): void;
+}
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: LookHandlers): { set(s: LookState): void } {
+  let state = { ...initial };
+  let mood: Mood | undefined;
+  let bare = false;
+
+  /** 现在的脸：自定义过就是它，没有就是体型原来那个头最接近的搭法（只用来标出选中项） */
+  const shownFace = (): Face => {
+    const shape = bodyById(state.body).shape;
+    return faceOf(state.colors) ?? defaultFace(shape.female, shape.hair);
+  };
+  const commit = (next: Partial<LookState>): void => {
+    state = { ...state, ...next };
+    handlers.onChange({ ...state });
+    render();
+  };
+  const setFace = (face: Face | undefined): void => commit({ colors: colorSpec(parseColors(state.colors), face) });
+
+  function render(): void {
+    const custom = !!faceOf(state.colors);
+    const cover = handlers.covered();
+    const face = shownFace();
+    const pal = paletteFor(0, state.colors);
+    const colors = parseColors(state.colors);
+    const chips = (part: FacePart, opts: readonly { id: string; name: string }[]) =>
+      opts.map((o) => `<button data-face="${part}:${o.id}" class="${face[part] === o.id ? 'on' : ''}">${esc(o.name)}</button>`).join('');
+    const select = (key: 'body' | 'stance' | 'victory', list: readonly { id: string; name: string; desc: string }[]) => {
+      const known = list.some((o) => o.id === state[key]);
+      const extra = known ? '' : `<option value="${esc(state[key])}" selected>${esc(key === 'body' ? bodyById(state[key]).name : state[key])}</option>`;
+      return `<select data-pick="${key}">${extra}${list.map((o) => `<option value="${o.id}" title="${esc(o.desc)}"${o.id === state[key] ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`;
+    };
+    const desc = (list: readonly { id: string; desc: string }[], id: string) => esc(list.find((o) => o.id === id)?.desc ?? '');
+    root.innerHTML = `
+      <div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b></div>
+      <h3>${tr('脸', 'Face')}<small>${custom ? tr('自定义', 'Custom') : tr('体型原来的', 'Body default')}</small>${custom ? `<button data-face-reset>${tr('恢复原来的脸', 'Restore default')}</button>` : ''}</h3>
+      ${cover ? `<p class="lk-warn">${tr(`这身配装带着「${esc(cover)}」（头的图），捏的脸被它盖住，对战里看不到。`, `This loadout wears “${esc(cover)}” (a head image), which covers the custom face in fights.`)}<label><input type="checkbox" data-bare${bare ? ' checked' : ''}>${tr('预览时先摘掉它和头上的装备', 'Hide it and headgear in this preview')}</label></p>` : ''}
+      ${FACE_PARTS.map((p) => `<div class="lk-row"><span>${esc(p.name)}</span><div class="lk-chips">${chips(p.id, p.options)}</div></div>`).join('')}
+      <p class="lk-tip">${tr('表情会跟着对战变：出招皱眉咬牙，挨打闭眼，赢了笑。戴全罩头盔不画头发；这身装备换了「脸」外观（头的图）时看不到这里捏的脸。', 'Expressions follow the fight: scowl when attacking, eyes shut when hit, a smile on a win. Full helmets hide the hair; a Face cosmetic (head image) replaces this face entirely.')}</p>
+      <div class="lk-row"><span>${tr('表情预览', 'Expression')}</span><div class="lk-chips"><button data-mood="" class="${mood ? '' : 'on'}">${tr('平时', 'Neutral')}</button>${MOODS.map((m) => `<button data-mood="${m.id}" class="${mood === m.id ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div></div>
+      <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
+      <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
+      <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>
+      <div class="lk-row"><span>${tr('体型', 'Body')}</span>${select('body', BODIES)}</div>
+      <p class="lk-tip">${desc(BODIES, state.body)}</p>
+      <div class="lk-row"><span>${tr('站姿', 'Stance')}</span>${select('stance', STANCES)}</div>
+      <p class="lk-tip">${desc(STANCES, state.stance)}${tr('。站姿和体型会影响属性和能用的招式。', '. Stance and body affect stats and available moves.')}</p>
+      <div class="lk-row"><span>${tr('胜利动作', 'Victory')}</span>${select('victory', VICTORIES)}<button data-play-win>${tr('看一遍', 'Play')}</button></div>
+      <div class="lk-row"><span>${tr('待机动作', 'Idle')}</span><div class="lk-chips">${MENU_IDLES.map((m) => `<button data-idle="${m.clip}" title="${esc(m.desc)}">${esc(m.name)}</button>`).join('')}</div></div>
+    `;
+
+    root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
+    root.querySelectorAll<HTMLElement>('[data-face]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const [part, id] = b.dataset.face!.split(':');
+        setFace({ ...shownFace(), [part]: id });
+      }),
+    );
+    root.querySelector('[data-face-reset]')?.addEventListener('click', () => setFace(undefined));
+    root.querySelector<HTMLInputElement>('[data-bare]')?.addEventListener('change', (e) => {
+      bare = (e.target as HTMLInputElement).checked;
+      handlers.onBare(bare);
+    });
+    root.querySelectorAll<HTMLElement>('[data-mood]').forEach((b) =>
+      b.addEventListener('click', () => {
+        mood = (b.dataset.mood || undefined) as Mood | undefined;
+        handlers.onMood(mood);
+        render();
+      }),
+    );
+    // 拖色盘时只换颜色不重画面板（重画会把色盘关掉），松手后才重画
+    root.querySelectorAll<HTMLInputElement>('input[data-color]').forEach((inp) => {
+      const set = (redraw: boolean): void => {
+        const cur = parseColors(state.colors);
+        cur[inp.dataset.color as ColorKey] = inp.value;
+        state = { ...state, colors: colorSpec(cur, faceOf(state.colors)) };
+        handlers.onChange({ ...state });
+        if (redraw) render();
+      };
+      inp.addEventListener('input', () => set(false));
+      inp.addEventListener('change', () => set(true));
+    });
+    root.querySelector('[data-color-reset]')?.addEventListener('click', () => commit({ colors: colorSpec({}, faceOf(state.colors)) }));
+    root.querySelectorAll<HTMLSelectElement>('select[data-pick]').forEach((sel) =>
+      sel.addEventListener('change', () => {
+        const key = sel.dataset.pick as 'body' | 'stance' | 'victory';
+        commit({ [key]: sel.value });
+        if (key === 'victory') playWin();
+      }),
+    );
+    const playWin = (): void => handlers.onPlay(VICTORIES.find((v) => v.id === state.victory)?.clip ?? VICTORIES[0].clip, true);
+    root.querySelector('[data-play-win]')!.addEventListener('click', playWin);
+    root.querySelectorAll<HTMLElement>('[data-idle]').forEach((b) => b.addEventListener('click', () => handlers.onPlay(b.dataset.idle!, false)));
+  }
+
+  render();
+  return {
+    set(s: LookState): void {
+      state = { ...s };
+      bare = false;
+      render();
+    },
+  };
+}
