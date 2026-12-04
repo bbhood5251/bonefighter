@@ -34,7 +34,7 @@ import {
   takeReward,
   toEquip,
 } from './run';
-import { type TowerSave, loadTower, saveTower } from './store';
+import { type TowerLook, type TowerSave, loadTower, loadTowerLook, saveTower, saveTowerLook } from './store';
 import { tr } from '../i18n/lang';
 
 // 爬塔页：地图、装备、奖励。战斗在 play.html?mode=tower 里打，打完回到这里。
@@ -105,7 +105,7 @@ function introHtml(): string {
       <li>装备有 +1 / +2 强化版：主属性更高，+2 还更轻；<span class="t3">极·</span>极品更强（主属性 +6、副属性 +2、轻 2）</li>
       <li>一共 ${MAX_HEARTS} 颗心：输一场扣一颗，可以换装备再打同一个对手；心扣光这一局就结束了</li>
       <li>对手越往上越强：难度从简单到大师，装备越来越多。塔顶守卫穿一整套 +2 装备</li>
-      <li>爬塔只用内置装备和招式（自定义招式不带进来）</li>
+      <li>爬塔只用内置装备和招式（自定义招式不带进来）。对战里角色的样子默认还是你自己的配装（主界面「自定义角色」那一身），属性和技能按塔里穿的算；想看塔里的装备穿在身上，在右边「对战里的样子」里换</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">开始爬塔</button></p>
   </div>`,
@@ -119,7 +119,7 @@ function introHtml(): string {
       <li>Gear comes in +1 / +2 upgrades: higher main stat, and +2 is lighter too; <span class="t3">Legendary</span> items are stronger still (main stat +6, secondary +2, 2 lighter)</li>
       <li>You have ${MAX_HEARTS} hearts: each loss costs one, and you can change gear and retry the same opponent; lose them all and the run is over</li>
       <li>Opponents get stronger as you climb: difficulty rises from Easy to Master and they wear more gear. The Summit guardian wears a full +2 set</li>
-      <li>The Tower only uses built-in gear and moves (custom moves are left behind)</li>
+      <li>The Tower only uses built-in gear and moves (custom moves are left behind). In fights your fighter still looks like your own loadout (the one on the main menu) by default, while stats and skills come from the Tower gear; switch “Look in fights” on the right to see the Tower gear worn</li>
     </ul>
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">Start the Tower</button></p>
   </div>`,
@@ -207,6 +207,7 @@ function legendHtml(): string {
 
 function sideHtml(run: TowerRun): string {
   const items = equippedItems(run);
+  const look = loadTowerLook();
   // 爬塔里玩家用的是配装面板里 P1 的体型（带属性修正）
   const body = loadBodies(dataKey('bf.bodies'))[0];
   const st = itemsStats(items, body);
@@ -255,6 +256,7 @@ function sideHtml(run: TowerRun): string {
   return `${routeCard}
     <div class="card"><h2>${tr('装备', 'Gear')}</h2>
       <div class="slots">${slots}</div>
+      <div class="look"><span>${tr('对战里的样子', 'Look in fights')}</span><select data-look title="${tr('只改样子：属性和技能永远按上面塔里穿的算', 'Looks only: stats and skills always come from the Tower gear above')}"><option value="mine"${look === 'mine' ? ' selected' : ''}>${tr('我的配装（主界面那一身）', 'My loadout (as on the main menu)')}</option><option value="gear"${look === 'gear' ? ' selected' : ''}>${tr('塔里穿的装备', 'The Tower gear I wear')}</option></select><a href="./index.html">${tr('去改样子', 'Edit look')}</a></div>
       <div class="stats">
         <span>${tr('力', 'STR')} <b>${st.str}</b></span><span>${tr('敏', 'AGI')} <b>${st.agi}</b></span><span>${tr('耐', 'END')} <b>${st.end}</b></span><span>${tr('魔', 'MAG')} <b>${st.mag}</b></span>${st.tech ? `<span>${tr('科', 'TECH')} <b>${st.tech}</b></span>` : ''}
         <span class="${over ? 'over' : ''}">${tr('重量', 'Weight')} <b>${st.wgt}</b> / ${WEIGHT_LIMIT}</span><span>${tr('体力', 'HP')} <b>${b.maxHp}</b></span>
@@ -542,6 +544,10 @@ document.addEventListener('click', (e) => {
 
 app.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
+  if (el.hasAttribute('data-look')) {
+    saveTowerLook(el.value as TowerLook);
+    return;
+  }
   const run = save.run;
   if (!el.dataset.slot || !run) return;
   equip(run, el.dataset.slot as EquipSlot, el.value || null);

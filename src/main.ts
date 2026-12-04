@@ -40,7 +40,7 @@ import { Rng } from './ai/rng';
 import { KITS, kitLook, type Kit, type KitLook } from './data/kits';
 import { CharSelect, type SelectSeat } from './ui/charSelect';
 import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
-import { loadTower, saveTower } from './tower/store';
+import { loadTower, loadTowerLook, saveTower, towerLookItems } from './tower/store';
 import { tr } from './i18n/lang';
 
 // ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
@@ -114,6 +114,12 @@ if (tower) {
 function curItems(): [EquipItem[], EquipItem[]] {
   return tower ? [[...equippedItems(tower.run), ...cosmeticItems(loadouts[0])], [...tower.enemy.items, ...tower.enemy.looks]] : itemsOf(active());
 }
+/** 这一局拿去画的装备：一般就是上面那些；爬塔选了「照我的配装画」时，玩家画保存的那一身（属性、技能、声音还是按塔里的） */
+function viewItems(): [EquipItem[], EquipItem[]] {
+  const items = curItems();
+  if (tower && loadTowerLook() === 'mine') items[0] = towerLookItems(loadoutItems(loadouts[0]), items[0]);
+  return items;
+}
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();
   const l = [look(0), look(1)] as const;
@@ -169,7 +175,7 @@ const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] =>
   buildEquipViews(items[0]),
   buildEquipViews(items[1]),
 ];
-let equipViews = viewsOf(curItems());
+let equipViews = viewsOf(viewItems());
 
 // 站姿：决定动作的样子，也和装备一样参与技能解锁。本地配置存浏览器，联机时用双方交换来的
 const STANCE_KEY = dataKey('bf.stances');
@@ -336,7 +342,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
       /* 存不了就算了 */
     }
     syncShown();
-    equipViews = viewsOf(curItems());
+    equipViews = viewsOf(viewItems());
     sound.setItems(curItems());
     resetMatch(state, curBuilds());
     fx = new Fx();
@@ -344,7 +350,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     closePanel();
   },
   onClose() {
-    equipViews = viewsOf(curItems());
+    equipViews = viewsOf(viewItems());
     syncShown();
     closePanel();
   },
@@ -387,7 +393,7 @@ document.getElementById('open-loadout')!.addEventListener('click', () => (panel.
 window.addEventListener('storage', (e) => {
   if (net) return;
   if (e.key === dataKey('bf.customItems')) {
-    equipViews = viewsOf(curItems());
+    equipViews = viewsOf(viewItems());
     sound.setItems(curItems());
     panel.refresh();
   } else if (e.key === dataKey('bf.customMoves')) {
@@ -495,7 +501,7 @@ function connect(opts: NetConnectOptions): void {
 
 function backToLocal(msg: string): void {
   state = createGame(curBuilds());
-  equipViews = viewsOf(curItems());
+  equipViews = viewsOf(viewItems());
   sound.setItems(curItems());
   sound.reset();
   syncShown();
@@ -543,7 +549,7 @@ devices.onHotkey = (code) => {
       break;
     case 'Digit6':
       if (panel.isOpen) {
-        equipViews = viewsOf(curItems());
+        equipViews = viewsOf(viewItems());
         syncShown();
         closePanel();
       } else {
@@ -717,7 +723,7 @@ function withQuick(box: HTMLElement, players: readonly (0 | 1)[]): HTMLElement {
 function togglePause(): void {
   if (selecting || !resultEl.hidden) return;
   if (panel.isOpen) {
-    equipViews = viewsOf(curItems());
+    equipViews = viewsOf(viewItems());
     syncShown();
     closePanel();
     return;
@@ -777,7 +783,7 @@ function newMatch(newOpponents: boolean): void {
   cpu = controllerOf(opponents[1].cfg);
   cpu0 = controllerOf(opponents[0].cfg);
   const items = curItems();
-  equipViews = viewsOf(items);
+  equipViews = viewsOf(viewItems());
   sound.setItems(items);
   sound.reset();
   resetMatch(state, curBuilds());
@@ -859,7 +865,7 @@ function matchOver(): boolean {
   buttons.push([tr('配装', 'Loadout'), () => (newMatch(false), openPanel())], [tr('返回主菜单', 'Main menu'), toMenu]);
   const box = menuBox(title, note, buttons);
   // 赢的那一方带了立绘：放在结算框上面
-  const art = itemsArt(curItems()[w]);
+  const art = itemsArt(viewItems()[w]);
   if (art) {
     const img = document.createElement('img');
     img.className = 'result-art';
