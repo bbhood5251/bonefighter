@@ -47,6 +47,8 @@ export interface LlmConfig {
 export const LLM_PRESETS: Record<string, Pick<LlmConfig, 'endpoint' | 'model' | 'auth'> & { name: string }> = {
   typesafe: { name: 'TypeSafe', endpoint: 'https://api.typesafe.ai/v1/systemone', model: 'jev-latest', auth: 'bearer' },
   teamo: { name: 'TeamoRouter', endpoint: 'https://api.teamorouter.com/v1/systemone', model: 'jev-1.14.0', auth: 'bearer' },
+  // 国内的服务器连 .com 会被掐断，要用 .cn
+  teamo_cn: { name: 'TeamoRouter（国内 / .cn）', endpoint: 'https://api.teamorouter.cn/v1/systemone', model: 'jev-1.14.0', auth: 'bearer' },
   comfy: { name: 'Comfy Router', endpoint: 'https://api.comfy.org/v2/models/typesafe/jev-1.14.0', model: '', auth: 'x-api-key' },
   demo: { name: '演示（不联网的假模型） / Demo (offline fake model)', endpoint: 'mock://demo', model: '', auth: 'bearer' },
 };
@@ -189,7 +191,7 @@ export async function askJev(cfg: LlmConfig, state: unknown, questions: Record<s
     const j = json as { error?: unknown; message?: unknown; detail?: unknown } | null;
     const e = j?.error;
     const detail = typeof e === 'string' ? e : ((e as { message?: string } | undefined)?.message ?? (typeof j?.message === 'string' ? j.message : typeof j?.detail === 'string' ? j.detail : text.slice(0, 200)));
-    const hint: Record<number, string> = { 401: '密钥不对', 403: '没有权限', 404: '地址不对', 422: '请求格式不对', 400: '请求格式不对', 429: '请求太频繁', 529: '对方服务器忙' };
+    const hint: Record<number, string> = { 401: '密钥不对', 403: '没有权限', 404: '地址不对', 422: '请求格式不对', 400: '请求格式不对', 429: '请求太频繁', 529: '对方服务器忙', 451: '对方不对发请求的那台机器所在的地区开放（换一个服务商，或者换一台别的地区的服务器转发）', 502: '转发的服务器连不上对方' };
     throw new LlmError(`${res.status} ${hint[res.status] ?? ''}${detail ? `：${detail}` : ''}`.trim(), res.status);
   }
   const answers = parseAnswers(json);

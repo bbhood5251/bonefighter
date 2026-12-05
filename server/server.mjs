@@ -6,6 +6,7 @@
 //
 // 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS / LLM_HOSTS 可改）
 
+import { setDefaultResultOrder } from 'node:dns';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
@@ -58,6 +59,10 @@ function serveStatic(req, res) {
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
 }
+
+// 域名同时有 IPv4 和 IPv6 地址时先用 IPv4：不少云服务器没有 IPv6 出口，Node 默认按解析顺序连，
+// 先拿到 IPv6 就直接连不上（curl 会自己换 IPv4 所以是通的）
+setDefaultResultOrder('ipv4first');
 
 // 小模型接口的转发（观战模式，见 llmProxy.mjs）：只转到名单里的主机，环境变量 LLM_HOSTS 可以再加
 const llmHosts = [...DEFAULT_LLM_HOSTS, ...(process.env.LLM_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean)];

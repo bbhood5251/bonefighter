@@ -131,3 +131,29 @@ describe('服务器转发 /api/llm', () => {
     });
   });
 });
+
+describe('转发失败时说得清原因', () => {
+  const call = async (handle, method, url, headers = {}, body = '{}') => {
+    const out = { status: 0, body: '' };
+    const req = Object.assign((async function* () { yield Buffer.from(body); })(), { method, url, headers });
+    await handle(req, { writeHead: (s) => (out.status = s), end: (b) => (out.body = b) });
+    return { status: out.status, json: JSON.parse(out.body) };
+  };
+
+  it('502 里带主机、底层错误码和 Node 版本，不带密钥', async () => {
+    const handle = createLlmProxy({ fetchImpl: async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENETUNREACH' } }); } });
+    const r = await call(handle, 'POST', '/api/llm', { 'x-llm-target': 'https://api.typesafe.ai/v1/systemone', 'x-llm-key': 'secret-key' });
+    expect(r.status).toBe(502);
+    expect(r.json.error).toContain('api.typesafe.ai');
+    expect(r.json.error).toContain('ENETUNREACH');
+    expect(r.json.error).not.toContain('secret-key');
+  });
+
+  it('GET /api/llm/check 逐个报告名单里的主机通不通', async () => {
+    const handle = createLlmProxy({ hosts: ['localhost'], fetchImpl: async () => new Response('{"ok":1}', { status: 404 }) });
+    const r = await call(handle, 'GET', '/api/llm/check');
+    expect(r.status).toBe(200);
+    expect(r.json.node).toBe(process.version);
+    expect(r.json.hosts[0]).toMatchObject({ host: 'localhost', ok: true, status: 404 });
+  });
+});
