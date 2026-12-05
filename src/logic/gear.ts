@@ -1,5 +1,6 @@
 import { overridesHash } from '../data/builtinOverrides';
 import { customRule, type CustomMove } from '../data/customMoves';
+import { scriptRulesById } from './scripts';
 import { SKILL_RULES } from '../data/skills';
 import { computeBuild, type FighterBuild, type Frame, type GearSlot, type Stats } from './build';
 import { evaluateSkills } from './skills';
@@ -97,6 +98,8 @@ export interface GearInputs {
   items: { slot: string; tags: string[] }[];
   stance?: string;
   customs: CustomMove[];
+  /** 一起参与解锁的脚本技能 id（logic/scripts.ts 里登记的；只有本机对局有） */
+  scripts?: string[];
   quick?: string[];
   frame?: Frame;
 }
@@ -105,7 +108,7 @@ export interface GearInputs {
 export function gearBuild(inputs: GearInputs, broken: readonly string[] = []): FighterBuild {
   const { skills } = evaluateSkills(
     { stats: inputs.stats, items: inputs.items, stance: inputs.stance, ...(broken.length ? { broken } : {}) },
-    [...inputs.customs.map(customRule), ...SKILL_RULES],
+    [...scriptRulesById(inputs.scripts ?? []), ...inputs.customs.map(customRule), ...SKILL_RULES],
   );
   return computeBuild(inputs.stats, skills, inputs.quick, inputs.frame);
 }

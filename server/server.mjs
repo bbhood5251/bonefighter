@@ -1,9 +1,10 @@
 // Bone Fighter 服务器：一个端口上同时提供
 //   - 账户与分享 API（/api/…，见 api.mjs，数据存 server/data/db.json）
 //   - 联机中继（WebSocket，见 relay.mjs）
+//   - 小模型接口的转发（/api/llm，见 llmProxy.mjs）
 //   - 打包后的游戏页面（dist/，先 npm run build；开发时用 vite，它会把 /api 转发过来）
 //
-// 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS 可改）
+// 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS / LLM_HOSTS 可改）
 
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { createApi } from './api.mjs';
 import { reservedNames } from './assets.mjs';
+import { DEFAULT_LLM_HOSTS, createLlmProxy } from './llmProxy.mjs';
 import { MAX_MESSAGE, attachRelay } from './relay.mjs';
 
 function builtinAdmins() {
@@ -35,6 +37,7 @@ const TYPES = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.json': 'application/json',
+  '.md': 'text/plain; charset=utf-8',
   '.ico': 'image/x-icon',
 };
 
@@ -56,7 +59,12 @@ function serveStatic(req, res) {
   createReadStream(file).pipe(res);
 }
 
+// 小模型接口的转发（观战模式，见 llmProxy.mjs）：只转到名单里的主机，环境变量 LLM_HOSTS 可以再加
+const llmHosts = [...DEFAULT_LLM_HOSTS, ...(process.env.LLM_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean)];
+const llmProxy = createLlmProxy({ hosts: llmHosts });
+
 const server = createServer(async (req, res) => {
+  if (await llmProxy(req, res)) return;
   if (await api.handle(req, res)) return;
   if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
   res.writeHead(405).end();

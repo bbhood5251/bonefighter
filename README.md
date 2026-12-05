@@ -68,6 +68,31 @@ npm run deploy -- --rollback     # 切回上一个版本
 
 服务器（`npm run server`）：纯 Node，数据存在 `server/data/db.json`（已在 .gitignore 里，可用环境变量 `DATA_FILE` 改位置）。密码用 scrypt 加盐哈希，登录令牌只存哈希、90 天有效；登录失败每个 IP 10 分钟内最多 10 次。开发时 `npm run dev` 会把 `/api` 转发到 8787，所以要两个都开着；部署时 `npm run build && npm run server` 一个端口就够了（页面、账户、联机中继都在上面）。
 
+## 脚本技能（`src/data/scriptSkills.ts`、`src/logic/scripts.ts`）
+
+招式编辑器做不出来的技能，写成一个 JS 文件上传：**招式编辑器 → 脚本技能 → 上传技能文件**。文件里调 `defineSkill({...})`：
+
+- 招式数据不夹范围，`MoveData` 的字段全都能写（投技、多段、飞行道具、跳起来的招……）；`kind: 'passive'` 是被动。
+- 钩子函数在对局里被回调：`onStart / onFrame / onHit / onBlock / onEnd`，被动的 `onTick / onHurt / onGuard`。钩子拿到的 `api` 有包好的操作（回血、扣血、能量、位移、击飞、放飞行道具、改出别的招……），也直接给了对局状态。
+- `parts`：附属招式（脚本放的飞行道具、改出的招）；`clip`：自带动作片段。
+- 写法、全部函数和参数见 [`public/skill-script/SKILL.md`](public/skill-script/SKILL.md)（面板里能下载，也是给 agent 用的 `skill-script` skill），模板是同目录的 `template.js`。
+
+技能文件是在浏览器里直接运行的代码，所以**只存在这台设备上**（`bf.scriptSkills`，不跟账户同步、不进分享码），**只在本机对局里生效**（训练场、对战电脑、双人、观战）；联机、爬塔、横板过关不带。钩子抛错时这个技能的钩子停用、对局照常，错误显示在面板里。
+
+实现：函数不能进对局状态（状态每帧整份复制），所以状态里只有招式 id，模拟按 id 到注册表里找钩子（`sim.ts` 末尾的 `scriptTick` / `scriptEvents` / `scriptApi`）；没装脚本技能时模拟不多走一步。
+
+## 观战设置与小模型接口（`src/ui/watchPanel.ts`、`src/ai/llm/jev.ts`、`server/llmProxy.mjs`）
+
+观战模式顶栏的「⚙ 观战设置」（暂停菜单里也有）：
+
+- **运行速率**（0.05×~3×）和**攻击力增幅**（25%~1000%，写进 `GameState.rules.dmgPct`，两边一起乘）：给决策慢的 AI 时间想，也让出手少的对局分得出胜负。改了马上生效。
+- **小模型接口**：第一版照 TypeSafe 的 Jev（判断模型：发一段局面 + 几道选择题，回来各选项的概率）。能配服务商预设 / 地址 / 密钥 / 模型 / 鉴权头 / 超时，「测试连接」发一道样本题。密钥只存在这台设备的浏览器里（`bf.llm`，不同步）。
+- 浏览器直连被跨域拦住时勾「经本站服务器转发」：请求走 `POST /api/llm`，服务器只转到名单里的主机（默认 TypeSafe / TeamoRouter / Comfy Router，环境变量 `LLM_HOSTS` 可以加），不保存密钥。开发时要同时开着 `npm run server`。
+- **决策模板**（`src/ai/llm/situation.ts`、`decision.ts`、`advisor.ts`）：勾上「用于决策」后，观战两边的电脑各带一个顾问——把局面写成一小段文字，问四道题（用哪种打法 / 出哪一招 / 对手会不会出手 / 该多主动），回来的概率当权重去乘规则 AI 立回层各个候选动作的选中概率（只加权不否决，0.25~4 倍）。反应、防御、连段仍是规则 AI 自己做，请求没回来不等；同样的局面用缓存，连着失败就停用退回规则 AI。舞台下面显示两边在想什么。
+- **等回答**：请求在路上时对局停住，配合低速率看它每一步怎么想。
+- **演示**预设（地址 `mock://demo`）：不联网、不用密钥的假模型，按局面文字里的几个关键词答题，用来看整条链路。
+- 还没做的：用真的 Jev 密钥实测延迟和调参。方案和实现对照在 [`docs/plan-ai-decision.md`](docs/plan-ai-decision.md)。
+
 ## 画风：末世废土 + 义体改造（`render/rig.ts`、`render/stage.ts`）
 
 身体仍是程序绘制，挂在同一套骨骼上，所以动作、判定、装备挂点都不受影响：

@@ -35,6 +35,10 @@ import { createController, type Controller } from './ai/controller';
 import { SoundDirector } from './audio/director';
 import { Synth } from './audio/synth';
 import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
+import { WatchPanel, type WatchSettings } from './ui/watchPanel';
+import { AdvisedController, Advisor, backendFor, thoughtText } from './ai/llm/advisor';
+import { llmReady, loadLlmConfig } from './ai/llm/jev';
+import { CpuController } from './ai/cpu';
 import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
 import { Rng } from './ai/rng';
 import { KITS, kitLook, type Kit, type KitLook } from './data/kits';
@@ -423,12 +427,83 @@ const cpuPanel = new CpuPanel(document.getElementById('cpupanel')!, {
   },
   onClose: () => cpuPanel.close(),
 });
-let cpu: Controller = controllerOf(MODE === 'training' ? cpuPanel.config : opponents[1].cfg);
+/**
+ * 观战时配了小模型（观战设置里勾了「用于决策」）：给电脑套上顾问，立回层按小模型的回答加权。
+ * 每边各一个顾问（各问各的，局面文字是从自己那边看的）。别的模式、没配好时原样返回
+ */
+function advised(c: Controller): Controller {
+  if (c instanceof AdvisedController) {
+    c.advisor.reset();
+    c.cpu.advice = null;
+    c = c.cpu;
+  }
+  const cfg = loadLlmConfig();
+  if (MODE !== 'watch' || !llmReady(cfg) || !(c instanceof CpuController)) return c;
+  return new AdvisedController(c, new Advisor(backendFor(cfg)));
+}
+let cpu: Controller = advised(controllerOf(MODE === 'training' ? cpuPanel.config : opponents[1].cfg));
 /** 观战模式的 P1 */
-let cpu0: Controller = controllerOf(opponents[0].cfg);
+let cpu0: Controller = advised(controllerOf(opponents[0].cfg));
 if (MODE === 'cpu' || MODE === 'watch' || MODE === 'tower') devices.dummy = 'cpu';
 
 document.getElementById('open-cpu')!.addEventListener('click', toggleCpuPanel);
+
+// ---------------------------------------------------------------- 观战设置：运行速率、攻击力增幅、小模型接口
+
+/** 观战的设置面板（别的模式没有） */
+const watchPanel =
+  MODE === 'watch'
+    ? new WatchPanel(document.getElementById('watchpanel')!, {
+        onChange(w) {
+          applyWatch(w);
+          showNotice(tr(`速率 ${w.speed / 100}× · 攻击力 ${w.dmgPct}%`, `Speed ${w.speed / 100}× · Damage ${w.dmgPct}%`));
+        },
+        onLlm() {
+          cpu = advised(cpu);
+          cpu0 = advised(cpu0);
+        },
+        onClose: () => watchPanel?.close(),
+      })
+    : null;
+/** 逻辑步进的快慢（1 = 正常）。只有观战能调 */
+let simSpeed = 1;
+/** 等回答：小模型的请求在路上时对局停住 */
+let waitForLlm = false;
+const advisors = (): [Advisor | null, Advisor | null] => [cpu0 instanceof AdvisedController ? cpu0.advisor : null, cpu instanceof AdvisedController ? cpu.advisor : null];
+/** 舞台下面的两行：两边的小模型各在想什么（没接小模型时不显示） */
+const thoughtsEl = document.createElement('div');
+thoughtsEl.id = 'thoughts';
+thoughtsEl.hidden = true;
+document.querySelector('.stage')!.after(thoughtsEl);
+let thoughtsShown = '';
+function drawThoughts(): void {
+  const lines = advisors().map((a, i) => (a ? `P${i + 1} ${tr('小模型', 'model')}：${thoughtText(a, state, i as 0 | 1)}` : ''));
+  const text = lines.filter(Boolean).join('\n');
+  if (text === thoughtsShown) return;
+  thoughtsShown = text;
+  thoughtsEl.hidden = !text;
+  thoughtsEl.textContent = text;
+}
+/** 把观战设置用到这一局上：速率改主循环，攻击力增幅写进对局规则（重开、换对手都带着） */
+function applyWatch(w: WatchSettings): void {
+  simSpeed = w.speed / 100;
+  waitForLlm = w.wait;
+  if (w.dmgPct === 100) delete state.rules;
+  else state.rules = { dmgPct: w.dmgPct };
+}
+if (watchPanel) {
+  applyWatch(watchPanel.settings);
+  const open = document.createElement('button');
+  open.textContent = tr('⚙ 观战设置', '⚙ Watch settings');
+  open.addEventListener('click', toggleWatchPanel);
+  document.querySelector('.topbar .not-training')?.after(open);
+}
+function toggleWatchPanel(): void {
+  if (!watchPanel) return;
+  if (watchPanel.isOpen) return watchPanel.close();
+  closePause();
+  watchPanel.open();
+}
 
 function toggleCpuPanel(): void {
   if (cpuPanel.isOpen) return cpuPanel.close();
@@ -572,6 +647,7 @@ function tick(): void {
     return;
   }
   if (MODE !== 'training' && matchOver()) return;
+  if (waitForLlm && advisors().some((a) => a?.waiting)) return;
   state.training.p2AutoBlock = devices.dummy === 'block';
   const inputs = devices.read();
   // 电脑只读局面、只给按键，和人按键盘走同一条路
@@ -729,6 +805,7 @@ function togglePause(): void {
     return;
   }
   if (netPanel.isOpen) return netPanel.close();
+  if (watchPanel?.isOpen) return watchPanel.close();
   if (!pauseEl.hidden) return closePause();
   ui.paused = !net;
   const vsCpu = MODE === 'cpu' || MODE === 'watch';
@@ -757,6 +834,7 @@ function togglePause(): void {
     if (HAS_SELECT) buttons.push([tr('重新选人', 'Character select'), openSelect]);
     if (MODE !== 'watch') buttons.push([tr('配装', 'Loadout'), () => (closePause(), openPanel())]);
     if (vsCpu) buttons.push([tr('换个对手', 'New opponent'), () => newMatch(true)]);
+    if (watchPanel) buttons.push([tr('观战设置（速率 / 攻击力 / 小模型）', 'Watch settings (speed / damage / model)'), toggleWatchPanel]);
   }
   buttons.push([tr('返回主菜单', 'Main menu'), toMenu]);
   const box = menuBox(
@@ -780,8 +858,8 @@ function closePause(): void {
 function newMatch(newOpponents: boolean): void {
   if (newOpponents) opponents = [newOpponent(), newOpponent()];
   syncShown();
-  cpu = controllerOf(opponents[1].cfg);
-  cpu0 = controllerOf(opponents[0].cfg);
+  cpu = advised(controllerOf(opponents[1].cfg));
+  cpu0 = advised(controllerOf(opponents[0].cfg));
   const items = curItems();
   equipViews = viewsOf(viewItems());
   sound.setItems(items);
@@ -921,7 +999,7 @@ let acc = 0;
 let last = performance.now();
 
 function loop(now: number): void {
-  acc += Math.min(now - last, 250);
+  acc += Math.min(now - last, 250) * simSpeed;
   last = now;
   while (acc >= DT) {
     acc -= DT;
@@ -932,6 +1010,7 @@ function loop(now: number): void {
     }
   }
   draw();
+  if (MODE === 'watch') drawThoughts();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

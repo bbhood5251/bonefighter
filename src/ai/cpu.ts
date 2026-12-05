@@ -7,6 +7,8 @@ import { STAGE_WIDTH, canAirAct, guardLevelOk, isActionable, meterCost, moveDura
 import type { Fighter, GameState, Projectile } from '../logic/types';
 import type { Controller } from './controller';
 import { dirBits } from './dirs';
+import { actWeight, type Advice, type Candidate, type TacticId } from './llm/decision';
+import { gapBand } from './llm/situation';
 import type { HabitKey, Personality } from './personality';
 import { Rng } from './rng';
 
@@ -74,9 +76,37 @@ export class CpuController implements Controller {
   private lastPoke = -1;
   private pokeGap = -1;
   private wasBusy = false;
+  /**
+   * 小模型给的建议（ai/llm/advisor.ts 每帧塞进来）。只在立回层当权重用：乘各个候选动作的选中概率，
+   * 外加调一点主动程度和预先防御的概率。null = 纯规则 AI（随机数的用法和没有这个字段时完全一样）
+   */
+  advice: Advice | null = null;
 
   constructor(readonly p: Personality) {
     this.rng = new Rng(`cpu:${p.seed}:${p.difficulty}`);
+  }
+
+  /** 规则 AI 统计出来的对手习惯（写进给小模型的局面文字里） */
+  read(): { guardiness: number; pokiness: number } {
+    return { guardiness: this.guardiness, pokiness: this.pokiness };
+  }
+
+  /** 这一刻立回层够得着 / 放得出的招（不掷骰子），给小模型当「选哪一招」的选项。按伤害从高到低 */
+  candidates(s: GameState, me: 0 | 1): Candidate[] {
+    const f = s.fighters[me];
+    const o = s.fighters[me === 0 ? 1 : 0];
+    const b = s.builds[me];
+    const gap = effGap(Math.abs(o.x - f.x) / SUB, b, s.builds[me === 0 ? 1 : 0]);
+    const seen = new Set<string>();
+    return this.options(b, s, me, true)
+      .filter((x) => {
+        if (seen.has(x.id) || x.m.awaken || x.m.overload) return false;
+        const ok = x.m.grab ? gap <= x.m.grab.range + 20 : x.m.projectile ? gap > 200 : reach(x.m) + BODY >= gap - 4;
+        if (ok) seen.add(x.id);
+        return ok;
+      })
+      .sort((a, c) => c.m.damage - a.m.damage)
+      .map((x) => ({ id: x.id, m: x.m }));
   }
 
   decide(s: GameState, me: 0 | 1): number {
@@ -333,7 +363,9 @@ export class CpuController implements Controller {
       this.nextGuard = s.frame + P.thinkEvery + this.rng.int(0, 4);
       // 已经贴到投技距离了，光按着后只会被投，少防一些、留机会给立回层（投 / 出快招 / 退开）
       const close = gap <= THROW_RANGE + 10 ? 0.5 : 1;
-      if (this.rng.chance(close * P.blockRate ** 2 * (0.5 + 0.5 * (1 - this.p.style.aggression)))) {
+      // 小模型觉得对手马上要出手就多防，觉得不会就少防
+      const expect = this.advice?.expectAttack === undefined ? 1 : 0.5 + this.advice.expectAttack;
+      if (this.rng.chance(Math.min(1, close * P.blockRate ** 2 * (0.5 + 0.5 * (1 - this.p.style.aggression)) * expect))) {
         // 防守越好守得越久（不会刚举起手就放下）
         this.guardUntil = s.frame + P.thinkEvery + this.rng.int(2, 8) + Math.round(24 * P.blockRate);
         // 不知道对手会出什么：下段比中段（跳攻）常见，多数时候蹲防
@@ -660,7 +692,9 @@ export class CpuController implements Controller {
   // ---------------------------------------------------------------- 立回
 
   private neutral(s: GameState, me: 0 | 1, gap: number): Step[] {
-    const st = this.p.style;
+    const adv = this.advice;
+    // 小模型说的「该多主动」占两份、性格占一份
+    const st = adv?.aggression === undefined ? this.p.style : { ...this.p.style, aggression: (this.p.style.aggression + 2 * adv.aggression) / 3 };
     const P = this.p.params;
     const b = s.builds[me];
     // 急躁度：僵持越久、血量落后越多越急，急了就缩短想保持的距离、更想进攻
@@ -673,13 +707,14 @@ export class CpuController implements Controller {
     const hold = (d: number, n: number): Step[] => Array.from({ length: n }, () => ({ d, b: 0 }));
     const dur = () => P.thinkEvery + this.rng.int(2, 8);
 
-    const acts: { score: number; steps: () => Step[] }[] = [
-      { score: 0.2 + st.aggression * 0.9 + urgency + (far > 20 ? 0.9 + this.guardiness * 0.8 : -0.6), steps: () => hold(6, dur()) },
-      { score: 0.1 + (1 - st.aggression) * 0.5 + (far < -30 ? 0.9 : -0.7), steps: () => hold(4, dur()) },
-      { score: 0.25 + (1 - st.aggression) * 0.5 + (Math.abs(far) < 40 ? 0.4 : 0), steps: () => hold(this.rng.chance(0.3) ? 2 : 5, dur()) },
+    // tags：这个动作算哪几种打法（小模型的建议按这个加权，见 ai/llm/decision.ts）；move：出的是哪一招
+    const acts: { score: number; steps: () => Step[]; tags: TacticId[]; move?: string }[] = [
+      { score: 0.2 + st.aggression * 0.9 + urgency + (far > 20 ? 0.9 + this.guardiness * 0.8 : -0.6), steps: () => hold(6, dur()), tags: ['rush', 'throw'] },
+      { score: 0.1 + (1 - st.aggression) * 0.5 + (far < -30 ? 0.9 : -0.7), steps: () => hold(4, dur()), tags: ['zone', 'bait'] },
+      { score: 0.25 + (1 - st.aggression) * 0.5 + (Math.abs(far) < 40 ? 0.4 : 0), steps: () => hold(this.rng.chance(0.3) ? 2 : 5, dur()), tags: ['turtle', 'bait'] },
     ];
-    if (far > 140) acts.push({ score: st.mobility * 1.3 + st.aggression * 0.4, steps: () => [{ d: 6, b: 0 }, { d: 5, b: 0 }, ...hold(6, this.rng.int(10, 30))] });
-    if (far < -40 && gap < 180) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }] });
+    if (far > 140) acts.push({ score: st.mobility * 1.3 + st.aggression * 0.4, steps: () => [{ d: 6, b: 0 }, { d: 5, b: 0 }, ...hold(6, this.rng.int(10, 30))], tags: ['rush'] });
+    if (far < -40 && gap < 180) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }], tags: ['retreat', 'zone'] });
     // 起跳：按住上撑过起跳准备（轻点一下是小跳）
     const jumpHold = (d: number) => hold(d, CHAR.jumpSquat + 1);
     // 跳入：向前跳，过了最高点按空中重攻击
@@ -691,14 +726,16 @@ export class CpuController implements Controller {
           const delay = CHAR.jumpSquat + Math.round(26 + (gap - 200) / 20) + this.rng.int(-2, 2);
           return [...jumpHold(9), ...hold(5, Math.max(8, delay) - CHAR.jumpSquat), { d: 5, b: btn }];
         },
+        tags: ['jump_in'],
       });
     }
-    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => jumpHold(this.rng.chance(0.5) ? 8 : 7) });
+    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => jumpHold(this.rng.chance(0.5) ? 8 : 7), tags: ['retreat'] });
     // 小跳压制：贴得比较近时轻点一下上往前小跳，过了最高点出跳轻脚 / 跳重脚（中段，逼对手站着防）
     if (gap > 60 && gap < 150) {
       acts.push({
         score: (st.aggression * 0.5 + st.pressure * 0.5) * st.jumpiness * 1.2,
         steps: () => [{ d: 9, b: 0 }, ...hold(5, CHAR.jumpSquat + 14 + this.rng.int(-1, 2)), { d: 5, b: this.rng.chance(0.6) ? IN.LK : IN.HK }],
+        tags: ['jump_in', 'rush'],
       });
     }
     // 有鹰落踢：远一点也敢跳过去，空中层看准时机下冲
@@ -706,28 +743,35 @@ export class CpuController implements Controller {
       acts.push({
         score: (0.6 + st.jumpiness + st.aggression * 0.6) * this.p.habits.special,
         steps: () => [...jumpHold(9), ...hold(5, 40 - CHAR.jumpSquat)],
+        tags: ['jump_in'],
       });
     }
 
-    for (const o of this.options(b, s, me)) {
+    // 超必杀平时不在立回里乱放；小模型明确说「放大招」才把它算进候选
+    for (const o of this.options(b, s, me, (adv?.tactic.super ?? 0) > 1.5)) {
       const r = reach(o.m) + BODY;
       let score: number;
+      let tags: TacticId[];
       if (o.m.grab) {
         // 投技：只在投得到的距离考虑；对手越爱防越想投（防御挡不住投）
         // 扑过去抓的（血杀）：算上判定期间前冲的距离
         const lunge = o.m.advance && o.m.advance.vx > 0 ? Math.trunc(((Math.min(o.m.advance.to, o.m.startup - 1 + o.m.active) - o.m.advance.from) * o.m.advance.vx) / SUB) : 0;
         if (gap > o.m.grab.range + Math.max(0, lunge) - 6) continue;
         score = 0.2 + this.guardiness * 2.4 + st.aggression * 0.3 + urgency * 0.4;
+        tags = ['throw'];
       } else if (o.m.awaken) {
         // 誓言觉醒：离得远、还没变身的时候开（两格能量，options 已经筛过）
         if ((s.fighters[me].awaken ?? 0) > 0 || gap < 200) continue;
         score = 0.7 + st.aggression * 0.6;
+        tags = [];
       } else if (o.m.overload) {
         // 过载：拉开距离、还没开着的时候开（花一格能量，options 已经筛过能量够不够）
         if ((s.fighters[me].overload ?? 0) > 0 || gap < 220) continue;
         score = 0.5 + st.aggression * 0.8;
+        tags = [];
       } else if (o.m.projectile) {
         score = gap > 200 ? 0.4 + st.range * 1.6 : -1;
+        tags = o.m.super ? ['super'] : ['zone'];
       } else if (r >= gap - 4) {
         // 够得着：攻击性高、出得快、伤害高的更想出；被防不安全的按冒险程度扣分
         score = 0.5 + st.aggression * 0.9 + urgency * 0.6 + o.m.damage / 150 - o.m.startup / 25;
@@ -737,14 +781,18 @@ export class CpuController implements Controller {
         if (r - gap < 30) score += 0.2;
         // 对手一直在防：打击多半被挡，还会把自己推远，不如贴上去投
         score *= 1 - 0.6 * this.guardiness;
+        // 超必杀归「放大招」；刚好够得着的是试探；蹲防 / 站防挡不住的是破防；其余算抢攻
+        tags = o.m.super ? ['super'] : o.m.level !== 'mid' ? ['throw', r - gap < 30 ? 'poke' : 'rush'] : [r - gap < 30 ? 'poke' : 'rush'];
       } else continue;
       score *= this.p.habits[o.habit];
-      acts.push({ score, steps: () => this.press(o) });
+      acts.push({ score, steps: () => this.press(o), tags, move: o.id });
     }
 
     // 按分数加权随机：温度低（水平高）几乎总选最优，温度高更随性
     const best = Math.max(...acts.map((a) => a.score));
-    const i = this.rng.weighted(acts.map((a) => Math.exp((a.score - best) / P.temperature)));
+    // 小模型的建议：把候选的选中概率乘上权重（只加权，不否决；最多 4 倍 / 四分之一）
+    const same = !!adv && adv.band === gapBand(Math.abs(s.fighters[me === 0 ? 1 : 0].x - s.fighters[me].x) / SUB);
+    const i = this.rng.weighted(acts.map((a) => Math.exp((a.score - best) / P.temperature) * (adv ? actWeight(adv, a.tags, a.move, same) : 1)));
     return i < 0 ? [] : acts[i].steps();
   }
 }

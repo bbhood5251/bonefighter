@@ -1,8 +1,9 @@
 import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { sanitizeSounds } from '../audio/presets';
 import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
+import { activeScriptRules } from '../data/scriptSkills';
 import { BUILTIN_ITEMS } from '../data/equipment';
-import { SKILL_RULES } from '../data/skills';
+import { SKILL_RULES, type SkillRule } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
@@ -201,17 +202,30 @@ export function itemsStats(items: readonly EquipItem[], body?: string): Stats {
  * 装备 → 技能。customs 为参与判定的自定义招式：本地对战用本机招式库，联机时用该玩家自己带来的。
  * 自定义规则排在内置规则前面，替换同一按键位置时优先生效。
  * stance：站姿 id，和装备一样参与解锁（不传 = 没有站姿）。
+ * 脚本技能（data/scriptSkills.ts）只跟着本机招式库走：customs 不传才带上，排在最前面；
+ * 明确传了招式列表的（联机用对方带来的、爬塔和横板过关传空的）都不带。
  */
 export function itemsSkills(
   items: readonly EquipItem[],
-  customs: readonly CustomMove[] = activeCustomMoves(),
+  customs?: readonly CustomMove[],
+  stance?: string,
+  body?: string,
+  broken?: readonly string[],
+): ReturnType<typeof evaluateSkills> {
+  return skillsOf(items, customs ?? activeCustomMoves(), customs === undefined ? activeScriptRules() : [], stance, body, broken);
+}
+
+function skillsOf(
+  items: readonly EquipItem[],
+  customs: readonly CustomMove[],
+  scripts: readonly SkillRule[],
   stance?: string,
   body?: string,
   broken?: readonly string[],
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
     { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance, ...(broken?.length ? { broken } : {}) },
-    [...customs.map(customRule), ...SKILL_RULES],
+    [...scripts, ...customs.map(customRule), ...SKILL_RULES],
   );
 }
 
@@ -226,7 +240,8 @@ export function itemsBuild(
   const { size, girth } = bodyById(body);
   const stats = itemsStats(items, body);
   const cs = customs ?? activeCustomMoves();
-  const base = itemsSkills(items, cs, stance, body);
+  const scripts = customs === undefined ? activeScriptRules() : [];
+  const base = skillsOf(items, cs, scripts, stance, body);
   const frame = { size, girth, ...(stance !== undefined ? { stance } : {}) };
   const build = computeBuild(stats, base.skills, quick, frame);
   // 装备耐久：每个穿了装备的部位一个上限
@@ -243,6 +258,7 @@ export function itemsBuild(
     items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })),
     ...(stance !== undefined ? { stance } : {}),
     customs: [...cs],
+    ...(scripts.length ? { scripts: scripts.map((r) => r.id) } : {}),
     ...(quick ? { quick: [...quick] } : {}),
     frame,
   };

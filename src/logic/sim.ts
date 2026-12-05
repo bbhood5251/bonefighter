@@ -20,6 +20,7 @@ import {
   type ButtonName,
 } from './input';
 import { matchMotion, numpad } from './motion';
+import { callHook, hasScripts, hooksOf, type HitInfoArg, type ScriptSkill } from './scripts';
 import type { AdvantageTracker, Decoy, Fighter, GameState, Projectile, StateKind } from './types';
 
 // 确定性模拟：step(state, inputs) 只依赖 state 与输入，不读时间/随机数/引擎对象。
@@ -165,10 +166,11 @@ function resetRound(s: GameState): void {
 
 /** 重开整场比赛（保留训练设置与全局帧号）；传入 builds 则同时更换配装 */
 export function resetMatch(s: GameState, builds: [FighterBuild, FighterBuild] = s.builds): void {
-  const { training, frame } = s;
+  const { training, frame, rules } = s;
   Object.assign(s, createGame(builds));
   s.training = training;
   s.frame = frame;
+  if (rules) s.rules = rules;
 }
 
 export function step(s: GameState, rawInputs: readonly [number, number]): void {
@@ -249,7 +251,7 @@ export function moveDuration(m: MoveData, b: FighterBuild): number {
   return moveTotal(m) - cut;
 }
 
-function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
+function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
   const f = s.fighters[i];
   const b = s.builds[i];
   if (f.hitstop > 0) {
@@ -1872,7 +1874,7 @@ function grabBeat(s: GameState, ai: 0 | 1): void {
   if (!bt) return;
   const t = (m.grab!.hold ?? CHAR.throwTech) - d.stun;
   if (t <= 0 || t % bt.gap !== 0 || t / bt.gap > bt.count) return;
-  let raw = Math.trunc((bt.damage * s.builds[ai].dmgPct) / 100);
+  let raw = Math.trunc((bt.damage * ruleDmg(s, s.builds[ai].dmgPct)) / 100);
   if (a.move.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = Math.min(d.hp - 1, guardCut(s, di, Math.max(1, raw)));
   if (dmg <= 0) return;
@@ -1883,6 +1885,7 @@ function grabBeat(s: GameState, ai: 0 | 1): void {
   if (!m.super) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
   s.events.push({ kind: 'hit', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 96, heavy: false, combo: 0, damage: dmg, move: m.id });
+  if (hasScripts()) scriptEvents(s, s.events.length - 1);
 }
 
 /** 拆投：双方弹开，硬直相同 */
@@ -1969,7 +1972,7 @@ function launch(s: GameState, di: 0 | 1, dir: 1 | -1, vy: number, vx: number = C
   d.slide = 0;
 }
 
-function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
+function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
   const di = ai === 0 ? 1 : 0;
   const a = s.fighters[ai];
   const d = s.fighters[di];
@@ -2033,7 +2036,7 @@ function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): voi
   }
 
   // 魔法招式的伤害看魔，其余看力
-  const pct = m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct;
+  const pct = ruleDmg(s, m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct);
 
   // 举盾（盾牌冲锋）：正面来的飞行道具和轻攻击被盾弹开，不掉血、不进硬直，招式照常进行
   const fm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
@@ -2294,6 +2297,225 @@ function updatePhase(s: GameState): void {
       if (++s.phaseFrame >= MATCH_END_FRAMES) resetMatch(s);
       break;
   }
+}
+
+// ---------------------------------------------------------------- 对局规则（观战的伤害增幅）
+
+/** 伤害倍率再乘上这一局的规则（GameState.rules.dmgPct，观战模式的「攻击力增幅」）。没设 = 原样 */
+function ruleDmg(s: GameState, pct: number): number {
+  const k = s.rules?.dmgPct;
+  return k && k !== 100 ? Math.trunc((pct * k) / 100) : pct;
+}
+
+// ---------------------------------------------------------------- 脚本技能（logic/scripts.ts）
+//
+// 玩家上传的技能 JS 在这几个时机被回调：招式开始 / 每帧 / 打中 / 被防 / 结束，被动每帧 / 挨打 / 防住。
+// 钩子拿到的 api 既有包好的常用操作，也直接给了状态本身（api.state / api.self / api.foe），想怎么改都行；
+// 脚本技能只在本机对局里有（联机不带），所以不要求它确定。没登记脚本时这里一步都不走。
+
+function updateFighter(s: GameState, i: 0 | 1, canAct: boolean): void {
+  updateFighterCore(s, i, canAct);
+  if (hasScripts()) scriptTick(s, i);
+}
+
+function applyHit(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean): void {
+  const n0 = s.events.length;
+  applyHitCore(s, ai, h, projectile);
+  if (hasScripts()) scriptEvents(s, n0);
+}
+
+/** 每个角色每帧一次：招式的开始 / 每帧 / 结束，被动的每帧 */
+function scriptTick(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const cur = f.move;
+  // 上一帧在放的脚本招式没了、换了、或者重新出了一次 = 结束
+  if (f.sk && (!cur || cur.id !== f.sk.id || cur.frame < f.sk.frame)) {
+    const id = f.sk.id;
+    const old = hooksOf(id);
+    f.sk = undefined;
+    if (old) callHook(old, 'onEnd', scriptApi(s, i, old, id));
+  }
+  const sk = cur ? hooksOf(cur.id) : undefined;
+  if (cur && sk) {
+    if (!f.sk) {
+      f.sk = { id: cur.id, frame: cur.frame };
+      callHook(sk, 'onStart', scriptApi(s, i, sk, cur.id));
+      if (f.move === cur) callHook(sk, 'onFrame', scriptApi(s, i, sk, cur.id));
+    } else if (cur.frame !== f.sk.frame) callHook(sk, 'onFrame', scriptApi(s, i, sk, cur.id));
+    // 记钩子跑完之后的帧：脚本自己把帧往回拨（蓄力：停在这一帧）不算重新出招
+    if (f.sk && f.move === cur) f.sk.frame = cur.frame;
+  }
+  for (const p of s.builds[i].passives) {
+    const ps = hooksOf(p);
+    if (ps?.hooks.onTick) callHook(ps, 'onTick', scriptApi(s, i, ps, p));
+  }
+}
+
+/** 这一步新出的打中 / 被防事件（下标 from 起）：回调出招那一方的招式和被动，以及挨打那一方的被动 */
+function scriptEvents(s: GameState, from: number): void {
+  const to = s.events.length;
+  for (let k = from; k < to; k++) {
+    const ev = s.events[k];
+    const hit = ev.kind === 'hit';
+    if (!hit && ev.kind !== 'block' && ev.kind !== 'justguard') continue;
+    const ai = ev.attacker;
+    const di = ai === 0 ? 1 : 0;
+    const info: HitInfoArg = { damage: ev.damage, combo: ev.combo, x: ev.x, y: ev.y, move: ev.move ?? '', kind: ev.kind };
+    const own = ev.move && s.builds[ai].moveData[ev.move] ? hooksOf(ev.move) : undefined;
+    // api.move 一直是技能自己的那一招；附属招式打中的看 info.move
+    if (own) callHook(own, hit ? 'onHit' : 'onBlock', scriptApi(s, ai, own, own.id), info);
+    for (const p of s.builds[ai].passives) {
+      const ps = hooksOf(p);
+      if (ps && ps !== own) callHook(ps, hit ? 'onHit' : 'onBlock', scriptApi(s, ai, ps, p), info);
+    }
+    for (const p of s.builds[di].passives) {
+      const ps = hooksOf(p);
+      if (ps) callHook(ps, hit ? 'onHurt' : 'onGuard', scriptApi(s, di, ps, p), info);
+    }
+  }
+}
+
+/** 脚本放出来的飞行道具：每人场上最多这么多（写错了每帧都放也不至于卡死） */
+const SCRIPT_SHOTS = 16;
+const FX_KINDS = ['hit', 'block', 'clash', 'parry', 'evade', 'super'] as const;
+
+/** 钩子收到的接口。who 不写：回血、攒能量是自己，扣血、硬直、击飞是对手 */
+function scriptApi(s: GameState, i: 0 | 1, sk: ScriptSkill, id: string) {
+  const o: 0 | 1 = i === 0 ? 1 : 0;
+  const f = s.fighters[i];
+  const side = (who: unknown, d: 0 | 1): 0 | 1 => (who === 'self' ? i : who === 'foe' ? o : d);
+  const int = (v: unknown): number => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
+  /** 附属招式可以只写名字（blast → sk_xxx_blast） */
+  const moveId = (name: unknown): string => {
+    const n = String(name ?? id);
+    return sk.parts.includes(`${sk.id}_${n}`) ? `${sk.id}_${n}` : n;
+  };
+  let calls = 0;
+  return {
+    /** 整个对局状态、双方的角色和构成：直接读、直接改都可以（位置 / 速度是子像素，1 像素 = SUB） */
+    state: s,
+    index: i,
+    self: f,
+    foe: s.fighters[o],
+    build: s.builds[i],
+    foeBuild: s.builds[o],
+    /** 这一招的数据、已经到第几帧（被动没有） */
+    move: (moveOf(s.builds[i], id) as MoveData | undefined) ?? null,
+    frame: f.move?.frame ?? 0,
+    /** 自己的变量（数字），一回合内一直留着，换回合清空 */
+    vars: (f.vars ??= {}),
+    SUB,
+    /** 两人的水平距离（像素）；对手在面前是正的 */
+    dist: (): number => Math.trunc(((s.fighters[o].x - f.x) * f.facing) / SUB),
+    /** 离地高度（像素） */
+    height: (who?: string): number => Math.trunc(s.fighters[side(who, i)].y / SUB),
+    heal(n: number, who?: string): void {
+      const t = side(who, i);
+      const tf = s.fighters[t];
+      if (tf.hp > 0) tf.hp = Math.max(1, Math.min(s.builds[t].maxHp, tf.hp + int(n)));
+    },
+    /** 直接扣血（不看防御、不算连击修正）；扣到 0 就 KO */
+    damage(n: number, who?: string): void {
+      const t = side(who, o);
+      const tf = s.fighters[t];
+      if (s.phase !== 'fight' || tf.hp <= 0) return;
+      tf.hp = Math.max(0, tf.hp - Math.max(0, int(n)));
+      tf.calm = 0;
+      if (tf.hp === 0) {
+        tf.move = null;
+        enter(tf, 'ko');
+        endRound(s, t === 0 ? 1 : 0);
+      }
+    },
+    /** 能量：一格 = 1000。addMeter 可以是负的；useMeter 够就扣掉并返回 true */
+    addMeter(n: number, who?: string): void {
+      const tf = s.fighters[side(who, i)];
+      tf.meter = Math.max(0, Math.min(METER_MAX, tf.meter + int(n)));
+    },
+    useMeter(n: number): boolean {
+      if (f.meter < int(n)) return false;
+      f.meter -= int(n);
+      return true;
+    },
+    /** 速度（子像素 / 帧）：vx 朝面朝方向为正，vy 向上为正；不想改的那个传 null */
+    setVel(vx: number | null, vy: number | null, who?: string): void {
+      const tf = s.fighters[side(who, i)];
+      if (vx !== null) tf.vx = int(vx) * f.facing;
+      if (vy !== null) tf.vy = int(vy);
+    },
+    /** 挪位置（像素，朝面朝方向为正），不会出场地 */
+    moveBy(dx: number, who?: string): void {
+      const t = side(who, i);
+      s.fighters[t].x += int(dx) * SUB * f.facing;
+      clampX(s.fighters[t], s.builds[t]);
+    },
+    /** 让对手进受击硬直（地上）；空中的对手不管 */
+    stun(frames: number, who?: string): void {
+      const tf = s.fighters[side(who, o)];
+      if (tf.hp <= 0 || tf.y > 0 || tf.state === 'knockdown' || tf.state === 'thrown') return;
+      tf.move = null;
+      enter(tf, 'hitstun');
+      tf.stun = Math.max(1, int(frames));
+    },
+    /** 击飞：vy 向上的速度（默认普通击飞），vx 水平速度（往自己面朝的方向推） */
+    launch(vy?: number, vx?: number, who?: string): void {
+      const t = side(who, o);
+      const tf = s.fighters[t];
+      if (tf.hp <= 0 || tf.state === 'thrown') return;
+      tf.move = null;
+      launch(s, t, f.facing, vy === undefined ? CHAR.airHitVy : int(vy), vx === undefined ? CHAR.airHitVx : int(vx));
+      if (tf.y <= 0) tf.y = 1;
+      enter(tf, 'airHit');
+    },
+    /**
+     * 放一个飞行道具。样子、大小、伤害看 move 那一招的 projectile（不写 = 这一招自己；附属招式写名字），
+     * x / y（像素，相对自己）、vx / vy（子像素 / 帧）、life（帧）不写就用那一招里写的。不占「场上只能有一发」的名额
+     */
+    shoot(opts: { move?: string; x?: number; y?: number; vx?: number; vy?: number; life?: number } = {}): boolean {
+      const mid = moveId(opts.move);
+      const pr = (moveOf(s.builds[i], mid) as MoveData | undefined)?.projectile;
+      if (!pr) throw new Error(`shoot: move ${mid} has no projectile`);
+      if (s.projectiles.filter((p) => p.owner === i).length >= SCRIPT_SHOTS) return false;
+      const size = s.builds[i].sizePct;
+      const vy = opts.vy ?? pr.vy;
+      s.projectiles.push({
+        owner: i,
+        moveId: mid,
+        x: f.x + scalePx(int(opts.x ?? pr.x), size) * SUB * f.facing,
+        y: Math.max(0, f.y + scalePx(int(opts.y ?? pr.y), size) * SUB),
+        vx: int(opts.vx ?? pr.vx) * f.facing,
+        ...(vy ? { vy: int(vy) } : {}),
+        life: Math.max(1, int(opts.life ?? pr.life)),
+      });
+      return true;
+    },
+    /** 马上改出另一招（内置招式 id、自己的招式或附属招式）；不看指令和能量 */
+    startMove(name: string): void {
+      const mid = moveId(name);
+      if (!moveOf(s.builds[i], mid)) throw new Error(`startMove: no move ${mid}`);
+      if (f.y > 0) f.move = { id: mid, frame: 0, contact: false, hit: false, armored: false };
+      else startMove(f, s.builds[i], mid);
+    },
+    /** 这一招到此为止，马上能动 */
+    endMove(): void {
+      f.move = null;
+      enter(f, f.y > 0 ? 'air' : 'idle');
+    },
+    /** 画一个命中特效（纯表现）：hit / block / clash / parry / evade / super；x 相对自己（像素），y 离地 */
+    fx(kind = 'hit', x = 0, y = 90, heavy = false): void {
+      const k = (FX_KINDS as readonly string[]).includes(kind) ? (kind as (typeof FX_KINDS)[number]) : 'hit';
+      s.events.push({ kind: k, attacker: i, x: Math.trunc(f.x / SUB) + int(x) * f.facing, y: Math.trunc(f.y / SUB) + int(y), heavy: !!heavy, combo: 0, damage: 0, move: id });
+    },
+    /** 0 ~ n-1 的整数。同一个局面、同一次调用永远是同一个数 */
+    rand(n: number): number {
+      const m = Math.max(1, int(n));
+      let x = (Math.imul(s.frame + 1, 0x9e3779b1) ^ Math.imul(i + 1 + 7 * calls++, 0x85ebca6b)) >>> 0;
+      x ^= x >>> 15;
+      x = Math.imul(x, 0x2c1b3c6d) >>> 0;
+      x ^= x >>> 12;
+      return (x >>> 0) % m;
+    },
+  };
 }
 
 // ---------------------------------------------------------------- 回滚支持

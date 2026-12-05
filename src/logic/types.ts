@@ -121,6 +121,10 @@ export interface Fighter {
   techRoll?: 1 | -1;
   /** 当前这段防御硬直防住的攻击是哪个段位（防反看它；拆投的硬直没有） */
   blockedLevel?: HitLevel;
+  /** 正在放的脚本招式（logic/scripts.ts）：id 和上一次回调时的帧，用来判断开始 / 每帧 / 结束 */
+  sk?: { id: string; frame: number };
+  /** 脚本技能自己的变量（数字）。换回合清空 */
+  vars?: Record<string, number>;
 }
 
 export type Phase = 'intro' | 'fight' | 'roundEnd' | 'matchEnd';
@@ -221,6 +225,8 @@ export interface GameState {
   decoys?: Decoy[];
   adv: AdvantageTracker;
   training: { p2AutoBlock: boolean; fullMeter?: boolean };
+  /** 这一局的特别规则（不写 = 标准）。dmgPct = 所有伤害再乘这么多 %（观战模式的「攻击力增幅」） */
+  rules?: { dmgPct?: number };
   /** 超必杀定格剩余帧：期间只记录输入，其他都不动 */
   freeze: number;
   events: HitEvent[];

@@ -88,6 +88,7 @@ export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = 
     if (r.ok && !r.shadowedBy && m && r.rule.grants === m.id && (r.rule.kind === 'move' || r.rule.kind === 'normal')) {
       moveDefs[m.id] = structuredClone(m);
     }
+    if (r.ok && !r.shadowedBy && r.rule.parts) for (const p of r.rule.parts) moveDefs[p.id] = structuredClone(p);
   }
   return {
     skills: {

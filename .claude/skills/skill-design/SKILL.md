@@ -28,6 +28,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 | 只换现有招式的动作 | `modifier` + `modify: { targets, anim }` | 不需要新招式，要一个带 `timing` 的片段 | 爪挥 |
 | 被动 | `passive` + `grants: PassiveId` | 不需要；在 `sim.ts` 写效果 | 二段跳、霸体、吸血、再生 |
 
+**玩家自己上传 JS 文件造的技能**（不改游戏代码、带钩子函数、只在本机对局生效）是另一套：见 `skill-script` skill；引擎一侧在 `src/data/scriptSkills.ts`（解析 / 存储）、`src/logic/scripts.ts`（注册表）、`src/logic/sim.ts` 末尾的 `scriptTick` / `scriptEvents` / `scriptApi`（钩子和接口）。给 `MoveData` 加了新字段，脚本技能不用改就能写；给钩子加新时机或给 `api` 加函数，要同步改 `skill-script` 的文档（`.claude/skills/skill-script/SKILL.md` 和 `public/skill-script/SKILL.md` 是同一份，`tests/scriptSkills.test.ts` 会检查）。
+
 **能用招式编辑器（`moves.html`）做的就别写代码**：不需要新动画、新被动、新机制时，编辑器能做搓招/特殊技/替换/衍生/超必杀（消耗 0~2 格）。下面讲的是写进代码的内置技能。
 
 ## 一、技能规则（`src/data/skills.ts`）

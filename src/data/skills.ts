@@ -42,6 +42,8 @@ export interface SkillRule {
   move?: MoveData;
   /** 由招式编辑器创建 */
   custom?: boolean;
+  /** 脚本技能（data/scriptSkills.ts）的附属招式：解锁后一起进招式表，自己出不了，由脚本放（飞行道具、改出的招） */
+  parts?: MoveData[];
   /**
    * 不怕部位破坏：解锁之后，条件里 slotTags 写的那个部位被打坏也不失效（照旧要先穿着那件装备才能解锁）。
    * 这个部位要是没有别的会被打掉的技能，配装面板就不给它标 ★
