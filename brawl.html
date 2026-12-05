@@ -53,10 +53,11 @@
       .bs-wrap { padding: 10px 16px 14px; box-sizing: border-box; }
       .bs-wrap h2 { margin: 0; text-align: center; color: #ffd166; font-size: 22px; letter-spacing: 4px; }
       .bs-note { margin: 4px auto 10px; max-width: 900px; text-align: center; color: #9aa0b4; font-size: 13px; line-height: 1.5; }
-      .bs-cols { display: grid; grid-template-columns: 230px minmax(0, 1fr) 240px; gap: 14px; align-items: start; }
+      .bs-cols { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
       .bs-col h3 { margin: 0 0 6px; font-size: 15px; color: #ffd166; }
       .bs-col h4 { margin: 10px 0 4px; font-size: 13px; color: #9aa0b4; font-weight: normal; }
-      .bs-stance { display: block; width: 100%; text-align: left; margin-bottom: 5px; padding: 5px 10px; border-width: 2px; }
+      .bs-stance { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; margin-bottom: 5px; padding: 5px 10px; border-width: 2px; }
+      .bs-stance img { width: 40px; height: 40px; object-fit: contain; flex: none; }
       .bs-stance b { display: block; color: #fff; }
       .bs-stance span { display: block; color: #8b8fa3; font-size: 12px; line-height: 1.35; }
       .bs-stance.on, .bs-item.on { border-color: #ff9a1f; background: rgba(200, 83, 46, 0.28); box-shadow: 0 0 12px rgba(255, 154, 31, 0.35); }
@@ -144,9 +145,9 @@
     <div class="rotate-hint" data-en="Turn your phone sideways · drag on the left for the stick, buttons on the right">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是按键</div>
     <div class="help">
       <div data-en-html="&lt;b&gt;Keys&lt;/b&gt;　Move &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt; (W / S walk into and out of the screen)　Punch &lt;kbd&gt;U&lt;/kbd&gt;　Kick &lt;kbd&gt;J&lt;/kbd&gt;　Jump &lt;kbd&gt;K&lt;/kbd&gt; / &lt;kbd&gt;Space&lt;/kbd&gt;　Skill &lt;kbd&gt;O&lt;/kbd&gt; / &lt;kbd&gt;I&lt;/kbd&gt;"><b>按键</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>（W / S 往里、往外走）　拳 <kbd>U</kbd>　脚 <kbd>J</kbd>　跳 <kbd>K</kbd> / <kbd>空格</kbd>　技能 <kbd>O</kbd> / <kbd>I</kbd></div>
-      <div data-en-html="&lt;b&gt;Combos&lt;/b&gt;　Mash &lt;kbd&gt;Punch&lt;/kbd&gt; or &lt;kbd&gt;Kick&lt;/kbd&gt;: light → heavy → finisher (a Super if you have Meter). Punch + Kick together = Throw"><b>连招</b>　连按 <kbd>拳</kbd> 或 <kbd>脚</kbd>：轻 → 重 → 收尾（有能量放超必杀）。拳 + 脚一起按 = 投</div>
+      <div data-en-html="&lt;b&gt;Combos&lt;/b&gt;　Mash &lt;kbd&gt;Punch&lt;/kbd&gt; or &lt;kbd&gt;Kick&lt;/kbd&gt;: light → heavy → finisher → follow-ups (Supers are only on the Skill key). Punch + Kick together = Throw"><b>连招</b>　连按 <kbd>拳</kbd> 或 <kbd>脚</kbd>：轻 → 重 → 收尾 → 衍生技（超必杀只在技能键上）。拳 + 脚一起按 = 投</div>
       <div data-en-html="&lt;b&gt;Skills&lt;/b&gt;　&lt;kbd&gt;Skill&lt;/kbd&gt; / &lt;kbd&gt;←→&lt;/kbd&gt;+Skill / &lt;kbd&gt;↓&lt;/kbd&gt;+Skill / &lt;kbd&gt;↑&lt;/kbd&gt;+Skill fire the four slotted Skills; the list is under your health bar"><b>技能</b>　<kbd>技能</kbd> / <kbd>←→</kbd>+技能 / <kbd>↓</kbd>+技能 / <kbd>↑</kbd>+技能 放四个槽里的招，槽里是什么看血条下面</div>
-      <div data-en-html="&lt;b&gt;Gear&lt;/b&gt;　Stand on a drop and press &lt;kbd&gt;Punch&lt;/kbd&gt; to wear it. Picked-up gear breaks for good; your starting piece (gold frame) never breaks. Run: tap a direction twice"><b>装备</b>　站到掉落的装备上按 <kbd>拳</kbd> 捡起来穿。捡来的打坏就没了；初始那件（金框）不会坏。奔跑：同方向点两下</div>
+      <div data-en-html="&lt;b&gt;Gear&lt;/b&gt;　Stand on a drop and press &lt;kbd&gt;Punch&lt;/kbd&gt; to wear it; gear never breaks. The piece bound to your stance (gold frame) cannot be swapped. Run: tap a direction twice"><b>装备</b>　站到掉落的装备上按 <kbd>拳</kbd> 捡起来穿，装备打不坏。站姿绑定的那件（金框）换不掉。奔跑：同方向点两下</div>
     </div>
     <script type="module" src="/src/entries/brawl.ts"></script>
   </body>

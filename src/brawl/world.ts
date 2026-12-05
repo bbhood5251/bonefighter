@@ -1,14 +1,15 @@
 import { createController, type Controller } from '../ai/controller';
 import type { Difficulty } from '../ai/personality';
 import { Rng } from '../ai/rng';
-import { bodySpec } from '../data/bodies';
+import { bodyById, bodySpec } from '../data/bodies';
+import { BUILTIN_ITEMS } from '../data/equipment';
 import type { MoveData } from '../data/moves';
-import { itemsBuild } from '../equipment/registry';
+import { itemsBuild, itemsSkills, itemsStats } from '../equipment/registry';
 import { COSMETIC_SLOTS, type EquipItem } from '../equipment/types';
 import { tr } from '../i18n/lang';
-import { BASE_BUILD, QUICK_MAX, moveOf, quickCandidates, resolveQuick, type FighterBuild, type GearSlot } from '../logic/build';
+import { BASE_BUILD, QUICK_MAX, computeBuild, moveOf, quickCandidates, resolveQuick, type FighterBuild, type GearSlot } from '../logic/build';
 import { SUB } from '../logic/fixed';
-import { GEAR_SLOTS, gearDurability } from '../logic/gear';
+import { GEAR_SLOTS } from '../logic/gear';
 import { IN, INPUT_HISTORY, backBit, cleanInput, forwardBit } from '../logic/input';
 import { SIM_PARTS, STAGE_WIDTH, activeHitboxes, hurtboxes, worldBox, type HitInfo } from '../logic/sim';
 import type { Fighter, GameState, HitEvent, Projectile } from '../logic/types';
@@ -34,8 +35,6 @@ export const DEPTH_HIT = 26;
 const MAX_ON = 4;
 /** 开局几条命 */
 export const LIVES = 3;
-/** 初始装备的耐久：大到打不坏 */
-const PERM = 1_000_000_000;
 /** 掉在地上的东西多久消失（帧）；最后这么多帧一闪一闪 */
 export const PICKUP_LIFE = 1200;
 export const PICKUP_BLINK = 180;
@@ -56,6 +55,8 @@ export interface StageDef {
   bossAi: Difficulty;
   /** 同时上来打的敌人最多几个（其余在外圈等着） */
   engage: number;
+  /** 敌人的攻击欲望 0~100：越低，打完一套之后退开歇得越久（100 = 一直压上来） */
+  aggro: number;
   waves: WaveDef[];
   /** 地图编辑器做的地图：背景层和障碍从这里来 */
   map?: BrawlMap;
@@ -63,20 +64,20 @@ export interface StageDef {
 
 /** 拿一张自己做的地图当一关 */
 export function stageOfMap(m: BrawlMap): StageDef {
-  return { theme: m.theme, name: m.name, gruntFloor: m.gruntFloor, bossFloor: m.bossFloor, gruntAi: m.gruntAi, bossAi: m.bossAi, engage: m.engage, waves: m.waves, map: m };
+  return { theme: m.theme, name: m.name, gruntFloor: m.gruntFloor, bossFloor: m.bossFloor, gruntAi: m.gruntAi, bossAi: m.bossAi, engage: m.engage, aggro: m.aggro, waves: m.waves, map: m };
 }
 
 export const STAGES: readonly StageDef[] = [
   {
-    theme: 'dawn', name: tr('清晨街口', 'Dawn Crossing'), gruntFloor: 1, bossFloor: 4, gruntAi: 'easy', bossAi: 'normal', engage: 1,
+    theme: 'dawn', name: tr('清晨街口', 'Dawn Crossing'), gruntFloor: 1, bossFloor: 4, gruntAi: 'easy', bossAi: 'normal', engage: 1, aggro: 30,
     waves: [{ at: 240, n: 2 }, { at: 800, n: 3 }, { at: 1400, n: 4 }, { at: 2000, n: 1, boss: 'elite' }],
   },
   {
-    theme: 'neon', name: tr('霓虹雨夜', 'Neon Rain'), gruntFloor: 3, bossFloor: 9, gruntAi: 'easy', bossAi: 'normal', engage: 2,
+    theme: 'neon', name: tr('霓虹雨夜', 'Neon Rain'), gruntFloor: 3, bossFloor: 9, gruntAi: 'easy', bossAi: 'normal', engage: 2, aggro: 50,
     waves: [{ at: 240, n: 3 }, { at: 800, n: 4 }, { at: 1400, n: 5 }, { at: 2000, n: 2, boss: 'elite' }],
   },
   {
-    theme: 'forge', name: tr('熔炉', 'Forge'), gruntFloor: 5, bossFloor: 10, gruntAi: 'normal', bossAi: 'hard', engage: 2,
+    theme: 'forge', name: tr('熔炉', 'Forge'), gruntFloor: 5, bossFloor: 10, gruntAi: 'normal', bossAi: 'hard', engage: 2, aggro: 70,
     waves: [{ at: 240, n: 4 }, { at: 800, n: 5 }, { at: 1400, n: 5 }, { at: 2000, n: 2, boss: 'boss' }],
   },
 ];
@@ -98,7 +99,7 @@ export interface Actor {
   /** 纵轴位置（子像素） */
   z: number;
   build: FighterBuild;
-  /** 各部位装备剩下的耐久（按 GEAR_SLOTS） */
+  /** 各部位有没有穿装备（按 GEAR_SLOTS，1 / 0）。横板模式的装备打不坏，没有耐久 */
   gear: number[];
   /** 身上的东西（装备 + 外观），画面和掉落用 */
   items: EquipItem[];
@@ -128,6 +129,10 @@ export interface Actor {
   /** 敌人：被障碍挡住了，先走到这条线上绕过去（子像素），还绕多久（帧） */
   detourZ?: number;
   detourT?: number;
+  /** 敌人：打完一套了，先退开歇这么多帧（按这一关的攻击欲望） */
+  rest?: number;
+  /** 敌人：上一帧在出招 */
+  wasAtk?: boolean;
 }
 
 /** 路上的一个障碍（地图里摆的） */
@@ -154,10 +159,8 @@ export interface Pickup {
   id: number;
   kind: 'gear' | 'heal';
   item?: EquipItem;
-  /** 初始装备（打不坏、不会消失） */
+  /** 不会消失 */
   perm?: boolean;
-  /** 剩下的耐久（不写 = 全新） */
-  left?: number;
   x: number;
   z: number;
   age: number;
@@ -172,14 +175,14 @@ export interface BrawlEvent extends HitEvent {
 
 export interface Worn {
   item: EquipItem;
+  /** 站姿绑定的那一件：换不掉 */
   perm: boolean;
 }
 
 export interface BrawlConfig {
   seed: string;
+  /** 站姿；绑定的装备和技能跟着它来（STARTERS） */
   stance: string;
-  /** 开局选的那一件装备 */
-  starter: EquipItem;
   /** 玩家自己的外观（脸、发型、躯体），不算装备 */
   cosmetics: EquipItem[];
   body: string;
@@ -239,11 +242,43 @@ export interface World {
 
 const sp = SIM_PARTS;
 
-/** 玩家的构成：横板模式里技能键四个方向都能用，槽里按候选顺序自动放上现在会的招 */
+/** 每个站姿绑定的一件装备（换不掉）和自带的技能（技能规则的 id，不看属性门槛直接会） */
+export const STARTERS: Readonly<Record<string, { item: string; skills: readonly string[] }>> = {
+  karate: { item: 'gauntlet_flame', skills: ['uppercut'] },
+  boxing: { item: 'claws', skills: ['clawrush', 'claw_chase', 'claw_low'] },
+  sword: { item: 'ex_sword', skills: ['sword_rise'] },
+  ninja: { item: 'cape_wind', skills: ['spinkick'] },
+  heavy: { item: 'shield_back', skills: ['dropkick'] },
+  ironwaltz: { item: 'mb_skates', skills: ['flipblade'] },
+};
+
+const starterKey = (stance: string): string => (Object.hasOwn(STARTERS, stance) ? stance : 'karate');
+
+/** 这个站姿绑定的装备 */
+export function starterItem(stance: string): EquipItem {
+  const id = STARTERS[starterKey(stance)].item;
+  return BUILTIN_ITEMS.find((it) => it.id === id)!;
+}
+
+/**
+ * 玩家的构成：身上的装备照常算属性和解锁的招，再加上站姿自带的技能；技能键四个方向都能用，槽里按候选顺序自动放上现在会的招。
+ * 没有装备耐久（横板模式的装备打不坏）；一键连招收尾不放超必杀（能量留给技能键）
+ */
 export function playerBuild(items: readonly EquipItem[], stance: string, body: string): FighterBuild {
-  const b = itemsBuild(items, [], undefined, stance, body);
+  const { size, girth } = bodyById(body);
+  const { skills, report } = itemsSkills(items, [], stance, body);
+  const own = new Set(STARTERS[starterKey(stance)].skills);
+  // 自带的技能按规则原来的顺序插进去（同一个指令谁先谁后不变）
+  skills.moves = report.filter((r) => (r.ok || own.has(r.rule.id)) && r.rule.kind === 'move' && r.rule.grants).map((r) => r.rule.grants!);
+  for (const r of report) {
+    if (r.ok || !own.has(r.rule.id) || !r.rule.grants) continue;
+    if (r.rule.kind === 'normal' && r.rule.replaces) skills.normals[r.rule.replaces] = r.rule.grants;
+    else if (r.rule.kind === 'passive') skills.passives.push(r.rule.grants);
+  }
+  const b = computeBuild(itemsStats(items, body), skills, undefined, { size, girth, stance });
   b.quickSlots = QUICK_MAX;
   b.quick = resolveQuick(QUICK_MAX, quickCandidates(b));
+  b.autoSuper = false;
   return b;
 }
 
@@ -263,8 +298,8 @@ function patch(a: Actor, b: FighterBuild): FighterBuild {
   return out;
 }
 
-function fullGear(b: FighterBuild): number[] {
-  return b.gear ? [...b.gear.max] : GEAR_SLOTS.map(() => 0);
+function gearMarks(items: readonly EquipItem[]): number[] {
+  return GEAR_SLOTS.map((slot) => (items.some((it) => it.slot === slot) ? 1 : 0));
 }
 
 function wornItems(w: Pick<World, 'worn' | 'cfg'>): EquipItem[] {
@@ -279,12 +314,11 @@ function makeDummy(): Actor {
 }
 
 export function createWorld(cfg: BrawlConfig): World {
-  const slot = cfg.starter.slot as GearSlot;
-  const worn: World['worn'] = { [slot]: { item: cfg.starter, perm: true } };
+  const starter = starterItem(cfg.stance);
+  const worn: World['worn'] = { [starter.slot as GearSlot]: { item: starter, perm: true } };
   const items = wornItems({ worn, cfg });
   const build = playerBuild(items, cfg.stance, cfg.body);
-  const gear = fullGear(build);
-  gear[GEAR_SLOTS.indexOf(slot)] = PERM;
+  const gear = gearMarks(items);
   const player: Actor = {
     id: 0, team: 0, kind: 'player', name: 'P1', f: sp.newFighter(220, 1, 0, build.maxHp), z: Math.trunc((DEPTH * SUB) / 2), build, gear,
     items, look: 0, stance: cfg.stance, body: cfg.body, colors: cfg.colors, hpMax: build.maxHp, dmgScale: 100, walkT: 0, dead: 0,
@@ -314,16 +348,19 @@ function spawnEnemy(w: World, kind: EnemyKind): void {
   const body =
     kind === 'boss' ? bodySpec('standard', 120, 115) : kind === 'elite' ? bodySpec('standard', 110, 105) : bodySpec('standard', 90 + 5 * r.int(0, 3), 90 + 5 * r.int(0, 4));
   const items = [...e.items, ...e.looks];
-  const raw = itemsBuild(items, [], [], stance, body);
+  // 装备打不坏：不带耐久
+  const raw: FighterBuild = { ...itemsBuild(items, [], [], stance, body) };
+  delete raw.gear;
   const t = TUNE[kind];
   const side = kind === 'grunt' && r.chance(0.3) ? -1 : 1;
   const a: Actor = {
     id, team: 1, kind, name: e.name, f: sp.newFighter(side === 1 ? VIEW_W + 90 : -90, side === 1 ? -1 : 1, 0, 1), z: r.int(0, DEPTH) * SUB,
-    build: raw, gear: fullGear(raw), items, look: 0, stance, body, colors: '',
+    build: raw, gear: gearMarks(items), items, look: 0, stance, body, colors: '',
     hpMax: Math.max(1, Math.trunc((raw.maxHp * t.hp) / 100)), dmgScale: t.dmg,
     ai: createController('cpu', { seed: e.seed, difficulty: kind === 'grunt' ? st.gruntAi : st.bossAi }),
     walkT: 0, dead: 0, homeZ: r.int(0, DEPTH) * SUB, standoff: 250 + 40 * r.int(0, 4), engaged: kind !== 'grunt',
   };
+  if (a.engaged) a.rest = Math.trunc(restFrames(w, a) / 2);
   a.build = patch(a, raw);
   a.f.hp = a.hpMax;
   w.actors.push(a);
@@ -430,7 +467,9 @@ function playerInput(w: World, raw: number): number {
       if (f.airUsed?.includes(b.normals.air[btn])) btn = 'HP';
     } else if (f.state === 'attack' && cur && f.move!.contact) {
       const next = (punch ? (['HP', 'LP'] as const) : (['HK', 'LK'] as const)).find((k) => cur.cancelInto?.includes(`stand.${k}`) && b.normals.stand[k] !== cur.id);
-      btn = next ?? (cur.specialCancel || cur.chain ? 'HP' : btn);
+      // 接不了普通技：这一招后面还能接东西（小技、必杀技收尾、衍生技）就交给一键连招
+      const more = cur.specialCancel || cur.chain || b.followUps.some((id) => moveOf(b, id).followUp!.after.includes(cur.id));
+      btn = next ?? (more ? 'HP' : btn);
     }
     bits |= IN[btn];
   }
@@ -455,6 +494,16 @@ export function quickAt(b: FighterBuild, k: number): string {
   return b.quick[k] ?? '';
 }
 
+/** 歇着的时候离玩家多远（像素） */
+const REST_GAP = 190;
+
+/** 打完一套歇多少帧：攻击欲望 100 = 不歇，0 = 四秒上下；头目歇得短一半 */
+function restFrames(w: World, a: Actor): number {
+  const base = (100 - Math.max(0, Math.min(100, w.stages[w.stage].aggro))) * 24;
+  const t = Math.trunc((base * w.rng.int(60, 140)) / 1000);
+  return a.kind === 'grunt' ? t : Math.trunc(t / 2);
+}
+
 /** 敌人这一帧按什么：轮到的、和玩家站到一条线上了，就交给格斗模式的电脑；否则自己走位 */
 function enemyInput(w: World, a: Actor): number {
   const p = w.actors[0];
@@ -465,11 +514,20 @@ function enemyInput(w: World, a: Actor): number {
   const away = dx >= 0 ? IN.LEFT : IN.RIGHT;
   if (!a.entered) return dir;
   if (a.engaged) {
-    if (inLine(a, p, DEPTH_HIT)) {
-      const bits = a.ai!.decide(viewOf(w, a, p), 0);
-      // 小兵不会防：玩家出招的时候它按着后（防御）就当没按。头目照常防，要用投技或者绕到它出招之后打
-      return a.kind === 'grunt' && p.f.move ? bits & ~(backBit(f.facing) | IN.DOWN) : bits;
+    // 打完一套（出招结束）就退开歇一会儿：攻击欲望越低歇得越久
+    if (f.state === 'attack') a.wasAtk = true;
+    else if (a.wasAtk) {
+      a.wasAtk = false;
+      a.rest = restFrames(w, a);
     }
+    // 小兵不会防：玩家出招的时候它按着后（防御）就当没按。头目照常防，要用投技或者绕到它出招之后打
+    const noGuard = (bits: number) => (a.kind === 'grunt' && p.f.move ? bits & ~(backBit(f.facing) | IN.DOWN) : bits);
+    if (a.rest && a.rest > 0 && f.state !== 'attack') {
+      a.rest--;
+      const gap = Math.abs(dx) - REST_GAP;
+      return noGuard(gap > 50 ? dir : gap < -30 ? away : 0);
+    }
+    if (inLine(a, p, DEPTH_HIT)) return noGuard(a.ai!.decide(viewOf(w, a, p), 0));
     return Math.abs(dx) > 170 ? dir : 0;
   }
   // 外圈：隔着一段距离等着，太近了退开
@@ -493,6 +551,7 @@ function assignTurns(w: World): void {
     if (free-- <= 0) break;
     a.engaged = true;
     a.turn = w.rng.int(240, 420);
+    a.rest = Math.trunc(restFrames(w, a) / 2);
   }
 }
 
@@ -560,10 +619,7 @@ export function step(w: World, raw: number): void {
     hitBlocks(w);
   }
   updateShots(w, canAct);
-  if (canAct) {
-    playerGear(w);
-    updatePickups(w);
-  }
+  if (canAct) updatePickups(w);
   deaths(w);
   flow(w);
 }
@@ -656,7 +712,9 @@ function resolveHits(w: World): void {
       else snaps.set(mv, { hitN: mv.hitN, nextHit: mv.nextHit });
     }
     const v = viewOf(w, a, d);
-    sp.applyHit(v, 0, h, false);
+    // 玩家的普通攻击不把人推开：一键连招从头到尾都够得着。必杀技、衍生技照常击退
+    const flat = a.team === 0 && h.m.push && !h.m.special && !h.m.followUp;
+    sp.applyHit(v, 0, flat ? { ...h, m: { ...h.m, push: 0 } } : h, false);
     absorb(w, v, a, d);
     if (a.team === 0) w.lock = d.id;
   }
@@ -727,10 +785,10 @@ function damageBlock(w: World, b: Block, src: Actor, dmg: number, x: number, y: 
   if (b.def.drop === 'gear') {
     const st = w.stages[w.stage];
     const e = enemyOf({ seed: w.cfg.seed } as TowerRun, { id: `ob-${w.stage}-${b.id}`, floor: st.gruntFloor, kind: 'fight', x: 0, next: [] });
-    const gear = e.items.filter((it) => !COSMETIC_SLOTS.has(it.slot));
+    const gear = e.items.filter((it) => !COSMETIC_SLOTS.has(it.slot) && !w.worn[it.slot as GearSlot]?.perm);
     if (gear.length) {
       const item = gear[w.rng.int(0, gear.length - 1)];
-      w.pickups.push({ id: w.nextId++, kind: 'gear', item, left: gearDurability(item.slot as GearSlot, item.stats), ...at, age: 0 });
+      w.pickups.push({ id: w.nextId++, kind: 'gear', item, ...at, age: 0 });
     } else w.pickups.push({ id: w.nextId++, kind: 'heal', ...at, age: 0 });
   }
 }
@@ -824,10 +882,9 @@ function note(w: World, text: string): void {
   if (w.notices.length > 4) w.notices.shift();
 }
 
-/** 按现在身上的东西重算玩家的构成。keep = 还穿着的部位沿用原来的耐久；fresh = 新换上的部位剩多少耐久 */
-function rebuildPlayer(w: World, fresh: Partial<Record<GearSlot, number>> = {}): void {
+/** 按现在身上的东西重算玩家的构成 */
+function rebuildPlayer(w: World): void {
   const p = w.actors[0];
-  const before = p.gear;
   const was = p.hpMax;
   p.items = wornItems(w);
   p.look++;
@@ -835,31 +892,9 @@ function rebuildPlayer(w: World, fresh: Partial<Record<GearSlot, number>> = {}):
   p.hpMax = b.maxHp;
   p.build = b;
   p.f.overload = 0;
-  p.gear = GEAR_SLOTS.map((slot, i) => {
-    const wn = w.worn[slot];
-    if (!wn) return 0;
-    if (wn.perm) return PERM;
-    return Object.hasOwn(fresh, slot) ? Math.min(fresh[slot]!, b.gear?.max[i] ?? 0) || (b.gear?.max[i] ?? 0) : before[i];
-  });
+  p.gear = gearMarks(p.items);
   // 体力上限涨了就把涨的那一截补上，掉了就封顶
   if (p.f.hp > 0) p.f.hp = Math.max(1, Math.min(b.maxHp, p.f.hp + Math.max(0, b.maxHp - was)));
-}
-
-/** 捡来的装备耐久打没了就没了；初始装备不会坏 */
-function playerGear(w: World): void {
-  const p = w.actors[0];
-  let lost = false;
-  GEAR_SLOTS.forEach((slot, i) => {
-    const wn = w.worn[slot];
-    if (!wn) return;
-    if (wn.perm) p.gear[i] = PERM;
-    else if (p.gear[i] <= 0) {
-      delete w.worn[slot];
-      lost = true;
-      note(w, tr(`${wn.item.name} 坏掉了`, `${wn.item.name} broke`));
-    }
-  });
-  if (lost) rebuildPlayer(w);
 }
 
 /** 现在按拳能捡的那件（站在地上、能行动、够得着） */
@@ -868,28 +903,29 @@ export function nearPickup(w: World): Pickup | null {
   if (p.f.y !== 0 || !WALKING.has(p.f.state)) return null;
   let best: Pickup | null = null;
   for (const k of w.pickups) {
-    if (k.kind !== 'gear' || k.age < 20) continue;
+    if (k.kind !== 'gear' || !k.item || k.age < 20) continue;
+    // 站姿绑定的那个部位换不了
+    if (w.worn[k.item.slot as GearSlot]?.perm) continue;
     if (Math.abs(k.x - p.f.x) > PICK_X * SUB || Math.abs(k.z - p.z) > PICK_Z * SUB) continue;
     if (!best || Math.abs(k.x - p.f.x) < Math.abs(best.x - p.f.x)) best = k;
   }
   return best;
 }
 
-/** 捡起来穿上；这个部位原来穿着的那件掉在身后 */
+/** 捡起来穿上（一直穿着，打不坏）；这个部位原来穿着的那件掉在身后 */
 function tryPickup(w: World): boolean {
   const k = nearPickup(w);
   if (!k?.item) return false;
   const p = w.actors[0];
   const slot = k.item.slot as GearSlot;
-  const i = GEAR_SLOTS.indexOf(slot);
   const old = w.worn[slot];
   w.pickups = w.pickups.filter((x) => x !== k);
   if (old) {
     const x = Math.max(60 * SUB, Math.min((VIEW_W - 60) * SUB, p.f.x - p.f.facing * 80 * SUB));
-    w.pickups.push({ id: w.nextId++, kind: 'gear', item: old.item, perm: old.perm, left: old.perm ? undefined : p.gear[i], x, z: p.z, age: 0 });
+    w.pickups.push({ id: w.nextId++, kind: 'gear', item: old.item, x, z: p.z, age: 0 });
   }
-  w.worn[slot] = { item: k.item, perm: !!k.perm };
-  rebuildPlayer(w, { [slot]: k.left ?? 0 });
+  w.worn[slot] = { item: k.item, perm: false };
+  rebuildPlayer(w);
   note(w, tr(`装备 ${k.item.name}`, `Equipped ${k.item.name}`));
   return true;
 }
@@ -912,11 +948,12 @@ function updatePickups(w: World): void {
 function drop(w: World, a: Actor): void {
   const r = w.rng;
   const at = (dx: number) => Math.max(50 * SUB, Math.min((VIEW_W - 50) * SUB, a.f.x + dx * SUB));
-  const gear = a.items.filter((it) => !COSMETIC_SLOTS.has(it.slot) && a.gear[GEAR_SLOTS.indexOf(it.slot as GearSlot)] > 0);
+  // 玩家站姿绑定的那个部位换不了，不掉那个部位的
+  const gear = a.items.filter((it) => !COSMETIC_SLOTS.has(it.slot) && !w.worn[it.slot as GearSlot]?.perm);
   const boss = a.kind !== 'grunt';
   if (gear.length && (boss || r.chance(0.5))) {
     const item = gear[r.int(0, gear.length - 1)];
-    w.pickups.push({ id: w.nextId++, kind: 'gear', item, left: gearDurability(item.slot as GearSlot, item.stats), x: at(0), z: a.z, age: 0 });
+    w.pickups.push({ id: w.nextId++, kind: 'gear', item, x: at(0), z: a.z, age: 0 });
   }
   if (boss || r.chance(0.18)) w.pickups.push({ id: w.nextId++, kind: 'heal', x: at(boss ? 60 : 0), z: a.z, age: 0 });
 }

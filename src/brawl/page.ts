@@ -3,9 +3,9 @@ import { randomSeed } from '../ai/personality';
 import { SoundDirector } from '../audio/director';
 import { Synth } from '../audio/synth';
 import { loadBodies } from '../data/bodies';
-import { BUILTIN_ITEMS } from '../data/equipment';
+import { SKILL_RULES } from '../data/skills';
 import { cosmeticItems, itemsSkills, loadLoadouts } from '../equipment/registry';
-import { COSMETIC_SLOTS, GEAR_SLOT_LIST, type EquipItem } from '../equipment/types';
+import type { EquipItem } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { InputDevices } from '../input/devices';
 import { TouchControls, isTouchDevice } from '../input/touch';
@@ -21,9 +21,9 @@ import { preloadImages } from '../render/images';
 import type { BrawlMap } from './map';
 import { mapImages } from './mapDraw';
 import { listMaps, loadMap, type MapInfo } from './mapStore';
-import { createWorld, enemies, playerBuild, step, viewOf, type BrawlConfig, type World } from './world';
+import { STARTERS, createWorld, enemies, playerBuild, starterItem, step, viewOf, type BrawlConfig, type World } from './world';
 
-// 横板过关的页面：开局选站姿和一件装备 → 打三关 → 结算。逻辑在 brawl/world.ts，画面在 brawl/render.ts。
+// 横板过关的页面：开局选站姿（自带一件绑定装备和技能） → 打三关 → 结算。逻辑在 brawl/world.ts，画面在 brawl/render.ts。
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new BrawlRenderer(canvas);
@@ -101,9 +101,8 @@ function loadSave(): Save {
 const save = loadSave();
 const writeSave = () => localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 
-// ---------------------------------------------------------------- 开局：选站姿和一件装备
+// ---------------------------------------------------------------- 开局：选站姿
 
-const GEAR = BUILTIN_ITEMS.filter((it) => !COSMETIC_SLOTS.has(it.slot));
 // 样子用玩家自己的（脸、发型、躯体、体型、配色），和爬塔一样
 const mine = {
   cosmetics: cosmeticItems(loadLoadouts()[0]),
@@ -111,10 +110,7 @@ const mine = {
   colors: loadColors(dataKey('bf.colors'))[0],
   victory: loadVictories(dataKey('bf.victory'))[0],
 };
-let pick = {
-  stance: STANCES.some((s) => s.id === save.stance) ? save.stance : DEFAULT_STANCE,
-  item: GEAR.find((it) => it.id === save.item) ?? GEAR[0],
-};
+const pick = { stance: STANCES.some((s) => s.id === save.stance) ? save.stance : DEFAULT_STANCE };
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -139,18 +135,31 @@ function renderSelect(): void {
     h(
       'p', 'bs-note',
       tr(
-        '选一个战斗姿态和一件装备出发。这一件打不坏；路上敌人掉的装备可以捡来穿，但挨打会坏，坏了就没了。同一个部位再捡一件，原来那件掉在地上。',
-        'Pick a stance and one piece of gear. That piece never breaks; gear dropped by enemies can be worn but wears out and is gone once it breaks. Picking up a piece for an occupied slot drops the old one.',
+        '选一个战斗姿态出发。每个姿态自带一件绑定的装备（换不掉）和几招技能。路上敌人掉的装备可以捡来穿在别的部位，穿上就一直在，打不坏；同一个部位再捡一件，原来那件掉在地上。',
+        'Pick a stance. Each one comes with a bound piece of gear (it cannot be swapped) and its own skills. Gear dropped by enemies can be worn in the other slots and never breaks; picking up a piece for an occupied slot drops the old one.',
       ),
     ),
   );
   const cols = h('div', 'bs-cols');
+  const lineup = (stance: string) => {
+    const item = starterItem(stance);
+    const items = [item, ...mine.cosmetics];
+    const b = playerBuild(items, stance, mine.body);
+    return { item, items, b };
+  };
 
-  const c1 = h('div', 'bs-col');
+  const c1 = h('div', 'bs-col wide');
   c1.append(h('h3', '', tr('战斗姿态', 'Stance')));
   for (const s of STANCES) {
+    const it = starterItem(s.id);
     const b = h('button', `bs-stance${s.id === pick.stance ? ' on' : ''}`);
-    b.append(h('b', '', s.name), h('span', '', s.desc));
+    const img = h('img');
+    img.src = it.parts[0]?.image ?? '';
+    img.alt = '';
+    const names = STARTERS[s.id]?.skills.map((id) => SKILL_RULES.find((r) => r.id === id)?.name ?? id) ?? [];
+    const txt = h('div');
+    txt.append(h('b', '', s.name), h('span', '', `${it.name} · ${names.join(tr('、', ', '))}`));
+    b.append(img, txt);
     b.addEventListener('click', () => {
       pick.stance = s.id;
       renderSelect();
@@ -158,44 +167,23 @@ function renderSelect(): void {
     c1.append(b);
   }
 
-  const c2 = h('div', 'bs-col wide');
-  c2.append(h('h3', '', tr('初始装备（一件）', 'Starting gear (one piece)')));
-  for (const slot of GEAR_SLOT_LIST) {
-    const row = h('div', 'bs-row');
-    row.append(h('i', '', slot.name));
-    const list = h('div', 'bs-items');
-    for (const it of GEAR.filter((x) => x.slot === slot.id)) {
-      const b = h('button', `bs-item${it === pick.item ? ' on' : ''}`);
-      const img = h('img');
-      img.src = it.parts[0]?.image ?? '';
-      img.alt = '';
-      b.append(img, h('span', '', it.name));
-      b.title = `${it.name}　${statLine(it)}`;
-      b.addEventListener('click', () => {
-        pick.item = it;
-        renderSelect();
-      });
-      list.append(b);
-    }
-    row.append(list);
-    c2.append(row);
-  }
-
+  const cur = lineup(pick.stance);
+  const st = STANCES.find((s) => s.id === pick.stance)!;
   const c3 = h('div', 'bs-col');
-  c3.append(h('h3', '', pick.item.name));
-  c3.append(h('p', 'bs-stats', statLine(pick.item)));
-  const items = [pick.item, ...mine.cosmetics];
-  const rules = itemsSkills(items, [], pick.stance, mine.body).report.filter((r) => r.ok && !r.shadowedBy && r.rule.grants !== 'quick_slot');
-  c3.append(h('h4', '', tr('这样出发会的招', 'What this unlocks')));
+  c3.append(h('h3', '', st.name), h('p', 'bs-stats', st.desc));
+  c3.append(h('h4', '', tr('绑定装备', 'Bound gear')));
+  c3.append(h('p', 'bs-stats', `${cur.item.name}　${statLine(cur.item)}`));
+  c3.append(h('h4', '', tr('会的招', 'Skills')));
+  const own = new Set(STARTERS[pick.stance]?.skills ?? []);
+  const rules = itemsSkills(cur.items, [], pick.stance, mine.body).report.filter((r) => (own.has(r.rule.id) || (r.ok && !r.shadowedBy)) && r.rule.grants !== 'quick_slot');
   const ul = h('ul', 'bs-skills');
   for (const r of rules) {
     const li = h('li', '', r.rule.name);
     if (r.rule.kind === 'passive') li.classList.add('passive');
     ul.append(li);
   }
-  if (!rules.length) ul.append(h('li', 'none', tr('只有基本的拳脚', 'Basic punches and kicks only')));
   c3.append(ul);
-  const b = playerBuild(items, pick.stance, mine.body);
+  const b = cur.b;
   const quick = b.quick.filter(Boolean).map((id) => moveOf(b, id).name);
   c3.append(h('p', 'bs-quick', quick.length ? tr(`技能键：${quick.join('、')}`, `Skill key: ${quick.join(', ')}`) : tr('技能键：暂时没有招可放，捡到装备会有', 'Skill key: nothing yet — pick up gear to unlock skills')));
   if (save.best) c3.append(h('p', 'bs-best', tr(`最高分 ${save.best}　通关 ${save.clears} 次`, `Best ${save.best} · Clears ${save.clears}`)));
@@ -204,7 +192,7 @@ function renderSelect(): void {
   go.addEventListener('click', () => void start());
   c3.append(go);
 
-  cols.append(c1, c2, c3);
+  cols.append(c1, c3);
   wrap.append(cols);
   selectEl.append(wrap);
 }
@@ -245,11 +233,10 @@ void listMaps()
 
 async function start(): Promise<void> {
   save.stance = pick.stance;
-  save.item = pick.item.id;
   writeSave();
   if (map?.id !== mapId) map = mapId ? await loadMap(mapId).catch(() => null) : null;
   if (map) await preloadImages(mapImages(map));
-  const cfg: BrawlConfig = { seed: randomSeed(), stance: pick.stance, starter: pick.item, cosmetics: mine.cosmetics, body: mine.body, colors: mine.colors, ...(map ? { map } : {}) };
+  const cfg: BrawlConfig = { seed: randomSeed(), stance: pick.stance, cosmetics: mine.cosmetics, body: mine.body, colors: mine.colors, ...(map ? { map } : {}) };
   world = createWorld(cfg);
   fx = new Fx();
   sound.reset();

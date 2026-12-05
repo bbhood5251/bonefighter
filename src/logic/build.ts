@@ -88,6 +88,8 @@ export interface FighterBuild {
   guards: string[];
   /** 由技能规则解锁的被动 id */
   passives: string[];
+  /** false = 一键连招收尾不挑超必杀（不写 = 能量够就放） */
+  autoSuper?: boolean;
   /** 一键技能槽数（每条解锁的 quick_slot 规则 +1，最多 QUICK_MAX） */
   quickSlots: number;
   /** 一键技能：第 i 个槽放的招式 id（'' = 空）。下标 0 技能键、1 前、2 下、3 后 */

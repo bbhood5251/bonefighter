@@ -84,6 +84,8 @@ export interface BrawlMap {
   bossAi: Difficulty;
   /** 同时上来打的小兵最多几个 */
   engage: number;
+  /** 敌人的攻击欲望 0~100：越低，打完一套之后退开歇得越久（内置三关是 30 / 50 / 70） */
+  aggro: number;
   waves: WaveDef[];
   layers: MapLayer[];
   obstacles: MapObstacle[];
@@ -96,7 +98,7 @@ export function newId(prefix: string): string {
 
 export function newMap(name: string): BrawlMap {
   return {
-    version: 1, id: newId('map'), name, theme: 'dawn', gruntFloor: 1, bossFloor: 4, gruntAi: 'easy', bossAi: 'normal', engage: 2,
+    version: 1, id: newId('map'), name, theme: 'dawn', gruntFloor: 1, bossFloor: 4, gruntAi: 'easy', bossAi: 'normal', engage: 2, aggro: 40,
     waves: [{ at: 240, n: 2 }, { at: 900, n: 3 }, { at: 1600, n: 1, boss: 'elite' }],
     layers: [], obstacles: [],
   };
@@ -168,6 +170,7 @@ export function sanitizeMap(raw: unknown): BrawlMap | null {
     gruntAi: ai(r.gruntAi, 'easy'),
     bossAi: ai(r.bossAi, 'normal'),
     engage: int(r.engage, 1, 4, 2),
+    aggro: int(r.aggro, 0, 100, 40),
     waves: waves.length ? waves : [{ at: 240, n: 2 }],
     layers: list(r.layers, 16).map((l): MapLayer => ({
       id: str(l.id, newId('ly'), 40),

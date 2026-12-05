@@ -712,7 +712,19 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   }
   if (!mv.contact) return;
   const cur = moveOf(b, mv.id);
-  if (!cur.cancelInto && !cur.specialCancel) return;
+  // 一键连招接衍生技：这一招后面有能接的衍生技，按重拳就接，不用管它本来要按哪个键、哪个方向
+  const autoFollow = (): boolean => {
+    if (!b.followUps.length) return false;
+    const fu = takePress(s, f, (btn) => (btn === AUTO_BUTTON ? autoFollowUp(s, i) : null));
+    if (!fu) return false;
+    beginMove(s, i, fu);
+    f.move!.auto = 2;
+    return true;
+  };
+  if (!cur.cancelInto && !cur.specialCancel) {
+    autoFollow();
+    return;
+  }
   // 技能键也能取消：和搓招一样，只有能取消接必杀技的招才行
   if (cur.specialCancel) {
     const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
@@ -728,6 +740,7 @@ function tryCancel(s: GameState, i: 0 | 1): void {
   };
   const id = takePress(s, f, (b, k) => chooseGroundMove(s, i, b, k, allow));
   if (id) return beginMove(s, i, id);
+  if (autoFollow()) return;
   // 一键连招：上面什么都接不出来时，再按重拳就自动接下一步
   const auto = takePress(s, f, (btn) => (btn === AUTO_BUTTON ? autoNext(s, i) : null));
   if (auto) {
@@ -768,6 +781,22 @@ function autoNext(s: GameState, i: 0 | 1): string | null {
   return last;
 }
 
+/**
+ * 一键连招接衍生技：当前招已经碰到对手，后面挂着的衍生技里第一个接得上的（按规则顺序）。
+ * 只管「打中 / 碰到才能接」的；带时间窗的（盾牌冲锋跑起来后的滑铲 / 跃击）是自己选的岔路，不替玩家选
+ */
+function autoFollowUp(s: GameState, i: 0 | 1): string | null {
+  const build = s.builds[i];
+  const mv = s.fighters[i].move!;
+  for (const id of build.followUps) {
+    const fu = moveOf(build, id).followUp!;
+    if (fu.window || !fu.after.includes(mv.id)) continue;
+    if (!mv.contact || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
+    if (canUseMove(s, i, id)) return id;
+  }
+  return null;
+}
+
 /** 一键连招的收尾招：见 autoNext */
 function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
   const b = s.builds[i];
@@ -781,6 +810,8 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
     // 空中技、当身、闪避、投技（硬直里抓不到）不适合收尾；能量不够的超必杀、还在场上的飞行道具出不了
     // 花能量的必杀技（cost）也不选：一键连招不偷偷用掉能量，能量留给超必杀
     if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || m.awaken || !canUseMove(s, i, id)) continue;
+    // 这个构成的一键连招不放超必杀（横板过关：能量留给技能键）
+    if (m.super && b.autoSuper === false) continue;
     // 超必杀永远优先于普通必杀技，越贵越优先；其次是接得上的（发生不超过上一招的命中硬直）；最后比伤害
     const links = m.startup <= cur.hitstun ? 1 : 0;
     // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）

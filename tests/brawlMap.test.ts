@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BUILTIN_ITEMS } from '../src/data/equipment';
 import { IN } from '../src/logic/input';
 import { SUB } from '../src/logic/fixed';
 import { mapLength, newLayer, newMap, newObstacle, sanitizeMap, spriteFrame, type BrawlMap, type MapObstacle, type WaveDef } from '../src/brawl/map';
@@ -8,9 +7,8 @@ import { blockX, createWorld, enemies, step, type World } from '../src/brawl/wor
 // 横板过关的自制地图：数据检查、障碍挡路 / 跳过去 / 打坏掉东西、按地图里的波次打完过关。
 
 const PNG = 'data:image/png;base64,iVBORw0KGgo=';
-const item = (id: string) => BUILTIN_ITEMS.find((it) => it.id === id)!;
 const play = (map: BrawlMap, seed = 'm1'): World =>
-  createWorld({ seed, stance: 'karate', starter: item('gauntlet_flame'), cosmetics: [], body: 'standard', colors: '', map });
+  createWorld({ seed, stance: 'karate', cosmetics: [], body: 'standard', colors: '', map });
 const run = (w: World, n: number, bits: number | ((f: number) => number) = 0) => {
   for (let i = 0; i < n; i++) step(w, typeof bits === 'function' ? bits(i) : bits);
 };

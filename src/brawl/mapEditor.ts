@@ -572,8 +572,9 @@ function sideWaves(): void {
       [tr('小兵打法', 'Grunt AI'), select(() => map.gruntAi, (v) => (map.gruntAi = v), aiOpts)],
       [tr('头目打法', 'Boss AI'), select(() => map.bossAi, (v) => (map.bossAi = v), aiOpts)],
       [tr('同时上', 'Attack at once'), num(() => map.engage, (v) => (map.engage = Math.round(v)), 1, 4, 1, true)],
+      [tr('攻击欲望', 'Aggression'), num(() => map.aggro, (v) => (map.aggro = Math.round(v)), 0, 100, 5, true)],
     ]),
-    h('p', 'hint', tr('强度 = 按爬塔第几层的对手生成：层数越高穿得越多、越强。', 'Level = which Tower floor the enemies are generated from: higher floors wear more and stronger gear.')),
+    h('p', 'hint', tr('强度 = 按爬塔第几层的对手生成：层数越高穿得越多、越强。攻击欲望 = 敌人打完一套之后退开歇多久：0 大约歇四秒，100 一直压上来；内置三关是 30 / 50 / 70。', 'Level = which Tower floor the enemies are generated from: higher floors wear more and stronger gear. Aggression = how long enemies back off after an attack string: 0 rests about four seconds, 100 never lets up; the built-in stages use 30 / 50 / 70.')),
     h('h3', '', tr('一波一波的敌人', 'Waves')),
   );
   map.waves.forEach((wv, i) => {

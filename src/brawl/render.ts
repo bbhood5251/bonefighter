@@ -371,15 +371,13 @@ export class BrawlRenderer extends Renderer {
       const x = X + i * (B + 5);
       const y = 72;
       const wn = w.worn[slot];
-      const gmax = p.build.gear?.max[i] ?? 0;
-      const left = wn ? (wn.perm ? gmax : Math.max(0, p.gear[i])) : 0;
-      const color = !wn ? '#3b3f50' : wn.perm ? '#ffd166' : left * 2 <= gmax ? '#ffb21f' : '#aeb7c8';
+      // 金框 = 站姿绑定的那一件（换不掉）
+      const color = !wn ? '#3b3f50' : wn.perm ? '#ffd166' : '#aeb7c8';
       ctx.fillStyle = 'rgba(8,6,12,0.82)';
       ctx.fillRect(x, y, B, B);
-      if (wn && gmax > 0) {
-        const fill = Math.max(2, Math.round((left / gmax) * B));
+      if (wn) {
         ctx.fillStyle = hexA(color, 0.3);
-        ctx.fillRect(x, y + B - fill, B, fill);
+        ctx.fillRect(x, y, B, B);
         const part = wn.item.parts[0];
         const img = part ? getImage(part.image) : null;
         if (img) {
