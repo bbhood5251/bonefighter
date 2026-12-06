@@ -13,7 +13,7 @@ import { stanceById } from '../src/render/stances';
 import type { FighterBuild } from '../src/logic/build';
 
 // 血爪：拳击站姿的跳重拳「扑爪」（一直扎到打中或落地）、投技超必杀「血杀」（血 3 + 爪，扑过去按住连抓、吸血）、
-// 扑袭（羽翼 + 血 2 + 爪：小跳扑过去，防不住，越到身后、对手重后仰）。
+// 扑袭（羽翼 + 血 2 + 爪：空中够高才放得出，扑下去是跳攻，打中越到身后、对手重后仰）。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 const blood = KITS.find((k) => k.id === 'blood')!;
@@ -148,7 +148,7 @@ describe('扑袭', () => {
     expect(used(pouncer())).toBeGreaterThanOrEqual(MOVES.sp_pounce.minHeight! * SUB);
   });
 
-  it('从空中扑下去：防不住，只有轻拳的伤害；落在对手身后，对手背对自己、重后仰，硬直长到能接着打', () => {
+  it('从空中扑下去：蹲防挡不住，只有轻拳的伤害；落在对手身后，对手背对自己、重后仰，硬直长到能接着打', () => {
     const s = fight(bloodBuild(), 160);
     const drive = pouncer({ fwd: false });
     let hit = -1;
@@ -213,6 +213,27 @@ describe('扑袭', () => {
     const [a, d] = s.fighters;
     expect(a.x - d.x).toBeGreaterThanOrEqual((MOVES.sp_pounce.vault!.gap - 2) * SUB);
     expect(a.y).toBe(0);
+  });
+
+  it('防得住：站着按后就挡下来，不翻越、不重后仰', () => {
+    expect(MOVES.sp_pounce.unblockable).toBeFalsy();
+    const s = fight(bloodBuild(), 160);
+    const drive = pouncer({ fwd: false });
+    let blocked = false;
+    let pouncing = false;
+    for (let t = 0; t < 90; t++) {
+      if (s.fighters[0].move?.id === 'sp_pounce') pouncing = true;
+      // p2 看到扑过来才站着按后（早按就走开了）
+      step(s, [drive(s), pouncing ? IN.RIGHT : 0]);
+      for (const e of s.events) {
+        if (e.kind === 'block' && e.attacker === 0) blocked = true;
+        expect(e.kind === 'hit' && e.attacker === 0).toBe(false);
+      }
+      expect(s.fighters[0].move?.vault).toBeUndefined();
+    }
+    expect(pouncing).toBe(true);
+    expect(blocked).toBe(true);
+    expect(s.fighters[1].hp).toBe(1000);
   });
 
   it('接不成无限连：落地马上起跳再扑，第二下爪子伸出来之前对手早就缓过来了', () => {

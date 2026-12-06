@@ -1548,7 +1548,7 @@
   "active": 40,
   "recovery": 6,
   "damage": 30,
-  "level": "mid",
+  "level": "high",
   "input": "63214K"
  },
  "cmd_slide": {

@@ -198,7 +198,7 @@ export interface MoveData {
    * 一共 frames 帧，路线是一条经过对手头顶正上方的弧线（最高处手正好按在头上），动作片段 <招式 id>_vault
    */
   vault?: { frames: number; gap: number };
-  /** 防不住（打击技）：对手按着后也照样挨打（扑袭）。当身、举盾、护盾照常管用 */
+  /** 防不住（打击技）：对手按着后也照样挨打。当身、举盾、护盾照常管用 */
   unblockable?: boolean;
   /** 空中下冲（stance 为 air 的必杀技）：出判定起每帧速度固定为 (vx, -vy) 子像素，直到落地 */
   dive?: { vx: number; vy: number };
@@ -1519,7 +1519,7 @@ const list: MoveData[] = [
   },
   {
     // 扑袭（空中必杀技）：跳到离地 110 像素以上才放得出来（小跳够不着，落地马上起跳也得等一会儿，接不成无限连），
-    // 振一下翅膀往前上方弹出去、双爪朝前扑下来，防不住。人在空中，对空能打下来。
+    // 振一下翅膀往前上方弹出去、双爪朝前扑下来。是跳攻，站着防得住、蹲着防不住；人在空中，对空能打下来。
     // 碰到对手只有轻拳的伤害，一手按住对手的头往前翻一整圈越过去，落在身后；对手被扑得重重往后一仰（长硬直），
     // 背对着落地的你，正好接着打背后。打空落地有硬直
     id: 'sp_pounce', name: '扑袭', stance: 'air', special: true, hitstop: 8, push: 0,
@@ -1530,8 +1530,7 @@ const list: MoveData[] = [
     passThrough: [3, 60],
     vault: { frames: 18, gap: 46 },
     hitboxes: [{ x: 0, y: -30, w: 46, h: 72 }],
-    unblockable: true,
-    damage: 30, hitstun: 40, blockstun: 0, level: 'mid',
+    damage: 30, hitstun: 40, blockstun: 12, level: 'high',
     sound: { swing: 'whoosh_light', hit: 'hit_claw' },
   },
   {
