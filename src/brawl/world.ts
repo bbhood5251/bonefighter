@@ -3,15 +3,15 @@ import type { Difficulty } from '../ai/personality';
 import { Rng } from '../ai/rng';
 import { bodyById, bodySpec } from '../data/bodies';
 import { BUILTIN_ITEMS } from '../data/equipment';
-import type { MoveData } from '../data/moves';
-import { itemsBuild, itemsSkills, itemsStats } from '../equipment/registry';
+import { MOVES, type MoveData } from '../data/moves';
+import { itemsSkills, itemsStats } from '../equipment/registry';
 import { COSMETIC_SLOTS, type EquipItem } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { BASE_BUILD, QUICK_MAX, computeBuild, moveOf, quickCandidates, resolveQuick, type FighterBuild, type GearSlot } from '../logic/build';
 import { SUB } from '../logic/fixed';
 import { GEAR_SLOTS } from '../logic/gear';
 import { IN, INPUT_HISTORY, backBit, cleanInput, forwardBit } from '../logic/input';
-import type { SkillPrefs } from '../logic/skills';
+import type { SkillPrefs, Skills } from '../logic/skills';
 import { SIM_PARTS, STAGE_WIDTH, activeHitboxes, hurtboxes, worldBox, type HitInfo } from '../logic/sim';
 import type { Fighter, GameState, HitEvent, Projectile } from '../logic/types';
 import { STANCES } from '../render/stances';
@@ -267,6 +267,51 @@ export function starterItem(stance: string): EquipItem {
  * 玩家的构成：身上的装备照常算属性和解锁的招，再加上站姿自带的技能；技能键四个方向都能用，槽里按候选顺序自动放上现在会的招。
  * 没有装备耐久（横板模式的装备打不坏）；一键连招收尾不放超必杀（能量留给技能键）
  */
+/** 横板过关里不给的被动：格挡（盾牌减伤）、精准格挡 */
+const DEFENSE_PASSIVES = new Set(['shield_guard', 'just_guard']);
+
+/** 是不是防御 / 招架类的招：当身（化劲、铁壁、见势掌）、弹反（刃反）、防御中反击、魔法护盾 */
+export function isDefenseMove(m: MoveData | undefined): boolean {
+  return !!m && !!(m.parry || m.reflect || m.guardCancel || m.shield);
+}
+
+/**
+ * 横板过关不要防御 / 招架类的技能（玩家和敌人都一样）：从解锁结果里拿掉这些招和被动。
+ * 闪避类（闪身、翻滚、瞬身、替身）是走位，留着；按住后的普通防御不是技能，也不归这里管
+ */
+export function stripDefense(skills: Skills): Skills {
+  const def = (id: string) => skills.moveDefs?.[id] ?? MOVES[id];
+  skills.moves = skills.moves.filter((id) => !isDefenseMove(def(id)));
+  skills.passives = skills.passives.filter((id) => !DEFENSE_PASSIVES.has(id));
+  return skills;
+}
+
+/** 敌人的构成：和对战模式一样按装备、站姿、体型算，只是没有防御 / 招架类的技能，也不带装备耐久（横板模式的装备打不坏） */
+export function enemyBuild(items: readonly EquipItem[], stance: string, body: string): FighterBuild {
+  const { size, girth } = bodyById(body);
+  return computeBuild(itemsStats(items, body), stripDefense(itemsSkills(items, [], stance, body).skills), [], { size, girth, stance });
+}
+
+/** 追击：玩家的击飞技（升龙这类往上打的招）把人打得多高、往外推多远。平时是 900 / 350：人落地时自己还没收招，接不上 */
+export const JUGGLE_VY = 2000;
+export const JUGGLE_VX = 40;
+/** 敌人被打飞的系数下限（%）：平时重的角色飞得低（最低 60），横板模式里再重也按 100 算，谁都挑得起来 */
+export const JUGGLE_MIN_PCT = 100;
+
+/**
+ * 横板模式里玩家的击飞技改成「挑空」：打得更高、几乎直上直下，人还在天上自己已经收招，可以走过去接着打。
+ * 只改这一局玩家构成里的招式数据（moveData），对战、爬塔里的招不变；敌人的招也不变
+ */
+function juggleMoves(b: FighterBuild): void {
+  const ids = new Set([...b.moves, ...Object.values(b.normals).flatMap((t) => Object.values(t))]);
+  for (const id of ids) {
+    const m = moveOf(b, id);
+    if (!m?.launch) continue;
+    const vx = m.launchVx ?? JUGGLE_VX;
+    b.moveData[id] = { ...m, launchVy: Math.max(m.launchVy ?? 0, JUGGLE_VY), launchVx: Math.sign(vx) * Math.min(Math.abs(vx), JUGGLE_VX) };
+  }
+}
+
 export function playerBuild(items: readonly EquipItem[], stance: string, body: string, prefs?: SkillPrefs): FighterBuild {
   const { size, girth } = bodyById(body);
   const { skills, report } = itemsSkills(items, [], stance, body, undefined, prefs);
@@ -278,10 +323,11 @@ export function playerBuild(items: readonly EquipItem[], stance: string, body: s
     if (r.rule.kind === 'normal' && r.rule.replaces) skills.normals[r.rule.replaces] = r.rule.grants;
     else if (r.rule.kind === 'passive') skills.passives.push(r.rule.grants);
   }
-  const b = computeBuild(itemsStats(items, body), skills, undefined, { size, girth, stance });
+  const b = computeBuild(itemsStats(items, body), stripDefense(skills), undefined, { size, girth, stance });
   b.quickSlots = QUICK_MAX;
   b.quick = resolveQuick(QUICK_MAX, quickCandidates(b));
   b.autoSuper = false;
+  juggleMoves(b);
   return b;
 }
 
@@ -290,9 +336,12 @@ type Tuned = FighterBuild & { brawlTuned?: true };
 
 /** 构成被模拟换掉之后（装备坏了丢招、过载）把这个角色的体力上限和伤害倍率重新套上 */
 function patch(a: Actor, b: FighterBuild): FighterBuild {
-  if ((b as Tuned).brawlTuned || (b.maxHp === a.hpMax && a.dmgScale === 100)) return b;
+  // 敌人：被打飞的系数有下限，重的也挑得起来
+  const launchTakenPct = a.team === 1 ? Math.max(b.launchTakenPct, JUGGLE_MIN_PCT) : b.launchTakenPct;
+  if ((b as Tuned).brawlTuned || (b.maxHp === a.hpMax && a.dmgScale === 100 && launchTakenPct === b.launchTakenPct)) return b;
   const out: Tuned = {
     ...b,
+    launchTakenPct,
     maxHp: a.hpMax,
     dmgPct: Math.max(1, Math.trunc((b.dmgPct * a.dmgScale) / 100)),
     magPct: Math.max(1, Math.trunc((b.magPct * a.dmgScale) / 100)),
@@ -351,9 +400,8 @@ function spawnEnemy(w: World, kind: EnemyKind): void {
   const body =
     kind === 'boss' ? bodySpec('standard', 120, 115) : kind === 'elite' ? bodySpec('standard', 110, 105) : bodySpec('standard', 90 + 5 * r.int(0, 3), 90 + 5 * r.int(0, 4));
   const items = [...e.items, ...e.looks];
-  // 装备打不坏：不带耐久
-  const raw: FighterBuild = { ...itemsBuild(items, [], [], stance, body) };
-  delete raw.gear;
+  // 装备打不坏（不带耐久），没有防御 / 招架类的技能
+  const raw: FighterBuild = enemyBuild(items, stance, body);
   const t = TUNE[kind];
   const side = kind === 'grunt' && r.chance(0.3) ? -1 : 1;
   const a: Actor = {

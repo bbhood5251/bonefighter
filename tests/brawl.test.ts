@@ -4,7 +4,11 @@ import { IN } from '../src/logic/input';
 import { SUB } from '../src/logic/fixed';
 import { newMap } from '../src/brawl/map';
 import { STANCES } from '../src/render/stances';
-import { DEPTH, STAGES, STARTERS, VIEW_W, createWorld, enemies, nearPickup, step, type World } from '../src/brawl/world';
+import { DEPTH, JUGGLE_MIN_PCT, JUGGLE_VY, STAGES, STARTERS, VIEW_W, createWorld, enemies, enemyBuild, isDefenseMove, nearPickup, playerBuild, step, type World } from '../src/brawl/world';
+import { KITS } from '../src/data/kits';
+import { MOVES } from '../src/data/moves';
+import { loadoutBuild, loadoutItems } from '../src/equipment/registry';
+import { moveOf, type FighterBuild } from '../src/logic/build';
 
 // 横板过关：纵轴、多个敌人、掉落和捡装备、关卡流程。
 
@@ -186,6 +190,38 @@ describe('brawl', () => {
     return { p, e };
   };
 
+  it('追击：升龙把人挑到天上，自己收招时人还没落地，能接着打；再重的敌人也挑得起来', () => {
+    const w = make('juggle');
+    const { p, e } = dummy(w, 50);
+    // 对战里重的角色被打飞的系数最低到 60；横板模式的敌人不低于 100
+    expect(e.build.launchTakenPct).toBeGreaterThanOrEqual(JUGGLE_MIN_PCT);
+    expect(enemyBuild(loadoutItems(KITS.find((k) => k.id === 'bulwark')!.loadout), 'heavy', 'standard:110:115').launchTakenPct).toBeLessThan(JUGGLE_MIN_PCT);
+    expect(p.build.quick[0]).toBe('sp_uppercut');
+    let top = 0;
+    let airWhenFree = -1;
+    let hitsInAir = 0;
+    let launched = false;
+    for (let i = 0; i < 140; i++) {
+      const free = launched && !p.f.move && p.f.state === 'idle';
+      if (free && airWhenFree < 0) airWhenFree = e.f.y;
+      // 收招后往前跟一步，够得着了就按拳
+      const near = e.f.x - p.f.x < 60 * SUB;
+      step(w, i === 0 ? IN.SP : free ? (near ? (i % 3 === 0 ? IN.LP : 0) : IN.RIGHT) : 0);
+      const mine = w.events.filter((ev) => ev.kind === 'hit' && ev.src === p);
+      if (mine.length && launched && e.f.y > 0) hitsInAir += mine.length;
+      if (mine.length) launched = true;
+      top = Math.max(top, e.f.y);
+    }
+    expect(launched).toBe(true);
+    // 挑得够高（平时升龙只有 54 像素），收招时人还在半空
+    expect(top).toBeGreaterThan(200 * SUB);
+    expect(airWhenFree).toBeGreaterThan(40 * SUB);
+    expect(hitsInAir).toBeGreaterThanOrEqual(1);
+    // 只改了横板模式里玩家的招：招式原来的数据没动
+    expect(MOVES.sp_uppercut.launchVy).toBeUndefined();
+    expect(p.build.moveData.sp_uppercut.launchVy).toBe(JUGGLE_VY);
+  });
+
   it('普通攻击不把人推开；装备挨多少打都不坏', () => {
     const w = make('push');
     const { p, e } = dummy(w);
@@ -289,4 +325,37 @@ describe('brawl 掉落', () => {
     step(w, 0);
     expect(p.f.hp).toBeGreaterThan(100);
   });
+
+  it('没有防御 / 招架类的技能：玩家和敌人都拿不到当身、弹反、防御中反击、魔法护盾和格挡被动，别的招照旧', () => {
+    // 这几招确实算防御类；闪避（翻滚、闪身）和进攻的招不算
+    for (const id of ['pr_deflect', 'sp_parry', 'pr_readpalm', 'sp_blade_reflect', 'gc_repel', 'sp_shield']) expect(isDefenseMove(MOVES[id]), id).toBe(true);
+    for (const id of ['dg_roll', 'dg_sidestep', 'sp_uppercut', 'sp_shield_charge']) expect(isDefenseMove(MOVES[id]), id).toBe(false);
+    const clean = (b: FighterBuild, who: string) => {
+      for (const id of [...b.moves, ...b.specials, ...b.commands, ...b.guards, ...b.quick.filter(Boolean)]) expect(isDefenseMove(moveOf(b, id)), `${who} ${id}`).toBe(false);
+      expect(b.guards, who).toEqual([]);
+      expect(b.passives, who).not.toContain('shield_guard');
+      expect(b.passives, who).not.toContain('just_guard');
+    };
+    let stripped = 0;
+    for (const k of KITS) {
+      const items = loadoutItems(k.loadout);
+      const full = loadoutBuild(k.loadout, undefined, k.stance, k.body);
+      const had = full.moves.filter((id) => isDefenseMove(moveOf(full, id)));
+      stripped += had.length;
+      const st = k.stance ?? 'karate';
+      for (const b of [enemyBuild(items, st, k.body ?? ''), playerBuild(items, st, k.body ?? '')]) {
+        clean(b, k.id);
+        // 只少了防御类的招，别的一招不少
+        expect(full.moves.filter((id) => !had.includes(id) && !b.moves.includes(id)), k.id).toEqual([]);
+      }
+    }
+    // 套装里确实有人带着这些招（盾卫的铁壁、重装的刃反……），不然上面等于没测
+    expect(stripped).toBeGreaterThan(3);
+    // 真开一局：进场的敌人身上也没有
+    const w = make('guard');
+    for (let i = 0; i < 1500 && enemies(w).length < 2; i++) step(w, IN.RIGHT);
+    expect(enemies(w).length).toBeGreaterThan(0);
+    for (const e of [w.actors[0], ...enemies(w)]) clean(e.build, e.name);
+  });
+
 });
