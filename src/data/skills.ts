@@ -77,7 +77,7 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { fire: 2 } },
   },
   {
-    // 站姿自带的招牌技能（下面这几条只看站姿：升斩 / 升龙 / 撑地回旋 / 地旋刃 / 飞身蹬 / 组合拳一式 / 二式 / 三式），不看装备和属性。
+    // 站姿自带的招牌技能（下面这几条只看站姿：升斩 / 升龙 / 旋风腿 / 地旋刃 / 飞身蹬 / 组合拳一式 / 二式 / 三式），不看装备和属性。
     // 623P：剑客低架是升斩，空手道是升龙
     id: 'sword_rise', name: '破魔升斩', kind: 'move', grants: 'sp_sword_rise', notation: '623P',
     desc: '拔出背上的大剑往上抡一个大半圆，身前到头顶全砍得到，命中击飞。起手无敌很短，收招非常慢，打空必挨一套',
@@ -97,9 +97,7 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
     desc: '边转边前进，命中击倒；蹲下可躲',
-    // 不跟站姿走：脚上有踢的装备、敏捷够就有（哪个站姿都行），解锁后脚上的装备坏了也不丢
-    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
-    unbreakable: true,
+    requires: { stance: ['ninja'] },
   },
   {
     // 铁舞术。623K：铁舞站姿是地旋刃，重装站姿是飞身蹬
@@ -113,15 +111,15 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['heavy'] },
   },
   {
-    id: 'handspin', name: '撑地回旋', kind: 'move', grants: 'sp_handspin', notation: '236K',
-    desc: '单手撑地，腿贴着地面扫两圈：下段，身前身后都打得到，击倒；被防破绽很大',
-    // 忍者站姿自带。236K：忍者是撑地回旋，拳击是组合拳一式
-    requires: { stance: ['ninja'] },
-  },
-  {
     id: 'clawrush', name: '组合拳一式', kind: 'move', grants: 'sp_clawrush', notation: '236K',
     desc: '高速前冲的一击。单发打中也收招慢，会被反击；打中后可以接衍生技（组合拳二式）',
     requires: { stance: ['boxing'] },
+  },
+  {
+    id: 'handspin', name: '撑地回旋', kind: 'move', grants: 'sp_handspin', notation: '236K',
+    desc: '单手撑地，腿贴着地面扫两圈：下段，身前身后都打得到，击倒；被防破绽很大',
+    // 不跟站姿走：手上有拳套 / 掌、敏捷够就有。拳击站姿的 236K 是组合拳一式：排在它后面，两条都中时站姿自带的一式生效（想用撑地回旋就在技能取舍里设成喜好）
+    requires: { slotTags: { hands: ['fist', 'palm'] }, stats: { agi: 15 } },
   },
   {
     id: 'claw_chase', name: '组合拳二式', kind: 'move', grants: 'fu_claw_chase', notation: '一式命中后 K',

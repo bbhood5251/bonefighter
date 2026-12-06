@@ -73,15 +73,15 @@ describe('配置', () => {
     const fourItems = [...fire().filter((i) => i.slot !== 'head' && i.slot !== 'arms'), ...items('tac_visor', 'neuro_bracer', 'boots_wind')];
     const four = karate(fourItems);
     expect(four.quickSlots).toBe(4);
-    // 623 的升龙排在 236 的波动前面（按指令优先级）；空中的鹰落踢排在地面必杀技后面；
-    // 疾风靴（脚上是踢的装备、敏捷够）给的旋风腿跟哪个站姿都有，214 排最后
-    expect(four.quick).toEqual(['sp_uppercut', 'sp_fireball', 'sp_divekick', 'sp_spinkick']);
+    // 623 的升龙排在 236 的波动、撑地回旋前面（按指令优先级）；空中的鹰落踢排在地面必杀技后面。
+    // 撑地回旋是炎拳套 + 疾风靴给的（手上拳套、敏捷够），跟哪个站姿都有
+    expect(four.quick).toEqual(['sp_uppercut', 'sp_fireball', 'sp_handspin', 'sp_divekick']);
     // 换成重装站姿：623 的换成飞身蹬，照样排在 236 的前面
-    expect(itemsBuild(fourItems, [], undefined, 'heavy').quick).toEqual(['sp_dropkick', 'sp_fireball', 'sp_divekick', 'sp_spinkick']);
-    // 换成忍者站姿：没有 623 的招，236 的波动、撑地回旋排前面
+    expect(itemsBuild(fourItems, [], undefined, 'heavy').quick).toEqual(['sp_dropkick', 'sp_fireball', 'sp_handspin', 'sp_divekick']);
+    // 换成忍者站姿：没有 623 的招，236 的波动、撑地回旋排前面；站姿自带的旋风腿（214）排最后
     expect(itemsBuild(fourItems, [], undefined, 'ninja').quick).toEqual(['sp_fireball', 'sp_handspin', 'sp_divekick', 'sp_spinkick']);
-    // 换成拳击站姿：升龙没了，换成 236K 的组合拳一式
-    expect(itemsBuild(fourItems, [], undefined, 'boxing').quick).toEqual(['sp_fireball', 'sp_clawrush', 'sp_divekick', 'sp_spinkick']);
+    // 换成拳击站姿：升龙没了，多出 236K 的组合拳一式，排在同指令的撑地回旋后面（规则顺序）
+    expect(itemsBuild(fourItems, [], undefined, 'boxing').quick).toEqual(['sp_fireball', 'sp_clawrush', 'sp_handspin', 'sp_divekick']);
     // 候选顺序：超必杀都排在普通必杀技后面
     const c = quickCandidates(four);
     const firstSuper = c.findIndex((id) => id.startsWith('su_'));

@@ -36,7 +36,7 @@ describe('brawl', () => {
       karate: ['gauntlet_flame', ['sp_uppercut']],
       boxing: ['claws', ['sp_clawrush', 'fu_claw_chase']],
       sword: ['ex_sword', ['sp_sword_rise']],
-      ninja: ['cape_wind', ['sp_handspin']],
+      ninja: ['cape_wind', ['sp_spinkick']],
       heavy: ['shield_back', ['sp_dropkick']],
       ironwaltz: ['mb_skates', ['sp_flipblade']],
     };
@@ -220,6 +220,45 @@ describe('brawl', () => {
     // 只改了横板模式里玩家的招：招式原来的数据没动
     expect(MOVES.sp_uppercut.launchVy).toBeUndefined();
     expect(p.build.moveData.sp_uppercut.launchVy).toBe(JUGGLE_VY);
+  });
+
+  it('拳击：组合拳一式冲不过面前的敌人，停在他跟前，连按拳能把二式、裂空爪都接上', () => {
+    const w = make('combo', 'boxing');
+    const { p, e } = dummy(w, 110);
+    const slot = p.build.quick.indexOf('sp_clawrush');
+    expect(slot).toBeGreaterThanOrEqual(0);
+    // 第几个槽对应的方向键：不按 / 前 / 下 / 上
+    const dirBits = [0, IN.RIGHT, IN.DOWN, IN.UP][slot];
+    const seen: string[] = [];
+    let crossed = false;
+    let hits = 0;
+    for (let i = 0; i < 150; i++) {
+      step(w, i === 0 ? IN.SP | dirBits : i > 4 && i % 4 === 0 ? IN.LP : 0);
+      const id = p.f.move?.id;
+      if (id && seen[seen.length - 1] !== id) seen.push(id);
+      if (id === 'sp_clawrush' && p.f.x >= e.f.x) crossed = true;
+      hits += w.events.filter((ev) => ev.kind === 'hit' && ev.src === p).length;
+    }
+    expect(crossed).toBe(false);
+    expect(seen.slice(0, 3)).toEqual(['sp_clawrush', 'fu_claw_chase', 'fu_claw_rend']);
+    expect(hits).toBeGreaterThanOrEqual(3);
+  });
+
+  it('头目也不会防：玩家出招时它按着后也照样挨打', () => {
+    const w = make('bossguard');
+    const { p, e } = dummy(w);
+    e.kind = 'boss';
+    // 头目一直按着后（防御）
+    e.ai = { decide: () => IN.RIGHT };
+    let hit = 0;
+    let blocked = 0;
+    for (let i = 0; i < 60; i++) {
+      step(w, i % 12 === 0 ? IN.LP : 0);
+      hit += w.events.filter((ev) => ev.kind === 'hit' && ev.src === p).length;
+      blocked += w.events.filter((ev) => ev.kind === 'block' && ev.src === p).length;
+    }
+    expect(blocked).toBe(0);
+    expect(hit).toBeGreaterThan(0);
   });
 
   it('普通攻击不把人推开；装备挨多少打都不坏', () => {

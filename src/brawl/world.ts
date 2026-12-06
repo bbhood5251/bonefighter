@@ -248,9 +248,10 @@ const sp = SIM_PARTS;
 /** 每个站姿绑定的一件装备（换不掉）和自带的技能（技能规则的 id，不看属性门槛直接会） */
 export const STARTERS: Readonly<Record<string, { item: string; skills: readonly string[] }>> = {
   karate: { item: 'gauntlet_flame', skills: ['uppercut'] },
-  boxing: { item: 'claws', skills: ['clawrush', 'claw_chase', 'claw_low'] },
+  // 裂空爪（组合拳的最后一下）平时还要敏捷够，这里直接给，三段能打完
+  boxing: { item: 'claws', skills: ['clawrush', 'claw_chase', 'claw_rend', 'claw_low'] },
   sword: { item: 'ex_sword', skills: ['sword_rise'] },
-  ninja: { item: 'cape_wind', skills: ['handspin'] },
+  ninja: { item: 'cape_wind', skills: ['spinkick'] },
   heavy: { item: 'shield_back', skills: ['dropkick'] },
   ironwaltz: { item: 'mb_skates', skills: ['flipblade'] },
 };
@@ -277,7 +278,7 @@ export function isDefenseMove(m: MoveData | undefined): boolean {
 
 /**
  * 横板过关不要防御 / 招架类的技能（玩家和敌人都一样）：从解锁结果里拿掉这些招和被动。
- * 闪避类（闪身、翻滚、瞬身、替身）是走位，留着；按住后的普通防御不是技能，也不归这里管
+ * 闪避类（闪身、翻滚、瞬身、替身）是走位，留着；敌人按住后的普通防御在 enemyInput 里关（noGuard）
  */
 export function stripDefense(skills: Skills): Skills {
   const def = (id: string) => skills.moveDefs?.[id] ?? MOVES[id];
@@ -571,8 +572,8 @@ function enemyInput(w: World, a: Actor): number {
       a.wasAtk = false;
       a.rest = restFrames(w, a);
     }
-    // 小兵不会防：玩家出招的时候它按着后（防御）就当没按。头目照常防，要用投技或者绕到它出招之后打
-    const noGuard = (bits: number) => (a.kind === 'grunt' && p.f.move ? bits & ~(backBit(f.facing) | IN.DOWN) : bits);
+    // 敌人都不会防（头目也一样）：玩家出招的时候它按着后（防御）就当没按
+    const noGuard = (bits: number) => (p.f.move ? bits & ~(backBit(f.facing) | IN.DOWN) : bits);
     if (a.rest && a.rest > 0 && f.state !== 'attack') {
       a.rest--;
       const gap = Math.abs(dx) - REST_GAP;
@@ -645,6 +646,7 @@ export function step(w: World, raw: number): void {
     return;
   }
 
+  const px0 = p.f.x;
   for (const a of [...w.actors]) {
     if (a.heldBy !== undefined) {
       // 投的人不在投了（放下了、被打断了）：松开
@@ -663,6 +665,7 @@ export function step(w: World, raw: number): void {
   }
 
   bounds(w);
+  stopAtEnemies(w, px0);
   separate(w);
   blocked(w);
   if (canAct) {
@@ -701,6 +704,27 @@ function bounds(w: World): void {
       continue;
     }
     a.f.x = Math.max(lo, Math.min(hi, a.f.x));
+  }
+}
+
+/**
+ * 玩家往前冲的攻击（组合拳一式这类带突进的招）冲不过面前的敌人：顶到人就停在他跟前，后面的衍生技才打得到。
+ * 穿身的闪避（翻滚、瞬身）和投技不管；敌人躺着、在天上、被抓着的时候也不挡。x0 = 这一帧动之前玩家在哪
+ */
+function stopAtEnemies(w: World, x0: number): void {
+  const p = w.actors[0];
+  const mv = p.f.move ? moveOf(p.build, p.f.move.id) : undefined;
+  if (!mv?.advance || !mv.hitboxes.length || mv.grab || mv.evade?.through || p.f.y > 0) return;
+  const dir = p.f.x > x0 ? 1 : p.f.x < x0 ? -1 : 0;
+  if (!dir) return;
+  for (const e of w.actors) {
+    if (e.team === p.team || e.f.hp <= 0 || !e.entered || e.heldBy !== undefined) continue;
+    if (e.f.state === 'thrown' || e.f.state === 'knockdown' || e.f.y > 0) continue;
+    if (Math.abs(e.z - p.z) > 18 * SUB) continue;
+    const gap = (p.build.pushHalf + e.build.pushHalf) * SUB;
+    const stop = e.f.x - dir * gap;
+    // 动之前在他这一侧（没越过停的位置太多），动之后越过去了：停在他跟前
+    if ((e.f.x - x0) * dir > 0 && (p.f.x - stop) * dir > 0) p.f.x = (x0 - stop) * dir > 0 ? x0 : stop;
   }
 }
 

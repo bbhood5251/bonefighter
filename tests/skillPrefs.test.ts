@@ -11,11 +11,12 @@ import { newRun } from '../src/tower/run';
 // 技能取舍：喜好（抢同一个按键 / 指令时它赢）和放弃（条件够了也不解锁）。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
-// 拳击站姿 + 疾风三件：组合拳一式、二式、三式（三式换掉蹲轻拳）都跟站姿来
-const boxer =(prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild(['gloves_wind', 'wraps_wind', 'boots_wind'].map(item), [], undefined, 'boxing', undefined, prefs);
-// 绯红法师把白靴换成疾风靴（敏 16）：214K 上火焰地雷（火属性件数 + 魔）和旋风腿（脚上 kick + 敏 15）两条都中，出厂顺序是地雷在前
+// 拳击站姿 + 疾风三件：组合拳一式、二式、三式（三式换掉蹲轻拳）都跟站姿来；
+// 疾风手甲是拳套、敏捷也够，236K 上撑地回旋和组合拳一式两条都中，出厂顺序是撑地回旋在前
+const boxer = (prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild(['gloves_wind', 'wraps_wind', 'boots_wind'].map(item), [], undefined, 'boxing', undefined, prefs);
+// 绯红法师换成忍者站姿：214K 上火焰地雷（火属性件数 + 魔）和旋风腿（忍者站姿）两条都中，出厂顺序是地雷在前
 const mage = (prefs?: Parameters<typeof loadoutBuild>[4]) =>
-  loadoutBuild({ ...KITS.find((k) => k.id === 'crimson')!.loadout, feet: 'boots_wind' }, undefined, 'karate', undefined, prefs);
+  loadoutBuild(KITS.find((k) => k.id === 'crimson')!.loadout, undefined, 'ninja', undefined, prefs);
 
 describe('技能取舍', () => {
   it('清洗：只留像 id 的字符串，去重；放弃的不再算喜好；都空 = {}', () => {
@@ -54,6 +55,15 @@ describe('技能取舍', () => {
     const dropped = mage({ ban: ['firemine'] });
     expect(dropped.specials).not.toContain('sp_firemine');
     expect(dropped.specials).toContain('sp_spinkick');
+    // 236K：拳击站姿 + 拳套，组合拳一式（站姿自带，排前面）和撑地回旋也是这样一对
+    const box = boxer();
+    expect(box.specials).toEqual(expect.arrayContaining(['sp_handspin', 'sp_clawrush']));
+    expect(box.specials.indexOf('sp_clawrush')).toBeLessThan(box.specials.indexOf('sp_handspin'));
+    const spin = boxer({ prefer: ['handspin'] });
+    expect(spin.specials.indexOf('sp_handspin')).toBeLessThan(spin.specials.indexOf('sp_clawrush'));
+    expect([...spin.specials].sort()).toEqual([...box.specials].sort());
+    expect(boxer({ ban: ['clawrush'] }).specials).not.toContain('sp_clawrush');
+    expect(boxer({ ban: ['clawrush'] }).specials).toContain('sp_handspin');
   });
 
   it('喜好：同一个普通技位置，喜好的那条生效，另一条标成被它盖住；放弃排前面的那条也让位', () => {
@@ -79,7 +89,7 @@ describe('技能取舍', () => {
       expect(brokenBuild(b.gear!, 1 << i)!.normals.crouch.LP).toBe(b.normals.crouch.LP);
     }
     expect(brokenBuild(b.gear!, 0)!.specials).toEqual(b.specials);
-    // 喜好：法师 + 疾风靴，214K 上喜好旋风腿；地雷看的是火属性件数和魔（不看部位），旋风腿解锁后脚坏了也不丢，打坏哪件两招都还在，旋风腿还排前面
+    // 喜好：法师 + 忍者站姿，214K 上喜好旋风腿；地雷看的是火属性件数和魔（不看部位），旋风腿只看站姿，打坏哪件两招都还在，旋风腿还排前面
     const m = mage({ prefer: ['spinkick'] });
     expect(m.gear).toBeTruthy();
     expect(m.gear!.bound.length).toBeGreaterThan(0);
@@ -89,6 +99,14 @@ describe('技能取舍', () => {
       expect(broken.specials.indexOf('sp_spinkick')).toBeLessThan(broken.specials.indexOf('sp_firemine'));
     }
     expect(brokenBuild(m.gear!, 0)!.specials).toEqual(m.specials);
+    // 236K 也一样：喜好撑地回旋（看手上的拳套 + 敏捷），它还在的话就排在组合拳一式前面；组合拳一式打坏哪件都在
+    const j = boxer({ prefer: ['handspin'] });
+    for (let i = 0; i < j.gear!.bound.length; i++) {
+      const broken = brokenBuild(j.gear!, 1 << i)!;
+      expect(broken.specials).toContain('sp_clawrush');
+      if (broken.specials.includes('sp_handspin')) expect(broken.specials.indexOf('sp_handspin')).toBeLessThan(broken.specials.indexOf('sp_clawrush'));
+    }
+    expect(brokenBuild(j.gear!, 0)!.specials).toEqual(j.specials);
   });
 
   it('横板过关：放弃了的招，站姿自带也不给', () => {

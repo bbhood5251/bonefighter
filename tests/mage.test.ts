@@ -73,14 +73,19 @@ describe('魔法属性', () => {
     expect(withStance('crimson', 'boxing').specials).not.toContain('sp_uppercut');
     expect(withStance('crimson', 'boxing').specials).toContain('sp_clawrush');
     expect(withStance('crimson', 'sword').specials).not.toContain('sp_uppercut');
-    // 旋风腿不看站姿，看脚上踢的装备 + 敏 15：炎拳（疾风靴）换什么站姿都有；法师脚上也是踢的装备，但敏捷不够，哪个站姿都没有
+    // 旋风腿只看忍者站姿：两套出厂都是空手道，没有；换成忍者站姿就都有，别的站姿都没有
     expect(kit('flame').stance).toBe('karate');
     expect(kit('crimson').stance).toBe('karate');
+    for (const st of ['karate', 'boxing', 'sword', 'ninja']) {
+      expect(withStance('flame', st).specials.includes('sp_spinkick'), st).toBe(st === 'ninja');
+      expect(withStance('crimson', st).specials.includes('sp_spinkick'), st).toBe(st === 'ninja');
+    }
+    // 撑地回旋不看站姿，看手上的拳套 / 掌 + 敏 15：炎拳（拳套，敏捷够）换什么站姿都有；法师敏捷不够，哪个站姿都没有
     expect(loadoutStats(kit('flame').loadout).agi).toBeGreaterThanOrEqual(15);
     expect(loadoutStats(kit('crimson').loadout).agi).toBeLessThan(15);
     for (const st of ['karate', 'boxing', 'sword', 'ninja']) {
-      expect(withStance('flame', st).specials, st).toContain('sp_spinkick');
-      expect(withStance('crimson', st).specials, st).not.toContain('sp_spinkick');
+      expect(withStance('flame', st).specials, st).toContain('sp_handspin');
+      expect(withStance('crimson', st).specials, st).not.toContain('sp_handspin');
     }
   });
 
@@ -230,11 +235,12 @@ describe('瞬身', () => {
 });
 
 describe('和体型搭配', () => {
-  it('法师配轻灵体型（敏捷够了：有旋风腿，也能翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
-    // 旋风腿看脚上踢的装备 + 敏 15：法师本来敏捷不够，轻灵体型补上了
-    expect(loadoutBuild(kit('crimson').loadout, undefined, 'karate').specials).not.toContain('sp_spinkick');
-    const b = loadoutBuild(kit('crimson').loadout, undefined, 'karate', 'lithe');
-    expect(b.specials).toContain('sp_spinkick');
+  it('法师配忍者站姿（有旋风腿）和轻灵体型（敏捷够翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
+    // 旋风腿只看忍者站姿：法师出厂的空手道没有，换成忍者就有了，和地雷抢同一个 214K，地雷排前面
+    expect(loadoutBuild(kit('crimson').loadout, undefined, 'karate', 'lithe').specials).not.toContain('sp_spinkick');
+    const b = loadoutBuild(kit('crimson').loadout, undefined, 'ninja', 'lithe');
+    expect(b.specials).toEqual(expect.arrayContaining(['sp_firemine', 'sp_spinkick']));
+    expect(b.specials.indexOf('sp_firemine')).toBeLessThan(b.specials.indexOf('sp_spinkick'));
     const s = fight(b, 500);
     run(s, qcb(IN.HK), 30);
     expect(s.projectiles.map((p) => p.moveId)).toEqual(['sp_firemine']);

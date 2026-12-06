@@ -62,7 +62,7 @@ describe('体型进构成', () => {
     const names = (items: ReturnType<typeof item>[], body?: string) =>
       itemsSkills(items, [], undefined, body).report.filter((r) => r.ok).map((r) => r.rule.id);
     // 疾风靴：标准体型敏 15 正好有流星坠（脚上 kick + 敏 ≥ 14）；轻灵敏 20 还多出鹰落踢（敏 ≥ 18）
-    // （升龙、撑地回旋现在只看站姿，不看属性，所以这里用还带属性门槛的规则）
+    // （升龙、旋风腿现在只看站姿，不看属性，所以这里用还带属性门槛的规则）
     expect(names([item('boots_wind'), item('gauntlet_flame')])).toContain('meteor');
     expect(names([item('gauntlet_flame')])).not.toContain('meteor');
     expect(names([item('boots_wind')])).not.toContain('divekick');
@@ -70,12 +70,17 @@ describe('体型进构成', () => {
     // 疾风手套：标准体型敏 13 没有空中手里剑（手上 wind + 敏 ≥ 16）；轻灵敏 18 就有了
     expect(names([item('gloves_wind')])).not.toContain('shuriken_air');
     expect(names([item('gloves_wind')], 'lithe')).toContain('shuriken_air');
-    // 只看站姿的招不受体型影响：撑地回旋要忍者站姿，换什么体型、穿不穿以前要的拳套都一样
-    const stanceOnly = (stance?: string, body?: string) =>
-      itemsSkills([item('gloves_wind'), item('boots_wind')], [], stance, body).report.filter((r) => r.ok).map((r) => r.rule.id);
+    // 炎拳套：标准体型敏 10 没有撑地回旋（手上拳套 / 掌 + 敏 ≥ 15）；轻灵敏 15 正好有；标准体型加疾风靴也有
+    expect(names([item('gauntlet_flame')])).not.toContain('handspin');
+    expect(names([item('gauntlet_flame')], 'lithe')).toContain('handspin');
+    expect(names([item('boots_wind'), item('gauntlet_flame')])).toContain('handspin');
+    // 只看站姿的招不受体型影响：旋风腿要忍者站姿，换什么体型、穿不穿疾风靴都一样
+    const stanceOnly = (stance?: string, body?: string, ...ids: string[]) =>
+      itemsSkills(ids.map(item), [], stance, body).report.filter((r) => r.ok).map((r) => r.rule.id);
     for (const body of [undefined, 'lithe', 'agile']) {
-      expect(stanceOnly(undefined, body), String(body)).not.toContain('handspin');
-      expect(stanceOnly('ninja', body), String(body)).toContain('handspin');
+      expect(stanceOnly(undefined, body, 'gloves_wind', 'boots_wind'), String(body)).not.toContain('spinkick');
+      expect(stanceOnly('ninja', body, 'gloves_wind', 'boots_wind'), String(body)).toContain('spinkick');
+      expect(stanceOnly('ninja', body), String(body)).toContain('spinkick');
     }
     // 驱魔大剑 + 炎拳套 + 疾风靴：标准体型力 19 有下砍（背剑 + 力 ≥ 16 + 敏 ≥ 14）；换成轻灵（力 15）就没了
     const sword = [item('ex_sword'), item('gauntlet_flame'), item('boots_wind')];

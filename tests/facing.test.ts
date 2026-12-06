@@ -19,7 +19,7 @@ const D = IN.DOWN;
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 // 飞身蹬跟着重装站姿走，所以用重装站姿
 const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'heavy');
-// 撑地回旋跟着忍者站姿走，所以用忍者站姿
+// 撑地回旋看装备（手上拳套 / 掌 + 敏 ≥ 15），和站姿无关：同一套装备换成忍者站姿照样有
 const ninja = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ninja');
 
 function fight(b0: FighterBuild, gap = 120, b1: FighterBuild = itemsBuild([], [])): GameState {
@@ -44,11 +44,10 @@ const DROPKICK = [R, D, D | R | IN.HK];
 const HANDSPIN = [D, D | R, R | IN.HK];
 
 describe('解锁', () => {
-  it('飞身蹬：只看重装站姿；撑地回旋：只看忍者站姿（都和装备、属性无关）', () => {
-    expect(fire().specials).toContain('sp_dropkick');
+  it('飞身蹬：只看重装站姿（和装备、属性无关）；撑地回旋：手上有拳套 / 掌且敏 ≥ 15（和站姿无关）', () => {
+    expect(fire().specials).toEqual(expect.arrayContaining(['sp_dropkick', 'sp_handspin']));
+    // 飞身蹬跟站姿走，撑地回旋跟装备走：同一套装备换成忍者站姿，飞身蹬没了，撑地回旋还在
     expect(ninja().specials).toContain('sp_handspin');
-    // 两招各跟各的站姿，不串
-    expect(fire().specials).not.toContain('sp_handspin');
     expect(ninja().specials).not.toContain('sp_dropkick');
     // 重装站姿：什么都不穿也有
     expect(itemsBuild([], [], undefined, 'heavy').specials).toContain('sp_dropkick');
@@ -57,13 +56,18 @@ describe('解锁', () => {
     expect(itemsBuild([item('boots_iron')], []).specials).not.toContain('sp_dropkick');
     expect(itemsBuild([item('boots_iron')], [], undefined, 'karate').specials).not.toContain('sp_dropkick');
     expect(loadoutBuild(DEFAULT_LOADOUTS[0]).specials).not.toContain('sp_dropkick');
-    // 忍者站姿：什么都不穿也有撑地回旋
-    expect(itemsBuild([], [], undefined, 'ninja').specials).toContain('sp_handspin');
-    // 没传站姿、别的站姿：手上有拳套、敏捷也够（以前的条件）也没有
-    const old = [item('gloves_wind'), item('boots_wind')];
-    expect(itemsBuild(old, []).specials).not.toContain('sp_handspin');
-    expect(itemsBuild(old, [], undefined, 'karate').specials).not.toContain('sp_handspin');
-    expect(itemsBuild(old, [], undefined, 'ninja').specials).toContain('sp_handspin');
+    // 忍者站姿不送撑地回旋：什么都不穿就没有
+    expect(itemsBuild([], [], undefined, 'ninja').specials).not.toContain('sp_handspin');
+    // 拳套有了，敏捷不够（哪个站姿都一样）
+    expect(itemsBuild([item('gauntlet_iron')], []).specials).not.toContain('sp_handspin');
+    expect(itemsBuild([item('gauntlet_iron')], [], undefined, 'ninja').specials).not.toContain('sp_handspin');
+    // 敏捷够了，手上没有拳套 / 掌
+    expect(itemsBuild([item('boots_wind'), item('hood_ninja')], []).specials).not.toContain('sp_handspin');
+    // 两样都有：没传站姿、空手道、忍者都有
+    const gear = [item('gloves_wind'), item('boots_wind')];
+    expect(itemsBuild(gear, []).specials).toContain('sp_handspin');
+    expect(itemsBuild(gear, [], undefined, 'karate').specials).toContain('sp_handspin');
+    expect(itemsBuild(gear, [], undefined, 'ninja').specials).toContain('sp_handspin');
   });
 });
 
