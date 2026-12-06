@@ -199,11 +199,12 @@
       #pausemenu[hidden], #result[hidden] { display: none; }
       /* 选人界面（src/ui/charSelect.ts） */
       #charselect {
-        position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center;
+        position: absolute; inset: 0; z-index: 6; display: flex;
         background: radial-gradient(ellipse at 50% 30%, rgba(40, 26, 60, 0.97), rgba(8, 9, 14, 0.98)); border-radius: 6px; overflow: auto;
       }
       #charselect[hidden] { display: none; }
-      .cs-wrap { width: 100%; max-width: 1180px; padding: 10px 14px; box-sizing: border-box; position: relative; }
+      /* margin:auto 居中：内容比画面高时从顶上开始、能滚动，不会像 align-items:center 那样把标题挤出上边 */
+      .cs-wrap { width: 100%; max-width: 1180px; padding: 10px 14px; box-sizing: border-box; position: relative; margin: auto; }
       .cs-title { margin: 0 0 8px; text-align: center; color: #ffd166; font-size: 22px; letter-spacing: 4px; }
       .cs-body { display: grid; grid-template-columns: 220px 1fr 220px; gap: 14px; align-items: start; }
       .cs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-content: start; }
@@ -230,12 +231,13 @@
       .cs-p2 .cs-who b { color: #1fe4ff; }
       .cs-who em { font-style: normal; color: #8b8fa3; }
       .cs-who em.ok { color: #7ee2a0; }
-      .cs-side h3 { margin: 0; color: #fff; font-size: 18px; }
-      .cs-tagline { margin: 2px 0 6px; color: #b9bdcc; font-size: 12px; }
-      .cs-side dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; margin: 0 auto 6px; font-size: 12px; text-align: left; max-width: 170px; }
+      /* 每一行固定高度：换角色时介绍长短不同，面板不能跟着变高（不然整页会上下跳） */
+      .cs-side h3 { margin: 0; color: #fff; font-size: 18px; line-height: 24px; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cs-tagline { margin: 2px 0 6px; color: #b9bdcc; font-size: 12px; line-height: 16px; height: 32px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+      .cs-side dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; margin: 0 auto 6px; font-size: 12px; line-height: 16px; text-align: left; max-width: 170px; height: 66px; align-content: start; }
       .cs-side dt { color: #8b8fa3; }
       .cs-side dd { margin: 0; color: #e8e8f0; }
-      .cs-blurb { margin: 0 0 8px; color: #9aa0b4; font-size: 11px; line-height: 1.5; }
+      .cs-blurb { margin: 0 0 8px; color: #9aa0b4; font-size: 11px; line-height: 16px; height: 64px; overflow-y: auto; }
       .cs-side button { padding: 5px 16px; font-size: 14px; }
       .cs-empty { color: #8b8fa3; padding-top: 140px; }
       .cs-hint { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin-top: 10px; font-size: 12px; color: #9aa0b4; }

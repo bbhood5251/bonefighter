@@ -141,7 +141,7 @@ export class CharSelect {
           <dt>${tr('体型', 'Build')}</dt><dd>${esc([bodyById(look.body).name, frameLabel(bodyById(look.body))].filter(Boolean).join(' · '))}</dd>
           <dt>${tr('庆祝', 'Victory Pose')}</dt><dd>${esc(name(VICTORIES, look.victory))}</dd>
         </dl>
-        ${card ? `<p class="cs-blurb">${esc(card.blurb)}</p>` : bio?.blurb ? `<p class="cs-blurb">${esc(bio.blurb)}</p>` : ''}
+        <p class="cs-blurb">${esc(card ? card.blurb : bio?.blurb ?? '')}</p>
         ${
           seat === 'cpu'
             ? `<button type="button" class="cs-reroll">${tr('换一个对手', 'New opponent')}</button>`
