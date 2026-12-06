@@ -147,7 +147,11 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     const broken = brokenBuild(b.gear!, 1 << bit)!;
     expect(broken.normals.crouch.HP).not.toBe('c_hp_sword');
     expect(broken.normals.air.HP).not.toBe('j_hp_sword');
-    expect((broken.moveData[broken.normals.stand.HP] ?? MOVES[broken.normals.stand.HP]).wield).toBeFalsy();
+    // 站重拳回到站姿自己的居合斩：「大剑」的修正（加长、加伤害）没了。剑客低架的居合斩本来就拔剑（只是外观）
+    const hp = broken.moveData[broken.normals.stand.HP] ?? MOVES[broken.normals.stand.HP];
+    expect(broken.normals.stand.HP).toBe('s_hp_sword');
+    expect(hp.damage).toBe(MOVES.s_hp_sword.damage);
+    expect(hp.weapon ?? 0).toBe(0);
     expect(broken.maxHp).toBe(b.maxHp);
   });
 

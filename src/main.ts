@@ -187,11 +187,23 @@ const BODY_KEY = dataKey('bf.bodies');
 let bodies = loadBodies(BODY_KEY);
 let shownBodies: [string, string] = [...bodies];
 const itemsOf = (l: [Loadout, Loadout]): [EquipItem[], EquipItem[]] => [loadoutItems(l[0]), loadoutItems(l[1])];
-const viewsOf = (items: [EquipItem[], EquipItem[]]): [EquipViews, EquipViews] => [
-  buildEquipViews(items[0]),
-  buildEquipViews(items[1]),
-];
-let equipViews = viewsOf(viewItems());
+// 画的装备还要按站姿处理背部（剑客低架只背剑，空着背一把没有属性的剑）。站姿和装备分开更新，
+// 所以这里只记下装备，画的时候按当时的站姿现算（stanceViews，按装备和站姿缓存）
+let viewSrc: [EquipItem[], EquipItem[]] = [[], []];
+const viewsOf = (items: [EquipItem[], EquipItem[]]): void => {
+  viewSrc = items;
+};
+const viewCache: { src?: EquipItem[]; stance?: string; views?: EquipViews }[] = [{}, {}];
+function stanceViews(i: 0 | 1, stance: string): EquipViews {
+  const c = viewCache[i];
+  if (c.src !== viewSrc[i] || c.stance !== stance || !c.views) {
+    c.src = viewSrc[i];
+    c.stance = stance;
+    c.views = buildEquipViews(viewSrc[i], stance);
+  }
+  return c.views;
+}
+viewsOf(viewItems());
 
 // 站姿：决定动作的样子，也和装备一样参与技能解锁。本地配置存浏览器，联机时用双方交换来的
 const STANCE_KEY = dataKey('bf.stances');
@@ -340,7 +352,7 @@ mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
 
 const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, quicks, {
   onPreview(l, st) {
-    equipViews = viewsOf(itemsOf(l));
+    viewsOf(itemsOf(l));
     shownStances = st;
   },
   onApply(l, st, q, bd) {
@@ -361,7 +373,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
       /* 存不了就算了 */
     }
     syncShown();
-    equipViews = viewsOf(viewItems());
+    viewsOf(viewItems());
     sound.setItems(curItems());
     resetMatch(state, curBuilds());
     fx = new Fx();
@@ -369,7 +381,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     closePanel();
   },
   onClose() {
-    equipViews = viewsOf(viewItems());
+    viewsOf(viewItems());
     syncShown();
     closePanel();
   },
@@ -412,7 +424,7 @@ document.getElementById('open-loadout')!.addEventListener('click', () => (panel.
 window.addEventListener('storage', (e) => {
   if (net) return;
   if (e.key === dataKey('bf.customItems')) {
-    equipViews = viewsOf(viewItems());
+    viewsOf(viewItems());
     sound.setItems(curItems());
     panel.refresh();
   } else if (e.key === dataKey('bf.customMoves')) {
@@ -566,7 +578,7 @@ function connect(opts: NetConnectOptions): void {
       entry.session = session;
       entry.local = localPlayer;
       state = session.state;
-      equipViews = viewsOf(items);
+      viewsOf(items);
       sound.setItems(items);
       sound.reset();
       shownStances = netStances;
@@ -593,7 +605,7 @@ function connect(opts: NetConnectOptions): void {
 
 function backToLocal(msg: string): void {
   state = createGame(curBuilds());
-  equipViews = viewsOf(viewItems());
+  viewsOf(viewItems());
   sound.setItems(curItems());
   sound.reset();
   syncShown();
@@ -641,7 +653,7 @@ devices.onHotkey = (code) => {
       break;
     case 'Digit6':
       if (panel.isOpen) {
-        equipViews = viewsOf(viewItems());
+        viewsOf(viewItems());
         syncShown();
         closePanel();
       } else {
@@ -720,8 +732,8 @@ function draw(): void {
   renderer.setStage(stagePref === 'auto' || net ? autoStage(state.builds) : stagePref);
   const mirror = !!shownColors[0] && shownColors[0] === shownColors[1];
   renderer.draw(state, fx, uiState(), [
-    { ...equipViews[0], stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },
-    { ...equipViews[1], stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape, palette: paletteFor(1, mirror ? '' : shownColors[1]) },
+    { ...stanceViews(0, shownStances[0]), stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },
+    { ...stanceViews(1, shownStances[1]), stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape, palette: paletteFor(1, mirror ? '' : shownColors[1]) },
   ]);
 }
 
@@ -816,7 +828,7 @@ function withQuick(box: HTMLElement, players: readonly (0 | 1)[]): HTMLElement {
 function togglePause(): void {
   if (selecting || !resultEl.hidden) return;
   if (panel.isOpen) {
-    equipViews = viewsOf(viewItems());
+    viewsOf(viewItems());
     syncShown();
     closePanel();
     return;
@@ -878,7 +890,7 @@ function newMatch(newOpponents: boolean): void {
   cpu = advised(controllerOf(opponents[1].cfg));
   cpu0 = advised(controllerOf(opponents[0].cfg));
   const items = curItems();
-  equipViews = viewsOf(viewItems());
+  viewsOf(viewItems());
   sound.setItems(items);
   sound.reset();
   resetMatch(state, curBuilds());

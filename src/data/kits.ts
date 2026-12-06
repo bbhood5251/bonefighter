@@ -86,7 +86,7 @@ const KIT_LIST: Kit[] = [
   },
   {
     id: 'crimson', name: '绯红法师', blurb: '波动·爆炎波、炎柱、火焰地雷、魔法护盾、瞬身、炎缚、炎弹、炎龙波',
-    stance: 'sword', victory: 'bow', body: 'agile:95:95', tagline: '操纵火焰的远程法师',
+    stance: 'karate', victory: 'bow', body: 'agile:95:95', tagline: '操纵火焰的远程法师',
     colors: 'hair:c21f3a,skin:e6c0a8,gi:5a1626,pants:2a1a22,neon:ff5a1f',
     loadout: { skin: 'cm_body', face: 'cm_face', head: 'cm_hair', torso: 'cm_tunic', back: 'cm_cape', arms: 'cm_pauldron', hands: 'cm_gloves', legs: 'cm_legs', feet: 'cm_boots' },
   },

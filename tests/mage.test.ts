@@ -66,10 +66,11 @@ describe('魔法属性', () => {
     expect(mage().commands).toEqual(expect.arrayContaining(['dg_blink', 'dg_blink_back']));
     for (const id of magic) expect(flame().specials, id).not.toContain(id);
     expect(flame().commands).not.toContain('dg_blink');
-    // 升龙跟空手道站姿走：炎拳（空手道）有，法师（剑术）没有
-    const withStance = (id: string) => loadoutBuild(kit(id).loadout, undefined, kit(id).stance);
+    // 升龙跟空手道站姿走：炎拳、法师（都是空手道）有，换成剑客低架就没有
+    const withStance = (id: string, st = kit(id).stance) => loadoutBuild(kit(id).loadout, undefined, st);
     expect(withStance('flame').specials).toContain('sp_uppercut');
-    expect(withStance('crimson').specials).not.toContain('sp_uppercut');
+    expect(withStance('crimson').specials).toContain('sp_uppercut');
+    expect(withStance('crimson', 'sword').specials).not.toContain('sp_uppercut');
   });
 
   it('波动是魔法招式：法师的波动比炎拳的疼', () => {

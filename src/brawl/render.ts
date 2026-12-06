@@ -48,7 +48,7 @@ export class BrawlRenderer extends Renderer {
     const c = this.looks.get(a.id);
     if (c && c.ver === a.look) return c.look;
     const look: FighterLook = {
-      ...buildEquipViews(a.items),
+      ...buildEquipViews(a.items, a.stance),
       stance: stanceById(a.stance),
       body: bodyById(a.body).shape,
       palette: paletteFor(a.team, a.colors),

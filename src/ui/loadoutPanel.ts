@@ -8,7 +8,7 @@ import { kitPayload } from '../account/share';
 import { openShareDialog } from '../account/ui';
 import { KITS } from '../data/kits';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
-import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems } from '../equipment/registry';
+import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems, stanceAllows } from '../equipment/registry';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -87,7 +87,16 @@ export class LoadoutPanel {
     if (this.isOpen) this.render();
   }
 
+  /** 站姿锁定背部（剑客低架只能背剑）：穿着不让穿的就脱掉 */
+  private fitStance(p: 0 | 1): void {
+    const id = this.loadouts[p].back;
+    const it = id ? findItem(id) : undefined;
+    if (it && !stanceAllows(it, this.stances[p])) delete this.loadouts[p].back;
+  }
+
   private render(): void {
+    this.fitStance(0);
+    this.fitStance(1);
     this.root.innerHTML = `
       <div class="lp-head">
         <h2>${tr('配装', 'Loadout')}</h2>
@@ -167,6 +176,7 @@ export class LoadoutPanel {
     this.root.querySelectorAll<HTMLSelectElement>('select[data-stance]').forEach((sel) => {
       sel.addEventListener('change', () => {
         this.stances[Number(sel.dataset.stance)] = sel.value;
+        this.fitStance(Number(sel.dataset.stance) as 0 | 1);
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
         // 站姿也参与技能解锁，技能表要跟着变
         this.render();
@@ -240,7 +250,9 @@ export class LoadoutPanel {
   private column(p: 0 | 1): string {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
+      // 剑客低架的背部只列剑（stanceAllows）
       const opts = slotItems(slot.id)
+        .filter((it) => stanceAllows(it, this.stances[p]))
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
           return `<option value="${esc(it.id)}"${sel}>${it.custom ? '★ ' : ''}${esc(it.name)}${COSMETIC_SLOTS.has(slot.id) ? '' : `　${statLine(it.stats)}${it.carry ? tr(` 助力${it.carry}%`, ` Carry ${it.carry}%`) : ''}`}</option>`;

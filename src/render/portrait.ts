@@ -82,7 +82,7 @@ function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side,
   const f = { ...createGame().fighters[0], x: 0, facing: (side === 0 ? 1 : -1) as 1 | -1 };
   const st = stanceById(stance);
   const { sk, yaw } = poseFighter(f, build, st, { clip: 'idle', frame: 0 });
-  const equip = buildEquipViews(loadoutItems(loadout)).equip;
+  const equip = buildEquipViews(loadoutItems(loadout), stance).equip;
 
   // 以头为中心放大：头在画面上方三分之一处，肩膀和胸口露在下面
   const head = sk.head;

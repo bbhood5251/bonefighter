@@ -160,7 +160,7 @@ function loadShow() {
     build,
     stance: stanceById(stanceId),
     body: bodyById(bodyId).shape,
-    equip: buildEquipViews(items).equip,
+    equip: buildEquipViews(items, stanceId).equip,
     palette: paletteFor(0, look.colors),
     // 面朝左，对着菜单
     fighter: { ...createGame().fighters[0], x: 0, facing: -1 as const },

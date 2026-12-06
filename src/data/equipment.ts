@@ -1,6 +1,6 @@
 import { assetPart, boneKey, libraryAsset } from '../equipment/assets';
 import type { EquipItem, EquipPart } from '../equipment/types';
-import { localize } from '../i18n/lang';
+import { localize, tr } from '../i18n/lang';
 import { EN_EQUIPMENT } from '../i18n/en/equipment';
 
 // 内置装备。图片在 public/equipment/，尺寸以世界像素为单位绘制。
@@ -216,6 +216,16 @@ const ITEMS: EquipItem[] = [
   },
   { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
 ];
+
+/**
+ * 剑客低架背上什么都没穿时背着的剑：没有属性、没有标签（解锁不了任何技能），纯外观，不进构成。
+ * 拔剑的招（wield）照样拿得出来，居合斩之类的动作才不是空着手比划。见 equipment/registry.ts 的 stanceLook
+ */
+export const PLAIN_SWORD: EquipItem = {
+  id: 'sword_plain', name: tr('无名剑', 'Plain Sword'), slot: 'back', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [],
+  parts: [back('sword_back', [11, 50], -118, [-4, 16])],
+  wield: [part('hand', 'sword_back', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+};
 
 /** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */
 export const BUILTIN_ITEMS: EquipItem[] = localize(ITEMS, EN_EQUIPMENT);

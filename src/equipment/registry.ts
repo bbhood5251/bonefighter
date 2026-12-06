@@ -2,7 +2,7 @@ import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { sanitizeSounds } from '../audio/presets';
 import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
 import { activeScriptRules } from '../data/scriptSkills';
-import { BUILTIN_ITEMS } from '../data/equipment';
+import { BUILTIN_ITEMS, PLAIN_SWORD } from '../data/equipment';
 import { SKILL_RULES, type SkillRule } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
@@ -137,6 +137,32 @@ export function findItem(id: string | undefined): EquipItem | undefined {
   return id ? getAllItems().find((it) => it.id === id) : undefined;
 }
 
+/**
+ * 站姿锁定背部：剑客低架的背上只能是剑（带「利刃」标签的背部装备），别的背部装备在这个站姿下当没穿
+ * （不算属性、不算标签、不画）。空着时画一把没有属性的剑（PLAIN_SWORD，只进外观）
+ */
+const STANCE_BACK: Readonly<Record<string, { tag: string; fallback: EquipItem }>> = {
+  sword: { tag: 'blade', fallback: PLAIN_SWORD },
+};
+
+/** 这件装备在这个站姿下能不能穿（只有背部受站姿限制） */
+export function stanceAllows(it: EquipItem, stance?: string): boolean {
+  const rule = stance ? STANCE_BACK[stance] : undefined;
+  return !rule || it.slot !== 'back' || it.tags.includes(rule.tag);
+}
+
+/** 站姿下实际穿着的装备：去掉这个站姿不让穿的（构成、技能都用它） */
+export function stanceGear(items: readonly EquipItem[], stance?: string): EquipItem[] {
+  return items.filter((it) => stanceAllows(it, stance));
+}
+
+/** 画出来的装备：stanceGear 之后，剑客低架背上空着就背上那把没有属性的剑 */
+export function stanceLook(items: readonly EquipItem[], stance?: string): EquipItem[] {
+  const out = stanceGear(items, stance);
+  const rule = stance ? STANCE_BACK[stance] : undefined;
+  return rule && !out.some((it) => it.slot === 'back') ? [...out, rule.fallback] : out;
+}
+
 export function loadoutItems(l: Loadout): EquipItem[] {
   const all = getAllItems();
   return Object.values(l)
@@ -213,7 +239,7 @@ export function itemsSkills(
   broken?: readonly string[],
   prefs?: SkillPrefs,
 ): ReturnType<typeof evaluateSkills> {
-  return skillsOf(items, customs ?? activeCustomMoves(), customs === undefined ? activeScriptRules() : [], stance, body, broken, prefs);
+  return skillsOf(stanceGear(items, stance), customs ?? activeCustomMoves(), customs === undefined ? activeScriptRules() : [], stance, body, broken, prefs);
 }
 
 function skillsOf(
@@ -241,6 +267,8 @@ export function itemsBuild(
   /** 玩家的技能取舍（喜好 / 放弃，logic/skills.ts）；电脑、爬塔敌人不传 */
   prefs?: SkillPrefs,
 ): FighterBuild {
+  // 站姿不让穿的装备（剑客低架背上不是剑）当没穿
+  items = stanceGear(items, stance);
   const { size, girth } = bodyById(body);
   const stats = itemsStats(items, body);
   const cs = customs ?? activeCustomMoves();
@@ -425,7 +453,9 @@ export function slotItems(slot: EquipSlot): EquipItem[] {
   return getAllItems().filter((it) => it.slot === slot);
 }
 
-export function buildEquipViews(items: readonly EquipItem[]): EquipViews {
+/** stance 给了就按站姿处理背部（stanceLook）：剑客低架背上不是剑的不画，空着画一把没有属性的剑 */
+export function buildEquipViews(items: readonly EquipItem[], stance?: string): EquipViews {
+  if (stance !== undefined) items = stanceLook(items, stance);
   return {
     equip: buildEquipView(items),
     wield: { hand_R: buildEquipView(items, 'hand_R'), hand_L: buildEquipView(items, 'hand_L') },

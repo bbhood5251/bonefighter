@@ -354,7 +354,10 @@
   "active": 4,
   "recovery": 19,
   "damage": 100,
-  "level": "mid"
+  "level": "mid",
+  "flags": [
+   "weapon"
+  ]
  },
  "s_lk_sword": {
   "name": "滑步扫",

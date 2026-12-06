@@ -576,6 +576,9 @@ const list: MoveData[] = [
     hitboxes: [{ x: 54, y: 92, w: 62, h: 34 }],
     hurtExtend: { x: 30, y: 94, w: 68, h: 30 },
     damage: 100, hitstun: 23, blockstun: 19, level: 'mid', specialCancel: true,
+    // 剑客低架背上总有一把剑（没穿剑就是没有属性的无名剑），居合斩真的把它拔出来；只是外观，伤害、距离不变。
+    // 不写 weapon：背着利刃时「大剑」的修正会再加上剑长（weapon 是累加的）
+    wield: true, sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   {
     // 滑步扫：滑进去扫小腿，下段
