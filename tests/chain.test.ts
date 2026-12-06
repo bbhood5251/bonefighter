@@ -17,13 +17,19 @@ const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 
 /**
  * 这一身装备 + 默认那套普通技 + 三个连携小技：小技的规则带站姿条件（铁舞三个都会），
- * 这里只测小技本身怎么接，所以借铁舞的解锁结果、把它换掉的普通技还原成默认的
+ * 这里只测小技本身怎么接，所以借铁舞的解锁结果、把它换掉的普通技还原成默认的，
+ * 铁舞站姿自带的必杀技（地旋刃）也拿掉。
+ * 升龙、旋风腿、飞身蹬这些必杀技现在各跟各的站姿走，一个站姿凑不齐，要用的由 specials 直接给
  */
-function withChains(items: readonly EquipItem[]): FighterBuild {
+function withChains(items: readonly EquipItem[], specials: readonly string[] = []): FighterBuild {
   const sk = itemsSkills(items, [], 'ironwaltz').skills;
   const normals = Object.fromEntries(Object.entries(sk.normals).filter(([, id]) => !id.endsWith('_waltz')));
-  return computeBuild(itemsStats(items), { ...sk, normals });
+  const moves = [...specials, ...sk.moves.filter((id) => id !== 'sp_flipblade')];
+  return computeBuild(itemsStats(items), { ...sk, moves, normals });
 }
+
+/** 火焰那套默认配装，外加升龙、旋风腿、飞身蹬（站姿给的必杀技，这里直接带上） */
+const fireBuild = () => withChains(loadoutItems(DEFAULT_LOADOUTS[0]), ['sp_uppercut', 'sp_spinkick', 'sp_dropkick']);
 
 function fight(b0: FighterBuild, gap = 80): GameState {
   const s = createGame([b0, itemsBuild([], [])]);
@@ -55,7 +61,7 @@ function combo(s: GameState, script: number[][]): { hits: string[]; dropped: boo
 }
 
 describe('连携小技', () => {
-  const fire = () => withChains(loadoutItems(DEFAULT_LOADOUTS[0]));
+  const fire = fireBuild;
 
   it('不传站姿没有小技；有的时候也不进一键技能槽', () => {
     expect(itemsBuild([], []).commands).toEqual([]);
@@ -154,7 +160,7 @@ describe('一键连招接衍生技', () => {
 });
 
 describe('一键连招（连按重拳）', () => {
-  const fire = () => withChains(loadoutItems(DEFAULT_LOADOUTS[0]));
+  const fire = fireBuild;
   const BAR = 1000;
 
   /** 每 6 帧按一下重拳，返回依次打中的招式和造成的总伤害 */

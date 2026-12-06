@@ -2,7 +2,10 @@ import { DIFFICULTY_NAMES, randomSeed } from '../ai/personality';
 import { dataKey, getSession } from '../account/session';
 import { loadBodies } from '../data/bodies';
 import { BUILTIN_ITEMS } from '../data/equipment';
+import { SKILL_RULES } from '../data/skills';
 import { itemsSkills, itemsStats, saveCustomItem } from '../equipment/registry';
+import { loadPrefs } from '../equipment/skillPrefs';
+import { DEFAULT_STANCE, STANCES } from '../render/stances';
 import { EQUIP_SLOTS, GEAR_SLOT_LIST, type EquipItem, type EquipSlot } from '../equipment/types';
 import { WEIGHT_LIMIT, computeBuild } from '../logic/build';
 import { formatCheck, ruleHow, tagName } from '../ui/skillText';
@@ -65,6 +68,33 @@ document.getElementById('acct')!.textContent = getSession()
   ? tr(`👤 ${getSession()!.name}（存档跟着账户走）`, `👤 ${getSession()!.name} (progress saved to your account)`)
   : tr('游客（存档只在这台设备上）', 'Guest (progress saved on this device only)');
 
+/** 配装面板里 1P 保存的站姿（开局默认选它；老存档的局也用它） */
+function savedStance(): string {
+  try {
+    const st = JSON.parse(localStorage.getItem(dataKey('bf.stances')) ?? 'null');
+    if (Array.isArray(st) && typeof st[0] === 'string' && STANCES.some((s) => s.id === st[0])) return st[0];
+  } catch {
+    /* 读不到就用默认的 */
+  }
+  return DEFAULT_STANCE;
+}
+/** 开局界面上正选着的站姿 */
+let pickStance = savedStance();
+/** 这一局用的站姿 */
+const runStance = (run: TowerRun): string => run.stance ?? savedStance();
+/** 玩家穿着这些装备会的招：站姿用这一局选的，体型和技能取舍（喜好 / 放弃）用自己保存的 */
+function mySkills(run: TowerRun, items: readonly EquipItem[]) {
+  return itemsSkills(items, [], runStance(run), loadBodies(dataKey('bf.bodies'))[0], undefined, loadPrefs()[0]);
+}
+
+function stancePickHtml(): string {
+  const cards = STANCES.map((s) => {
+    const own = SKILL_RULES.filter((r) => !r.disabled && r.kind === 'move' && r.requires.stance?.includes(s.id) && !r.requires.tags && !r.requires.slotTags && !r.requires.stats).map((r) => r.name);
+    return `<button class="st-pick${s.id === pickStance ? ' on' : ''}" data-stance="${s.id}"><b>${esc(s.name)}</b><span>${esc(s.desc)}</span>${own.length ? `<em>${tr('自带：', 'Built in: ')}${esc(own.join(tr('、', ', ')))}</em>` : ''}</button>`;
+  }).join('');
+  return `<h3 class="st-head">${tr('选一个站姿', 'Pick a stance')} <small>${tr('这一局都用它：决定普通技、连携小技和自带的招牌技能', 'Used for the whole run: it decides your normals, chain moves and signature skills')}</small></h3><div class="st-picks">${cards}</div>`;
+}
+
 function render(): void {
   const run = save.run;
   const best = save.best;
@@ -77,7 +107,8 @@ function render(): void {
     app.innerHTML = introHtml();
     return;
   }
-  statusEl.innerHTML = `${heartsHtml(run.hearts)}　${tr(`<span class="chip">第 <b>${currentFloor(run)}</b> / ${FLOORS} 层</span>`, `<span class="chip">Floor <b>${currentFloor(run)}</b> / ${FLOORS}</span>`)}　${record}`;
+  const stName = esc(STANCES.find((s) => s.id === runStance(run))?.name ?? runStance(run));
+  statusEl.innerHTML = `${heartsHtml(run.hearts)}　${tr(`<span class="chip">站姿 <b>${stName}</b></span>`, `<span class="chip">Stance <b>${stName}</b></span>`)}　${tr(`<span class="chip">第 <b>${currentFloor(run)}</b> / ${FLOORS} 层</span>`, `<span class="chip">Floor <b>${currentFloor(run)}</b> / ${FLOORS}</span>`)}　${record}`;
   app.innerHTML = `<main>
     <section class="card map-wrap" id="map-wrap">${mapHtml(run, map)}${legendHtml()}</section>
     <aside class="side">${sideHtml(run)}</aside>
@@ -107,6 +138,7 @@ function introHtml(): string {
       <li>对手越往上越强：难度从简单到大师，装备越来越多。塔顶守卫穿一整套 +2 装备</li>
       <li>爬塔只用内置装备和招式（自定义招式不带进来）。对战里角色只穿塔里的装备，开局什么都不穿；脸、发型、躯体、体型和配色一直是你自己的（主界面「自定义角色」里设的）。想让空着的部位显示自己配装里的衣服，在右边「对战里的样子」里换</li>
     </ul>
+    ${stancePickHtml()}
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">开始爬塔</button></p>
   </div>`,
     `<div class="intro">
@@ -121,6 +153,7 @@ function introHtml(): string {
       <li>Opponents get stronger as you climb: difficulty rises from Easy to Master and they wear more gear. The Summit guardian wears a full +2 set</li>
       <li>The Tower only uses built-in gear and moves (custom moves are left behind). In fights your fighter only wears Tower gear, so you start bare; Face, Hair, Physique, body and colors are always your own (set in Customize Fighter on the main menu). To show your own loadout in empty slots, switch “Look in fights” on the right</li>
     </ul>
+    ${stancePickHtml()}
     <p><button class="pri" data-act="start" style="font-size:17px;padding:10px 28px">Start the Tower</button></p>
   </div>`,
   );
@@ -224,18 +257,11 @@ function sideHtml(run: TowerRun): string {
     return `<label><span>${slot.name}</span><select data-slot="${slot.id}" ${own.length ? '' : 'disabled'}><option value="">${own.length ? tr('— 不穿 —', '— None —') : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></label>`;
   }).join('');
   const over = st.wgt > WEIGHT_LIMIT;
-  // 站姿也参与解锁（各站姿自己的普通技、连携小技）：用玩家配装面板里 1P 选的那个
-  let stance: string | undefined;
-  try {
-    const st = JSON.parse(localStorage.getItem(dataKey('bf.stances')) ?? 'null');
-    if (Array.isArray(st) && typeof st[0] === 'string') stance = st[0];
-  } catch {
-    /* 读不到就当没有 */
-  }
-  const { report } = itemsSkills(items, [], stance ?? 'karate', body);
+  // 站姿也参与解锁（各站姿自己的普通技、连携小技、招牌技能）：用这一局开局选的那个
+  const { report } = mySkills(run, items);
   const got = report.filter((r) => r.ok && !r.shadowedBy);
   const near = report
-    .filter((r) => !r.ok && r.checks.filter((c) => !c.ok).length === 1 && r.checks.some((c) => c.ok))
+    .filter((r) => !r.ok && r.checks.filter((c) => !c.ok).length === 1 && r.checks.some((c) => c.ok) && !r.checks.some((c) => c.kind === 'ban' || (c.kind === 'stance' && !c.ok)))
     .slice(0, 6);
   const bag = run.inventory.filter((t) => !Object.values(run.equipped).includes(t.uid));
   const routes = map ? reachable(run, map) : [];
@@ -337,7 +363,7 @@ function toast(text: string): void {
 function unlockDiff(run: TowerRun, cand: EquipItem): { gain: string[]; lose: string[] } {
   const names = (items: EquipItem[]) =>
     new Set(
-      itemsSkills(items, [])
+      mySkills(run, items)
         .report.filter((r) => r.ok && !r.shadowedBy)
         .map((r) => r.rule.name),
     );
@@ -523,7 +549,7 @@ function showEnd(run: TowerRun): void {
 // ---------------------------------------------------------------- 操作
 
 function start(): void {
-  save.run = newRun(randomSeed());
+  save.run = newRun(randomSeed(), pickStance);
   save.best.runs++;
   map = generateMap(save.run.seed);
   persist();
@@ -532,12 +558,26 @@ function start(): void {
 }
 
 document.addEventListener('click', (e) => {
+  const st = (e.target as HTMLElement).closest<HTMLElement>('[data-stance]');
+  if (st && !save.run) {
+    pickStance = st.dataset.stance!;
+    render();
+    return;
+  }
   const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act], [data-node]');
   if (!el) return;
   const run = save.run;
   if (el.dataset.act === 'start') {
     if (run && !run.result && !confirm(tr('放弃当前这一局，重新开始？', 'Abandon the current run and start over?'))) return;
-    start();
+    if (run) {
+      // 已经有一局（打完了或者不要了）：先回开局界面，选好站姿再出发
+      save.run = null;
+      map = null;
+      pickStance = runStance(run);
+      persist();
+      closeDialog();
+      render();
+    } else start();
   } else if (el.dataset.act === 'abandon' && run) {
     if (!confirm(tr(`放弃这一局？（目前在第 ${currentFloor(run)} 层，纪录会保留）`, `Abandon this run? (You're on Floor ${currentFloor(run)}; your records are kept)`))) return;
     save.run = null;

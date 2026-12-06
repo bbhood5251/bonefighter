@@ -11,7 +11,7 @@ export interface Session {
 const SESSION_KEY = 'bf.session';
 
 /** 跟着账户走、要同步到服务器的数据 */
-export const DATA_KEYS = ['bf.customItems', 'bf.customMoves', 'bf.loadouts', 'bf.stances', 'bf.tower', 'bf.quick', 'bf.victory', 'bf.bodies', 'bf.colors'] as const;
+export const DATA_KEYS = ['bf.customItems', 'bf.customMoves', 'bf.loadouts', 'bf.stances', 'bf.tower', 'bf.quick', 'bf.victory', 'bf.bodies', 'bf.colors', 'bf.skillprefs'] as const;
 export type DataKey = (typeof DATA_KEYS)[number];
 
 export function getSession(): Session | null {

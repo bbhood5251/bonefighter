@@ -12,7 +12,8 @@ import { stanceById } from '../src/render/stances';
 
 // 铁舞竞速义体 + 铁舞术 + 铁舞站姿。
 
-const waltz = () => loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout);
+// 地旋刃跟着铁舞站姿走，所以整套用铁舞站姿
+const waltz = () => loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout, undefined, 'ironwaltz');
 
 function fight(b0: FighterBuild, b1: FighterBuild = itemsBuild([], []), gap = 90): GameState {
   const s = createGame([b0, b1]);
@@ -100,13 +101,24 @@ describe('铁舞术', () => {
 });
 
 describe('铁舞术 · 旋刃', () => {
-  it('配装：轮 1 义体 4 解锁地旋刃，刃 1 义体 4 解锁空旋刃；义体不够时 623K 还是飞身蹬', () => {
+  it('配装：地旋刃只看铁舞站姿（和义体件数无关），刃 1 义体 4 解锁空旋刃；重装站姿的 623K 是飞身蹬', () => {
     const b = waltz();
     expect(b.specials).toEqual(expect.arrayContaining(['sp_flipblade', 'sp_spinball']));
-    const few = itemsBuild(['mb_skates', 'mb_blades', 'mb_suit'].map((id) => BUILTIN_ITEMS.find((it) => it.id === id)!), []);
-    expect(few.specials).not.toContain('sp_flipblade');
+    expect(b.specials).not.toContain('sp_dropkick');
+    const fewItems = ['mb_skates', 'mb_blades', 'mb_suit'].map((id) => BUILTIN_ITEMS.find((it) => it.id === id)!);
+    // 义体不够：铁舞站姿照样有地旋刃，空旋刃没有
+    const few = itemsBuild(fewItems, [], undefined, 'ironwaltz');
+    expect(few.specials).toContain('sp_flipblade');
     expect(few.specials).not.toContain('sp_spinball');
-    expect(few.specials).toContain('sp_dropkick');
+    expect(itemsBuild([], [], undefined, 'ironwaltz').specials).toContain('sp_flipblade');
+    // 不是铁舞站姿（或者没传站姿）：全套义体也没有地旋刃，空旋刃不受影响
+    const noStance = loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout);
+    expect(noStance.specials).not.toContain('sp_flipblade');
+    expect(noStance.specials).toContain('sp_spinball');
+    // 重装站姿：623K 是飞身蹬
+    const heavy = itemsBuild(fewItems, [], undefined, 'heavy');
+    expect(heavy.specials).not.toContain('sp_flipblade');
+    expect(heavy.specials).toContain('sp_dropkick');
   });
 
   it('地旋刃：623K 往后翻，脚刀把跳进来的对手挑飞', () => {

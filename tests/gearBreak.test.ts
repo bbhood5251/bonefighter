@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applyBuiltinOverrides } from '../src/data/builtinOverrides';
 import { KITS, kitLook } from '../src/data/kits';
 import { MOVES } from '../src/data/moves';
 import { getAllItems, itemsBuild, loadoutBuild } from '../src/equipment/registry';
@@ -126,15 +127,15 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(brokenBuild(b.gear!, 0)!.passives).toContain('double_jump');
   });
 
-  it('按件数算的主题技能不丢：火拳套坏了没有升龙系，但两件火的波动还在', () => {
-    const b = build('gauntlet_flame', 'crown_flame');
+  it('按件数算的主题技能不丢：钢爪坏了爪的普通技没了，但两件火的波动还在', () => {
+    const b = build('claws', 'crown_flame', 'robe_flame');
     expect(b.specials).toContain('sp_fireball');
     expect(b.gear!.bound).toContain('hands');
     const broken = brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('hands'))!;
     expect(broken.specials).toContain('sp_fireball');
-    // 手上拳套绑着的招没了
-    const lost = b.specials.filter((id) => !broken.specials.includes(id));
-    expect(lost.length).toBeGreaterThan(0);
+    // 手上钢爪绑着的东西没了（爪的普通技替换、够得更远的修正）
+    const sig = (x: typeof b) => JSON.stringify([x.moves, x.normals, x.moveData]);
+    expect(sig(broken)).not.toBe(sig(b));
   });
 
   it('剑被打坏：剑技的位置换回站姿自己的拳脚，站重拳不再拔剑', () => {
@@ -150,16 +151,27 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(broken.maxHp).toBe(b.maxHp);
   });
 
-  it('规则写了 unbreakable：部位坏了也不丢（旋风腿），同一部位别的绑定技能照丢', () => {
-    // 疾风靴：脚上的 kick，绑着旋风腿（不怕破坏）和鹰落踢（会丢）
-    const b = build('boots_wind', 'hood_ninja', 'wraps_wind');
-    expect(b.specials).toEqual(expect.arrayContaining(['sp_spinkick', 'sp_divekick']));
-    expect(b.gear!.bound).toContain('feet');
-    const broken = brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('feet'))!;
-    expect(broken.specials).toContain('sp_spinkick');
-    expect(broken.specials).not.toContain('sp_divekick');
-    // 解锁照旧要穿着：没有 kick 的脚就没有旋风腿
-    expect(build('hood_ninja', 'wraps_wind').specials).not.toContain('sp_spinkick');
+  it('规则写了 unbreakable：部位坏了也不丢（用全服修改把鹰落踢标上），不写的照丢', () => {
+    // 疾风靴：脚上的 kick 绑着鹰落踢
+    const feetBroken = () => {
+      const b = build('boots_wind', 'hood_ninja', 'wraps_wind');
+      expect(b.specials).toContain('sp_divekick');
+      const i = b.gear!.bound.indexOf('feet');
+      return i < 0 ? b : brokenBuild(b.gear!, 1 << i)!;
+    };
+    expect(feetBroken().specials).not.toContain('sp_divekick');
+    applyBuiltinOverrides({ moves: {}, rules: { divekick: { unbreakable: true } } });
+    try {
+      expect(feetBroken().specials).toContain('sp_divekick');
+    } finally {
+      applyBuiltinOverrides(null);
+    }
+    // 解锁照旧要穿着：没有 kick 的脚就没有鹰落踢
+    expect(build('hood_ninja', 'wraps_wind').specials).not.toContain('sp_divekick');
+    // 站姿自带的招（旋风腿）不绑在哪个部位上，什么坏了都不丢
+    const ninja = itemsBuild(['boots_wind', 'hood_ninja', 'wraps_wind'].map(item), [], undefined, 'ninja');
+    expect(ninja.specials).toContain('sp_spinkick');
+    for (let i = 0; i < ninja.gear!.bound.length; i++) expect(brokenBuild(ninja.gear!, 1 << i)!.specials).toContain('sp_spinkick');
   });
 
   it('坏了哪几个绑定部位 → 位掩码；不是绑定部位的坏了不算', () => {
@@ -197,7 +209,8 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     const last = g.bound[g.bound.length - 1];
     const lost = brokenBuild(g, 1 << (g.bound.length - 1))!;
     const whole = brokenBuild(g, 0)!;
-    const names = (x: typeof whole) => JSON.stringify([x.moves, x.passives, x.guards, x.normals, x.commands]);
+    // 绑定的也可能是数值修正（铁靴的踢技加成）：连招式数据一起比
+    const names = (x: typeof whole) => JSON.stringify([x.moves, x.passives, x.guards, x.normals, x.commands, x.moveData]);
     expect(names(lost), `坏了 ${last}`).not.toBe(names(whole));
   });
 

@@ -26,6 +26,8 @@ import { loadColors, paletteFor, saveColors } from './render/colors';
 import { autoStage, loadStagePref } from './render/stage';
 import { loadVictories, saveVictories } from './render/victory';
 import { bodyById, loadBodies, saveBodies } from './data/bodies';
+import { loadPrefs } from './equipment/skillPrefs';
+import type { SkillPrefs } from './logic/skills';
 import { mountInfoToggles } from './ui/infoToggles';
 import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
@@ -127,9 +129,15 @@ function viewItems(): [EquipItem[], EquipItem[]] {
 function curBuilds(): [FighterBuild, FighterBuild] {
   const q = activeQuick();
   const l = [look(0), look(1)] as const;
-  if (!tower) return buildsOf(active(), q, [l[0].stance, l[1].stance], [l[0].body, l[1].body]);
+  const pf = curPrefs();
+  if (!tower) return buildsOf(active(), q, [l[0].stance, l[1].stance], [l[0].body, l[1].body], pf);
   const [a, b] = curItems();
-  return [itemsBuild(a, [], q[0], l[0].stance, l[0].body), itemsBuild(b, [], q[1], l[1].stance, l[1].body)];
+  return [itemsBuild(a, [], q[0], l[0].stance, l[0].body, pf[0]), itemsBuild(b, [], q[1], l[1].stance, l[1].body)];
+}
+/** 这一局双方的技能取舍（喜好 / 放弃）：只有用自己配装的玩家带；选了预设角色的、电脑、爬塔敌人都没有 */
+function curPrefs(): [SkillPrefs, SkillPrefs] {
+  if (MODE === 'watch') return [{}, {}];
+  return [pickedKit(0) ? {} : prefs[0], MODE === 'cpu' || tower || pickedKit(1) ? {} : prefs[1]];
 }
 /** 这一局双方的一键技能配置：电脑 / 爬塔敌人 / 观战用自动 */
 function activeQuick(): [string[], string[]] {
@@ -166,9 +174,13 @@ touch.onMenu = () => togglePause();
 let fx = new Fx();
 
 let loadouts = loadLoadouts();
-const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]], st: [string, string], bd: [string, string]): [FighterBuild, FighterBuild] => [
-  loadoutBuild(l[0], q[0], st[0], bd[0]),
-  loadoutBuild(l[1], q[1], st[1], bd[1]),
+// 技能取舍（喜好 / 放弃）：主界面「自定义角色」里设的，每位玩家一份
+const prefs = loadPrefs();
+/** 当前画面（出招表）用的技能取舍：联机时是双方交换来的 */
+let shownPrefs: [SkillPrefs, SkillPrefs] = [{}, {}];
+const buildsOf = (l: [Loadout, Loadout], q: [string[], string[]], st: [string, string], bd: [string, string], pf: [SkillPrefs, SkillPrefs] = [{}, {}]): [FighterBuild, FighterBuild] => [
+  loadoutBuild(l[0], q[0], st[0], bd[0], pf[0]),
+  loadoutBuild(l[1], q[1], st[1], bd[1], pf[1]),
 ];
 // 体型：身体的样子 + 一组属性修正。和站姿一样本地保存、联机时交换；shownBodies 是当前画面用的
 const BODY_KEY = dataKey('bf.bodies');
@@ -227,7 +239,9 @@ function look(i: 0 | 1): KitLook {
   return kit ? kitLook(kit) : savedLook(i);
 }
 function savedLook(i: 0 | 1): KitLook {
-  return { loadout: loadouts[i], stance: stances[i], victory: victories[i], body: bodies[i], colors: colors[i] };
+  // 爬塔：这一局开局选的站姿（老存档没有就用保存的）
+  const stance = tower && i === 0 && tower.run.stance ? tower.run.stance : stances[i];
+  return { loadout: loadouts[i], stance, victory: victories[i], body: bodies[i], colors: colors[i] };
 }
 /** 画面用的站姿 / 胜利动作 / 体型跟这一局的样子对齐（联机时用双方交换来的，不动） */
 function syncShown(): void {
@@ -239,6 +253,7 @@ function showLooks(): void {
   shownVictories = [l[0].victory, l[1].victory];
   shownBodies = [l[0].body, l[1].body];
   shownColors = [l[0].colors, l[1].colors];
+  shownPrefs = curPrefs();
 }
 // 页面刚打开时 net 还没声明，直接对齐（这时也不可能在联机）
 showLooks();
@@ -296,7 +311,7 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const html = [0, 1]
     .map((i) => {
-      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i], undefined, shownPrefs[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
       const list = got.length
         ? got
             .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
@@ -409,6 +424,7 @@ window.addEventListener('storage', (e) => {
     showNotice(tr('招式库已更新，已重开', 'Moves updated, match restarted'));
   }
 });
+panel.prefs = prefs;
 
 // ---------------------------------------------------------------- 电脑对手
 
@@ -546,7 +562,7 @@ function connect(opts: NetConnectOptions): void {
   netPanel.setStatus(tr('连接中…', 'Connecting…'), true);
   const events: NetplayEvents = {
     onStatus: (text) => netPanel.setStatus(text, true),
-    onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies, colors: netColors }) {
+    onStart({ session, localPlayer, items, moves, stances: netStances, wins, bodies: netBodies, colors: netColors, prefs: netPrefs }) {
       entry.session = session;
       entry.local = localPlayer;
       state = session.state;
@@ -557,6 +573,7 @@ function connect(opts: NetConnectOptions): void {
       shownVictories = wins;
       shownBodies = netBodies;
       shownColors = netColors;
+      shownPrefs = netPrefs;
       renderMoveList(items, moves);
       fx = new Fx();
       ui.paused = false;
@@ -571,7 +588,7 @@ function connect(opts: NetConnectOptions): void {
     },
   };
   const me = look(0);
-  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors, opts.cap);
+  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors, opts.cap, curPrefs()[0]);
 }
 
 function backToLocal(msg: string): void {

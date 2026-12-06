@@ -9,13 +9,14 @@ import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState, HitEvent } from '../src/logic/types';
 
-// 银誓驱魔士：高力高敏的大剑套装，以及「背上有大剑」才解锁的破魔升斩（623P）、圣痕突（214P，半格能量，可蓄力）。
+// 银誓驱魔士：高力高敏的大剑套装（剑客低架站姿）。破魔升斩（623P）跟着剑客站姿走，和装备、属性无关；
+// 圣痕突（214P，半格能量，可蓄力）要「背上有大剑」而且力敏够。
 
 const R = IN.RIGHT;
 const D = IN.DOWN;
 const L = IN.LEFT;
 const kit = KITS.find((k) => k.id === 'exorcist')!;
-const knight = () => loadoutBuild(kit.loadout);
+const knight = () => loadoutBuild(kit.loadout, undefined, 'sword');
 const dp = (btn: number) => [R, D, D | R | btn];
 const qcb = (btn: number) => [D, D | L, L | btn];
 
@@ -59,7 +60,7 @@ describe('银誓驱魔士套装', () => {
     expect(st.wgt).toBeLessThan(40);
   });
 
-  it('大剑系两招都解锁，623P 是升斩不是升龙；重装那套也拿得到', () => {
+  it('大剑系两招都解锁，623P 是升斩不是升龙', () => {
     const b = knight();
     expect(b.specials).toEqual(expect.arrayContaining(['sp_sword_rise', 'sp_sword_thrust', 'sp_suplex', 'su_quake']));
     expect(b.specials).not.toContain('sp_uppercut');
@@ -67,11 +68,20 @@ describe('银誓驱魔士套装', () => {
     expect(b.commands).toContain('cmd_shoulder');
   });
 
-  it('背上没有大剑就没有；重装（背负大剑、敏捷低）只有升斩，没有圣痕突', () => {
-    const noSword = loadoutBuild({ ...kit.loadout, back: undefined });
-    expect(noSword.specials).not.toContain('sp_sword_rise');
+  it('升斩只看剑客站姿（和装备、属性无关）；圣痕突照旧要背着大剑、力敏够', () => {
+    // 剑客站姿：背上没有大剑也有升斩，但没有圣痕突
+    const noSword = loadoutBuild({ ...kit.loadout, back: undefined }, undefined, 'sword');
+    expect(noSword.specials).toContain('sp_sword_rise');
     expect(noSword.specials).not.toContain('sp_sword_thrust');
-    const jug = loadoutBuild(KITS.find((k) => k.id === 'juggernaut')!.loadout);
+    expect(itemsBuild([], [], undefined, 'sword').specials).toContain('sp_sword_rise');
+    // 不是剑客站姿（或者没传站姿）：背着大剑也没有升斩，圣痕突不受影响
+    expect(loadoutBuild(kit.loadout).specials).not.toContain('sp_sword_rise');
+    expect(loadoutBuild(kit.loadout).specials).toContain('sp_sword_thrust');
+    expect(loadoutBuild(kit.loadout, undefined, 'karate').specials).not.toContain('sp_sword_rise');
+    // 重装（背负大剑、敏捷低）：自己的重装站姿没有升斩；换成剑客站姿就有，圣痕突还是没有
+    const jugKit = KITS.find((k) => k.id === 'juggernaut')!;
+    expect(loadoutBuild(jugKit.loadout, undefined, 'heavy').specials).not.toContain('sp_sword_rise');
+    const jug = loadoutBuild(jugKit.loadout, undefined, 'sword');
     expect(jug.specials).toContain('sp_sword_rise');
     expect(jug.specials).not.toContain('sp_sword_thrust');
   });

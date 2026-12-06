@@ -7,7 +7,7 @@ import { SKILL_RULES, type SkillRule } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
-import { evaluateSkills } from '../logic/skills';
+import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
 import { rimColor } from './rim';
 import { COSMETIC_SLOTS, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
@@ -211,8 +211,9 @@ export function itemsSkills(
   stance?: string,
   body?: string,
   broken?: readonly string[],
+  prefs?: SkillPrefs,
 ): ReturnType<typeof evaluateSkills> {
-  return skillsOf(items, customs ?? activeCustomMoves(), customs === undefined ? activeScriptRules() : [], stance, body, broken);
+  return skillsOf(items, customs ?? activeCustomMoves(), customs === undefined ? activeScriptRules() : [], stance, body, broken, prefs);
 }
 
 function skillsOf(
@@ -222,9 +223,10 @@ function skillsOf(
   stance?: string,
   body?: string,
   broken?: readonly string[],
+  prefs?: SkillPrefs,
 ): ReturnType<typeof evaluateSkills> {
   return evaluateSkills(
-    { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance, ...(broken?.length ? { broken } : {}) },
+    { stats: itemsStats(items, body), items: items.filter((it) => !COSMETIC_SLOTS.has(it.slot)).map((it) => ({ slot: it.slot, tags: it.tags })), stance, ...(broken?.length ? { broken } : {}), ...(hasPrefs(prefs) ? { prefs } : {}) },
     [...scripts, ...customs.map(customRule), ...SKILL_RULES],
   );
 }
@@ -236,12 +238,14 @@ export function itemsBuild(
   quick?: readonly string[],
   stance?: string,
   body?: string,
+  /** 玩家的技能取舍（喜好 / 放弃，logic/skills.ts）；电脑、爬塔敌人不传 */
+  prefs?: SkillPrefs,
 ): FighterBuild {
   const { size, girth } = bodyById(body);
   const stats = itemsStats(items, body);
   const cs = customs ?? activeCustomMoves();
   const scripts = customs === undefined ? activeScriptRules() : [];
-  const base = skillsOf(items, cs, scripts, stance, body);
+  const base = skillsOf(items, cs, scripts, stance, body, undefined, prefs);
   const frame = { size, girth, ...(stance !== undefined ? { stance } : {}) };
   const build = computeBuild(stats, base.skills, quick, frame);
   // 装备耐久：每个穿了装备的部位一个上限
@@ -260,6 +264,7 @@ export function itemsBuild(
     customs: [...cs],
     ...(scripts.length ? { scripts: scripts.map((r) => r.id) } : {}),
     ...(quick ? { quick: [...quick] } : {}),
+    ...(hasPrefs(prefs) ? { prefs: cleanPrefs(prefs) } : {}),
     frame,
   };
   build.gear = { max, bound, inputs: JSON.stringify(inputs) };
@@ -298,12 +303,12 @@ export function deleteCustomMove(id: string): void {
   writeJson(MOVES_KEY, getCustomMoves().filter((c) => c.id !== id));
 }
 
-export function loadoutSkills(l: Loadout, stance?: string, body?: string): ReturnType<typeof evaluateSkills> {
-  return itemsSkills(loadoutItems(l), undefined, stance, body);
+export function loadoutSkills(l: Loadout, stance?: string, body?: string, prefs?: SkillPrefs): ReturnType<typeof evaluateSkills> {
+  return itemsSkills(loadoutItems(l), undefined, stance, body, undefined, prefs);
 }
 
-export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: string, body?: string): FighterBuild {
-  return itemsBuild(loadoutItems(l), undefined, quick, stance, body);
+export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: string, body?: string, prefs?: SkillPrefs): FighterBuild {
+  return itemsBuild(loadoutItems(l), undefined, quick, stance, body, prefs);
 }
 
 const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;

@@ -11,6 +11,7 @@ import { BASE_BUILD, QUICK_MAX, computeBuild, moveOf, quickCandidates, resolveQu
 import { SUB } from '../logic/fixed';
 import { GEAR_SLOTS } from '../logic/gear';
 import { IN, INPUT_HISTORY, backBit, cleanInput, forwardBit } from '../logic/input';
+import type { SkillPrefs } from '../logic/skills';
 import { SIM_PARTS, STAGE_WIDTH, activeHitboxes, hurtboxes, worldBox, type HitInfo } from '../logic/sim';
 import type { Fighter, GameState, HitEvent, Projectile } from '../logic/types';
 import { STANCES } from '../render/stances';
@@ -189,6 +190,8 @@ export interface BrawlConfig {
   colors: string;
   /** 打自己做的地图（不给就是内置的三关） */
   map?: BrawlMap;
+  /** 玩家的技能取舍（喜好 / 放弃）；放弃了的招，站姿自带也不给 */
+  prefs?: SkillPrefs;
 }
 
 export type BrawlPhase = 'intro' | 'advance' | 'fight' | 'clear' | 'won' | 'lost';
@@ -264,10 +267,10 @@ export function starterItem(stance: string): EquipItem {
  * 玩家的构成：身上的装备照常算属性和解锁的招，再加上站姿自带的技能；技能键四个方向都能用，槽里按候选顺序自动放上现在会的招。
  * 没有装备耐久（横板模式的装备打不坏）；一键连招收尾不放超必杀（能量留给技能键）
  */
-export function playerBuild(items: readonly EquipItem[], stance: string, body: string): FighterBuild {
+export function playerBuild(items: readonly EquipItem[], stance: string, body: string, prefs?: SkillPrefs): FighterBuild {
   const { size, girth } = bodyById(body);
-  const { skills, report } = itemsSkills(items, [], stance, body);
-  const own = new Set(STARTERS[starterKey(stance)].skills);
+  const { skills, report } = itemsSkills(items, [], stance, body, undefined, prefs);
+  const own = new Set(STARTERS[starterKey(stance)].skills.filter((id) => !prefs?.ban?.includes(id)));
   // 自带的技能按规则原来的顺序插进去（同一个指令谁先谁后不变）
   skills.moves = report.filter((r) => (r.ok || own.has(r.rule.id)) && r.rule.kind === 'move' && r.rule.grants).map((r) => r.rule.grants!);
   for (const r of report) {
@@ -317,7 +320,7 @@ export function createWorld(cfg: BrawlConfig): World {
   const starter = starterItem(cfg.stance);
   const worn: World['worn'] = { [starter.slot as GearSlot]: { item: starter, perm: true } };
   const items = wornItems({ worn, cfg });
-  const build = playerBuild(items, cfg.stance, cfg.body);
+  const build = playerBuild(items, cfg.stance, cfg.body, cfg.prefs);
   const gear = gearMarks(items);
   const player: Actor = {
     id: 0, team: 0, kind: 'player', name: 'P1', f: sp.newFighter(220, 1, 0, build.maxHp), z: Math.trunc((DEPTH * SUB) / 2), build, gear,
@@ -888,7 +891,7 @@ function rebuildPlayer(w: World): void {
   const was = p.hpMax;
   p.items = wornItems(w);
   p.look++;
-  const b = playerBuild(p.items, p.stance, p.body);
+  const b = playerBuild(p.items, p.stance, p.body, w.cfg.prefs);
   p.hpMax = b.maxHp;
   p.build = b;
   p.f.overload = 0;

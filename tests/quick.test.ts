@@ -36,7 +36,9 @@ const R = IN.RIGHT;
 const D = IN.DOWN;
 const L = IN.LEFT;
 const at = (t0: number, v: number) => (t: number) => (t === t0 ? v : 0);
-const fire = () => items('gauntlet_flame', 'robe_flame', 'crown_flame', 'bracer_flame'); // 波动 + 升龙
+const fire = () => items('gauntlet_flame', 'robe_flame', 'crown_flame', 'bracer_flame'); // 波动（两件火）
+/** 空手道站姿：多一招升龙（升龙只跟站姿走，和装备、属性无关） */
+const karate = (its: ReturnType<typeof items>, quick?: readonly string[]) => itemsBuild(its, [], quick, 'karate');
 
 describe('槽数', () => {
   it('人人 2 槽；敏 ≥ 18、每件科技装备各 +1；最多 4', () => {
@@ -66,12 +68,15 @@ describe('配置', () => {
   });
 
   it('自动：普通必杀技在前、特殊技其次、超必杀最后', () => {
-    const b = itemsBuild(fire(), []);
+    const b = karate(fire());
     expect(b.quick[0]).toBe('sp_uppercut');
-    const four = itemsBuild([...fire().filter((i) => i.slot !== 'head' && i.slot !== 'arms'), ...items('tac_visor', 'neuro_bracer', 'boots_wind')], []);
+    const fourItems = [...fire().filter((i) => i.slot !== 'head' && i.slot !== 'arms'), ...items('tac_visor', 'neuro_bracer', 'boots_wind')];
+    const four = karate(fourItems);
     expect(four.quickSlots).toBe(4);
-    // 同样是 623 的升龙和飞身蹬排在 236 的波动前面（按指令优先级）
-    expect(four.quick.slice(0, 3)).toEqual(['sp_uppercut', 'sp_dropkick', 'sp_fireball']);
+    // 623 的升龙排在 236 的波动、撑地回旋前面（按指令优先级）
+    expect(four.quick.slice(0, 3)).toEqual(['sp_uppercut', 'sp_fireball', 'sp_handspin']);
+    // 换成重装站姿：623 的换成飞身蹬，照样排在 236 的前面
+    expect(itemsBuild(fourItems, [], undefined, 'heavy').quick.slice(0, 3)).toEqual(['sp_dropkick', 'sp_fireball', 'sp_handspin']);
     // 候选顺序：超必杀都排在普通必杀技后面
     const c = quickCandidates(four);
     const firstSuper = c.findIndex((id) => id.startsWith('su_'));
@@ -96,7 +101,7 @@ describe('出招', () => {
 
   it('方向选槽：→ + 技能键放第 2 槽', () => {
     // 人人都有 2 槽，不用再靠科技装备开第 2 槽
-    const b = itemsBuild(fire(), [], ['sp_uppercut', 'sp_fireball']);
+    const b = karate(fire(), ['sp_uppercut', 'sp_fireball']);
     expect(b.quick).toEqual(['sp_uppercut', 'sp_fireball']);
     const s = fight(b);
     run(s, 2, at(0, R | IN.SP));
@@ -108,7 +113,7 @@ describe('出招', () => {
   });
 
   it('普通技命中后可以用技能键取消接必杀技', () => {
-    const s = fight(itemsBuild(fire(), [], ['sp_uppercut']), undefined, 50);
+    const s = fight(karate(fire(), ['sp_uppercut']), undefined, 50);
     const ev = run(s, 60, (t) => (t === 0 ? IN.LP : t === 6 ? IN.SP : 0));
     const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0).map((e) => e.move);
     expect(hits).toEqual(['s_lp', 'sp_uppercut']);

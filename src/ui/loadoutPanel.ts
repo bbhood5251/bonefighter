@@ -12,6 +12,7 @@ import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotI
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
+import type { SkillPrefs } from '../logic/skills';
 import { STANCES } from '../render/stances';
 import { COLOR_KEYS, cleanColors, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { STAGES, loadStagePref, saveStagePref } from '../render/stage';
@@ -46,6 +47,8 @@ export class LoadoutPanel {
   private victories: [string, string];
   private colors: [string, string];
   private bodies: [string, string];
+  /** 双方的技能取舍（喜好 / 放弃，主界面「自定义角色」里设的）：这里只照着算，不在这里改 */
+  prefs: [SkillPrefs, SkillPrefs] = [{}, {}];
 
   constructor(
     private root: HTMLElement,
@@ -108,7 +111,7 @@ export class LoadoutPanel {
     this.root.querySelectorAll<HTMLSelectElement>('select[data-slot]').forEach((sel) => {
       const label = sel.closest('label')!;
       const show = () => {
-        const html = itemCard(this.loadouts[Number(sel.dataset.p)], sel.dataset.slot as EquipSlot, this.stances[Number(sel.dataset.p)], this.bodies[Number(sel.dataset.p)]);
+        const html = itemCard(this.loadouts[Number(sel.dataset.p)], sel.dataset.slot as EquipSlot, this.stances[Number(sel.dataset.p)], this.bodies[Number(sel.dataset.p)], this.prefs[Number(sel.dataset.p)]);
         card.hidden = !html;
         if (!html) return;
         card.innerHTML = html;
@@ -309,7 +312,7 @@ export class LoadoutPanel {
 
     const st = loadoutStats(l, body.id);
     const b = computeBuild(st, undefined, undefined, { size: body.size, girth: body.girth, stance: this.stances[p] });
-    const full = loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p]);
+    const full = loadoutBuild(l, this.quick[p], this.stances[p], this.bodies[p], this.prefs[p]);
     const pw = powerOf(full);
     const tags = [...new Set(loadoutItems(l).flatMap((it) => it.tags))];
     const over = st.wgt > WEIGHT_LIMIT;
@@ -343,13 +346,13 @@ export class LoadoutPanel {
         </div>
         <div class="lp-tags">${tags.map((t) => `<i>${esc(tagName(t))}</i>`).join('') || `<em>${tr('无标签', 'No tags')}</em>`}</div>
         ${this.quickRows(p)}
-        <div class="lp-skills">${skillRows(l, this.stances[p], this.bodies[p])}</div>
+        <div class="lp-skills">${skillRows(l, this.stances[p], this.bodies[p], this.prefs[p])}</div>
       </section>`;
   }
 
   /** 一键技能：槽数由装备/属性决定，每个槽可以选放哪招（自动 = 按必杀技优先顺序补上） */
   private quickRows(p: 0 | 1): string {
-    const b = loadoutBuild(this.loadouts[p], this.quick[p], this.stances[p], this.bodies[p]);
+    const b = loadoutBuild(this.loadouts[p], this.quick[p], this.stances[p], this.bodies[p], this.prefs[p]);
     const cands = quickCandidates(b);
     const name = (id: string) => (b.moveData[id] ?? MOVES[id])?.name ?? id;
     const rows = b.quick.map((cur, i) => {
@@ -376,8 +379,8 @@ export class LoadoutPanel {
 }
 
 /** 技能解锁表：已解锁的显示指令，未解锁的显示还差什么 */
-function skillRows(l: Loadout, stance: string, body: string): string {
-  return loadoutSkills(l, stance, body)
+function skillRows(l: Loadout, stance: string, body: string, prefs?: SkillPrefs): string {
+  return loadoutSkills(l, stance, body, prefs)
     .report.map(({ rule, ok, checks, shadowedBy }) => {
       const need = checks
         .map((c) => `<span class="${c.ok ? 'ok' : 'miss'}">${c.ok ? '✓' : '✗'} ${esc(formatCheck(c))}</span>`)
@@ -397,14 +400,14 @@ function skillRows(l: Loadout, stance: string, body: string): string {
  * 一件装备的卡片：图、名字、属性、标签，以及「这件带来的招式」（脱掉它就没了的那些）。
  * 这个部位没穿东西返回空串
  */
-export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: string): string {
+export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: string, prefs?: SkillPrefs): string {
   const it = findItem(l[slot]);
   if (!it) return '';
   const imgs = it.parts.slice(0, 4).map((p) => `<img src="${esc(p.image45 ?? p.image)}" alt="" />`).join('');
   const slotName = EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
   const head = `<div class="lp-card-art">${imgs}</div><b>${it.custom ? '★ ' : ''}${esc(it.name)}</b><small>${esc(slotName)}${it.art ? tr(' · 带立绘', ' · with portrait') : ''}</small>`;
   if (COSMETIC_SLOTS.has(slot)) return `${head}<p>${tr('只改样子，不带属性和标签。', 'Looks only, no stats or tags.')}</p>`;
-  const names = (lo: Loadout) => new Set(loadoutSkills(lo, stance, body).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name));
+  const names = (lo: Loadout) => new Set(loadoutSkills(lo, stance, body, prefs).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name));
   const without = { ...l };
   delete without[slot];
   const base = names(without);

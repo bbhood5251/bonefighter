@@ -45,29 +45,31 @@ describe('技能规则引擎', () => {
   });
 
   it('部位标签要在指定部位：拳套必须戴在手上', () => {
-    const strong = addStats(BASE_STATS, { str: 10, agi: 0, end: 0, wgt: 0 });
-    expect(unlocked([{ slot: 'hands', tags: ['fist'] }], strong).moves).toContain('sp_uppercut');
-    expect(unlocked([{ slot: 'head', tags: ['fist'] }], strong).moves).not.toContain('sp_uppercut');
+    // 撑地回旋：手上有拳套 / 掌 + 敏 15（升龙现在只看站姿）
+    const quick = addStats(BASE_STATS, { str: 0, agi: 10, end: 0, wgt: 0 });
+    expect(unlocked([{ slot: 'hands', tags: ['fist'] }], quick).moves).toContain('sp_handspin');
+    expect(unlocked([{ slot: 'head', tags: ['fist'] }], quick).moves).not.toContain('sp_handspin');
   });
 
   it('属性门槛不足时不解锁，并报告差多少', () => {
     const { skills, report } = evaluateSkills({ stats: BASE_STATS, items: [{ slot: 'hands', tags: ['fist'] }] });
-    expect(skills.moves).not.toContain('sp_uppercut');
-    const up = report.find((r) => r.rule.id === 'uppercut')!;
-    expect(up.checks).toContainEqual({ kind: 'stat', stat: 'str', have: 10, need: 16, ok: false });
-    expect(up.checks).toContainEqual({ kind: 'slot', slot: 'hands', tags: ['fist'], ok: true });
+    expect(skills.moves).not.toContain('sp_handspin');
+    const spin = report.find((r) => r.rule.id === 'handspin')!;
+    expect(spin.checks).toContainEqual({ kind: 'stat', stat: 'agi', have: 10, need: 15, ok: false });
+    expect(spin.checks).toContainEqual({ kind: 'slot', slot: 'hands', tags: ['fist', 'palm'], ok: true });
   });
 
   it('默认配装：P1 火拳流、P2 重装流', () => {
+    // 没传站姿：升龙 / 旋风腿 / 飞身蹬 / 破魔升斩这些跟站姿走的招都没有，只剩装备给的
     expect(loadoutSkills(DEFAULT_LOADOUTS[0]).skills).toEqual({
-      moves: ['sp_fireball', 'sp_uppercut', 'sp_spinkick', 'sp_dropkick', 'sp_handspin', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
+      moves: ['sp_fireball', 'sp_handspin', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
       passives: ['quick_slot', 'quick_slot'],
       normals: {},
       mods: [],
       moveDefs: {},
     });
     expect(loadoutSkills(DEFAULT_LOADOUTS[1]).skills).toEqual({
-      moves: ['sp_sword_rise', 'cmd_overhead', 'cmd_shoulder', 'su_quake', 'su_burst', ...CHAIN],
+      moves: ['cmd_overhead', 'cmd_shoulder', 'su_quake', 'su_burst', ...CHAIN],
       passives: ['armor', 'quick_slot', 'quick_slot'],
       normals: { 'stand.LK': 's_lk_low' },
       mods: [SKILL_RULES.find((r) => r.id === 'greatsword')!.modify],

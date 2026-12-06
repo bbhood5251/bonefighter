@@ -5,6 +5,7 @@ import { Synth } from '../audio/synth';
 import { loadBodies } from '../data/bodies';
 import { SKILL_RULES } from '../data/skills';
 import { cosmeticItems, itemsSkills, loadLoadouts } from '../equipment/registry';
+import { loadPrefs } from '../equipment/skillPrefs';
 import type { EquipItem } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { InputDevices } from '../input/devices';
@@ -109,6 +110,7 @@ const mine = {
   body: loadBodies(dataKey('bf.bodies'))[0],
   colors: loadColors(dataKey('bf.colors'))[0],
   victory: loadVictories(dataKey('bf.victory'))[0],
+  prefs: loadPrefs()[0],
 };
 const pick = { stance: STANCES.some((s) => s.id === save.stance) ? save.stance : DEFAULT_STANCE };
 
@@ -144,7 +146,7 @@ function renderSelect(): void {
   const lineup = (stance: string) => {
     const item = starterItem(stance);
     const items = [item, ...mine.cosmetics];
-    const b = playerBuild(items, stance, mine.body);
+    const b = playerBuild(items, stance, mine.body, mine.prefs);
     return { item, items, b };
   };
 
@@ -174,8 +176,8 @@ function renderSelect(): void {
   c3.append(h('h4', '', tr('绑定装备', 'Bound gear')));
   c3.append(h('p', 'bs-stats', `${cur.item.name}　${statLine(cur.item)}`));
   c3.append(h('h4', '', tr('会的招', 'Skills')));
-  const own = new Set(STARTERS[pick.stance]?.skills ?? []);
-  const rules = itemsSkills(cur.items, [], pick.stance, mine.body).report.filter((r) => (own.has(r.rule.id) || (r.ok && !r.shadowedBy)) && r.rule.grants !== 'quick_slot');
+  const own = new Set((STARTERS[pick.stance]?.skills ?? []).filter((id) => !mine.prefs.ban?.includes(id)));
+  const rules = itemsSkills(cur.items, [], pick.stance, mine.body, undefined, mine.prefs).report.filter((r) => (own.has(r.rule.id) || (r.ok && !r.shadowedBy)) && r.rule.grants !== 'quick_slot');
   const ul = h('ul', 'bs-skills');
   for (const r of rules) {
     const li = h('li', '', r.rule.name);
@@ -236,7 +238,7 @@ async function start(): Promise<void> {
   writeSave();
   if (map?.id !== mapId) map = mapId ? await loadMap(mapId).catch(() => null) : null;
   if (map) await preloadImages(mapImages(map));
-  const cfg: BrawlConfig = { seed: randomSeed(), stance: pick.stance, cosmetics: mine.cosmetics, body: mine.body, colors: mine.colors, ...(map ? { map } : {}) };
+  const cfg: BrawlConfig = { seed: randomSeed(), stance: pick.stance, cosmetics: mine.cosmetics, body: mine.body, colors: mine.colors, prefs: mine.prefs, ...(map ? { map } : {}) };
   world = createWorld(cfg);
   fx = new Fx();
   sound.reset();

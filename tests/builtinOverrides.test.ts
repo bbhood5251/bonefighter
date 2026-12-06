@@ -84,20 +84,22 @@ describe('套用修改', () => {
     expect(o.rules.sword_chop.requires!.statsMax).toEqual({ wgt: 50 });
   });
 
-  it('不怕部位破坏也能改：打开、关掉；和出厂一样就不存', () => {
-    const o = cleanOverrides({ rules: { divekick: { unbreakable: true }, spinkick: { unbreakable: true } } });
+  it('不怕部位破坏也能改：打开；和出厂一样就不存', () => {
+    // 出厂没有哪条规则不怕破坏：关着的再写一遍「关」不存
+    const o = cleanOverrides({ rules: { divekick: { unbreakable: true }, slide: { unbreakable: false } } });
     expect(o.rules).toEqual({ divekick: { unbreakable: true } });
-    applyBuiltinOverrides({ moves: {}, rules: { divekick: { unbreakable: true }, spinkick: { unbreakable: false } } });
+    const feetBroken = () => {
+      const b = itemsBuild([item('boots_wind'), item('hood_ninja'), item('wraps_wind')], []);
+      return brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('feet'))!;
+    };
+    // 疾风靴打坏：鹰落踢本来会丢
+    expect(feetBroken().specials).not.toContain('sp_divekick');
+    applyBuiltinOverrides({ moves: {}, rules: { divekick: { unbreakable: true } } });
     expect(SKILL_RULES.find((r) => r.id === 'divekick')!.unbreakable).toBe(true);
-    expect(SKILL_RULES.find((r) => r.id === 'spinkick')!.unbreakable).toBe(false);
-    // 疾风靴打坏：鹰落踢留着、旋风腿丢了
-    const b = itemsBuild([item('boots_wind'), item('hood_ninja'), item('wraps_wind')], []);
-    const broken = brokenBuild(b.gear!, 1 << b.gear!.bound.indexOf('feet'))!;
-    expect(broken.specials).toContain('sp_divekick');
-    expect(broken.specials).not.toContain('sp_spinkick');
+    expect(feetBroken().specials).toContain('sp_divekick');
     applyBuiltinOverrides(null);
     expect(SKILL_RULES.find((r) => r.id === 'divekick')!.unbreakable).toBeUndefined();
-    expect(SKILL_RULES.find((r) => r.id === 'spinkick')!.unbreakable).toBe(true);
+    expect(feetBroken().specials).not.toContain('sp_divekick');
   });
 
   it('停用的规则（回身踢）管理员可以重新启用；和出厂一样就不存', () => {

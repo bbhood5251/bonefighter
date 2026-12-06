@@ -96,6 +96,8 @@ export interface TowerRun {
   result: 'won' | 'lost' | null;
   /** 道具编号计数 */
   serial: number;
+  /** 这一局开局选的站姿（老存档没有：用配装面板里保存的） */
+  stance?: string;
   /** 打败塔顶后带出塔的极品 */
   trophy?: TowerItem;
   started: number;
@@ -274,7 +276,7 @@ function choicesOf(run: TowerRun, node: TowerNode | null): TowerItem[] {
 
 // ---------------------------------------------------------------- 一局的流程
 
-export function newRun(seed: string): TowerRun {
+export function newRun(seed: string, stance?: string): TowerRun {
   const run: TowerRun = {
     version: 1,
     seed,
@@ -287,6 +289,7 @@ export function newRun(seed: string): TowerRun {
     losses: {},
     result: null,
     serial: 0,
+    ...(stance ? { stance } : {}),
     started: Date.now(),
   };
   // 开局先挑一件起手装备

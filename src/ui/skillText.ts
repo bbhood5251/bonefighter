@@ -61,6 +61,8 @@ export function formatCheck(c: Check): string {
       const names = c.stances.map((id) => STANCES.find((s) => s.id === id)?.name ?? id).join('/');
       return tr(`站姿：${names}`, `Stance: ${names}`);
     }
+    case 'ban':
+      return tr('已放弃', 'Abandoned');
   }
 }
 

@@ -61,14 +61,16 @@ describe('体型进构成', () => {
   it('体型的属性参与技能门槛：敏捷够了就解锁，力量不够了就没了', () => {
     const names = (items: ReturnType<typeof item>[], body?: string) =>
       itemsSkills(items, [], undefined, body).report.filter((r) => r.ok).map((r) => r.rule.id);
-    // 疾风靴：标准体型敏 15 正好有旋风腿；轻灵敏 20 还多出鹰落踢（敏 ≥ 18）
-    expect(names([item('boots_wind')])).toContain('spinkick');
+    // 疾风靴 + 炎拳套：标准体型敏 15 正好有撑地回旋（手上拳套 + 敏 ≥ 15）；轻灵敏 20 还多出鹰落踢（敏 ≥ 18）
+    // （旋风腿、升龙现在只看站姿，不看属性，所以这里用还带属性门槛的规则）
+    expect(names([item('boots_wind'), item('gauntlet_flame')])).toContain('handspin');
+    expect(names([item('gauntlet_flame')])).not.toContain('handspin');
     expect(names([item('boots_wind')])).not.toContain('divekick');
     expect(names([item('boots_wind')], 'lithe')).toContain('divekick');
-    // 炎拳套：标准体型力 14 不够升龙（16）；默认配装力 17 有升龙，换成轻灵（力 13）就没了
-    const fire = [item('gauntlet_flame'), item('crown_flame'), item('boots_wind')];
-    expect(names(fire)).toContain('uppercut');
-    expect(names(fire, 'lithe')).not.toContain('uppercut');
+    // 驱魔大剑 + 炎拳套 + 疾风靴：标准体型力 19 有下砍（背剑 + 力 ≥ 16 + 敏 ≥ 14）；换成轻灵（力 15）就没了
+    const sword = [item('ex_sword'), item('gauntlet_flame'), item('boots_wind')];
+    expect(names(sword)).toContain('sword_chop');
+    expect(names(sword, 'lithe')).not.toContain('sword_chop');
   });
 
   it('对局里真的不一样：轻灵往前走得更远，同一拳打得更轻', () => {

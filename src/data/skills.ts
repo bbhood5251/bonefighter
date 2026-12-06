@@ -77,15 +77,16 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { fire: 2 } },
   },
   {
-    // 排在升龙前面：同一个指令，背着大剑时 623P 出升斩
+    // 站姿自带的招牌技能（下面这几条只看站姿：升斩 / 升龙 / 旋风腿 / 地旋刃 / 飞身蹬 / 裂爪突 / 追爪 / 低爪撩），不看装备和属性。
+    // 623P：剑客低架是升斩，空手道是升龙
     id: 'sword_rise', name: '破魔升斩', kind: 'move', grants: 'sp_sword_rise', notation: '623P',
     desc: '拔出背上的大剑往上抡一个大半圆，身前到头顶全砍得到，命中击飞。起手无敌很短，收招非常慢，打空必挨一套',
-    requires: { slotTags: { back: ['blade'] }, stats: { str: 16 } },
+    requires: { stance: ['sword'] },
   },
   {
     id: 'uppercut', name: '升龙', kind: 'move', grants: 'sp_uppercut', notation: '623P',
     desc: '起手无敌的对空技，命中击飞',
-    requires: { slotTags: { hands: ['fist'] }, stats: { str: 16 } },
+    requires: { stance: ['karate'] },
   },
   {
     // 排在旋风腿前面：同一个指令，两样都凑齐的配装（比如法师配轻灵体型）出地雷
@@ -96,40 +97,40 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
     desc: '边转边前进，命中击倒；蹲下可躲',
-    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
-    unbreakable: true,
+    requires: { stance: ['ninja'] },
   },
   {
-    // 铁舞术。排在飞身蹬前面：同一个指令 623K，义体凑够了就用这个
+    // 铁舞术。623K：铁舞站姿是地旋刃，重装站姿是飞身蹬
     id: 'flipblade', name: '地旋刃', kind: 'move', grants: 'sp_flipblade', notation: '623K',
     desc: '往后翻一个跟头，脚刀从身前低处一路挑过头顶：对空好用，起手短暂无敌，命中挑飞；被防或打空落地破绽大',
-    requires: { tags: { wheel: 1, cyborg: 4 } },
+    requires: { stance: ['ironwaltz'] },
   },
   {
     id: 'dropkick', name: '飞身蹬', kind: 'move', grants: 'sp_dropkick', notation: '623K',
     desc: '助跑飞身，双脚蹬出去：飞得远、伤害高、击倒；落地要爬起来，被防或打空破绽很大',
-    requires: { slotTags: { feet: ['kick'] }, stats: { str: 13 } },
+    requires: { stance: ['heavy'] },
   },
   {
     id: 'handspin', name: '撑地回旋', kind: 'move', grants: 'sp_handspin', notation: '236K',
     desc: '单手撑地，腿贴着地面扫两圈：下段，身前身后都打得到，击倒；被防破绽很大',
-    // 不含爪：爪的 236K 是裂爪突
+    // 不含爪。拳击站姿的 236K 是裂爪突；拳击站姿又戴着拳套 / 掌、敏捷也够的话两条都中，排在前面的这条（撑地回旋）生效
     requires: { slotTags: { hands: ['fist', 'palm'] }, stats: { agi: 15 } },
   },
   {
     id: 'clawrush', name: '裂爪突', kind: 'move', grants: 'sp_clawrush', notation: '236K',
-    desc: '高速前冲斩击。单发打中也收招慢，会被反击；敏捷够高可以接衍生技',
-    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 14 } },
+    desc: '高速前冲斩击。单发打中也收招慢，会被反击；打中后可以接衍生技（追爪）',
+    requires: { stance: ['boxing'] },
   },
   {
     id: 'claw_chase', name: '追爪', kind: 'move', grants: 'fu_claw_chase', notation: '裂爪突命中后 K',
     desc: '衍生技：裂爪突打中后追加一爪，打中后变成有利',
-    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 18 } },
+    requires: { stance: ['boxing'] },
   },
   {
     id: 'claw_rend', name: '裂空爪', kind: 'move', grants: 'fu_claw_rend', notation: '追爪命中后 P',
     desc: '衍生技：追爪打中后上挑击飞，三段连击收尾',
-    requires: { slotTags: { hands: ['claw'] }, stats: { agi: 22 } },
+    // 接在追爪后面：追爪是拳击站姿的，别的站姿拿到这一段也用不出来
+    requires: { stance: ['boxing'], slotTags: { hands: ['claw'] }, stats: { agi: 22 } },
   },
   {
     id: 'overhead', name: '重锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',
@@ -140,11 +141,6 @@ const RULES_ZH: SkillRule[] = [
     id: 'pounce', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
     desc: '跳到够高（离地 110 像素以上，小跳够不着）振一下翅膀、双爪朝前扑下去，防不住。碰到对手只造成轻拳的伤害，但从他头上越过去落在身后，对手重重往后一仰、背对着你，正好接着打。打空收招不短。绑在爪子上',
     requires: { tags: { wings: 1, blood: 2 }, slotTags: { hands: ['claw'] } },
-  },
-  {
-    id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
-    desc: '蹲轻拳变为下段爪击，距离更远，必须蹲防',
-    requires: { slotTags: { hands: ['claw'] } },
   },
   {
     id: 'low_kick', name: '低扫踢', kind: 'normal', grants: 's_lk_low', replaces: 'stand.LK',
@@ -183,6 +179,12 @@ const RULES_ZH: SkillRule[] = [
   },
   // ---------------- 站姿流派：每个站姿有自己的普通技（空手道只换下重脚和跳重脚；其余五个各有一套站立普通技）——不只是动作，帧数据、距离、连段关系都不同
   // （招式在 data/moves.ts「站姿专属的站立普通技」）。排在装备的替换规则后面：装备换掉的位置以装备为准
+  {
+    // 拳击站姿自带。放在站姿这一段：有剑技的时候蹲轻拳用剑（下扫）
+    id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
+    desc: '蹲轻拳变为下段爪击，距离更远，必须蹲防',
+    requires: { stance: ['boxing'] },
+  },
   {
     id: 'st_karate_jhk', name: '侧身飞踢', kind: 'normal', grants: 'j_hk_karate', replaces: 'air.HK',
     desc: '空手道站姿：跳重脚变成侧过身子蹬出去的飞踢，更远、更疼，慢一帧',

@@ -1,5 +1,10 @@
 import { DIFFICULTIES, DIFFICULTY_NAMES, type Difficulty } from './ai/personality';
-import { buildEquipViews, loadLoadouts, loadoutBuild, loadoutItems, saveCustomItem, saveLoadouts } from './equipment/registry';
+import { buildEquipViews, loadLoadouts, loadoutBuild, loadoutItems, loadoutSkills, saveCustomItem, saveLoadouts } from './equipment/registry';
+import { loadPrefs, savePrefs } from './equipment/skillPrefs';
+import { SKILL_RULES } from './data/skills';
+import { editRulePatch } from './data/builtinOverrides';
+import { isAdmin } from './account/admin';
+import { putOverride } from './account/builtinSync';
 import { PHOTO_FACE_ID, photoFaceItem } from './ui/facePhoto';
 import { createGame } from './logic/sim';
 import { powerScore } from './logic/power';
@@ -115,6 +120,7 @@ function loadLook(): LookState {
     stance: loadStance(),
     victory: loadVictories(dataKey('bf.victory'))[0],
     body: loadBodies(dataKey('bf.bodies'))[0],
+    prefs: loadPrefs()[0],
   };
 }
 
@@ -123,6 +129,7 @@ function saveLook(s: LookState): void {
   saveColors([s.colors, loadColors(dataKey('bf.colors'))[1]], dataKey('bf.colors'));
   saveVictories([s.victory, loadVictories(dataKey('bf.victory'))[1]], dataKey('bf.victory'));
   saveBodies([s.body, loadBodies(dataKey('bf.bodies'))[1]], dataKey('bf.bodies'));
+  savePrefs([s.prefs, loadPrefs()[1]]);
   try {
     const key = dataKey('bf.stances');
     const old = JSON.parse(localStorage.getItem(key) ?? 'null');
@@ -148,7 +155,7 @@ function loadShow() {
   // 盖住代码头的那件：「脸」外观，或者带头的「躯体」外观
   const cover = all.find((it) => it.parts.some((p) => p.slot === 'head' && p.layer === 'body'));
   const items = bare ? all.filter((it) => it !== cover && it.slot !== 'face' && it.slot !== 'hair' && it.slot !== 'head') : all;
-  const build = loadoutBuild(loadout, undefined, stanceId, bodyId);
+  const build = loadoutBuild(loadout, undefined, stanceId, bodyId, look.prefs);
   return {
     build,
     stance: stanceById(stanceId),
@@ -255,6 +262,22 @@ const panel = mountLookPanel(panelEl, look, {
     show = loadShow();
   },
   loadout: () => loadLoadouts()[0],
+  skills: () => loadoutSkills(loadLoadouts()[0], look.stance, look.body, look.prefs).report,
+  // 管理员：全服停用 / 恢复一条内置技能（和技能编辑器「内置技能规则」里的停用是同一个开关）
+  ...(isAdmin()
+    ? {
+        admin: {
+          disabled: () => SKILL_RULES.filter((r) => r.disabled).map((r) => ({ id: r.id, name: r.name })),
+          can: (id: string) => SKILL_RULES.some((r) => r.id === id),
+          async set(id: string, off: boolean) {
+            const r = SKILL_RULES.find((x) => x.id === id);
+            if (!r) return;
+            await putOverride('rule', id, editRulePatch(id, { name: r.name, notation: r.notation ?? '', desc: r.desc, requires: r.requires, unbreakable: !!r.unbreakable, disabled: off }));
+            show = loadShow();
+          },
+        },
+      }
+    : {}),
   onGear(slot, id) {
     const l = loadLoadouts();
     const next = { ...l[0] };

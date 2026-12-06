@@ -6,32 +6,32 @@ type En = Partial<Pick<Kit, 'name' | 'blurb' | 'tagline'>>;
 export const EN_KITS: Record<string, En> = {
   flame: {
     name: 'Blaze Fist',
-    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Flying Dropkick, Handstand Spin',
+    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Handstand Spin',
     tagline: 'A brawler who meets you head-on with burning fists and feet',
   },
   ninja: {
     name: 'Gale Ninja',
-    blurb: 'Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
+    blurb: 'Whirlwind Kick, Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
     tagline: 'Comes and goes like the wind: shuriken on the ground, full air combos in the sky',
   },
   juggernaut: {
     name: 'Juggernaut',
-    blurb: 'Suplex, Iron Shoulder, Hammer, Greatsword, Blade Reflect, Super Armor, Deflect',
+    blurb: 'Flying Dropkick, Suplex, Iron Shoulder, Hammer, Greatsword, Blade Reflect, Super Armor, Deflect',
     tagline: 'A walking tin can with a greatsword: eats a hit, then hits back',
   },
   bulwark: {
     name: 'Bulwark',
-    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Suplex, Crush, Deflect, Parry, Regen, Iron Shoulder, Rising Dragon',
+    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Suplex, Crush, Deflect, Parry, Regen, Iron Shoulder, Flying Dropkick',
     tagline: 'An iron guard with a tower shield on his back: blocks with it, charges behind it, the hardest kit to break through',
   },
   power: {
     name: 'Steelsworn Power Armor',
-    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Rising Dragon, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
+    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Flying Dropkick, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
     tagline: 'Heavy armor with a jump pack: a tank that flies',
   },
   waltz: {
     name: 'Iron Waltz',
-    blurb: 'Wheel Rush, Blade Wheel Kick, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick, Whirlwind Kick',
+    blurb: 'Wheel Rush, Blade Wheel Kick, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
     tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
   },
   blood: {

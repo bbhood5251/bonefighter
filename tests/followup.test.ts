@@ -1,25 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { sanitizeCustomMove, customRule } from '../src/data/customMoves';
 import { MOVES } from '../src/data/moves';
-import { getAllItems, itemsBuild } from '../src/equipment/registry';
+import { getAllItems, itemsBuild, itemsStats } from '../src/equipment/registry';
+import { computeBuild, type FighterBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { GameState } from '../src/logic/types';
 import { formatNotation } from '../src/ui/skillText';
 
-// 衍生技：裂爪突 → 追爪 → 裂空爪，按敏捷逐级解锁。
+// 衍生技：裂爪突 → 追爪 → 裂空爪。前两段跟拳击站姿走（和装备、属性无关），裂空爪另外要手上是爪 + 敏捷 22。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
-const build = (...ids: string[]) => itemsBuild(ids.map(item), []);
+/** 拳击站姿（裂爪突、追爪都是它给的）穿这几件装备 */
+const build = (...ids: string[]) => itemsBuild(ids.map(item), [], undefined, 'boxing');
 
 // 钢爪 敏+3；疾风靴 +5；羽翼 +5；忍者头巾 +4 —— 基础敏捷 10
-const AGI14 = ['claws', 'hood_ninja']; // 17：只有裂爪突
-const AGI18 = ['claws', 'boots_wind']; // 18：+ 追爪
+const AGI17 = ['claws', 'hood_ninja']; // 17：裂爪突 + 追爪（站姿给的）
+const AGI18 = ['claws', 'boots_wind']; // 18：一样，还不到裂空爪的门槛
 const AGI23 = ['claws', 'boots_wind', 'wings']; // 23：+ 裂空爪
 
-function fight(p1: string[], gap = 150) {
-  const s = createGame([build(...p1), build()]);
+function fight(p1: string[] | FighterBuild, gap = 150) {
+  const s = createGame([Array.isArray(p1) ? build(...p1) : p1, itemsBuild([], [])]);
   s.phase = 'fight';
   s.phaseFrame = 100;
   s.fighters[0].x = 500 * SUB;
@@ -49,11 +51,22 @@ const CLAW_RUSH: [number, number][] = [
 ];
 
 describe('衍生技解锁', () => {
-  it('敏捷越高解锁越多段', () => {
-    expect(build(...AGI14).specials).toContain('sp_clawrush');
-    expect(build(...AGI14).followUps).toEqual([]);
+  it('拳击站姿就有裂爪突和追爪（不看装备和敏捷）；裂空爪另外要爪 + 敏捷 22', () => {
+    // 光着身子、敏捷 10 也有前两段
+    expect(build().specials).toContain('sp_clawrush');
+    expect(build().followUps).toEqual(['fu_claw_chase']);
+    expect(build(...AGI17).specials).toContain('sp_clawrush');
+    expect(build(...AGI17).followUps).toEqual(['fu_claw_chase']);
     expect(build(...AGI18).followUps).toEqual(['fu_claw_chase']);
     expect(build(...AGI23).followUps).toEqual(['fu_claw_chase', 'fu_claw_rend']);
+  });
+
+  it('别的站姿、不传站姿：爪和敏捷再够也没有裂爪突和追爪', () => {
+    for (const stance of [undefined, 'karate', 'ninja']) {
+      const b = itemsBuild(AGI23.map(item), [], undefined, stance);
+      expect(b.specials, String(stance)).not.toContain('sp_clawrush');
+      expect(b.followUps, String(stance)).not.toContain('fu_claw_chase');
+    }
   });
 
   it('衍生技不会出现在必杀技/特殊技里，平时用不出来', () => {
@@ -61,8 +74,8 @@ describe('衍生技解锁', () => {
     expect(b.specials).not.toContain('fu_claw_chase');
     expect(b.commands).not.toContain('fu_claw_chase');
     const s = fight(AGI23, 400);
-    // 站着按脚、按拳：只出普通技
-    expect(run(s, [[0, IN.LK]], 20)).toEqual(['s_lk']);
+    // 站着按脚、按拳：只出普通技（拳击站姿的站轻脚是前蹬）
+    expect(run(s, [[0, IN.LK]], 20)).toEqual(['s_lk_boxing']);
   });
 
   it('出招表记法', () => {
@@ -72,7 +85,7 @@ describe('衍生技解锁', () => {
 
 describe('衍生技连段', () => {
   /** 裂爪突打中后，每段打中再按下一段的键 */
-  function chain(p1: string[]) {
+  function chain(p1: string[] | FighterBuild) {
     const s = fight(p1);
     const presses: [number, number][] = [...CLAW_RUSH];
     const seen: string[] = [];
@@ -90,7 +103,7 @@ describe('衍生技连段', () => {
     return { s, seen };
   }
 
-  it('敏捷 18：裂爪突 → 追爪', () => {
+  it('敏捷 18（不到裂空爪的门槛）：裂爪突 → 追爪', () => {
     const { seen } = chain(AGI18);
     expect(seen).toEqual(['sp_clawrush', 'fu_claw_chase']);
   });
@@ -102,8 +115,9 @@ describe('衍生技连段', () => {
     expect(s.fighters[1].hp).toBeLessThan(s.builds[1].maxHp - 150);
   });
 
-  it('敏捷不够时按了也没有衍生', () => {
-    const { seen } = chain(AGI14);
+  it('没解锁衍生技时按了也没有衍生', () => {
+    // 裂爪突和追爪现在是站姿一起给的，凑不出「只有裂爪突」的配装，直接造一个只会裂爪突的
+    const { seen } = chain(computeBuild(itemsStats(AGI17.map(item)), { moves: ['sp_clawrush'], passives: [], normals: {}, mods: [] }));
     expect(seen).toEqual(['sp_clawrush']);
   });
 
@@ -136,7 +150,7 @@ describe('帧优势', () => {
   }
 
   it('裂爪突单发打中是不利的（会被反击），接上追爪后变成有利', () => {
-    expect(advantage(AGI14, [])).toBeLessThan(0);
+    expect(advantage(AGI17, [])).toBeLessThan(0);
     expect(advantage(AGI18, [IN.LK])).toBeGreaterThan(0);
   });
 });
@@ -153,9 +167,10 @@ describe('自定义衍生技', () => {
     expect(c.move.motion).toBeUndefined();
     expect(customRule(c)).toMatchObject({ kind: 'move', grants: 'cm_tail' });
 
-    const b = itemsBuild([item('claws'), item('hood_ninja')], [c]);
-    expect(b.followUps).toEqual(['cm_tail']);
-    const s = createGame([b, build()]);
+    // 拳击站姿才有裂爪突可挂；站姿自带的追爪排在后面
+    const b = itemsBuild([item('claws'), item('hood_ninja')], [c], undefined, 'boxing');
+    expect(b.followUps).toEqual(['cm_tail', 'fu_claw_chase']);
+    const s = createGame([b, itemsBuild([], [])]);
     s.phase = 'fight';
     s.phaseFrame = 100;
     s.fighters[0].x = 500 * SUB;

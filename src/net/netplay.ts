@@ -5,6 +5,7 @@ import { cleanColors } from '../render/colors';
 import type { EquipItem } from '../equipment/types';
 import { cleanCap, mergeCaps, powerScore } from '../logic/power';
 import { createGame } from '../logic/sim';
+import { cleanPrefs, type SkillPrefs } from '../logic/skills';
 import { PROTOCOL_VERSION, type NetMessage } from './protocol';
 import { RollbackSession } from './session';
 import type { Role, Transport } from './transport';
@@ -26,6 +27,8 @@ export interface NetStart {
   bodies: [string, string];
   /** 双方的配色（纯外观） */
   colors: [string, string];
+  /** 双方的技能取舍（喜好 / 放弃）：构成的一部分 */
+  prefs: [SkillPrefs, SkillPrefs];
 }
 
 /**
@@ -73,12 +76,14 @@ export class Netplay {
     private localColors = '',
     /** 这一边想要的战力上限（0 = 不限）。两边设的不一样时取更严的那个 */
     private localCap = 0,
+    /** 这一边的技能取舍（喜好 / 放弃） */
+    private localPrefs: SkillPrefs = {},
   ) {
     this.localMoves = usedCustomMoves(localItems);
     transport.onPeer = (role) => {
       this.role = role;
       ev.onStatus(tr(`已配对（你是 ${role === 'host' ? 'P1' : 'P2'}），交换配装中…`, `Paired (you are ${role === 'host' ? 'P1' : 'P2'}), exchanging Loadouts…`));
-      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap), ov: overridesHash() });
+      transport.send({ t: 'hello', v: PROTOCOL_VERSION, items: localItems, moves: this.localMoves, stance: localStance, quick: localQuick, win: localWin, body: localBody, colors: localColors, cap: cleanCap(localCap), ov: overridesHash(), prefs: cleanPrefs(localPrefs) });
     };
     transport.onMessage = (m) => this.handle(m);
     transport.onClose = (reason) => this.end(reason);
@@ -116,22 +121,23 @@ export class Netplay {
       const wins: [string, string] = [cleanStance(this.localWin), cleanStance(m.win)];
       const bodies: [string, string] = [cleanStance(this.localBody), cleanStance(m.body)];
       const colors: [string, string] = [cleanColors(this.localColors), cleanColors(m.colors)];
+      const prefs: [SkillPrefs, SkillPrefs] = [cleanPrefs(this.localPrefs), cleanPrefs(m.prefs)];
       // 战力上限：两边各自设的合起来（取更严的），谁超了都开不了局
       const cap = mergeCaps(this.localCap, cleanCap(m.cap));
       if (cap) {
-        const power = [0, 1].map((i) => powerScore(itemsBuild(items[i], moves[i], quick[i], stances[i], bodies[i])));
+        const power = [0, 1].map((i) => powerScore(itemsBuild(items[i], moves[i], quick[i], stances[i], bodies[i], prefs[i])));
         const over = capVerdict(cap, power[0], power[1]);
         if (over) {
           this.transport.send({ t: 'bye', why: over[1] });
           return this.end(over[0]);
         }
       }
-      this.transport.send({ t: 'start', items, moves, stances, quick, wins, bodies, colors });
-      this.begin(items, moves, stances, 0, quick, wins, bodies, colors);
+      this.transport.send({ t: 'start', items, moves, stances, quick, wins, bodies, colors, prefs });
+      this.begin(items, moves, stances, 0, quick, wins, bodies, colors, prefs);
     } else if (m.t === 'start' && this.role === 'guest') {
       const items: [EquipItem[], EquipItem[]] = [sanitizeRemoteItems(m.items[0]), sanitizeRemoteItems(m.items[1])];
       const moves: [CustomMove[], CustomMove[]] = [sanitizeRemoteMoves(m.moves?.[0]), sanitizeRemoteMoves(m.moves?.[1])];
-      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [cleanStance(m.bodies?.[0]), cleanStance(m.bodies?.[1])], [cleanColors(m.colors?.[0]), cleanColors(m.colors?.[1])]);
+      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [cleanStance(m.bodies?.[0]), cleanStance(m.bodies?.[1])], [cleanColors(m.colors?.[0]), cleanColors(m.colors?.[1])], [cleanPrefs(m.prefs?.[0]), cleanPrefs(m.prefs?.[1])]);
     }
   }
 
@@ -144,10 +150,11 @@ export class Netplay {
     wins: [string, string] = ['', ''],
     bodies: [string, string] = ['', ''],
     colors: [string, string] = ['', ''],
+    prefs: [SkillPrefs, SkillPrefs] = [{}, {}],
   ): void {
     const state = createGame([
-      itemsBuild(items[0], moves[0], quick[0], stances[0], bodies[0]),
-      itemsBuild(items[1], moves[1], quick[1], stances[1], bodies[1]),
+      itemsBuild(items[0], moves[0], quick[0], stances[0], bodies[0], prefs[0]),
+      itemsBuild(items[1], moves[1], quick[1], stances[1], bodies[1], prefs[1]),
     ]);
     this.session = new RollbackSession(state, {
       localPlayer,
@@ -155,7 +162,7 @@ export class Netplay {
       send: (m) => this.transport.send(m),
     });
     this.ev.onStatus(tr('对战中', 'In match'));
-    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins, bodies, colors });
+    this.ev.onStart({ session: this.session, localPlayer, items, moves, stances, wins, bodies, colors, prefs });
   }
 
   private end(reason: string): void {

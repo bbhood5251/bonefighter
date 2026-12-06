@@ -63,7 +63,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   clawrush: {
     name: 'Rending Rush',
-    desc: 'High-speed dashing slash. Slow recovery even on hit, so it can be punished; with enough AGI you can cancel into follow-ups',
+    desc: 'High-speed dashing slash. Slow recovery even on hit, so it can be punished; on hit it can continue into a follow-up (Chasing Claw)',
   },
   claw_chase: {
     name: 'Chasing Claw',

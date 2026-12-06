@@ -33,11 +33,15 @@ const replaced = (normals: Record<string, string>) => computeBuild(BASE_STATS, {
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 
 describe('普通技替换规则', () => {
-  it('钢爪戴在手上：蹲轻拳换成低爪撩；戴在别处不算', () => {
-    const on = evaluateSkills({ stats: BASE_STATS, items: [{ slot: 'hands', tags: ['claw'] }] }).skills;
-    expect(on.normals).toEqual({ 'crouch.LP': 'c_lp_claw' });
-    const off = evaluateSkills({ stats: BASE_STATS, items: [{ slot: 'head', tags: ['claw'] }] }).skills;
+  it('拳击站姿：蹲轻拳换成低爪撩，戴不戴钢爪都一样；别的站姿、没有站姿不算', () => {
+    const claws = [{ slot: 'hands', tags: ['claw'] }];
+    const on = evaluateSkills({ stats: BASE_STATS, items: [], stance: 'boxing' }).skills;
+    expect(on.normals['crouch.LP']).toBe('c_lp_claw');
+    expect(evaluateSkills({ stats: BASE_STATS, items: claws, stance: 'boxing' }).skills.normals['crouch.LP']).toBe('c_lp_claw');
+    // 手上戴着钢爪但没有站姿：一个位置都不换
+    const off = evaluateSkills({ stats: BASE_STATS, items: claws }).skills;
     expect(off.normals).toEqual({});
+    expect(evaluateSkills({ stats: BASE_STATS, items: claws, stance: 'karate' }).skills.normals['crouch.LP']).toBeUndefined();
   });
 
   it('多条规则替换同一位置：排在前面的生效，后面的标记为被覆盖', () => {
@@ -58,8 +62,8 @@ describe('普通技替换规则', () => {
 });
 
 describe('对局中的替换', () => {
-  it('装备钢爪后 ↓ + 轻拳出低爪撩，默认配装仍是蹲轻拳', () => {
-    const claw = itemsBuild([item('claws')]);
+  it('拳击站姿（装备钢爪）↓ + 轻拳出低爪撩，默认配装仍是蹲轻拳', () => {
+    const claw = itemsBuild([item('claws')], [], undefined, 'boxing');
     const s = fightAt(200, [claw, BASE_BUILD]);
     step(s, [IN.DOWN | IN.LP, IN.DOWN | IN.LP]);
     expect(s.fighters[0].move?.id).toBe('c_lp_claw');

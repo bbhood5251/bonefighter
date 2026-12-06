@@ -17,7 +17,8 @@ import { STANCES } from '../src/render/stances';
 const R = IN.RIGHT;
 const D = IN.DOWN;
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
-const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0]);
+// 飞身蹬跟着重装站姿走，所以用重装站姿
+const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'heavy');
 
 function fight(b0: FighterBuild, gap = 120, b1: FighterBuild = itemsBuild([], [])): GameState {
   const s = createGame([b0, b1]);
@@ -41,12 +42,15 @@ const DROPKICK = [R, D, D | R | IN.HK];
 const HANDSPIN = [D, D | R, R | IN.HK];
 
 describe('解锁', () => {
-  it('飞身蹬：足部带「踢」且力 ≥ 13；撑地回旋：手上有拳套 / 掌且敏 ≥ 15', () => {
+  it('飞身蹬：只看重装站姿（和装备、属性无关）；撑地回旋：手上有拳套 / 掌且敏 ≥ 15', () => {
     expect(fire().specials).toEqual(expect.arrayContaining(['sp_dropkick', 'sp_handspin']));
+    // 重装站姿：什么都不穿也有
+    expect(itemsBuild([], [], undefined, 'heavy').specials).toContain('sp_dropkick');
+    // 没传站姿、别的站姿：穿着带「踢」的铁靴（力量也够）也没有
     expect(itemsBuild([], []).specials).not.toContain('sp_dropkick');
-    // 疾风靴带「踢」但力量不够
-    expect(itemsBuild([item('boots_wind')], []).specials).not.toContain('sp_dropkick');
-    expect(itemsBuild([item('boots_iron')], []).specials).toContain('sp_dropkick');
+    expect(itemsBuild([item('boots_iron')], []).specials).not.toContain('sp_dropkick');
+    expect(itemsBuild([item('boots_iron')], [], undefined, 'karate').specials).not.toContain('sp_dropkick');
+    expect(loadoutBuild(DEFAULT_LOADOUTS[0]).specials).not.toContain('sp_dropkick');
     // 拳套有了，敏捷不够
     expect(itemsBuild([item('gauntlet_iron')], []).specials).not.toContain('sp_handspin');
     expect(itemsBuild([item('gloves_wind'), item('boots_wind')], []).specials).toContain('sp_handspin');

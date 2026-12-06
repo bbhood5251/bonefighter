@@ -88,9 +88,13 @@ describe('brawl', () => {
 
   it('不在一条线上打不到，站到一条线上才打得到', () => {
     const w = make();
-    run(w, 600, IN.RIGHT);
-    run(w, 60);
+    // 敌人一进场就不让它动手，等第一个走进画面
+    for (let i = 0; i < 900 && !enemies(w)[0]?.entered; i++) {
+      step(w, IN.RIGHT);
+      for (const x of enemies(w)) x.ai = { decide: () => 0 };
+    }
     const p = w.actors[0];
+    p.f.x = 500 * SUB;
     const e = enemies(w)[0];
     // 把敌人摆在面前、定住不动（不轮到它）
     const place = (z: number) => {

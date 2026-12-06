@@ -1,5 +1,8 @@
 import { BODIES, bodyById } from '../data/bodies';
 import { slotItems } from '../equipment/registry';
+import { setPref } from '../equipment/skillPrefs';
+import type { RuleResult, SkillPrefs } from '../logic/skills';
+import { formatSlot, ruleHow } from './skillText';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, MOODS, type EquipSlot, type Loadout, type Mood } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { COLOR_KEYS, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
@@ -18,6 +21,8 @@ export interface LookState {
   stance: string;
   victory: string;
   body: string;
+  /** 技能取舍：喜好 / 放弃（规则 id） */
+  prefs: SkillPrefs;
 }
 
 export interface LookHandlers {
@@ -42,6 +47,16 @@ export interface LookHandlers {
   onTurn(deg: number): void;
   /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
   onBare(on: boolean): void;
+  /** 现在这身（装备 + 站姿 + 体型 + 技能取舍）的技能判定结果 */
+  skills(): RuleResult[];
+  /** 管理员才有：全服停用 / 恢复一条内置技能（平衡用）。没有 = 不是管理员 */
+  admin?: {
+    /** 现在全服停用着的内置技能 */
+    disabled(): { id: string; name: string }[];
+    /** 能不能全服停用这条（内置规则才行） */
+    can(id: string): boolean;
+    set(id: string, off: boolean): Promise<void>;
+  };
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -98,6 +113,41 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
         return `<div class="lk-row"><span>${esc(slot.name)}</span><select data-gear="${slot.id}"${list.length ? '' : ' disabled'}><option value="">${list.length ? none : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></div>`;
       }).join('');
     const desc = (list: readonly { id: string; desc: string }[], id: string) => esc(list.find((o) => o.id === id)?.desc ?? '');
+    // 技能取舍：列出这身条件够了的技能（放弃了的也在）。谁被谁压住：普通技看引擎给的 shadowedBy，同一个指令的招看先后
+    const skillRows = (): string => {
+      const rows = handlers.skills().filter((r) => r.rule.grants !== 'quick_slot' && r.checks.every((c) => c.ok || c.kind === 'ban'));
+      if (!rows.length) return `<p class="lk-tip">${tr('这身还没有解锁技能。', 'This build has no skills unlocked yet.')}</p>`;
+      const first = new Map<string, RuleResult>();
+      const key = (r: RuleResult) => (r.rule.kind === 'move' ? `m:${ruleHow(r.rule)}` : r.rule.kind === 'normal' && r.rule.replaces ? `n:${r.rule.replaces}` : '');
+      for (const r of rows) if (r.ok && key(r) && !first.has(key(r))) first.set(key(r), r);
+      const prefer = state.prefs.prefer ?? [];
+      return rows
+        .map((r) => {
+          const id = r.rule.id;
+          const banned = !r.ok;
+          const over = banned ? undefined : (r.shadowedBy ?? (key(r) && first.get(key(r)) !== r ? first.get(key(r))!.rule : undefined));
+          const rival = !!key(r) && rows.some((o) => o !== r && key(o) === key(r));
+          const how = r.rule.kind === 'normal' && r.rule.replaces ? formatSlot(r.rule.replaces) : r.rule.kind === 'passive' ? tr('被动', 'Passive') : r.rule.kind === 'modifier' ? tr('加成', 'Bonus') : ruleHow(r.rule);
+          const note = banned
+            ? `<em class="off">${tr('已放弃', 'Abandoned')}</em>`
+            : over
+              ? `<em class="off">${tr(`被「${esc(over.name)}」盖住`, `Covered by “${esc(over.name)}”`)}</em>`
+              : rival
+                ? `<em class="on">${tr('同位置里用的是它', 'Wins its input')}</em>`
+                : '';
+          const adminBtn = handlers.admin?.can(id) ? `<button data-global-off="${esc(id)}" title="${tr('管理员：全服停用这条技能，所有人都解锁不了', 'Admin: disable this skill for everyone')}">${tr('全服停用', 'Disable for all')}</button>` : '';
+          return `<div class="lk-skill${banned ? ' banned' : over ? ' covered' : ''}" title="${esc(r.rule.desc)}"><b>${esc(r.rule.name)}</b><kbd>${esc(how)}</kbd>${note}<span class="lk-skill-btns">${
+            rival || prefer.includes(id) ? `<button data-pref="prefer:${esc(id)}" class="${prefer.includes(id) ? 'on' : ''}">${tr('喜好', 'Prefer')}</button>` : ''
+          }<button data-pref="ban:${esc(id)}" class="${banned ? 'on' : ''}">${tr('放弃', 'Abandon')}</button>${adminBtn}</span></div>`;
+        })
+        .join('');
+    };
+    const offList = handlers.admin?.disabled() ?? [];
+    const adminRows = handlers.admin
+      ? `<div class="lk-row lk-admin"><span>${tr('全服停用', 'Disabled')}</span><div class="lk-chips">${
+          offList.map((o) => `<button data-global-on="${esc(o.id)}" class="on" title="${tr('点一下恢复', 'Click to restore')}">${esc(o.name)} ✕</button>`).join('') || `<i>${tr('没有', 'None')}</i>`
+        }</div></div><p class="lk-tip">${tr('管理员：上面每条技能后面的「全服停用」对所有玩家生效（和技能编辑器「内置技能规则」里的停用是同一个开关），用来做平衡。', 'Admin: “Disable for all” applies to every player (the same switch as Disabled in the skill editor’s built-in rules). Use it for balance.')}</p>`
+      : '';
     root.innerHTML = `
       <div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b></div>
       <h3>${tr('脸', 'Face')}<small>${custom ? tr('自定义', 'Custom') : tr('体型原来的', 'Body default')}</small>${custom ? `<button data-face-reset>${tr('恢复原来的脸', 'Restore default')}</button>` : ''}</h3>
@@ -121,6 +171,10 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <p class="lk-tip">${desc(STANCES, state.stance)}${tr('。站姿和体型会影响属性和能用的招式。', '. Stance and body affect stats and available moves.')}</p>
       <div class="lk-row"><span>${tr('胜利动作', 'Victory')}</span>${select('victory', VICTORIES)}<button data-play-win>${tr('看一遍', 'Play')}</button></div>
       <div class="lk-row"><span>${tr('待机动作', 'Idle')}</span><div class="lk-chips">${MENU_IDLES.map((m) => `<button data-idle="${m.clip}" title="${esc(m.desc)}">${esc(m.name)}</button>`).join('')}</div></div>
+      <h3>${tr('技能取舍', 'Skill Picks')}<small>${tr('这身现在会的招', 'What this build knows')}</small>${state.prefs.prefer?.length || state.prefs.ban?.length ? `<button data-pref-reset>${tr('全部恢复', 'Reset')}</button>` : ''}</h3>
+      <div class="lk-skills">${skillRows()}</div>
+      <p class="lk-tip">${tr('喜好：几条技能抢同一个按键 / 指令时，用喜好的那条。放弃：条件够了也不要这条，按出来的是原来那个位置的招（或者被它盖住的那条）。只管你自己的角色（选预设角色时不带），联机时会告诉对手。', 'Prefer: when several skills want the same button or command, the preferred one is used. Abandon: the skill stays locked even when its conditions are met, so the input gives whatever was there before. Applies to your own fighter only (not preset fighters) and is shared with your opponent online.')}</p>
+      ${adminRows}
     `;
 
     root.querySelector('[data-photo-slot]')!.replaceWith(photoHost);
@@ -186,6 +240,23 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     const playWin = (): void => handlers.onPlay(VICTORIES.find((v) => v.id === state.victory)?.clip ?? VICTORIES[0].clip, true);
     root.querySelector('[data-play-win]')!.addEventListener('click', playWin);
     root.querySelectorAll<HTMLElement>('[data-idle]').forEach((b) => b.addEventListener('click', () => handlers.onPlay(b.dataset.idle!, false)));
+    root.querySelectorAll<HTMLElement>('[data-pref]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const i = b.dataset.pref!.indexOf(':');
+        const as = b.dataset.pref!.slice(0, i) as 'prefer' | 'ban';
+        // 再点一下亮着的 = 取消
+        commit({ prefs: setPref(state.prefs, b.dataset.pref!.slice(i + 1), b.classList.contains('on') ? null : as) });
+      }),
+    );
+    root.querySelector('[data-pref-reset]')?.addEventListener('click', () => commit({ prefs: {} }));
+    const globalSet = (id: string, off: boolean, name: string): void => {
+      if (off && !confirm(tr(`全服停用「${name}」？所有玩家都会解锁不了这条技能。`, `Disable “${name}” for every player?`))) return;
+      handlers.admin!.set(id, off).then(render, (e: Error) => alert(tr(`没改成：${e.message}`, `Failed: ${e.message}`)));
+    };
+    root.querySelectorAll<HTMLElement>('[data-global-off]').forEach((b) =>
+      b.addEventListener('click', () => globalSet(b.dataset.globalOff!, true, b.closest('.lk-skill')?.querySelector('b')?.textContent ?? '')),
+    );
+    root.querySelectorAll<HTMLElement>('[data-global-on]').forEach((b) => b.addEventListener('click', () => globalSet(b.dataset.globalOn!, false, '')));
   }
 
   render();

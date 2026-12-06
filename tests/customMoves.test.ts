@@ -103,9 +103,10 @@ describe('解锁', () => {
   it('自定义规则排在内置规则前：替换同一位置时自定义的生效', () => {
     const claws = getAllItems().filter((it) => it.id === 'claws');
     const c = custom({ bind: { kind: 'slot', slot: 'crouch.LP' } });
-    expect(itemsBuild(claws, []).normals.crouch.LP).toBe('c_lp_claw');
-    expect(itemsBuild(claws, [c]).normals.crouch.LP).toBe('cm_test');
-    const claw = itemsSkills(claws, [c]).report.find((r) => r.rule.id === 'claw_low')!;
+    // 低爪撩现在跟拳击站姿走（不看爪子），所以这里传站姿
+    expect(itemsBuild(claws, [], undefined, 'boxing').normals.crouch.LP).toBe('c_lp_claw');
+    expect(itemsBuild(claws, [c], undefined, 'boxing').normals.crouch.LP).toBe('cm_test');
+    const claw = itemsSkills(claws, [c], 'boxing').report.find((r) => r.rule.id === 'claw_low')!;
     expect(claw.shadowedBy?.id).toBe('cm_test');
   });
 

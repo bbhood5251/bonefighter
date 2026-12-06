@@ -3,7 +3,7 @@ import { customRule, type CustomMove } from '../data/customMoves';
 import { scriptRulesById } from './scripts';
 import { SKILL_RULES } from '../data/skills';
 import { computeBuild, type FighterBuild, type Frame, type GearSlot, type Stats } from './build';
-import { evaluateSkills } from './skills';
+import { evaluateSkills, type SkillPrefs } from './skills';
 
 // 装备耐久与部位破坏（逻辑层，全部整数）：
 // 每件装备有一个耐久值（越重、耐力加得越多越抗打），挨打时按打在多高扣到那一段的装备上，防住的只磨防御用的部位。
@@ -101,13 +101,15 @@ export interface GearInputs {
   /** 一起参与解锁的脚本技能 id（logic/scripts.ts 里登记的；只有本机对局有） */
   scripts?: string[];
   quick?: string[];
+  /** 玩家的技能取舍（喜好 / 放弃） */
+  prefs?: SkillPrefs;
   frame?: Frame;
 }
 
 /** 某些部位坏了之后的构成（不带 gear）。broken 为空 = 装备都完好。itemsBuild 也用它算完好时的构成，保证两边一致 */
 export function gearBuild(inputs: GearInputs, broken: readonly string[] = []): FighterBuild {
   const { skills } = evaluateSkills(
-    { stats: inputs.stats, items: inputs.items, stance: inputs.stance, ...(broken.length ? { broken } : {}) },
+    { stats: inputs.stats, items: inputs.items, stance: inputs.stance, ...(broken.length ? { broken } : {}), ...(inputs.prefs ? { prefs: inputs.prefs } : {}) },
     [...scriptRulesById(inputs.scripts ?? []), ...inputs.customs.map(customRule), ...SKILL_RULES],
   );
   return computeBuild(inputs.stats, skills, inputs.quick, inputs.frame);
