@@ -6,12 +6,12 @@ type En = Partial<Pick<Kit, 'name' | 'blurb' | 'tagline'>>;
 export const EN_KITS: Record<string, En> = {
   flame: {
     name: 'Blaze Fist',
-    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Handstand Spin',
+    blurb: 'Hadou Wave · Blaze Wave, Whirlwind Kick',
     tagline: 'A brawler who meets you head-on with burning fists and feet',
   },
   ninja: {
     name: 'Gale Ninja',
-    blurb: 'Whirlwind Kick, Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
+    blurb: 'Handstand Spin, Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
     tagline: 'Comes and goes like the wind: shuriken on the ground, full air combos in the sky',
   },
   juggernaut: {
@@ -36,7 +36,7 @@ export const EN_KITS: Record<string, En> = {
   },
   blood: {
     name: 'Blood Claw',
-    blurb: 'Lifesteal, Blood Kill, Pounce Strike, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Pouncing Claw, Double Jump',
+    blurb: 'Lifesteal, Blood Kill, Pounce Strike, Rising Dragon, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Pouncing Claw, Double Jump',
     tagline: 'A beast that chains steel-claw combos and drinks blood to keep going',
   },
   exorcist: {

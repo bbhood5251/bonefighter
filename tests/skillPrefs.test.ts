@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getAllItems, itemsBuild, itemsSkills } from '../src/equipment/registry';
+import { KITS } from '../src/data/kits';
+import { getAllItems, itemsBuild, itemsSkills, loadoutBuild } from '../src/equipment/registry';
 import { setPref } from '../src/equipment/skillPrefs';
 import { playerBuild, starterItem } from '../src/brawl/world';
 import { BASE_STATS } from '../src/logic/build';
@@ -10,8 +11,10 @@ import { newRun } from '../src/tower/run';
 // 技能取舍：喜好（抢同一个按键 / 指令时它赢）和放弃（条件够了也不解锁）。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
-// 拳击站姿 + 疾风手甲（拳套，敏捷够）：236K 上撑地回旋和裂爪突两条都中，出厂顺序是撑地回旋在前
-const boxer = (prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild(['gloves_wind', 'wraps_wind', 'boots_wind'].map(item), [], undefined, 'boxing', undefined, prefs);
+// 拳击站姿 + 疾风三件：升龙、裂爪突、低爪撩都跟站姿来
+const boxer =(prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild(['gloves_wind', 'wraps_wind', 'boots_wind'].map(item), [], undefined, 'boxing', undefined, prefs);
+// 绯红法师 + 空手道站姿：214K 上火焰地雷（装备）和旋风腿（站姿）两条都中，出厂顺序是地雷在前
+const mage = (prefs?: Parameters<typeof loadoutBuild>[4]) => loadoutBuild(KITS.find((k) => k.id === 'crimson')!.loadout, undefined, 'karate', undefined, prefs);
 
 describe('技能取舍', () => {
   it('清洗：只留像 id 的字符串，去重；放弃的不再算喜好；都空 = {}', () => {
@@ -31,22 +34,24 @@ describe('技能取舍', () => {
   });
 
   it('放弃：条件够了也不解锁，报告里多一条没过的「已放弃」', () => {
-    const karate = (prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild([item('gauntlet_flame')], [], undefined, 'karate', undefined, prefs);
-    expect(karate().specials).toContain('sp_uppercut');
-    expect(karate({ ban: ['uppercut'] }).specials).not.toContain('sp_uppercut');
-    const r = itemsSkills([item('gauntlet_flame')], [], 'karate', undefined, undefined, { ban: ['uppercut'] }).report.find((x) => x.rule.id === 'uppercut')!;
+    const boxing = (prefs?: Parameters<typeof itemsBuild>[5]) => itemsBuild([item('gauntlet_flame')], [], undefined, 'boxing', undefined, prefs);
+    expect(boxing().specials).toContain('sp_uppercut');
+    expect(boxing({ ban: ['uppercut'] }).specials).not.toContain('sp_uppercut');
+    const r = itemsSkills([item('gauntlet_flame')], [], 'boxing', undefined, undefined, { ban: ['uppercut'] }).report.find((x) => x.rule.id === 'uppercut')!;
     expect(r.ok).toBe(false);
     expect(r.checks.filter((c) => !c.ok).map((c) => c.kind)).toEqual(['ban']);
   });
 
   it('喜好：同一个指令两条都中时，喜好的排前面（先判它）', () => {
-    const base = boxer();
-    expect(base.specials).toEqual(expect.arrayContaining(['sp_handspin', 'sp_clawrush']));
-    expect(base.specials.indexOf('sp_handspin')).toBeLessThan(base.specials.indexOf('sp_clawrush'));
-    const liked = boxer({ prefer: ['clawrush'] });
-    expect(liked.specials.indexOf('sp_clawrush')).toBeLessThan(liked.specials.indexOf('sp_handspin'));
+    const base = mage();
+    expect(base.specials).toEqual(expect.arrayContaining(['sp_firemine', 'sp_spinkick']));
+    expect(base.specials.indexOf('sp_firemine')).toBeLessThan(base.specials.indexOf('sp_spinkick'));
+    const liked = mage({ prefer: ['spinkick'] });
+    expect(liked.specials.indexOf('sp_spinkick')).toBeLessThan(liked.specials.indexOf('sp_firemine'));
     // 放弃前面那条也一样能让出位置
-    expect(boxer({ ban: ['handspin'] }).specials).not.toContain('sp_handspin');
+    const dropped = mage({ ban: ['firemine'] });
+    expect(dropped.specials).not.toContain('sp_firemine');
+    expect(dropped.specials).toContain('sp_spinkick');
   });
 
   it('喜好：同一个普通技位置，喜好的那条生效，另一条标成被它盖住；放弃排前面的那条也让位', () => {
@@ -63,20 +68,31 @@ describe('技能取舍', () => {
   });
 
   it('部位破坏之后重算的构成还带着取舍', () => {
-    const b = boxer({ prefer: ['clawrush'], ban: ['claw_low'] });
+    // 放弃：不带取舍时蹲轻拳是低爪撩；放弃之后打坏哪件它都不会回来
+    expect(boxer().normals.crouch.LP).toBe('c_lp_claw');
+    const b = boxer({ ban: ['claw_low'] });
     expect(b.gear).toBeTruthy();
+    expect(b.normals.crouch.LP).not.toBe('c_lp_claw');
     for (let i = 0; i < b.gear!.bound.length; i++) {
-      const broken = brokenBuild(b.gear!, 1 << i)!;
-      expect(broken.normals.crouch.LP).toBe(b.normals.crouch.LP);
-      if (broken.specials.includes('sp_handspin')) expect(broken.specials.indexOf('sp_clawrush')).toBeLessThan(broken.specials.indexOf('sp_handspin'));
+      expect(brokenBuild(b.gear!, 1 << i)!.normals.crouch.LP).toBe(b.normals.crouch.LP);
     }
     expect(brokenBuild(b.gear!, 0)!.specials).toEqual(b.specials);
+    // 喜好：法师 + 空手道，214K 上喜好旋风腿；地雷看的是火属性件数和魔（不看部位），打坏哪件两招都还在，旋风腿还排前面
+    const m = mage({ prefer: ['spinkick'] });
+    expect(m.gear).toBeTruthy();
+    expect(m.gear!.bound.length).toBeGreaterThan(0);
+    for (let i = 0; i < m.gear!.bound.length; i++) {
+      const broken = brokenBuild(m.gear!, 1 << i)!;
+      expect(broken.specials).toEqual(expect.arrayContaining(['sp_firemine', 'sp_spinkick']));
+      expect(broken.specials.indexOf('sp_spinkick')).toBeLessThan(broken.specials.indexOf('sp_firemine'));
+    }
+    expect(brokenBuild(m.gear!, 0)!.specials).toEqual(m.specials);
   });
 
   it('横板过关：放弃了的招，站姿自带也不给', () => {
-    const items = [starterItem('karate')];
-    expect(playerBuild(items, 'karate', '').specials).toContain('sp_uppercut');
-    expect(playerBuild(items, 'karate', '', { ban: ['uppercut'] }).specials).not.toContain('sp_uppercut');
+    const items = [starterItem('boxing')];
+    expect(playerBuild(items, 'boxing', '').specials).toContain('sp_uppercut');
+    expect(playerBuild(items, 'boxing', '', { ban: ['uppercut'] }).specials).not.toContain('sp_uppercut');
   });
 
   it('爬塔：开局选的站姿记在这一局里', () => {

@@ -172,16 +172,21 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     }
     // 解锁照旧要穿着：没有 kick 的脚就没有鹰落踢
     expect(build('hood_ninja', 'wraps_wind').specials).not.toContain('sp_divekick');
-    // 站姿自带的招（旋风腿）不绑在哪个部位上，什么坏了都不丢
-    const ninja = itemsBuild(['boots_wind', 'hood_ninja', 'wraps_wind'].map(item), [], undefined, 'ninja');
-    expect(ninja.specials).toContain('sp_spinkick');
-    for (let i = 0; i < ninja.gear!.bound.length; i++) expect(brokenBuild(ninja.gear!, 1 << i)!.specials).toContain('sp_spinkick');
+    // 站姿自带的招（空手道的旋风腿、忍者的撑地回旋）不绑在哪个部位上，什么坏了都不丢
+    const stanceMoves = { karate: 'sp_spinkick', ninja: 'sp_handspin' } as const;
+    for (const [stance, move] of Object.entries(stanceMoves)) {
+      const b = itemsBuild(['boots_wind', 'hood_ninja', 'wraps_wind'].map(item), [], undefined, stance);
+      expect(b.specials, stance).toContain(move);
+      expect(b.gear!.bound.length, stance).toBeGreaterThan(0);
+      for (let i = 0; i < b.gear!.bound.length; i++) expect(brokenBuild(b.gear!, 1 << i)!.specials, stance).toContain(move);
+    }
   });
 
   it('坏了哪几个绑定部位 → 位掩码；不是绑定部位的坏了不算', () => {
+    // 羽翼绑着二段跳（后背），疾风靴绑着流星坠（脚）；炎拳套单穿不绑任何技能（撑地回旋现在只看站姿）
     const b = build('wings', 'gauntlet_flame', 'boots_wind');
     const g = b.gear!;
-    expect(g.bound).toEqual(expect.arrayContaining(['back', 'hands']));
+    expect([...g.bound].sort()).toEqual(['back', 'feet']);
     const bit = (slot: string) => 1 << g.bound.indexOf(slot as (typeof g.bound)[number]);
     const left = [...g.max];
     expect(brokenMask(g, left)).toBe(0);
@@ -189,10 +194,14 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     expect(g.max[idx('head')]).toBe(0);
     left[idx('head')] = 0;
     expect(brokenMask(g, left)).toBe(0);
+    // 穿着但没绑技能的部位（手）坏了也不算
+    expect(g.max[idx('hands')]).toBeGreaterThan(0);
+    left[idx('hands')] = 0;
+    expect(brokenMask(g, left)).toBe(0);
     left[idx('back')] = 0;
     expect(brokenMask(g, left)).toBe(bit('back'));
-    left[idx('hands')] = 0;
-    expect(brokenMask(g, left)).toBe(bit('back') | bit('hands'));
+    left[idx('feet')] = 0;
+    expect(brokenMask(g, left)).toBe(bit('back') | bit('feet'));
   });
 
   it('内置九套都有耐久数据；装备完好时现算的构成和配装时算的一模一样', () => {

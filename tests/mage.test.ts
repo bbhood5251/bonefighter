@@ -60,17 +60,19 @@ describe('魔法属性', () => {
     expect(mage().magPct).toBeGreaterThan(mage().dmgPct + 30);
   });
 
-  it('魔法技能要魔够才有：法师全有，炎拳一个都拿不到（升龙还是炎拳的）', () => {
+  it('魔法技能要魔够才有：法师全有，炎拳一个都拿不到', () => {
     const magic = ['sp_flamepillar', 'sp_firemine', 'sp_shield', 'sp_flamegrab', 'su_flare'];
     expect(mage().specials).toEqual(expect.arrayContaining(magic));
     expect(mage().commands).toEqual(expect.arrayContaining(['dg_blink', 'dg_blink_back']));
     for (const id of magic) expect(flame().specials, id).not.toContain(id);
     expect(flame().commands).not.toContain('dg_blink');
-    // 升龙跟空手道站姿走：炎拳、法师（都是空手道）有，换成剑客低架就没有
+    // 升龙跟拳击站姿走：炎拳、法师（都是空手道）没有，换成拳击才有；空手道自带的是旋风腿
     const withStance = (id: string, st = kit(id).stance) => loadoutBuild(kit(id).loadout, undefined, st);
-    expect(withStance('flame').specials).toContain('sp_uppercut');
-    expect(withStance('crimson').specials).toContain('sp_uppercut');
-    expect(withStance('crimson', 'sword').specials).not.toContain('sp_uppercut');
+    expect(withStance('flame').specials).not.toContain('sp_uppercut');
+    expect(withStance('flame').specials).toContain('sp_spinkick');
+    expect(withStance('crimson').specials).toContain('sp_spinkick');
+    expect(withStance('crimson', 'boxing').specials).toContain('sp_uppercut');
+    expect(withStance('crimson', 'sword').specials).not.toContain('sp_spinkick');
   });
 
   it('波动是魔法招式：法师的波动比炎拳的疼', () => {
@@ -219,8 +221,9 @@ describe('瞬身', () => {
 });
 
 describe('和体型搭配', () => {
-  it('法师配忍者站姿（有旋风腿）和轻灵体型（敏捷够翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
-    const b = loadoutBuild(kit('crimson').loadout, undefined, 'ninja', 'lithe');
+  it('法师配空手道站姿（有旋风腿）和轻灵体型（敏捷够翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
+    // 旋风腿现在跟空手道站姿走（忍者站姿给的是撑地回旋）
+    const b = loadoutBuild(kit('crimson').loadout, undefined, 'karate', 'lithe');
     expect(b.specials).toContain('sp_spinkick');
     const s = fight(b, 500);
     run(s, qcb(IN.HK), 30);

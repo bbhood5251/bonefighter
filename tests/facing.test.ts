@@ -19,6 +19,8 @@ const D = IN.DOWN;
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 // 飞身蹬跟着重装站姿走，所以用重装站姿
 const fire = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'heavy');
+// 撑地回旋跟着忍者站姿走，所以用忍者站姿
+const ninja = () => loadoutBuild(DEFAULT_LOADOUTS[0], undefined, 'ninja');
 
 function fight(b0: FighterBuild, gap = 120, b1: FighterBuild = itemsBuild([], [])): GameState {
   const s = createGame([b0, b1]);
@@ -42,8 +44,12 @@ const DROPKICK = [R, D, D | R | IN.HK];
 const HANDSPIN = [D, D | R, R | IN.HK];
 
 describe('解锁', () => {
-  it('飞身蹬：只看重装站姿（和装备、属性无关）；撑地回旋：手上有拳套 / 掌且敏 ≥ 15', () => {
-    expect(fire().specials).toEqual(expect.arrayContaining(['sp_dropkick', 'sp_handspin']));
+  it('飞身蹬：只看重装站姿；撑地回旋：只看忍者站姿（都和装备、属性无关）', () => {
+    expect(fire().specials).toContain('sp_dropkick');
+    expect(ninja().specials).toContain('sp_handspin');
+    // 两招各跟各的站姿，不串
+    expect(fire().specials).not.toContain('sp_handspin');
+    expect(ninja().specials).not.toContain('sp_dropkick');
     // 重装站姿：什么都不穿也有
     expect(itemsBuild([], [], undefined, 'heavy').specials).toContain('sp_dropkick');
     // 没传站姿、别的站姿：穿着带「踢」的铁靴（力量也够）也没有
@@ -51,9 +57,13 @@ describe('解锁', () => {
     expect(itemsBuild([item('boots_iron')], []).specials).not.toContain('sp_dropkick');
     expect(itemsBuild([item('boots_iron')], [], undefined, 'karate').specials).not.toContain('sp_dropkick');
     expect(loadoutBuild(DEFAULT_LOADOUTS[0]).specials).not.toContain('sp_dropkick');
-    // 拳套有了，敏捷不够
-    expect(itemsBuild([item('gauntlet_iron')], []).specials).not.toContain('sp_handspin');
-    expect(itemsBuild([item('gloves_wind'), item('boots_wind')], []).specials).toContain('sp_handspin');
+    // 忍者站姿：什么都不穿也有撑地回旋
+    expect(itemsBuild([], [], undefined, 'ninja').specials).toContain('sp_handspin');
+    // 没传站姿、别的站姿：手上有拳套、敏捷也够（以前的条件）也没有
+    const old = [item('gloves_wind'), item('boots_wind')];
+    expect(itemsBuild(old, []).specials).not.toContain('sp_handspin');
+    expect(itemsBuild(old, [], undefined, 'karate').specials).not.toContain('sp_handspin');
+    expect(itemsBuild(old, [], undefined, 'ninja').specials).toContain('sp_handspin');
   });
 });
 
@@ -90,15 +100,15 @@ describe('飞身蹬', () => {
 
 describe('撑地回旋', () => {
   it('下段：站防挡不住，蹲防挡得住', () => {
-    const stand = run(fight(fire(), 70), HANDSPIN, 40, IN.RIGHT);
+    const stand = run(fight(ninja(), 70), HANDSPIN, 40, IN.RIGHT);
     expect(stand.some((e) => e.kind === 'hit' && e.move === 'sp_handspin')).toBe(true);
-    const crouch = run(fight(fire(), 70), HANDSPIN, 40, IN.RIGHT | IN.DOWN);
+    const crouch = run(fight(ninja(), 70), HANDSPIN, 40, IN.RIGHT | IN.DOWN);
     expect(crouch.some((e) => e.kind === 'block')).toBe(true);
     expect(crouch.some((e) => e.kind === 'hit')).toBe(false);
   });
 
   it('身后的对手也扫得到，击倒', () => {
-    const s = fight(fire(), 300);
+    const s = fight(ninja(), 300);
     const ev: HitEvent[] = [];
     for (let t = 0; t < 40; t++) {
       // 出招之后、判定生效之前把对手挪到身后（出招中不会自动转身）
@@ -112,7 +122,7 @@ describe('撑地回旋', () => {
   });
 
   it('出招时是蹲姿：只打站姿高度的攻击会落空', () => {
-    const s = fight(fire(), 80);
+    const s = fight(ninja(), 80);
     run(s, HANDSPIN, 8);
     expect(s.fighters[0].move?.id).toBe('sp_handspin');
     expect(s.fighters[0].crouching).toBe(true);

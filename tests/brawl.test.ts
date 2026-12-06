@@ -29,10 +29,10 @@ describe('brawl', () => {
 
   it('每个站姿自带一件绑定装备和技能（不看属性门槛）', () => {
     const want: Record<string, [string, string[]]> = {
-      karate: ['gauntlet_flame', ['sp_uppercut']],
-      boxing: ['claws', ['sp_clawrush', 'fu_claw_chase']],
+      karate: ['gauntlet_flame', ['sp_spinkick']],
+      boxing: ['claws', ['sp_uppercut', 'sp_clawrush', 'fu_claw_chase']],
       sword: ['ex_sword', ['sp_sword_rise']],
-      ninja: ['cape_wind', ['sp_spinkick']],
+      ninja: ['cape_wind', ['sp_handspin']],
       heavy: ['shield_back', ['sp_dropkick']],
       ironwaltz: ['mb_skates', ['sp_flipblade']],
     };

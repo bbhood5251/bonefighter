@@ -45,24 +45,36 @@ describe('技能规则引擎', () => {
   });
 
   it('部位标签要在指定部位：拳套必须戴在手上', () => {
-    // 撑地回旋：手上有拳套 / 掌 + 敏 15（升龙现在只看站姿）
-    const quick = addStats(BASE_STATS, { str: 0, agi: 10, end: 0, wgt: 0 });
-    expect(unlocked([{ slot: 'hands', tags: ['fist'] }], quick).moves).toContain('sp_handspin');
-    expect(unlocked([{ slot: 'head', tags: ['fist'] }], quick).moves).not.toContain('sp_handspin');
+    // 化劲：手上有拳套 + 耐 16（升龙 / 撑地回旋现在只看站姿）
+    const tough = addStats(BASE_STATS, { str: 0, agi: 0, end: 10, wgt: 0 });
+    expect(unlocked([{ slot: 'hands', tags: ['fist'] }], tough).moves).toContain('pr_deflect');
+    expect(unlocked([{ slot: 'head', tags: ['fist'] }], tough).moves).not.toContain('pr_deflect');
   });
 
   it('属性门槛不足时不解锁，并报告差多少', () => {
     const { skills, report } = evaluateSkills({ stats: BASE_STATS, items: [{ slot: 'hands', tags: ['fist'] }] });
-    expect(skills.moves).not.toContain('sp_handspin');
-    const spin = report.find((r) => r.rule.id === 'handspin')!;
-    expect(spin.checks).toContainEqual({ kind: 'stat', stat: 'agi', have: 10, need: 15, ok: false });
-    expect(spin.checks).toContainEqual({ kind: 'slot', slot: 'hands', tags: ['fist', 'palm'], ok: true });
+    expect(skills.moves).not.toContain('pr_deflect');
+    const deflect = report.find((r) => r.rule.id === 'deflect')!;
+    expect(deflect.checks).toContainEqual({ kind: 'stat', stat: 'end', have: 10, need: 16, ok: false });
+    expect(deflect.checks).toContainEqual({ kind: 'slot', slot: 'hands', tags: ['fist'], ok: true });
+  });
+
+  it('只看站姿的招：不要装备也不要属性，站姿对了就有，不对就报站姿没过', () => {
+    const at = (stance?: string) => evaluateSkills({ stats: BASE_STATS, items: [], ...(stance ? { stance } : {}) });
+    for (const [stance, move] of [['ninja', 'sp_handspin'], ['karate', 'sp_spinkick'], ['boxing', 'sp_uppercut']] as const) {
+      expect(at(stance).skills.moves, stance).toContain(move);
+      expect(at().skills.moves, stance).not.toContain(move);
+    }
+    // 旋风腿从忍者换到了空手道，撑地回旋不再看拳套和敏捷
+    expect(at('ninja').skills.moves).not.toContain('sp_spinkick');
+    expect(at('karate').skills.moves).not.toContain('sp_handspin');
+    expect(at('karate').report.find((r) => r.rule.id === 'handspin')!.checks).toEqual([{ kind: 'stance', stances: ['ninja'], ok: false }]);
   });
 
   it('默认配装：P1 火拳流、P2 重装流', () => {
-    // 没传站姿：升龙 / 旋风腿 / 飞身蹬 / 破魔升斩这些跟站姿走的招都没有，只剩装备给的
+    // 没传站姿：升龙 / 旋风腿 / 撑地回旋 / 飞身蹬 / 破魔升斩这些跟站姿走的招都没有，只剩装备给的
     expect(loadoutSkills(DEFAULT_LOADOUTS[0]).skills).toEqual({
-      moves: ['sp_fireball', 'sp_handspin', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
+      moves: ['sp_fireball', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
       passives: ['quick_slot', 'quick_slot'],
       normals: {},
       mods: [],

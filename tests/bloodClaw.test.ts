@@ -255,9 +255,9 @@ describe('扑袭', () => {
     }
     expect(used).toBe(true);
     expect(landLag).toBeGreaterThanOrEqual(MOVES.sp_pounce.leap!.landing!);
-    // 对空：炎拳看到人扑过来（还隔着 130 像素）就搓升龙，把人从空中打下来
+    // 对空：对手（炎拳的装备，拳击站姿才有升龙）看到人扑过来（还隔着 130 像素）就搓升龙，把人从空中打下来
     const flame = KITS.find((k) => k.id === 'flame')!;
-    const s2 = createGame([bloodBuild(), loadoutBuild(flame.loadout, undefined, flame.stance)]);
+    const s2 = createGame([bloodBuild(), loadoutBuild(flame.loadout, undefined, 'boxing')]);
     s2.phase = 'fight';
     s2.phaseFrame = 100;
     s2.fighters[0].x = 500 * SUB;
