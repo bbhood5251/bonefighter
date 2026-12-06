@@ -62,7 +62,7 @@ describe('体型进构成', () => {
     const names = (items: ReturnType<typeof item>[], body?: string) =>
       itemsSkills(items, [], undefined, body).report.filter((r) => r.ok).map((r) => r.rule.id);
     // 疾风靴：标准体型敏 15 正好有流星坠（脚上 kick + 敏 ≥ 14）；轻灵敏 20 还多出鹰落踢（敏 ≥ 18）
-    // （旋风腿、升龙、撑地回旋现在只看站姿，不看属性，所以这里用还带属性门槛的规则）
+    // （升龙、撑地回旋现在只看站姿，不看属性，所以这里用还带属性门槛的规则）
     expect(names([item('boots_wind'), item('gauntlet_flame')])).toContain('meteor');
     expect(names([item('gauntlet_flame')])).not.toContain('meteor');
     expect(names([item('boots_wind')])).not.toContain('divekick');

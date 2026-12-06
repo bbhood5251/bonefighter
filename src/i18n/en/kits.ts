@@ -6,12 +6,12 @@ type En = Partial<Pick<Kit, 'name' | 'blurb' | 'tagline'>>;
 export const EN_KITS: Record<string, En> = {
   flame: {
     name: 'Blaze Fist',
-    blurb: 'Hadou Wave · Blaze Wave, Whirlwind Kick',
+    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Whirlwind Kick',
     tagline: 'A brawler who meets you head-on with burning fists and feet',
   },
   ninja: {
     name: 'Gale Ninja',
-    blurb: 'Handstand Spin, Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
+    blurb: 'Handstand Spin, Whirlwind Kick, Shuriken, Air Shuriken, Fuma Shuriken, Wind Dance, Wind Ride, Substitution, Shadow Clone, Backstab, Hawk Dive Kick, Slide, Gale Kicks, Sway, Roll, Mikiri',
     tagline: 'Comes and goes like the wind: shuriken on the ground, full air combos in the sky',
   },
   juggernaut: {
@@ -31,17 +31,17 @@ export const EN_KITS: Record<string, En> = {
   },
   waltz: {
     name: 'Iron Waltz',
-    blurb: 'Wheel Rush, Blade Wheel Kick, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
+    blurb: 'Wheel Rush, Blade Wheel Kick, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick, Whirlwind Kick',
     tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
   },
   blood: {
     name: 'Blood Claw',
-    blurb: 'Lifesteal, Blood Kill, Pounce Strike, Rising Dragon, Rending Rush · Chasing Claw · Sky Rend, Low Claw, Pouncing Claw, Double Jump',
+    blurb: 'Lifesteal, Blood Kill, Pounce Strike, Combo Punch I · Combo Punch II · Sky Rend, Combo Punch III, Whirlwind Kick, Pouncing Claw, Double Jump',
     tagline: 'A beast that chains steel-claw combos and drinks blood to keep going',
   },
   exorcist: {
     name: 'Silversworn Exorcist',
-    blurb: 'Oath Awakening, Wave Sword, Demonbane Ascension, Stigmata Thrust, Greatsword, Suplex, Iron Shoulder, Super Armor',
+    blurb: 'Oath Awakening, Wave Sword, Demonbane Ascension, Stigmata Thrust, Whirlwind Kick, Greatsword, Suplex, Iron Shoulder, Super Armor',
     tagline: 'A swordswoman with an exorcist greatsword, strong and quick; her charged thrust cannot be blocked',
   },
   crimson: {

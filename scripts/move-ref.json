@@ -579,7 +579,7 @@
   ]
  },
  "c_lp_claw": {
-  "name": "低爪撩",
+  "name": "组合拳三式",
   "stance": "crouch",
   "kind": "normal",
   "startup": 5,
@@ -745,7 +745,7 @@
   ]
  },
  "sp_clawrush": {
-  "name": "裂爪突",
+  "name": "组合拳一式",
   "stance": "stand",
   "kind": "special",
   "startup": 9,
@@ -756,14 +756,17 @@
   "input": "236K"
  },
  "fu_claw_chase": {
-  "name": "追爪",
+  "name": "组合拳二式",
   "stance": "stand",
   "kind": "followup",
   "startup": 6,
   "active": 3,
   "recovery": 15,
   "damage": 50,
-  "level": "mid"
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
  },
  "fu_claw_rend": {
   "name": "裂空爪",

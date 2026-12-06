@@ -247,8 +247,8 @@ const sp = SIM_PARTS;
 
 /** 每个站姿绑定的一件装备（换不掉）和自带的技能（技能规则的 id，不看属性门槛直接会） */
 export const STARTERS: Readonly<Record<string, { item: string; skills: readonly string[] }>> = {
-  karate: { item: 'gauntlet_flame', skills: ['spinkick'] },
-  boxing: { item: 'claws', skills: ['uppercut', 'clawrush', 'claw_chase', 'claw_low'] },
+  karate: { item: 'gauntlet_flame', skills: ['uppercut'] },
+  boxing: { item: 'claws', skills: ['clawrush', 'claw_chase', 'claw_low'] },
   sword: { item: 'ex_sword', skills: ['sword_rise'] },
   ninja: { item: 'cape_wind', skills: ['handspin'] },
   heavy: { item: 'shield_back', skills: ['dropkick'] },

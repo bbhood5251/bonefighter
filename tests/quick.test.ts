@@ -37,8 +37,8 @@ const D = IN.DOWN;
 const L = IN.LEFT;
 const at = (t0: number, v: number) => (t: number) => (t === t0 ? v : 0);
 const fire = () => items('gauntlet_flame', 'robe_flame', 'crown_flame', 'bracer_flame'); // 波动（两件火）
-/** 拳击站姿：多一招升龙（升龙只跟站姿走，和装备、属性无关） */
-const karate = (its: ReturnType<typeof items>, quick?: readonly string[]) => itemsBuild(its, [], quick, 'boxing');
+/** 空手道站姿：多一招升龙（升龙只跟站姿走，和装备、属性无关） */
+const karate = (its: ReturnType<typeof items>, quick?: readonly string[]) => itemsBuild(its, [], quick, 'karate');
 
 describe('槽数', () => {
   it('人人 2 槽；敏 ≥ 18、每件科技装备各 +1；最多 4', () => {
@@ -73,12 +73,15 @@ describe('配置', () => {
     const fourItems = [...fire().filter((i) => i.slot !== 'head' && i.slot !== 'arms'), ...items('tac_visor', 'neuro_bracer', 'boots_wind')];
     const four = karate(fourItems);
     expect(four.quickSlots).toBe(4);
-    // 623 的升龙排在 236 的波动、裂爪突前面（按指令优先级）；空中的鹰落踢排在地面必杀技后面
-    expect(four.quick).toEqual(['sp_uppercut', 'sp_fireball', 'sp_clawrush', 'sp_divekick']);
-    // 换成重装站姿：623 的换成飞身蹬，照样排在 236 的前面；拳击站姿的裂爪突没了，超必杀补在最后
-    expect(itemsBuild(fourItems, [], undefined, 'heavy').quick).toEqual(['sp_dropkick', 'sp_fireball', 'sp_divekick', 'su_inferno']);
+    // 623 的升龙排在 236 的波动前面（按指令优先级）；空中的鹰落踢排在地面必杀技后面；
+    // 疾风靴（脚上是踢的装备、敏捷够）给的旋风腿跟哪个站姿都有，214 排最后
+    expect(four.quick).toEqual(['sp_uppercut', 'sp_fireball', 'sp_divekick', 'sp_spinkick']);
+    // 换成重装站姿：623 的换成飞身蹬，照样排在 236 的前面
+    expect(itemsBuild(fourItems, [], undefined, 'heavy').quick).toEqual(['sp_dropkick', 'sp_fireball', 'sp_divekick', 'sp_spinkick']);
     // 换成忍者站姿：没有 623 的招，236 的波动、撑地回旋排前面
-    expect(itemsBuild(fourItems, [], undefined, 'ninja').quick).toEqual(['sp_fireball', 'sp_handspin', 'sp_divekick', 'su_inferno']);
+    expect(itemsBuild(fourItems, [], undefined, 'ninja').quick).toEqual(['sp_fireball', 'sp_handspin', 'sp_divekick', 'sp_spinkick']);
+    // 换成拳击站姿：升龙没了，换成 236K 的组合拳一式
+    expect(itemsBuild(fourItems, [], undefined, 'boxing').quick).toEqual(['sp_fireball', 'sp_clawrush', 'sp_divekick', 'sp_spinkick']);
     // 候选顺序：超必杀都排在普通必杀技后面
     const c = quickCandidates(four);
     const firstSuper = c.findIndex((id) => id.startsWith('su_'));
@@ -118,7 +121,7 @@ describe('出招', () => {
     const s = fight(karate(fire(), ['sp_uppercut']), undefined, 50);
     const ev = run(s, 60, (t) => (t === 0 ? IN.LP : t === 6 ? IN.SP : 0));
     const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0).map((e) => e.move);
-    expect(hits).toEqual(['s_lp_boxing', 'sp_uppercut']);
+    expect(hits).toEqual(['s_lp', 'sp_uppercut']);
   });
 
   it('超必杀也能放进槽：能量够才出，不够什么都不出', () => {

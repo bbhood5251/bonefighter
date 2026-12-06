@@ -172,7 +172,7 @@ describe('绑定技能的部位和坏了之后的构成', () => {
     }
     // 解锁照旧要穿着：没有 kick 的脚就没有鹰落踢
     expect(build('hood_ninja', 'wraps_wind').specials).not.toContain('sp_divekick');
-    // 站姿自带的招（空手道的旋风腿、忍者的撑地回旋）不绑在哪个部位上，什么坏了都不丢
+    // 旋风腿（脚上 kick + 敏 15，解锁后坏了也不丢）和站姿自带的招（忍者的撑地回旋）什么坏了都不丢
     const stanceMoves = { karate: 'sp_spinkick', ninja: 'sp_handspin' } as const;
     for (const [stance, move] of Object.entries(stanceMoves)) {
       const b = itemsBuild(['boots_wind', 'hood_ninja', 'wraps_wind'].map(item), [], undefined, stance);

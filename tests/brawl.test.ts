@@ -29,8 +29,8 @@ describe('brawl', () => {
 
   it('每个站姿自带一件绑定装备和技能（不看属性门槛）', () => {
     const want: Record<string, [string, string[]]> = {
-      karate: ['gauntlet_flame', ['sp_spinkick']],
-      boxing: ['claws', ['sp_uppercut', 'sp_clawrush', 'fu_claw_chase']],
+      karate: ['gauntlet_flame', ['sp_uppercut']],
+      boxing: ['claws', ['sp_clawrush', 'fu_claw_chase']],
       sword: ['ex_sword', ['sp_sword_rise']],
       ninja: ['cape_wind', ['sp_handspin']],
       heavy: ['shield_back', ['sp_dropkick']],
@@ -48,6 +48,9 @@ describe('brawl', () => {
     const box = make('s', 'boxing').actors[0].build;
     expect(box.followUps).toContain('fu_claw_chase');
     expect(box.normals.crouch.LP).toBe('c_lp_claw');
+    // 升龙是空手道的，拳击没有；旋风腿不跟站姿走（要脚上有踢的装备），空手道开局也没有
+    expect(box.moves).not.toContain('sp_uppercut');
+    expect(make('s', 'karate').actors[0].build.moves).not.toContain('sp_spinkick');
   });
 
   it('上下是纵轴：往里往外走，出不了地面', () => {
@@ -225,7 +228,7 @@ describe('brawl', () => {
     expect(p.f.meter).toBeGreaterThanOrEqual(2000);
   });
 
-  it('一键连招自动接衍生技：裂爪突打中后连按拳 → 追爪', () => {
+  it('一键连招自动接衍生技：组合拳一式打中后连按拳 → 二式', () => {
     const w = make('follow', 'boxing');
     const { p } = dummy(w, 120);
     const k = p.build.quick.indexOf('sp_clawrush');

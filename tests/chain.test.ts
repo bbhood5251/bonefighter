@@ -138,7 +138,7 @@ describe('一键连招接衍生技', () => {
   const claw = (moves: string[]) => computeBuild(itemsStats([]), { moves, passives: [], normals: {}, mods: [] });
   const rush = [D, D | R, R | IN.HK];
 
-  /** 搓出裂爪突，之后每 6 帧按一下 btn */
+  /** 搓出组合拳一式，之后每 6 帧按一下 btn */
   function after(b: FighterBuild, btn: number): string[] {
     const s = fight(b, 120);
     const hits: string[] = [];
@@ -149,11 +149,11 @@ describe('一键连招接衍生技', () => {
     return hits;
   }
 
-  it('裂爪突打中后连按重拳：追爪（本来要按脚）→ 裂空爪，三段都接上', () => {
+  it('组合拳一式打中后连按重拳：组合拳二式（本来要按脚）→ 裂空爪，三段都接上', () => {
     expect(after(claw(['sp_clawrush', 'fu_claw_chase', 'fu_claw_rend']), IN.HP)).toEqual(['sp_clawrush', 'fu_claw_chase', 'fu_claw_rend']);
   });
 
-  it('别的键不会乱接：按轻拳接不出要按脚的追爪；没解锁的衍生技也接不出来', () => {
+  it('别的键不会乱接：按轻拳接不出要按脚的组合拳二式；没解锁的衍生技也接不出来', () => {
     expect(after(claw(['sp_clawrush', 'fu_claw_chase']), IN.LP)[1]).not.toBe('fu_claw_chase');
     expect(after(claw(['sp_clawrush']), IN.HP).filter((id) => id.startsWith('fu_'))).toEqual([]);
   });

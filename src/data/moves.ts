@@ -752,7 +752,7 @@ const list: MoveData[] = [
   },
   // ---------------- 由装备替换进来的普通技（见 data/skills.ts 里 kind: 'normal' 的规则）
   {
-    id: 'c_lp_claw', name: '低爪撩', stance: 'crouch', ...LIGHT,
+    id: 'c_lp_claw', name: '组合拳三式', stance: 'crouch', ...LIGHT,
     startup: 5, active: 3, recovery: 9,
     hitboxes: [{ x: 48, y: 0, w: 50, h: 32 }],
     hurtExtend: { x: 24, y: 0, w: 56, h: 30 },
@@ -871,7 +871,7 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_light' },
   },
   {
-    id: 'sp_clawrush', name: '裂爪突', stance: 'stand', ...HEAVY, special: true,
+    id: 'sp_clawrush', name: '组合拳一式', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '236', button: 'K', window: 12 },
     startup: 9, active: 6, recovery: 20,
     advance: { from: 3, to: 14, vx: 950 },
@@ -879,16 +879,16 @@ const list: MoveData[] = [
     hurtExtend: { x: 20, y: 56, w: 60, h: 44 },
     damage: 75, hitstun: 18, blockstun: 12, level: 'mid',
   },
-  // 裂爪突的衍生技：裂爪突打中后再按脚 → 追爪；追爪打中后按拳 → 裂空爪。
-  // 裂爪突单发打中也是收招比硬直长（会被反击），接上追爪才变成有利，接满三段击飞收尾。
+  // 拳击站姿的组合拳（招式 id 还是原来爪的那几个）：一式打中后再按脚 → 二式，二式打中直接击倒；戴着爪的话二式打中后按拳 → 裂空爪。
+  // 一式单发打中也是收招比硬直长（会被反击），接上二式才收得住。
   {
-    id: 'fu_claw_chase', name: '追爪', stance: 'stand', ...HEAVY, hitstop: 9,
+    id: 'fu_claw_chase', name: '组合拳二式', stance: 'stand', ...HEAVY, hitstop: 9,
     followUp: { after: ['sp_clawrush'], button: 'K' },
     startup: 6, active: 3, recovery: 15,
     advance: { from: 0, to: 6, vx: 450 },
     hitboxes: [{ x: 38, y: 70, w: 70, h: 44 }],
     hurtExtend: { x: 20, y: 70, w: 60, h: 40 },
-    damage: 50, hitstun: 22, blockstun: 10, level: 'mid', anim: 's_hp',
+    damage: 50, hitstun: 0, blockstun: 10, level: 'mid', knockdown: true, anim: 's_hp',
   },
   {
     id: 'fu_claw_rend', name: '裂空爪', stance: 'stand', ...HEAVY, hitstop: 13,

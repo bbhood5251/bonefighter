@@ -256,7 +256,7 @@ describe('空中必杀技与当身', () => {
     expect(hits / used).toBeGreaterThan(0.5);
   });
 
-  it('血爪打中裂爪突后会接衍生技，连到裂空爪', () => {
+  it('血爪打中组合拳一式后会接衍生技，连到裂空爪', () => {
     const used = { fu_claw_chase: 0, fu_claw_rend: 0, sp_clawrush: 0 } as Record<string, number>;
     for (const seed of SEEDS) {
       const cpu = createController('cpu', { seed, difficulty: 'hard' });
@@ -267,7 +267,7 @@ describe('空中必杀技与当身', () => {
         s.fighters[0].hp = 1000;
       }
     }
-    // 血爪的电脑大多出飞身蹬和超必杀，裂爪突打中的次数本来就少（只有个位数），这里只要求接得上衍生技
+    // 血爪的电脑大多出飞身蹬和超必杀，组合拳一式打中的次数本来就少（只有个位数），这里只要求接得上衍生技
     expect(used.sp_clawrush).toBeGreaterThan(0);
     expect(used.fu_claw_chase).toBeGreaterThan(0);
     expect(used.fu_claw_rend).toBeGreaterThan(0);

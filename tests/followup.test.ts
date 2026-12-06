@@ -9,14 +9,14 @@ import { createGame, step } from '../src/logic/sim';
 import type { GameState } from '../src/logic/types';
 import { formatNotation } from '../src/ui/skillText';
 
-// 衍生技：裂爪突 → 追爪 → 裂空爪。前两段跟拳击站姿走（和装备、属性无关），裂空爪另外要手上是爪 + 敏捷 22。
+// 衍生技：组合拳一式 → 组合拳二式 → 裂空爪。前两段跟拳击站姿走（和装备、属性无关），裂空爪另外要手上是爪 + 敏捷 22。
 
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
-/** 拳击站姿（裂爪突、追爪都是它给的）穿这几件装备 */
+/** 拳击站姿（组合拳一式、组合拳二式都是它给的）穿这几件装备 */
 const build = (...ids: string[]) => itemsBuild(ids.map(item), [], undefined, 'boxing');
 
 // 钢爪 敏+3；疾风靴 +5；羽翼 +5；忍者头巾 +4 —— 基础敏捷 10
-const AGI17 = ['claws', 'hood_ninja']; // 17：裂爪突 + 追爪（站姿给的）
+const AGI17 = ['claws', 'hood_ninja']; // 17：组合拳一式 + 组合拳二式（站姿给的）
 const AGI18 = ['claws', 'boots_wind']; // 18：一样，还不到裂空爪的门槛
 const AGI23 = ['claws', 'boots_wind', 'wings']; // 23：+ 裂空爪
 
@@ -51,7 +51,7 @@ const CLAW_RUSH: [number, number][] = [
 ];
 
 describe('衍生技解锁', () => {
-  it('拳击站姿就有裂爪突和追爪（不看装备和敏捷）；裂空爪另外要爪 + 敏捷 22', () => {
+  it('拳击站姿就有组合拳一式和组合拳二式（不看装备和敏捷）；裂空爪另外要爪 + 敏捷 22', () => {
     // 光着身子、敏捷 10 也有前两段
     expect(build().specials).toContain('sp_clawrush');
     expect(build().followUps).toEqual(['fu_claw_chase']);
@@ -61,7 +61,7 @@ describe('衍生技解锁', () => {
     expect(build(...AGI23).followUps).toEqual(['fu_claw_chase', 'fu_claw_rend']);
   });
 
-  it('别的站姿、不传站姿：爪和敏捷再够也没有裂爪突和追爪', () => {
+  it('别的站姿、不传站姿：爪和敏捷再够也没有组合拳一式和组合拳二式', () => {
     for (const stance of [undefined, 'karate', 'ninja']) {
       const b = itemsBuild(AGI23.map(item), [], undefined, stance);
       expect(b.specials, String(stance)).not.toContain('sp_clawrush');
@@ -79,12 +79,12 @@ describe('衍生技解锁', () => {
   });
 
   it('出招表记法', () => {
-    expect(formatNotation('裂爪突命中后 K')).toBe('裂爪突命中后 + 脚');
+    expect(formatNotation('组合拳一式命中后 K')).toBe('组合拳一式命中后 + 脚');
   });
 });
 
 describe('衍生技连段', () => {
-  /** 裂爪突打中后，每段打中再按下一段的键 */
+  /** 组合拳一式打中后，每段打中再按下一段的键 */
   function chain(p1: string[] | FighterBuild) {
     const s = fight(p1);
     const presses: [number, number][] = [...CLAW_RUSH];
@@ -103,9 +103,25 @@ describe('衍生技连段', () => {
     return { s, seen };
   }
 
-  it('敏捷 18（不到裂空爪的门槛）：裂爪突 → 追爪', () => {
+  it('敏捷 18（不到裂空爪的门槛）：组合拳一式 → 组合拳二式', () => {
     const { seen } = chain(AGI18);
     expect(seen).toEqual(['sp_clawrush', 'fu_claw_chase']);
+  });
+
+  it('组合拳二式打中直接击倒（不用接到第三段）', () => {
+    const s = fight(AGI18);
+    const pending = [IN.LK];
+    let downed = false;
+    for (let t = 0; t < 160; t++) {
+      const f = s.fighters[0];
+      let input = CLAW_RUSH.find((p) => p[0] === t)?.[1] ?? 0;
+      if (f.move?.hit && pending.length && t % 2 === 0) input = pending.shift()!;
+      step(s, [input, 0]);
+      if (s.fighters[0].move?.id === 'fu_claw_chase' && s.fighters[1].state === 'knockdown') downed = true;
+      if (s.fighters[1].state === 'knockdown') downed = downed || s.fighters[0].move?.id !== 'sp_clawrush';
+    }
+    expect(MOVES.fu_claw_chase.knockdown).toBe(true);
+    expect(downed).toBe(true);
   });
 
   it('敏捷 23：三段连到底，最后一下击飞', () => {
@@ -116,12 +132,12 @@ describe('衍生技连段', () => {
   });
 
   it('没解锁衍生技时按了也没有衍生', () => {
-    // 裂爪突和追爪现在是站姿一起给的，凑不出「只有裂爪突」的配装，直接造一个只会裂爪突的
+    // 组合拳一式和组合拳二式现在是站姿一起给的，凑不出「只有组合拳一式」的配装，直接造一个只会组合拳一式的
     const { seen } = chain(computeBuild(itemsStats(AGI17.map(item)), { moves: ['sp_clawrush'], passives: [], normals: {}, mods: [] }));
     expect(seen).toEqual(['sp_clawrush']);
   });
 
-  it('裂爪突被防住时接不了（衍生技要求打中）', () => {
+  it('组合拳一式被防住时接不了（衍生技要求打中）', () => {
     const s = fight(AGI23);
     // P2 一直按后 = 站防
     const seen = run(s, [...CLAW_RUSH, [16, IN.LK], [18, IN.LK], [20, IN.LK]], 60, IN.RIGHT);
@@ -149,7 +165,7 @@ describe('帧优势', () => {
     return dFree - aFree;
   }
 
-  it('裂爪突单发打中是不利的（会被反击），接上追爪后变成有利', () => {
+  it('组合拳一式单发打中是不利的（会被反击），接上组合拳二式把人打倒后是有利的', () => {
     expect(advantage(AGI17, [])).toBeLessThan(0);
     expect(advantage(AGI18, [IN.LK])).toBeGreaterThan(0);
   });
@@ -167,7 +183,7 @@ describe('自定义衍生技', () => {
     expect(c.move.motion).toBeUndefined();
     expect(customRule(c)).toMatchObject({ kind: 'move', grants: 'cm_tail' });
 
-    // 拳击站姿才有裂爪突可挂；站姿自带的追爪排在后面
+    // 拳击站姿才有组合拳一式可挂；站姿自带的组合拳二式排在后面
     const b = itemsBuild([item('claws'), item('hood_ninja')], [c], undefined, 'boxing');
     expect(b.followUps).toEqual(['cm_tail', 'fu_claw_chase']);
     const s = createGame([b, itemsBuild([], [])]);

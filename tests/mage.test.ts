@@ -66,13 +66,22 @@ describe('魔法属性', () => {
     expect(mage().commands).toEqual(expect.arrayContaining(['dg_blink', 'dg_blink_back']));
     for (const id of magic) expect(flame().specials, id).not.toContain(id);
     expect(flame().commands).not.toContain('dg_blink');
-    // 升龙跟拳击站姿走：炎拳、法师（都是空手道）没有，换成拳击才有；空手道自带的是旋风腿
+    // 升龙跟空手道站姿走：炎拳、法师（都是空手道）有，换成拳击（给的是组合拳一式）、持剑就没了
     const withStance = (id: string, st = kit(id).stance) => loadoutBuild(kit(id).loadout, undefined, st);
-    expect(withStance('flame').specials).not.toContain('sp_uppercut');
-    expect(withStance('flame').specials).toContain('sp_spinkick');
-    expect(withStance('crimson').specials).toContain('sp_spinkick');
-    expect(withStance('crimson', 'boxing').specials).toContain('sp_uppercut');
-    expect(withStance('crimson', 'sword').specials).not.toContain('sp_spinkick');
+    expect(withStance('flame').specials).toContain('sp_uppercut');
+    expect(withStance('crimson').specials).toContain('sp_uppercut');
+    expect(withStance('crimson', 'boxing').specials).not.toContain('sp_uppercut');
+    expect(withStance('crimson', 'boxing').specials).toContain('sp_clawrush');
+    expect(withStance('crimson', 'sword').specials).not.toContain('sp_uppercut');
+    // 旋风腿不看站姿，看脚上踢的装备 + 敏 15：炎拳（疾风靴）换什么站姿都有；法师脚上也是踢的装备，但敏捷不够，哪个站姿都没有
+    expect(kit('flame').stance).toBe('karate');
+    expect(kit('crimson').stance).toBe('karate');
+    expect(loadoutStats(kit('flame').loadout).agi).toBeGreaterThanOrEqual(15);
+    expect(loadoutStats(kit('crimson').loadout).agi).toBeLessThan(15);
+    for (const st of ['karate', 'boxing', 'sword', 'ninja']) {
+      expect(withStance('flame', st).specials, st).toContain('sp_spinkick');
+      expect(withStance('crimson', st).specials, st).not.toContain('sp_spinkick');
+    }
   });
 
   it('波动是魔法招式：法师的波动比炎拳的疼', () => {
@@ -221,8 +230,9 @@ describe('瞬身', () => {
 });
 
 describe('和体型搭配', () => {
-  it('法师配空手道站姿（有旋风腿）和轻灵体型（敏捷够翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
-    // 旋风腿现在跟空手道站姿走（忍者站姿给的是撑地回旋）
+  it('法师配轻灵体型（敏捷够了：有旋风腿，也能翻滚了）：214K 还是地雷，3LK 还是瞬身', () => {
+    // 旋风腿看脚上踢的装备 + 敏 15：法师本来敏捷不够，轻灵体型补上了
+    expect(loadoutBuild(kit('crimson').loadout, undefined, 'karate').specials).not.toContain('sp_spinkick');
     const b = loadoutBuild(kit('crimson').loadout, undefined, 'karate', 'lithe');
     expect(b.specials).toContain('sp_spinkick');
     const s = fight(b, 500);

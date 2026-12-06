@@ -77,8 +77,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { fire: 2 } },
   },
   {
-    // 站姿自带的招牌技能（下面这几条只看站姿：升斩 / 升龙 / 旋风腿 / 撑地回旋 / 地旋刃 / 飞身蹬 / 裂爪突 / 追爪 / 低爪撩），不看装备和属性。
-    // 623P：剑客低架是升斩，拳击是升龙。214K 旋风腿：空手道
+    // 站姿自带的招牌技能（下面这几条只看站姿：升斩 / 升龙 / 撑地回旋 / 地旋刃 / 飞身蹬 / 组合拳一式 / 二式 / 三式），不看装备和属性。
+    // 623P：剑客低架是升斩，空手道是升龙
     id: 'sword_rise', name: '破魔升斩', kind: 'move', grants: 'sp_sword_rise', notation: '623P',
     desc: '拔出背上的大剑往上抡一个大半圆，身前到头顶全砍得到，命中击飞。起手无敌很短，收招非常慢，打空必挨一套',
     requires: { stance: ['sword'] },
@@ -86,7 +86,7 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'uppercut', name: '升龙', kind: 'move', grants: 'sp_uppercut', notation: '623P',
     desc: '起手无敌的对空技，命中击飞',
-    requires: { stance: ['boxing'] },
+    requires: { stance: ['karate'] },
   },
   {
     // 排在旋风腿前面：同一个指令，两样都凑齐的配装（比如法师配轻灵体型）出地雷
@@ -97,7 +97,9 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'spinkick', name: '旋风腿', kind: 'move', grants: 'sp_spinkick', notation: '214K',
     desc: '边转边前进，命中击倒；蹲下可躲',
-    requires: { stance: ['karate'] },
+    // 不跟站姿走：脚上有踢的装备、敏捷够就有（哪个站姿都行），解锁后脚上的装备坏了也不丢
+    requires: { slotTags: { feet: ['kick'] }, stats: { agi: 15 } },
+    unbreakable: true,
   },
   {
     // 铁舞术。623K：铁舞站姿是地旋刃，重装站姿是飞身蹬
@@ -113,23 +115,23 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'handspin', name: '撑地回旋', kind: 'move', grants: 'sp_handspin', notation: '236K',
     desc: '单手撑地，腿贴着地面扫两圈：下段，身前身后都打得到，击倒；被防破绽很大',
-    // 忍者站姿自带。236K：忍者是撑地回旋，拳击是裂爪突
+    // 忍者站姿自带。236K：忍者是撑地回旋，拳击是组合拳一式
     requires: { stance: ['ninja'] },
   },
   {
-    id: 'clawrush', name: '裂爪突', kind: 'move', grants: 'sp_clawrush', notation: '236K',
-    desc: '高速前冲斩击。单发打中也收招慢，会被反击；打中后可以接衍生技（追爪）',
+    id: 'clawrush', name: '组合拳一式', kind: 'move', grants: 'sp_clawrush', notation: '236K',
+    desc: '高速前冲的一击。单发打中也收招慢，会被反击；打中后可以接衍生技（组合拳二式）',
     requires: { stance: ['boxing'] },
   },
   {
-    id: 'claw_chase', name: '追爪', kind: 'move', grants: 'fu_claw_chase', notation: '裂爪突命中后 K',
-    desc: '衍生技：裂爪突打中后追加一爪，打中后变成有利',
+    id: 'claw_chase', name: '组合拳二式', kind: 'move', grants: 'fu_claw_chase', notation: '一式命中后 K',
+    desc: '衍生技：一式打中后追加一击，打中直接击倒',
     requires: { stance: ['boxing'] },
   },
   {
-    id: 'claw_rend', name: '裂空爪', kind: 'move', grants: 'fu_claw_rend', notation: '追爪命中后 P',
-    desc: '衍生技：追爪打中后上挑击飞，三段连击收尾',
-    // 接在追爪后面：追爪是拳击站姿的，别的站姿拿到这一段也用不出来
+    id: 'claw_rend', name: '裂空爪', kind: 'move', grants: 'fu_claw_rend', notation: '二式命中后 P',
+    desc: '衍生技：组合拳二式打中后上挑击飞，三段连击收尾（要戴爪）',
+    // 接在组合拳二式后面：二式是拳击站姿的，别的站姿拿到这一段也用不出来
     requires: { stance: ['boxing'], slotTags: { hands: ['claw'] }, stats: { agi: 22 } },
   },
   {
@@ -181,8 +183,8 @@ const RULES_ZH: SkillRule[] = [
   // （招式在 data/moves.ts「站姿专属的站立普通技」）。排在装备的替换规则后面：装备换掉的位置以装备为准
   {
     // 拳击站姿自带。放在站姿这一段：有剑技的时候蹲轻拳用剑（下扫）
-    id: 'claw_low', name: '低爪撩', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
-    desc: '蹲轻拳变为下段爪击，距离更远，必须蹲防',
+    id: 'claw_low', name: '组合拳三式', kind: 'normal', grants: 'c_lp_claw', replaces: 'crouch.LP',
+    desc: '蹲轻拳变为压低身子的下段拳，距离更远，必须蹲防',
     requires: { stance: ['boxing'] },
   },
   {

@@ -35,7 +35,7 @@ export function formatNotation(n: string | undefined): string {
   if (!n) return '';
   const m = /^(\D*?)\s*(\d+)([A-Z]*)$/.exec(n);
   if (!m) {
-    // 衍生技：'裂爪突命中后 K' → 裂爪突命中后 + 脚
+    // 衍生技：'一式命中后 K' → 一式命中后 + 脚
     const f = /^(.*?)\s+([A-Z]+)$/.exec(n);
     return f && BUTTONS[f[2]] ? `${f[1]} + ${BUTTONS[f[2]]}` : n;
   }

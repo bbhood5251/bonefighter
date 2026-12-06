@@ -33,7 +33,7 @@ const replaced = (normals: Record<string, string>) => computeBuild(BASE_STATS, {
 const item = (id: string) => getAllItems().find((it) => it.id === id)!;
 
 describe('普通技替换规则', () => {
-  it('拳击站姿：蹲轻拳换成低爪撩，戴不戴钢爪都一样；别的站姿、没有站姿不算', () => {
+  it('拳击站姿：蹲轻拳换成组合拳三式，戴不戴钢爪都一样；别的站姿、没有站姿不算', () => {
     const claws = [{ slot: 'hands', tags: ['claw'] }];
     const on = evaluateSkills({ stats: BASE_STATS, items: [], stance: 'boxing' }).skills;
     expect(on.normals['crouch.LP']).toBe('c_lp_claw');
@@ -62,7 +62,7 @@ describe('普通技替换规则', () => {
 });
 
 describe('对局中的替换', () => {
-  it('拳击站姿（装备钢爪）↓ + 轻拳出低爪撩，默认配装仍是蹲轻拳', () => {
+  it('拳击站姿（装备钢爪）↓ + 轻拳出组合拳三式，默认配装仍是蹲轻拳', () => {
     const claw = itemsBuild([item('claws')], [], undefined, 'boxing');
     const s = fightAt(200, [claw, BASE_BUILD]);
     step(s, [IN.DOWN | IN.LP, IN.DOWN | IN.LP]);

@@ -45,7 +45,7 @@ describe('技能规则引擎', () => {
   });
 
   it('部位标签要在指定部位：拳套必须戴在手上', () => {
-    // 化劲：手上有拳套 + 耐 16（升龙 / 撑地回旋现在只看站姿）
+    // 化劲：手上有拳套 + 耐 16（升龙 / 撑地回旋只看站姿）
     const tough = addStats(BASE_STATS, { str: 0, agi: 0, end: 10, wgt: 0 });
     expect(unlocked([{ slot: 'hands', tags: ['fist'] }], tough).moves).toContain('pr_deflect');
     expect(unlocked([{ slot: 'head', tags: ['fist'] }], tough).moves).not.toContain('pr_deflect');
@@ -61,20 +61,41 @@ describe('技能规则引擎', () => {
 
   it('只看站姿的招：不要装备也不要属性，站姿对了就有，不对就报站姿没过', () => {
     const at = (stance?: string) => evaluateSkills({ stats: BASE_STATS, items: [], ...(stance ? { stance } : {}) });
-    for (const [stance, move] of [['ninja', 'sp_handspin'], ['karate', 'sp_spinkick'], ['boxing', 'sp_uppercut']] as const) {
+    for (const [stance, move] of [['ninja', 'sp_handspin'], ['karate', 'sp_uppercut'], ['boxing', 'sp_clawrush']] as const) {
       expect(at(stance).skills.moves, stance).toContain(move);
       expect(at().skills.moves, stance).not.toContain(move);
     }
-    // 旋风腿从忍者换到了空手道，撑地回旋不再看拳套和敏捷
-    expect(at('ninja').skills.moves).not.toContain('sp_spinkick');
+    // 升龙回到空手道，拳击站姿给的是组合拳（一式 / 二式 / 三式），没有升龙；撑地回旋只看忍者站姿
+    expect(at('boxing').skills.moves).toEqual(expect.arrayContaining(['sp_clawrush', 'fu_claw_chase']));
+    expect(at('boxing').skills.normals['crouch.LP']).toBe('c_lp_claw');
+    expect(at('karate').skills.normals['crouch.LP']).toBeUndefined();
+    expect(at('boxing').skills.moves).not.toContain('sp_uppercut');
+    expect(at('karate').skills.moves).not.toContain('sp_clawrush');
     expect(at('karate').skills.moves).not.toContain('sp_handspin');
     expect(at('karate').report.find((r) => r.rule.id === 'handspin')!.checks).toEqual([{ kind: 'stance', stances: ['ninja'], ok: false }]);
+    expect(at('boxing').report.find((r) => r.rule.id === 'uppercut')!.checks).toEqual([{ kind: 'stance', stances: ['karate'], ok: false }]);
+    // 旋风腿不跟站姿走：脚上有踢的装备 + 敏 15，哪个站姿（没站姿也行）都有；少一样就没有
+    const quickFeet = addStats(BASE_STATS, { str: 0, agi: 15 - BASE_STATS.agi, end: 0, wgt: 0 });
+    const kick = (stats: typeof BASE_STATS, slot: 'feet' | 'hands', stance?: string) =>
+      evaluateSkills({ stats, items: [{ slot, tags: ['kick'] }], ...(stance ? { stance } : {}) });
+    for (const stance of [undefined, 'karate', 'ninja', 'boxing', 'heavy']) {
+      expect(kick(quickFeet, 'feet', stance).skills.moves, String(stance)).toContain('sp_spinkick');
+      expect(at(stance).skills.moves, String(stance)).not.toContain('sp_spinkick');
+    }
+    expect(kick(quickFeet, 'hands').skills.moves).not.toContain('sp_spinkick');
+    const slow = kick(addStats(BASE_STATS, { str: 0, agi: 14 - BASE_STATS.agi, end: 0, wgt: 0 }), 'feet');
+    expect(slow.skills.moves).not.toContain('sp_spinkick');
+    const spin = slow.report.find((r) => r.rule.id === 'spinkick')!;
+    expect(spin.checks).toContainEqual({ kind: 'slot', slot: 'feet', tags: ['kick'], ok: true });
+    expect(spin.checks).toContainEqual({ kind: 'stat', stat: 'agi', have: 14, need: 15, ok: false });
+    expect(spin.checks.some((c) => c.kind === 'stance')).toBe(false);
   });
 
   it('默认配装：P1 火拳流、P2 重装流', () => {
-    // 没传站姿：升龙 / 旋风腿 / 撑地回旋 / 飞身蹬 / 破魔升斩这些跟站姿走的招都没有，只剩装备给的
+    // 没传站姿：升龙 / 撑地回旋 / 组合拳 / 飞身蹬 / 破魔升斩这些跟站姿走的招都没有，只剩装备给的
+    // （旋风腿看的是脚上的疾风靴 + 敏捷，不看站姿，所以还在）
     expect(loadoutSkills(DEFAULT_LOADOUTS[0]).skills).toEqual({
-      moves: ['sp_fireball', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
+      moves: ['sp_fireball', 'sp_spinkick', 'su_inferno', 'su_meteor', 'su_burst', ...CHAIN],
       passives: ['quick_slot', 'quick_slot'],
       normals: {},
       mods: [],
@@ -110,7 +131,7 @@ describe('解锁对出招的影响', () => {
     expect(s.fighters[0].move?.id).toBe('s_hp');
   });
 
-  it('236K 裂爪突向前冲并命中', () => {
+  it('236K 组合拳一式向前冲并命中', () => {
     const s = fightAt(200, [withSkills(['sp_clawrush']), BASE_BUILD]);
     const x0 = s.fighters[0].x;
     for (const i of [D, D | R, R | IN.LK] as const) step(s, [i, 0]);

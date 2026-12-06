@@ -62,26 +62,26 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     desc: '1-bar grab super: invincible start, lunge a long way forward; touch the opponent on the way and you pin them, claw four times, then fling them off with a last swipe. Cannot be blocked or teched, and drains half the damage dealt. Misses jumping opponents and opponents in hitstun; huge recovery on whiff. Bound to the claws',
   },
   clawrush: {
-    name: 'Rending Rush',
-    desc: 'High-speed dashing slash. Slow recovery even on hit, so it can be punished; on hit it can continue into a follow-up (Chasing Claw)',
+    name: 'Combo Punch I',
+    desc: 'High-speed dashing strike. Slow recovery even on hit, so it can be punished; on hit it can continue into a follow-up (Combo Punch II)',
   },
   claw_chase: {
-    name: 'Chasing Claw',
-    notation: 'After Rending Rush hits K',
-    desc: 'Follow-up: an extra claw strike after Rending Rush hits. Plus on hit',
+    name: 'Combo Punch II',
+    notation: 'After Combo Punch I hits K',
+    desc: 'Follow-up: an extra strike after Combo Punch I hits. Knocks down on hit',
   },
   claw_rend: {
     name: 'Sky Rend',
-    notation: 'After Chasing Claw hits P',
-    desc: 'Follow-up: a rising slash after Chasing Claw hits that launches. Finishes the three-hit string',
+    notation: 'After Combo Punch II hits P',
+    desc: 'Follow-up: a rising slash after Combo Punch II hits that launches. Finishes the three-hit string (needs claws)',
   },
   overhead: {
     name: 'Hammer',
     desc: 'Slow overhead. Can\'t be blocked crouching',
   },
   claw_low: {
-    name: 'Low Claw',
-    desc: 'Crouching LP becomes a low claw strike with more range. Must be blocked crouching',
+    name: 'Combo Punch III',
+    desc: 'Crouching LP becomes a ducking low punch with more range. Must be blocked crouching',
   },
   low_kick: {
     name: 'Low Kick',
