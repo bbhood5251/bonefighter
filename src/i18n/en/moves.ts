@@ -106,7 +106,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   s_hp_wrist: { name: 'Wrist Cannon Straight' },
   sp_shoulder_cannon: { name: 'Shoulder Cannon' },
   sp_overload: { name: 'Overload' },
-  sp_skyfall: { name: 'Skyfall Slam' },
+  su_skyfall: { name: 'Skyfall Slam' },
   fx_clone_punch: { name: 'Clone Barrage' },
   su_clone: { name: 'Shadow Clone' },
   su_phase: { name: 'Phase Throw' },

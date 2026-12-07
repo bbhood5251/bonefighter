@@ -84,7 +84,7 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
           // 直接照它播会先闪回扑上去的姿势、再把举 / 摔的动作做第二遍
           const r = mv(true);
           // 后投：抓住的时候已经转过身了，之后接转过身的那个片段（没抓到的走不到这里，照旧播朝前的）
-          const back = m.grab.back ? clipMeta(r.clip).backThrow : undefined;
+          const back = m.grab.back ? clipMeta(r.clip).backThrow : clipMeta(r.clip).afterGrab;
           return { ...r, clip: back && CLIPS[back] ? back : r.clip, frame: Math.max(r.frame, m.startup + m.active - 1) };
         }
       }

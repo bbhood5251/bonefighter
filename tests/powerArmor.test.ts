@@ -466,31 +466,38 @@ describe('喷气腿甲、天地摔', () => {
   });
 
   it('天地摔：喷气 1 件 + 重量 45 解锁', () => {
-    expect(build(PA).specials).toContain('sp_skyfall');
-    expect(build(JET).specials).toContain('sp_skyfall');
+    expect(build(PA).specials).toContain('su_skyfall');
+    expect(build(JET).specials).toContain('su_skyfall');
     // 不背喷气的：重量够也没有
-    expect(build(PA.filter((id) => id !== 'pa_jumppack')).specials).not.toContain('sp_skyfall');
+    expect(build(PA.filter((id) => id !== 'pa_jumppack')).specials).not.toContain('su_skyfall');
     // 只有背包、重量不够
-    expect(build(['pa_jumppack', 'pa_chest']).specials).not.toContain('sp_skyfall');
+    expect(build(['pa_jumppack', 'pa_chest']).specials).not.toContain('su_skyfall');
   });
 
-  function slam(b0: ReturnType<typeof naked>): number {
+  function slam(b0: ReturnType<typeof naked>, meter = 1000): { dmg: number; meter: number; x: number } {
     const s = fight(b0);
-    for (let t = 0; t < 140; t++) step(s, [HCB_K[t] ?? 0, 0]);
-    return s.builds[1].maxHp - s.fighters[1].hp;
+    s.fighters[0].meter = meter;
+    const x0 = s.fighters[1].x;
+    for (let t = 0; t < 200; t++) step(s, [HCB_K[t] ?? 0, 0]);
+    return { dmg: s.builds[1].maxHp - s.fighters[1].hp, meter: s.fighters[0].meter, x: s.fighters[1].x - x0 };
   }
 
-  it('天地摔：抓住摔下去，伤害很高；喷射多一次伤害 +20%', () => {
+  it('天地摔：超必杀，花 1 格能量，伤害很高、往前扔出去；喷射多一次伤害 +20%', () => {
     const one = slam(build(PA));
     const two = slam(build(JET));
-    expect(one).toBeGreaterThan(250);
-    expect(two).toBe(Math.trunc((one * 120) / 100));
+    expect(one.dmg).toBeGreaterThan(300);
+    expect(one.meter).toBe(0);
+    expect(one.x).toBeGreaterThan(100);
+    expect(Math.abs(two.dmg - Math.trunc((one.dmg * 120) / 100))).toBeLessThanOrEqual(1);
+    // 没能量用不出来
+    expect(slam(build(PA), 0).dmg).toBeLessThan(100); // 没能量用不出来（落到普通的脚）
   });
 
   it('天地摔：不能拆，摔完对手倒地', () => {
     const s = fight(build(JET));
+    s.fighters[0].meter = 1000;
     let down = false;
-    for (let t = 0; t < 140; t++) {
+    for (let t = 0; t < 200; t++) {
       // 被抓的一方一直按拆投
       step(s, [HCB_K[t] ?? 0, t > 20 && t % 2 ? IN.LP | IN.LK : 0]);
       if (s.fighters[1].state === 'knockdown') down = true;

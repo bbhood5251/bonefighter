@@ -63,9 +63,12 @@ const TUCK: Pose = {
 const SKYFALL_LIFT: Pose = {
   ...GUARD, torso: -90, neck: 0, upper_arm_R: 4, forearm_R: -8, upper_arm_L: 12, forearm_L: -8, ...legs(86, 6, 96, 8),
 };
-/** 天地摔俯冲（配 pelvis 180 倒过来）：双臂朝下抓着对手的脚，腿朝上并拢 */
-const SKYFALL_DIVE: Pose = {
-  ...GUARD, torso: -90, neck: 4, head: 6, upper_arm_R: 0, forearm_R: -4, upper_arm_L: 8, forearm_L: -4, ...legs(84, 10, 98, 12),
+/** 天地摔扑上去抓（开始前倾 / 双手伸到位） */
+const SKYFALL_REACH0: Pose = { ...GUARD, torso: -62, neck: -20, upper_arm_R: 84, forearm_R: -6, upper_arm_L: 92, forearm_L: -10, ...legs(36, 44, 124, 14), rootX: 10 };
+const SKYFALL_REACH: Pose = { ...GUARD, torso: -60, neck: -22, upper_arm_R: 88, forearm_R: -10, upper_arm_L: 96, forearm_L: -14, ...legs(34, 42, 126, 12), rootX: 16 };
+/** 天地摔扔出去：上身往前压，双臂往前下方甩直 */
+const SKYFALL_THROW: Pose = {
+  ...GUARD, torso: -55, neck: -18, upper_arm_R: 62, forearm_R: -4, upper_arm_L: 70, forearm_L: -6, ...legs(70, 20, 110, 30),
 };
 /** 天地摔落地：单膝半蹲，双手往前下压 */
 const SKYFALL_LAND: Pose = {
@@ -1793,26 +1796,34 @@ export const CLIPS: Record<string, Clip> = {
     [21, { ...GUARD, torso: -92, neck: 4, upper_arm_R: 2, forearm_R: -6, upper_arm_L: 10, forearm_L: -6, ...legs(58, 34, 114, 10), rootX: 0 }],
     [28, { ...GUARD, torso: -98, neck: 8, upper_arm_R: 6, forearm_R: -8, upper_arm_L: 14, forearm_L: -8, ...legs(56, 40, 116, 14), rootX: 0 }],
   ]),
-  /** 天地摔：扑上去双手抓；之后（投出去以后）从落地的蹲姿站起来 */
-  sp_skyfall: clip(50, false, [
+  /** 天地摔：扑上去双手抓；没抓到就收回来 */
+  su_skyfall: clip(50, false, [
     [0, GUARD],
-    [4, { ...GUARD, torso: -62, neck: -20, upper_arm_R: 84, forearm_R: -6, upper_arm_L: 92, forearm_L: -10, ...legs(36, 44, 124, 14), rootX: 10 }],
-    [9, { ...GUARD, torso: -60, neck: -22, upper_arm_R: 88, forearm_R: -10, upper_arm_L: 96, forearm_L: -14, ...legs(34, 42, 126, 12), rootX: 16 }],
-    [13, SKYFALL_LAND],
-    [30, SKYFALL_LAND],
+    [4, SKYFALL_REACH0],
+    [9, SKYFALL_REACH],
+    [22, SKYFALL_REACH],
     [50, GUARD],
   ]),
-  /** 天地摔抓住期间：蹲下抄住 → 推进器点火，把人举过头顶冲上去 → 最高处往前翻成头朝下 → 倒着俯冲，把人头朝下砸进地里 → 翻正落地 */
-  sp_skyfall_hold: clip(46, false, [
-    [0, { ...GUARD, torso: -60, neck: -22, upper_arm_R: 88, forearm_R: -10, upper_arm_L: 96, forearm_L: -14, ...legs(40, 44, 120, 16), rootX: 12 }],
-    [6, { ...GUARD, torso: -54, neck: -28, upper_arm_R: 100, forearm_R: -30, upper_arm_L: 108, forearm_L: -34, ...legs(30, 74, 124, 44), rootX: 10 }],
-    [10, { ...SKYFALL_LIFT, rootY: -40 }],
-    [22, { ...SKYFALL_LIFT, rootY: -220 }],
-    [26, { ...SKYFALL_LIFT, pelvis: 90, rootY: -240 }],
-    [30, { ...SKYFALL_DIVE, pelvis: 180, rootY: -220 }],
-    [42, { ...SKYFALL_DIVE, pelvis: 180, rootY: -30 }],
-    [44, { ...TUCK, pelvis: 270, rootY: -20 }],
-    [46, { ...SKYFALL_LAND, pelvis: 360 }],
+  /** 天地摔抓到人、扔出去以后（帧号和 su_skyfall 一样）：从高处落下来，落地半蹲，再站起来 */
+  su_skyfall_after: clip(50, false, [
+    [0, GUARD],
+    [4, SKYFALL_REACH0],
+    [8, SKYFALL_REACH],
+    [10, { ...SKYFALL_THROW, rootY: -250 }],
+    [15, { ...SKYFALL_THROW, torso: -75, rootY: -215 }],
+    [24, { ...JUMP, rootY: -60 }],
+    [27, { ...SKYFALL_LAND }],
+    [36, SKYFALL_LAND],
+    [50, GUARD],
+  ]),
+  /** 天地摔抓住期间：蹲下抄住 → 推进器点火，双手把人举过头顶，原地转着圈往上冲（转四圈）→ 最高处往后一蓄，把人往前方扔出去 */
+  su_skyfall_hold: clip(42, false, [
+    [0, SKYFALL_REACH],
+    [5, { ...GUARD, torso: -54, neck: -28, upper_arm_R: 100, forearm_R: -30, upper_arm_L: 108, forearm_L: -34, ...legs(30, 74, 124, 44), rootX: 10 }],
+    [9, { ...SKYFALL_LIFT, rootY: -30 }],
+    [33, { ...SKYFALL_LIFT, rootY: -250, yaw: 1440 }],
+    [37, { ...SKYFALL_LIFT, torso: -102, neck: 10, upper_arm_R: -20, upper_arm_L: -12, rootY: -256, yaw: 1440 }],
+    [42, { ...SKYFALL_THROW, rootY: -250, yaw: 1440 }],
   ]),
   /** 被抓住：失去平衡、身体被拽向对方 */
   thrown: clip(8, false, [
@@ -1967,6 +1978,8 @@ export interface ClipMeta {
   strikeSteps?: readonly { from: number; limb: Limb }[];
   /** 后投（grab.back）抓到人、投出去之后改播这个片段（帧号一样）。没抓到照旧播自己 */
   backThrow?: string;
+  /** 抓到人、投出去之后改播这个片段（帧号一样；天地摔投完从高处落下来）。没抓到照旧播自己 */
+  afterGrab?: string;
   /** 后投（grab.back）抓住期间怎么演，格式和 grabHold 一样。没写就用 grabHold */
   backHold?: ClipMeta['grabHold'];
   /** 片段播完时人已经转过身去了（招式结束逻辑上正好翻面）：渲染器不再另外播翻面的转身过场 */
@@ -2072,16 +2085,17 @@ export const CLIP_META: Record<string, ClipMeta> = {
     grabHold: { clip: 'su_grave_hold', carry: [[0, 52, 0, 0], [6, 44, 4, 0], [14, 30, 70, 50], [21, 14, 146, 90], [28, 14, 150, 90]] },
   },
   su_grave_hold: { ref: 'absolute' },
-  // 天地摔：对手先被举过头顶跟着往上冲，最高处翻成头朝下，再跟着俯冲砸到地上（最后一帧和 grab.release 对上）
-  sp_skyfall: {
-    ref: 'stand', override: WHOLE, overrideIn: [0, 3, 40, 50],
+  // 天地摔：对手被举过头顶跟着转圈往上冲，到最高处往前扔出去（最后一帧和 grab.release 对上）。抓到人之后改播 su_skyfall_after（从高处落下来）
+  su_skyfall: {
+    ref: 'stand', override: WHOLE, overrideIn: [0, 3, 40, 50], afterGrab: 'su_skyfall_after',
     grabHold: {
-      clip: 'sp_skyfall_hold',
-      carry: [[0, 52, 0, 0], [6, 44, 6, 0], [10, 16, 190, 90], [22, 16, 370, 90], [26, 30, 330, 150], [30, 36, 120, 180], [42, 42, -50, 180], [45, 44, -50, 180], [46, 46, 0, 180]],
-      jets: [8, 42],
+      clip: 'su_skyfall_hold',
+      carry: [[0, 52, 0, 0], [5, 44, 6, 0], [9, 0, 180, 90], [13, 0, 217, 90], [17, 0, 253, 90], [21, 0, 290, 90], [25, 0, 327, 90], [29, 0, 363, 90], [33, 0, 400, 90], [37, -14, 410, 70], [42, 70, 330, 40]],
+      jets: [7, 36],
     },
   },
-  sp_skyfall_hold: { ref: 'absolute' },
+  su_skyfall_after: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 40, 50] },
+  su_skyfall_hold: { ref: 'absolute' },
   // 血杀：按住的时候对手被压得往后仰（头朝远离自己那边倒一点），最后一帧和 grab.release 对上
   su_bloodkill: {
     ref: 'stand', override: ARMS,

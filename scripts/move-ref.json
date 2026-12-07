@@ -1491,14 +1491,14 @@
    "projectile"
   ]
  },
- "sp_skyfall": {
+ "su_skyfall": {
   "name": "天地摔",
   "stance": "stand",
-  "kind": "special",
+  "kind": "super",
   "startup": 8,
   "active": 3,
   "recovery": 40,
-  "damage": 230,
+  "damage": 320,
   "level": "mid",
   "input": "63214K",
   "flags": [

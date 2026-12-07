@@ -100,8 +100,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 过载：`overload: { frame, life, pct }`，第 `frame` 帧起 `life` 帧内移动速度（走、跑、后跳、跳跃的水平速度）按 `pct`% 的重量重算（`build.ts` 的 `withOverload`，`Fighter.overload` / `overloadPct`），所以越重提速越多；重量本身、跳跃高度、重力、被推多远照旧。可选 `repair`：时间到自然结束时每个部位回复满耐久的 `repair`%（`sim.ts` 的 `repairGear`，打坏的修回来、构成换回带技能的那一份，发 `repair` 事件）。配 `cost` 花能量。部位被打坏换构成（按新构成的重量再算）、换回合时都会处理好。
 - 连投：`projectile.volley: { count, gap, damage, hitstun, dy? }`，前几枚用 volley 的伤害 / 硬直、不击倒，最后一枚用招式本身的（风魔手里剑）。
 - `boxSteps: [{ from, boxes }]`：判定框按招式帧切换（从第 `from` 帧起换成 `boxes`），例如忍者双段扫的「先近再远」。模拟、IK、电脑的距离估计、站姿测试都通过 `hitboxesAt(m, frame)` 读判定框，新代码也要这样读。
-- 喷气加成：`jetBonus: 20`，一跳能喷射的次数（`jetCharges`）每多一次伤害 +20%（天地摔 `sp_skyfall`）。
-- 投起来飞上天的投技：抓住片段（`grabHold.clip`）里用负的 `rootY` 把投方整个抬起来（`rootY` 正 = 往下沉），`pelvis` 180 = 头朝下；`grabHold.jets: [from, to]` 这几帧推进器喷火；`carry` 的 y 要把抬起的高度算进去。参考天地摔。
+- 喷气加成：`jetBonus: 20`，一跳能喷射的次数（`jetCharges`）每多一次伤害 +20%（天地摔 `su_skyfall`，投技超必杀）。
+- 投起来飞上天的投技：抓住片段（`grabHold.clip`）里用负的 `rootY` 把投方整个抬起来（`rootY` 正 = 往下沉），`pelvis` 180 = 头朝下；`yaw` 一路写到 1440 就是原地转四圈往上冲；`grabHold.jets: [from, to]` 这几帧推进器喷火；`carry` 的 y 要把抬起的高度算进去，最后一帧对上 `grab.release`（在高处松手就写高的 `release.y`）。投完人不在地上的，`CLIP_META` 写 `afterGrab: '<片段>'`：抓到人以后的收招改播这个片段（帧号和招式一样，从高处落下来），没抓到照旧。参考天地摔。
 - 投技超必杀 = `grab` + `super`（参考 `su_grave`，`noTech`）；空中超必杀 = `stance: 'air'` + `super`，一般配 `dive`（参考 `su_meteor`）。空中普通技碰到对手后可以取消接空中必杀技，不用另外声明。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。

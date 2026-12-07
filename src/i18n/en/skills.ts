@@ -13,7 +13,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   skyfall: {
     name: 'Skyfall Slam',
-    desc: 'Command throw (cannot be teched): grab the opponent, fire every thruster to rocket to the top of the screen, flip over and drive them head-first into the ground. Each extra jet per jump (jump pack + jet greaves) adds 20% damage',
+    desc: 'Throw super (1 meter bar, invulnerable start, cannot be teched): grab the opponent and fire every thruster, spinning round and round as you rocket skyward, then hurl them forward from the top. Each extra jet per jump (jump pack + jet greaves) adds 20% damage',
   },
   jet_jump_legs: {
     name: 'Leg Jets',

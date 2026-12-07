@@ -61,8 +61,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { arms: ['gun'] }, tags: { heavy: 3 } },
   },
   {
-    id: 'skyfall', name: '天地摔', kind: 'move', grants: 'sp_skyfall', notation: '63214K',
-    desc: '指令投（不能拆）：抓住对手，推进器全开冲到最高处，翻过来把对手头朝下砸进地里。一跳能喷射的次数每多一次（背包 + 喷气腿甲），伤害 +20%',
+    id: 'skyfall', name: '天地摔', kind: 'move', grants: 'su_skyfall', notation: '63214K',
+    desc: '投技超必杀（1 格能量，起手无敌、不能拆）：抓住对手，推进器全开，举着人转着圈冲上高空，在最高处把人往前方扔出去。一跳能喷射的次数每多一次（背包 + 喷气腿甲），伤害 +20%',
     requires: { tags: { jet: 1 }, stats: { wgt: 45 } },
   },
   {
