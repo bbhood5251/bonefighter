@@ -16,7 +16,7 @@ export const EN_KITS: Record<string, En> = {
   },
   juggernaut: {
     name: 'Juggernaut',
-    blurb: 'Flying Dropkick, Suplex, Iron Shoulder, Hammer, Greatsword, Blade Reflect, Super Armor, Deflect',
+    blurb: 'Flying Dropkick, Suplex, Iron Shoulder, Hammer, Greatsword, Blade Reflect, Heaven Piercer, Suppression, Super Armor, Deflect',
     tagline: 'A walking tin can with a greatsword: eats a hit, then hits back',
   },
   bulwark: {

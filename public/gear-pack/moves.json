@@ -1103,6 +1103,49 @@
    "weapon"
   ]
  },
+ "sp_wentian": {
+  "name": "问天",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 7,
+  "active": 5,
+  "recovery": 28,
+  "damage": 130,
+  "level": "mid",
+  "input": "623P",
+  "flags": [
+   "launch",
+   "weapon"
+  ]
+ },
+ "sp_suppress": {
+  "name": "压制",
+  "stance": "air",
+  "kind": "special",
+  "startup": 6,
+  "active": 40,
+  "recovery": 4,
+  "damage": 80,
+  "level": "high",
+  "input": "214P",
+  "flags": [
+   "weapon"
+  ]
+ },
+ "fx_suppress_quake": {
+  "name": "压制·砸地",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 1,
+  "active": 4,
+  "recovery": 16,
+  "damage": 50,
+  "level": "mid",
+  "flags": [
+   "launch",
+   "weapon"
+  ]
+ },
  "su_burst": {
   "name": "爆裂拳",
   "stance": "stand",

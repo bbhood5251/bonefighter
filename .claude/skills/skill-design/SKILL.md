@@ -87,6 +87,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 一键连招（连按重拳，`sim.ts` 的 `autoNext` / `autoEnder`）会自动挑招：中间用发生最快的连携小技，收尾从 `build.specials` 里挑（超必杀优先，其次够得着、发生 ≤ 小技命中硬直、伤害高）。新的必杀技不用做任何事就会被考虑；空中技、当身、闪避、投技不会被选。
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。`dirs: [1, 2, 3]` = 方向是其中之一就行；`window: [from, to]` = 前一招那几帧里随时能接，不用碰到对手（盾牌冲锋的滑铲 / 跃击）。
+- 穿刺：`impale: { hold, release, back }`，打中（没被防）后走投技的抓住 / 放出流程（被挑的人跟着 `CLIP_META.grabHold` 的轨迹走，拆不掉），放出去时按招式的伤害 / 击飞结算；读抓住参数一律用 `holdSpec(m)`。参考问天 `sp_wentian`。
+- 落地接招：`landInto: '<招式 id>'`，空中招没走完就落地时接着出这一招（不用解锁，`fx_` 开头不进编辑器）。参考压制 `sp_suppress` → `fx_suppress_quake`。
 - 倒地追击：`otg: true`（只打 knockdown 状态、躺在地上的人；打中后对手接着躺，自己的收招对齐到对手起身的那一帧，见 `MoveInstance.until`），常配 `faceFoe: true`（出招先转向对手）。参考碾压 `fu_crush`（接在投技后面的衍生技）。
 - 举盾冲锋：`frontGuard: [from, to]`（正面的飞行道具和轻攻击弹开，不掉血不硬直）+ `endOnContact: true`（撞上就停，跳到收招）。参考 `sp_shield_charge`。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。

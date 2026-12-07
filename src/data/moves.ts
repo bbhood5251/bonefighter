@@ -182,6 +182,14 @@ export interface MoveData {
      */
     beats?: { count: number; gap: number; damage: number };
   };
+  /**
+   * 穿刺：打中（没被防）后把人挑在武器上，和投技抓住一样定住 hold 帧（被挑的人是 thrown 状态，拆不了，
+   * 跟着片段 CLIP_META.grabHold 的轨迹走），然后从 release 的位置（相对自己，像素）按这一招的伤害、击飞放出去。
+   * back = 往身后甩（击飞方向朝自己身后）。问天用它：剑尖挑住对空打到的人，抡过头顶甩到身后
+   */
+  impale?: { hold: number; release: { x: number; y: number }; back?: boolean };
+  /** 空中的招没走完就落地时，接着出这一招（地面招，不用解锁）。压制落地砸出的冲击波 */
+  landInto?: string;
   /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
   drain?: number;
   /**
@@ -297,6 +305,11 @@ export interface MoveMod {
 }
 
 /** 这一帧实际生效的判定框（考虑 boxSteps） */
+/** 抓住 / 挑住期间怎么定、往哪放：投技的 grab，或者穿刺招的 impale（问天） */
+export function holdSpec(m: MoveData): { hold?: number; release?: { x: number; y: number }; back?: boolean; noTech?: boolean } | undefined {
+  return m.grab ?? (m.impale ? { ...m.impale, noTech: true } : undefined);
+}
+
 export function hitboxesAt(m: MoveData, frame: number): Box[] {
   let boxes = m.hitboxes;
   for (const st of m.boxSteps ?? []) if (frame >= st.from) boxes = st.boxes;
@@ -1167,6 +1180,41 @@ const list: MoveData[] = [
     hitboxes: [{ x: 6, y: 0, w: 118, h: 50 }],
     damage: 80, hitstun: 0, blockstun: 0, level: 'mid',
     sound: { swing: 'whoosh_heavy', hit: 'hit_metal' },
+  },
+  {
+    // 问天：重装背着大剑。双手握剑朝前上方 45 度笔直刺出去（对空），起手短暂无敌。
+    // 刺中（没被防）就把人挑在剑尖上（impale），抡过头顶甩到身后；被防、刺空收招都很长
+    id: 'sp_wentian', name: '问天', stance: 'stand', ...HEAVY, special: true, hitstop: 12, wield: true,
+    motion: { input: '623', button: 'P', window: 15 },
+    startup: 7, active: 5, recovery: 28,
+    invuln: [0, 5],
+    // 沿 45 度的剑身排三个框：剑尖、剑身、护手（第一个是剑尖）
+    hitboxes: [{ x: 76, y: 186, w: 40, h: 40 }, { x: 48, y: 158, w: 40, h: 40 }, { x: 20, y: 130, w: 40, h: 40 }],
+    hurtExtend: { x: 20, y: 120, w: 60, h: 60 },
+    impale: { hold: 22, release: { x: -56, y: 130 }, back: true },
+    damage: 130, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 450,
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 压制：重装背着大剑，空中双手把剑举过头顶往下劈，人跟着往下砸；一直劈到落地，判定一路都在（打中一下为止）。
+    // 落地时剑砸进地里，接着出「压制·砸地」（landInto）
+    id: 'sp_suppress', name: '压制', stance: 'air', ...HEAVY, special: true, hitstop: 12, wield: true,
+    motion: { input: '214', button: 'P', window: 15 },
+    startup: 6, active: 40, recovery: 4,
+    dive: { vx: 250, vy: 1500 },
+    hitboxes: [{ x: 10, y: -20, w: 84, h: 120 }],
+    landInto: 'fx_suppress_quake',
+    damage: 80, hitstun: 22, blockstun: 14, level: 'high',
+    sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
+  },
+  {
+    // 压制·砸地：压制落地的那一下，身前身后一大圈的冲击波把人往上崩（中段，站着蹲着都防得住）。
+    // 被崩起来的人飞得高、几乎不往外飞，自己收招短，落下来之前能追打（压制在空中劈中的人落地时正好被崩到）
+    id: 'fx_suppress_quake', name: '压制·砸地', stance: 'stand', hitstop: 10, push: 0, wield: true,
+    startup: 1, active: 4, recovery: 16,
+    hitboxes: [{ x: -120, y: 0, w: 240, h: 70 }],
+    damage: 50, hitstun: 0, blockstun: 12, level: 'mid', launch: true, launchVy: 1500, launchVx: 60,
+    sound: { hit: 'hit_heavy' },
   },
   // ---------------- 超必杀：消耗能量，出招时全场定格。起手都有无敌，打中伤害很高
   {

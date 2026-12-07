@@ -64,6 +64,8 @@ export class Fx {
   hpTrail: [number, number] = [1000, 1000];
   /** 蓄力招上一帧是不是已经蓄满（蓄满的那一下炸一个圈） */
   private chargeFull = [false, false];
+  /** 压制砸地：每次砸地只炸一次（记下这一招开始的那一帧） */
+  private slamAt = [-1, -1];
   /** 霸体吃招后的发光剩余帧 */
   armorFlash: [number, number] = [0, 0];
   /** 刚放出的超必杀：招名横幅 */
@@ -193,6 +195,14 @@ export class Fx {
       if (!m) return;
       // 贴地的招式：出招到判定结束，一路带尘
       if (f.y === 0 && DUSTY.has(mv.id) && mv.frame < m.startup + m.active && this.tick % 2 === 0) this.dust(x - f.facing * 10, 1, -f.facing, 0.8);
+      // 压制落地砸地：两边扬起一大片尘土、地面炸开两圈冲击波、镜头震一下
+      if (mv.id === 'fx_suppress_quake' && this.slamAt[i] !== s.frame - mv.frame) {
+        this.slamAt[i] = s.frame - mv.frame;
+        this.dust(x, 16, 0, 1.8);
+        this.particles.push({ kind: 'ring', x, y: 6, vx: 0, vy: 0, life: 14, max: 14, size: 16, grow: 11, color: '#ffb21f' });
+        this.particles.push({ kind: 'ring', x, y: 6, vx: 0, vy: 0, life: 10, max: 10, size: 8, grow: 8, color: '#ffffff' });
+        this.shake = Math.max(this.shake, 10);
+      }
       // 飞身蹬摔回地面的那一下
       if (mv.id === 'sp_dropkick' && mv.frame === m.startup + m.active + 5 && f.hitstop === 0) this.dust(x, 8, 0, 1.2);
       // 瞬身：消失和出现的那一帧各炸一团火星

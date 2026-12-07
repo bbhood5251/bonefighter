@@ -94,6 +94,12 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['karate'] },
   },
   {
+    // 排在破魔升斩、升龙后面：同一个指令，剑客站姿、空手道站姿出自己的招，别的站姿（重装）又重又背着剑的出问天
+    id: 'wentian', name: '问天', kind: 'move', grants: 'sp_wentian', notation: '623P',
+    desc: '对空：双手握剑朝前上方 45 度笔直刺出去，起手短暂无敌。刺中就把人挑在剑尖上，抡过头顶甩到身后。被防、刺空收招都很长',
+    requires: { slotTags: { back: ['blade'] }, stats: { wgt: 45 } },
+  },
+  {
     // 排在旋风腿前面：同一个指令，两样都凑齐的配装（比如法师配轻灵体型）出地雷
     id: 'firemine', name: '火焰地雷', kind: 'move', grants: 'sp_firemine', notation: '214K',
     desc: '在身前的地上埋一个地雷，五秒内对手踩上去就被炸上天（下段；跳过去没事）。不占波动的名额，一次只能有一个',
@@ -410,6 +416,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'shuriken_air', name: '空中手里剑', kind: 'move', grants: 'sp_shuriken_air', notation: '空中 214P',
     desc: '空中往斜下方打一枚手里剑，压住对手的对空。空中普通技碰到对手后可以取消接。绑在手上',
     requires: { slotTags: { hands: ['wind'] }, stats: { agi: 16 } },
+  },
+  {
+    // 排在空中手里剑后面：同一个指令
+    id: 'suppress', name: '压制', kind: 'move', grants: 'sp_suppress', notation: '空中 214P',
+    desc: '空中双手把剑举过头顶往下劈，人跟着砸下去，一路都有判定（中段，要站着防）。落地时剑砸进地里，身前身后一圈冲击波把人往上崩，崩起来的人落下来之前能追打',
+    requires: { slotTags: { back: ['blade'] }, stats: { wgt: 45 } },
   },
   {
     // 排在手里剑后面：同一个指令，风和火都凑齐的配装出手里剑

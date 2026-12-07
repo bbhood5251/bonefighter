@@ -306,6 +306,15 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Air 236K',
     desc: 'A steep diving kick from the air that throws off the opponent\'s anti-air timing',
   },
+  wentian: {
+    name: 'Heaven Piercer',
+    desc: 'Anti-air: thrust the sword with both hands straight up-forward at 45 degrees, briefly invincible at the start. On hit the opponent is skewered on the tip, swung over your head and flung behind you. Long recovery on block or whiff',
+  },
+  suppress: {
+    name: 'Suppression',
+    notation: 'Air 214P',
+    desc: 'In the air, raise the sword over your head and chop down two-handed, crashing down with an active hitbox all the way (overhead: block standing). On landing the sword hits the ground and a shockwave around you pops opponents straight up, high enough to follow up before they land',
+  },
   crush: {
     name: 'Crush',
     notation: 'After a throw / Suplex knocks down: ↓ + P',

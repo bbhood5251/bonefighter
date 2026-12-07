@@ -244,6 +244,16 @@ const SWORD_COIL: Pose = {
   ...GUARD, torso: -68, neck: -15, upper_arm_R: 215, forearm_R: -150, hand_R: -4, upper_arm_L: 100, forearm_L: -20,
   ...legs(55, 55, 128, 12), rootX: -6, rootY: 10, yaw: -20,
 };
+/** 问天：双手握剑朝前上方 45 度笔直刺出去（手臂和剑连成一条直线），前腿弓步 */
+const WENTIAN_THRUST: Pose = {
+  ...GUARD, torso: -78, neck: -12, upper_arm_R: 33, forearm_R: 0, hand_R: 0, upper_arm_L: 38, forearm_L: -6, hand_L: 0,
+  ...legs(30, 30, 140, 15), rootX: 6,
+};
+/** 问天把人甩到身后的那一下：后仰，双手把剑抡到身后下方 */
+const WENTIAN_FLUNG: Pose = {
+  ...GUARD, torso: -100, neck: 12, upper_arm_R: -70, forearm_R: -10, hand_R: 0, upper_arm_L: -64, forearm_L: -14, hand_L: 0,
+  ...legs(45, 30, 125, 20), rootX: -4,
+};
 /** 刃反：双手把大剑平端在身前（剑身水平朝外），扎稳马步转圈 */
 const BLADE_SPIN: Pose = {
   ...GUARD, torso: -84, neck: -5, upper_arm_R: 82, forearm_R: -4, hand_R: 0, upper_arm_L: 88, forearm_L: -14, hand_L: 0,
@@ -323,6 +333,10 @@ const SWORD_CHOP: Pose = {
 const SWORD_DIVE: Pose = {
   ...JUMP, torso: -52, neck: -26, upper_arm_L: 96, forearm_L: -4, hand_L: 10, upper_arm_R: 150, forearm_R: -135,
   thigh_R: 20, shin_R: 110, foot_R: -100, thigh_L: 70, shin_L: 100, foot_L: -130,
+};
+/** 压制：空中双手握剑朝前下方劈到底（剑尖朝下前方），腿收着 */
+const SUPPRESS_CHOP: Pose = {
+  ...SWORD_DIVE, upper_arm_R: 100, forearm_R: -4, hand_R: 6, upper_arm_L: 96, forearm_L: -4, hand_L: 10,
 };
 /** 剑技 · 下扫（扫到位）：蹲得更低，握剑的手贴着地面朝前伸直 */
 const SWORD_LOW: Pose = {
@@ -1439,6 +1453,48 @@ export const CLIPS: Record<string, Clip> = {
     [44, { ...SQUAT, torso: -62, upper_arm_R: 80, forearm_R: -60, upper_arm_L: 130, forearm_L: -100 }],
     [57, GUARD],
   ]),
+  /** 问天：沉身把剑拖到身后下方蓄势 → 第 6 帧双手朝前上方 45 度刺出去，停住 → 收招慢慢放下 */
+  sp_wentian: clip(39, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -70, neck: -10, upper_arm_R: 175, forearm_R: -10, hand_R: 0, upper_arm_L: 170, forearm_L: -14, ...legs(55, 70, 125, 35), rootY: 8 }],
+    [6, WENTIAN_THRUST],
+    [12, WENTIAN_THRUST],
+    [24, { ...WENTIAN_THRUST, torso: -76, upper_arm_R: 60, upper_arm_L: 66, forearm_L: -20 }],
+    [39, GUARD],
+  ]),
+  /** 问天挑住人（22 帧）：剑尖挑着人从前上方抡过头顶（第 8 帧竖直朝上），甩到身后 */
+  sp_wentian_hold: clip(22, false, [
+    [0, WENTIAN_THRUST],
+    [8, { ...WENTIAN_THRUST, torso: -84, neck: 0, upper_arm_R: -6, upper_arm_L: -2, forearm_L: -8, ...legs(40, 30, 130, 15), rootX: 2 }],
+    [15, { ...WENTIAN_FLUNG, upper_arm_R: -50, upper_arm_L: -46 }],
+    [22, WENTIAN_FLUNG],
+  ]),
+  /** 问天甩出去之后：从后仰、剑在身后的姿势慢慢收回来（片段的前段不播，从判定结束那一帧接上） */
+  sp_wentian_back: clip(39, false, [
+    [0, WENTIAN_FLUNG],
+    [11, WENTIAN_FLUNG],
+    [24, { ...GUARD, torso: -86, upper_arm_R: 160, forearm_R: -60, upper_arm_L: 165, forearm_L: -70 }],
+    [39, GUARD],
+  ]),
+  /** 压制：空中把剑举过头顶（第 3 帧）→ 第 6 帧双手劈到前下方，就这样一路砸到落地 */
+  sp_suppress: clip(49, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -96, neck: 8, upper_arm_R: -10, forearm_R: -30, hand_R: -10, upper_arm_L: -6, forearm_L: -34, hand_L: -10 }],
+    [6, SUPPRESS_CHOP],
+    [49, SUPPRESS_CHOP],
+  ]),
+  /** 压制·砸地：落地单膝跪下，双手把剑扎进身前的地里，停一下再站起来 */
+  fx_suppress_quake: clip(20, false, [
+    [0, {
+      ...GUARD, torso: -42, neck: -30, upper_arm_R: 112, forearm_R: 0, hand_R: 0, upper_arm_L: 108, forearm_L: -4, hand_L: 0,
+      ...legs(70, 105, 155, 25), rootY: 8,
+    }],
+    [8, {
+      ...GUARD, torso: -44, neck: -28, upper_arm_R: 112, forearm_R: 0, hand_R: 0, upper_arm_L: 108, forearm_L: -4, hand_L: 0,
+      ...legs(70, 105, 155, 25), rootY: 8,
+    }],
+    [20, GUARD],
+  ]),
   /** 铁壁（当身）：前臂竖起架在身前，沉腰；架势帧（1~16）保持不动 */
   sp_parry: clip(35, false, [
     [0, GUARD],
@@ -2162,6 +2218,15 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_shield_charge: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 60, 74] },
   fu_shield_leap: { ref: 'stand', override: WHOLE, overrideIn: [0, 2, 30, 38] },
   fu_crush: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 46, 56] },
+  sp_wentian: {
+    ref: 'stand', override: ARMS, trail: true, backThrow: 'sp_wentian_back',
+    // 被挑住的人：在剑尖上（身前上方），跟着剑抡过头顶落到身后（和 impale.release 对上）
+    grabHold: { clip: 'sp_wentian_hold', carry: [[0, 92, 128, -20], [8, 30, 205, 60], [15, -40, 185, 130], [22, -56, 130, 160]] },
+  },
+  sp_wentian_hold: { ref: 'stand', override: ARMS },
+  sp_wentian_back: { ref: 'stand', override: ARMS },
+  sp_suppress: { ref: 'stand', override: ARMS, trail: true },
+  fx_suppress_quake: { ref: 'stand', override: WHOLE, overrideIn: [0, 1, 10, 19] },
   block_shield: { ref: 'stand', override: ARMS },
   block_shield_crouch: { ref: 'crouch', override: ARMS },
   hit_crouch: { ref: 'crouch' },

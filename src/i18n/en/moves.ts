@@ -116,6 +116,9 @@ export const EN_MOVES: Record<string, { name: string }> = {
   fu_shield_slide: { name: 'Charge Slide' },
   fu_shield_leap: { name: 'Shield Leap' },
   fu_crush: { name: 'Crush' },
+  sp_wentian: { name: 'Heaven Piercer' },
+  sp_suppress: { name: 'Suppression' },
+  fx_suppress_quake: { name: 'Suppression Quake' },
   sp_suplex: { name: 'Suplex' },
   // 闪避 / 招架
   dg_sidestep: { name: 'Sway' },

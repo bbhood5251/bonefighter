@@ -4,7 +4,7 @@ import {
   motionWindow,
   moveTotal,
   type MoveData,
-  type NormalSlot, hitboxesAt } from '../data/moves';
+  type NormalSlot, hitboxesAt, holdSpec } from '../data/moves';
 import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withOverload, withWeight, type FighterBuild } from './build';
 import { moveHurtBoxes } from './moveHurt';
 import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
@@ -313,8 +313,11 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (f.y <= 0) {
         // 跳起来的招没走完就落地（扑空）：落地硬直加长
         const lag = f.move && !f.move.hit ? (dm?.leap?.landing ?? 0) : 0;
+        // 落地接着出一招（压制砸地）
+        const into = f.move ? dm?.landInto : undefined;
         land(f);
         if (lag) f.stateFrame = CHAR.landing - lag;
+        if (into) beginMove(s, i, into);
       }
       else if (f.move && f.move.frame >= moveDuration(moveOf(b, f.move.id), b)) f.move = null;
       break;
@@ -1718,6 +1721,8 @@ interface HitInfo {
   dir: 1 | -1;
   /** 一键使出的招（伤害打折） */
   quick?: boolean;
+  /** 投出去 / 甩出去的那一下（landThrow）：穿刺招这一下不再挑人 */
+  release?: boolean;
 }
 
 function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
@@ -1844,7 +1849,7 @@ function holdDist(a: FighterBuild, d: FighterBuild): number {
 function grabNoTech(s: GameState, ai: 0 | 1, pending = false): boolean {
   const a = s.fighters[ai];
   if (!a.move || (!pending && a.state !== 'attack')) return false;
-  return !!moveOf(s.builds[ai], a.move.id).grab?.noTech;
+  return !!holdSpec(moveOf(s.builds[ai], a.move.id))?.noTech;
 }
 
 function inInvuln(f: Fighter, b: FighterBuild): boolean {
@@ -1926,20 +1931,22 @@ function landThrow(s: GameState, ai: 0 | 1): void {
     return;
   }
   const m = moveOf(s.builds[ai], a.move.id);
+  // 投技（grab）或者穿刺招（impale，问天）：都是抓住 / 挑住之后从这里放出去
+  const spec = holdSpec(m);
   let dir = a.facing;
-  if (m.grab?.back) {
+  if (spec?.back) {
     d.x = a.x - a.facing * holdDist(s.builds[ai], s.builds[di]) * SUB;
     dir = (-a.facing) as 1 | -1;
   }
   // 从被举着的位置扔出去（头顶、身后……），不然动画和落点对不上
-  const rel = m.grab?.release;
+  const rel = spec?.release;
   if (rel) {
     d.x = a.x + a.facing * scalePx(rel.x, s.builds[ai].sizePct) * SUB;
     d.y = scalePx(rel.y, s.builds[ai].sizePct) * SUB;
     clampX(d, s.builds[di]);
   }
   a.hitstop = 0;
-  applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir, quick: a.move.quick }, false);
+  applyHit(s, ai, { m, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 90, dir, quick: a.move.quick, release: true }, false);
 }
 
 function canBlock(s: GameState, di: 0 | 1, m: MoveData): boolean {
@@ -2124,6 +2131,22 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     if (!just && !s.builds[di].passives.includes('shield_guard')) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
     if (!projectile && a.move && m.endOnContact) endRun(a, m);
     startAdv(s, ai, 'block');
+    return;
+  }
+
+  // 穿刺（问天）：打中就把人挑住，和投技抓住一样定住，到时候由 landThrow 甩出去、结算伤害和击飞
+  if (m.impale && !h.release && !projectile && a.move) {
+    a.hitstop = m.impale.hold;
+    a.slide = 0;
+    d.move = null;
+    enter(d, 'thrown');
+    d.stun = m.impale.hold;
+    d.crouching = false;
+    d.slide = 0;
+    d.hitstop = 0;
+    d.vx = 0;
+    d.vy = 0;
+    s.events.push({ kind: 'grab', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, move: m.id });
     return;
   }
 

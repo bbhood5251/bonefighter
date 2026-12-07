@@ -1,5 +1,5 @@
 import { CHAR } from '../data/character';
-import { MOVES, type MoveData } from '../data/moves';
+import { MOVES, holdSpec, type MoveData } from '../data/moves';
 import { moveOf, type FighterBuild } from '../logic/build';
 import type { Fighter } from '../logic/types';
 import { CLIPS, clipMeta, type ClipMeta } from './animations';
@@ -72,10 +72,11 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'attack': {
       // 投技抓住了、还没投出去（投方顿帧）：播这一招的「抓住」片段
       const m = moveOf(build, f.move!.id);
-      if (m.grab && f.move!.contact) {
+      const spec = holdSpec(m);
+      if (spec && f.move!.contact) {
         const hold = grabHoldOf(m, swaps);
         if (hold && CLIPS[hold.clip]) {
-          const total = m.grab.hold ?? CHAR.throwTech;
+          const total = spec.hold ?? CHAR.throwTech;
           // 还没投出去：抓住片段按定住的进度播
           if (!f.move!.hit && f.hitstop > 0) return g(hold.clip, total - f.hitstop);
           // 投出去那一下的命中顿帧：停在抓住片段的最后一帧（这里再按 hitstop 算进度就会把后半段重播一遍）
@@ -84,7 +85,7 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
           // 直接照它播会先闪回扑上去的姿势、再把举 / 摔的动作做第二遍
           const r = mv(true);
           // 后投：抓住的时候已经转过身了，之后接转过身的那个片段（没抓到的走不到这里，照旧播朝前的）
-          const back = m.grab.back ? clipMeta(r.clip).backThrow : clipMeta(r.clip).afterGrab;
+          const back = spec.back ? clipMeta(r.clip).backThrow : clipMeta(r.clip).afterGrab;
           return { ...r, clip: back && CLIPS[back] ? back : r.clip, frame: Math.max(r.frame, m.startup + m.active - 1) };
         }
       }
@@ -157,10 +158,12 @@ export function grabCarry(thrower: Fighter, victim: Fighter, build: FighterBuild
   const released = (victim.state === 'airHit' || victim.state === 'ko') && victim.hitstop > 0 && thrower.move.hit && thrower.hitstop > 0;
   if (victim.state !== 'thrown' && !released) return null;
   const m = moveOf(build, thrower.move.id);
-  if (!m.grab) return null;
+  // 投技（grab）和穿刺招（impale，问天）一样：按抓住 / 挑住后经过的帧数走 carry
+  const spec = holdSpec(m);
+  if (!spec) return null;
   const hold = grabHoldOf(m, swaps);
   if (!hold) return null;
-  const t = released ? Infinity : (m.grab.hold ?? CHAR.throwTech) - victim.stun;
+  const t = released ? Infinity : (spec.hold ?? CHAR.throwTech) - victim.stun;
   const ks = hold.carry;
   let i = 0;
   while (i < ks.length - 2 && t >= ks[i + 1][0]) i++;
