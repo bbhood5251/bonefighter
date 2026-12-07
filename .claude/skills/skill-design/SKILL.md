@@ -53,7 +53,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `normal`：多条规则替换同一位置时，排在前面的生效，后面的显示为被覆盖。
 - 同一搓招指令有多招时（如三招都是 `236236P`），排在前面的优先；能量/条件不够就往后落。所以更强、条件更苛刻的放前面。
 - `requires.statsMax: { wgt: 34 }`：属性上限（和 `stats` 的下限相反），用来做「轻装才使得动」的招。现在用在剑技上（`sword_chop` / `sword_air` / `sword_low`：背着剑、力敏够高、重量 ≤ 34，依次把蹲重拳、跳重拳、蹲轻拳换成剑）。拿武器的招写 `wield: true`、`weapon`（长度）和 `weaponDir`（砍到位时武器指的方向，0 水平朝前、正的往下）。
-- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选。**铁舞的招（铁舞站姿、铁舞术）突出「转」**：照跳重脚翻身双踢的样子，整个身子翻跟头（骨盆 `pelvis` 转整圈）或旋身（`yaw`），判定用 `boxSteps` 跟着脚的弧线走——例如地旋刃（后空翻、脚刀从身前低处挑过头顶）、空旋刃（缩成球滚着斜砸、`passThrough` 穿到对手身后）；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换下重脚（后腿扫）和跳重脚（侧身飞踢）；铁舞的站重拳、蹲重拳是腿（直踢、冲天踢）；空中的招忍者三个、重装一个、铁舞三个、拳击一个（扑爪：比斜掌更朝下，`active` 长到落地、`endOnContact` 打中就收）。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
+- `requires.stance: ['boxing']`：站姿也能当解锁条件（站姿 id 见 `src/render/stances.ts`），和 `tags` / `slotTags` / `stats` 同时满足才解锁。现有的站姿技能：每个站姿（空手道是基准）站立四个键和下重脚各一条 `kind: 'normal'` 的规则，换成这个站姿自己的招（`s_lp_boxing` 等，写 `anim` 借用已有的动作片段）；连携小技的规则也带站姿条件。设计站姿的招要体现它的打法（拳击手快脚弱、剑客远而慢、忍者快而轻、重装慢而疼、铁舞收招短带滑步），有得有失，别让某个站姿成为必选。**铁舞的招（铁舞站姿、铁舞术）突出「转」**：照跳重脚翻身双踢的样子，整个身子翻跟头（骨盆 `pelvis` 转整圈）或旋身（`yaw`），判定用 `boxSteps` 跟着脚的弧线走——例如地旋刃（后空翻、脚刀从身前低处挑过头顶）、空旋刃（缩成球顺着跳的轨迹滚、`passThrough` 穿过对手，三下打满就松开，滚到地上接下重脚）；`tests/stanceSkills.test.ts` 里锁着每个站姿的特色。空手道只换下重脚（后腿扫）和跳重脚（侧身飞踢）；铁舞的站重拳、蹲重拳是腿（直踢、冲天踢）；空中的招忍者三个、重装一个、铁舞三个、拳击一个（扑爪：比斜掌更朝下，`active` 长到落地、`endOnContact` 打中就收）。不传站姿 = 站姿的规则都不中。改了要升 `PROTOCOL_VERSION`。
 - `modifier`：在替换之后按顺序叠加；`modify.moves` 可以按招式 id 修正必杀技（例如「需先能用升龙」的炎龙拳）。
 - 必杀技之间按 `MOTIONS` 里指令的顺序排优先级（长指令优先）。
 
@@ -88,7 +88,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `chain: true`：连携小技。能取消的普通技（有 `cancelInto` 或 `specialCancel`）碰到对手后可以取消接它；它自己写 `specialCancel: true` 才能再接必杀技。小技、必杀技、别的特殊技后面不能接小技。现有三个（顶肘 6LP、垫步踢 6LK、崩掌 6HP）按站姿分（重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，铁舞都会）、规则排在最后——指令和装备解锁的特殊技撞了就让给后者。设计新的要保证：发生帧 ≤ 前一招的命中硬直（接得上）、被防是负的、前冲距离追得上被推开的对手；`tests/chain.test.ts` 里照样子加一条连段测试。不进一键技能槽。
 - `followUp: { after: ['sp_clawrush'], button: 'K', dir?, on?: 'hit' | 'contact' }`：衍生技声明写在衍生技自己身上，所以可以挂在任何招式（包括自定义招式）后面，衍生技后面还能再挂。`dirs: [1, 2, 3]` = 方向是其中之一就行；`window: [from, to]` = 前一招那几帧里随时能接，不用碰到对手（盾牌冲锋的滑铲 / 跃击）。
 - 穿刺：`impale: { hold, release, back }`，打中（没被防）后走投技的抓住 / 放出流程（被挑的人跟着 `CLIP_META.grabHold` 的轨迹走，拆不掉），放出去时按招式的伤害 / 击飞结算；读抓住参数一律用 `holdSpec(m)`。参考问天 `sp_wentian`。
-- 落地接招：`landInto: '<招式 id>'`，空中招没走完就落地时接着出这一招（不用解锁，`fx_` 开头不进编辑器）。参考压制 `sp_suppress` → `fx_suppress_quake`。
+- 落地接招：`landInto: '<招式 id>'`，空中招没走完就落地时接着出这一招（不用解锁，`fx_` 开头不进编辑器）。参考压制 `sp_suppress` → `fx_suppress_quake`。也可以写普通技的位置 `landInto: 'crouch.HK'`：出这个构成在那里的普通技（跟着站姿替换），参考空旋刃 `sp_spinball`。
+- 打满就收：`multi: { ..., end: true }`，打满 `count` 段（打中、被防都算）就收招，空中的招变回普通跳跃往下落、不再接 `landInto`（空旋刃）。
 - 倒地追击：`otg: true`（只打 knockdown 状态、躺在地上的人；打中后对手接着躺，自己的收招对齐到对手起身的那一帧，见 `MoveInstance.until`），常配 `faceFoe: true`（出招先转向对手）。参考碾压 `fu_crush`（接在投技后面的衍生技）。
 - 举盾冲锋：`frontGuard: [from, to]`（正面的飞行道具和轻攻击弹开，不掉血不硬直）+ `endOnContact: true`（撞上就停，跳到收招）。参考 `sp_shield_charge`。
 - `multi: { count, gap, damage, hitstop? }`：多段命中。一共打 `count` 下、每隔 `gap` 帧一下，`active` 要 ≥ `(count-1)*gap+1`。前面每段伤害 `multi.damage`、不击退不击倒，最后一段用招式本身的 `damage` / `hitstop` / 击倒击飞；总伤害 = `(count-1)*multi.damage + damage`（`tests/supers.test.ts` 会检查持续帧数够不够、总伤害在范围里）。连击修正整招只算一次。两只手轮流打的动画别写 `strike`（参考 `su_burst`：`override: ARMS`）。

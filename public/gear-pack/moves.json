@@ -963,7 +963,7 @@
   "stance": "air",
   "kind": "special",
   "startup": 6,
-  "active": 40,
+  "active": 60,
   "recovery": 4,
   "damage": 52,
   "level": "high",

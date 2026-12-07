@@ -132,27 +132,50 @@ describe('铁舞术 · 旋刃', () => {
     expect(s.fighters[0].x).toBeLessThan(500 * SUB);
   });
 
-  it('空旋刃：空中 623K 缩成球斜着砸下去，连打几段、穿过对手落到他身后', () => {
-    // 前跳，跳到最高点附近出空中 623K
-    const s = fight(waltz(), undefined, 150);
-    const p1 = (t: number) => (t < 2 ? IN.UP | R : [R, D, D | R | IN.LK][t - 13] ?? 0);
-    const ev = run(s, 70, p1);
+  // 前跳，出空中 623K（面朝右：→ ↓ ↘ + 脚）
+  const spin = (t0: number) => (t: number) => (t < 2 ? IN.UP | R : [R, D, D | R | IN.LK][t - t0] ?? 0);
+  const spinMoves = (s: GameState, frames: number, p2: (t: number) => number = () => 0) => {
+    const seen: string[] = [];
+    const ev = run(s, frames, (t) => {
+      const m = s.fighters[0].move?.id;
+      if (m && seen[seen.length - 1] !== m) seen.push(m);
+      return spin(10)(t);
+    }, p2);
+    return { ev, seen };
+  };
+
+  it('空旋刃：不改轨迹，顺着跳的方向滚过去；三下打满就松开，第三下打倒，落地不接下重脚', () => {
+    const s = fight(waltz(), undefined, 100);
+    const { ev, seen } = spinMoves(s, 80);
     const hits = ev.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_spinball');
     expect(hits.length).toBe(3);
-    // 第三下把人打倒，前两下不倒
     expect(hits[2].damage).toBeGreaterThan(hits[0].damage);
     expect(['airHit', 'knockdown', 'getup']).toContain(s.fighters[1].state);
+    // 打满就收招：没有落地的下重脚
+    expect(seen).toEqual(['sp_spinball']);
     expect(s.fighters[0].y).toBe(0);
+    // 滚着穿到了对手身后
     expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
   });
 
-  it('空旋刃被站防住也照样穿过去', () => {
-    // 前跳，跳到最高点附近出空中 623K
-    const s = fight(waltz(), undefined, 150);
-    const p1 = (t: number) => (t < 2 ? IN.UP | R : [R, D, D | R | IN.LK][t - 13] ?? 0);
-    const ev = run(s, 70, p1, () => R);
-    expect(ev.some((e) => e.kind === 'block' && e.attacker === 0)).toBe(true);
-    expect(ev.some((e) => e.kind === 'hit' && e.attacker === 0)).toBe(false);
-    expect(s.fighters[0].x).toBeGreaterThan(s.fighters[1].x);
+  it('空旋刃没打满三下就滚到地上：落地自动接下重脚（构成的蹲重脚）', () => {
+    // 站防：滚过来的两下被防住，落地的下重脚是下段，站防挡不住
+    const s = fight(waltz(), undefined, 100);
+    const { ev, seen } = spinMoves(s, 80, () => R);
+    expect(ev.filter((e) => e.kind === 'block' && e.attacker === 0 && e.move === 'sp_spinball').length).toBeGreaterThan(0);
+    const low = s.builds[0].normals.crouch.HK;
+    expect(seen).toEqual(['sp_spinball', low]);
+    expect(ev.some((e) => e.kind === 'hit' && e.attacker === 0 && e.move === low)).toBe(true);
+    // 离得远打空也一样
+    const far = fight(waltz(), undefined, 400);
+    expect(spinMoves(far, 80).seen).toEqual(['sp_spinball', low]);
   });
+
+  it('空旋刃落地接的下重脚跟着站姿换：铁舞是回旋扫腿', () => {
+    const b = loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout, undefined, 'ironwaltz');
+    const s = fight(b, undefined, 400);
+    expect(spinMoves(s, 80).seen).toEqual(['sp_spinball', b.normals.crouch.HK]);
+    expect(b.normals.crouch.HK).not.toBe('c_hk');
+  });
+
 });

@@ -1225,7 +1225,7 @@ export const CLIPS: Record<string, Clip> = {
     [37, { ...GUARD, pelvis: -360 }],
   ]),
   /** 空旋刃：收腿抱成一个球，往前滚着转（骨盆顺时针一直转），转到落地 */
-  sp_spinball: clip(49, false, spinBallKeys()),
+  sp_spinball: clip(69, false, spinBallKeys()),
   // ---------------- 站姿专属动作（stances.ts 的 clips 替换表）和装备只换动画的修正（MoveMod.anim）。
   // 帧号按 CLIP_META 里 timing 指的那一招写，判定框也是那一招的
   /** 拳击 · 站重拳 → 后手勾拳：拧身蓄力（yaw），判定帧拧回来，屈着肘横着抡进去 */
@@ -1954,7 +1954,7 @@ function spinKeys(): [number, Pose][] {
 }
 
 /** 千刃舞：贴地滑行中伸直腿连转三圈（yaw 0 → 1080，每帧 72°），最后一圈把腿挑到头顶 */
-/** 空旋刃：抱成球以后每 3 帧转 120°（每段不超过 120°，方向才不会反过来），一直转到第 45 帧 */
+/** 空旋刃：抱成球以后每 3 帧转 120°（每段不超过 120°，方向才不会反过来），一直转到第 65 帧（一般在这之前就落地或打满三下了） */
 function spinBallKeys(): [number, Pose][] {
   const ball: Pose = {
     ...TUCK, torso: -30, neck: -45, head: -10, upper_arm_R: 95, forearm_R: -150, upper_arm_L: 105, forearm_L: -150,
@@ -1962,11 +1962,11 @@ function spinBallKeys(): [number, Pose][] {
   };
   const keys: [number, Pose][] = [[0, { ...JUMP, pelvis: 0 }], [3, { ...TUCK, pelvis: 60 }], [5, { ...ball, pelvis: 140 }]];
   let a = 140;
-  for (let f = 8; f <= 44; f += 3) {
+  for (let f = 8; f <= 65; f += 3) {
     a += 120;
     keys.push([f, { ...ball, pelvis: a }]);
   }
-  keys.push([49, { ...ball, pelvis: a + 120 }]);
+  keys.push([69, { ...ball, pelvis: a + 120 }]);
   return keys;
 }
 
@@ -2205,7 +2205,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_heeldrop: { ref: 'stand', strike: 'leg_R' },
   // 身子翻着转着出判定：整身和站姿无关（facing.test 检查判定帧脚在判定框里）
   sp_flipblade: { ref: 'stand', strike: 'leg_R', override: [...WHOLE, 'pelvis'], overrideIn: [0, 3, 30, 37], trail: true },
-  sp_spinball: { ref: 'stand', override: [...WHOLE, 'pelvis'], overrideIn: [0, 3, 44, 49], trail: true },
+  sp_spinball: { ref: 'stand', override: [...WHOLE, 'pelvis'], overrideIn: [0, 3, 65, 69], trail: true },
   s_hp_hook: { ref: 'stand', strike: 'arm_L', timing: 's_hp' },
   c_hp_upper: { ref: 'crouch', strike: 'arm_R', timing: 'c_hp' },
   s_lk_spin: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },

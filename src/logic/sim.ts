@@ -310,11 +310,13 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         f.x += f.vx;
         if (--f.jetDash === 0) f.vx = Math.trunc(f.vx / 3);
       } else airPhysics(f, b);
+      // 打满段数就收招的空中招（空旋刃）：最后一段打完、顿帧过去，就变回普通的跳跃往下落，落地也不接 landInto
+      if (dm?.multi?.end && f.move && (f.move.hitN ?? 0) >= dm.multi.count) f.move = null;
       if (f.y <= 0) {
         // 跳起来的招没走完就落地（扑空）：落地硬直加长
         const lag = f.move && !f.move.hit ? (dm?.leap?.landing ?? 0) : 0;
         // 落地接着出一招（压制砸地）
-        const into = f.move ? dm?.landInto : undefined;
+        const into = f.move && dm?.landInto ? landMove(b, dm.landInto) : undefined;
         land(f);
         if (lag) f.stateFrame = CHAR.landing - lag;
         if (into) beginMove(s, i, into);
@@ -1156,6 +1158,12 @@ function stopOnGround(f: Fighter): void {
   f.y = 0;
   f.vx = 0;
   f.vy = 0;
+}
+
+/** landInto 写的是招式 id 或普通技的位置（'crouch.HK'）：位置就取这个构成在那里的普通技 */
+function landMove(b: FighterBuild, into: string): string {
+  const [stance, btn] = into.split('.');
+  return btn ? b.normals[stance as keyof FighterBuild['normals']][btn as ButtonName] : into;
 }
 
 function land(f: Fighter): void {

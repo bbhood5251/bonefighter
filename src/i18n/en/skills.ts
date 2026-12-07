@@ -514,7 +514,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   spinball: {
     name: 'Air Blade Spin',
     notation: 'Air 623K',
-    desc: 'Curl into a ball and roll diagonally down through three hits. Overhead (must be blocked standing); the third hit knocks down, so no follow-up. No pushbox: on hit, block or whiff you roll through the opponent and land behind them',
+    desc: 'Curl into a ball and spin, keeping the direction and speed of the jump, while your blades cut up to three times. Overhead (must be blocked standing). After three contacts (hit or block) you uncurl and fall; a third hit knocks down, so no follow-up. Land before that and you roll straight into your crouching heavy kick (low). No pushbox while rolling, so you can pass through the opponent',
   },
   readpalm: {
     name: 'Reading Palm',

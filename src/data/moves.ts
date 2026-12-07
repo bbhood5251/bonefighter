@@ -188,7 +188,10 @@ export interface MoveData {
    * back = 往身后甩（击飞方向朝自己身后）。问天用它：剑尖挑住对空打到的人，抡过头顶甩到身后
    */
   impale?: { hold: number; release: { x: number; y: number }; back?: boolean };
-  /** 空中的招没走完就落地时，接着出这一招（地面招，不用解锁）。压制落地砸出的冲击波 */
+  /**
+   * 空中的招没走完就落地时，接着出这一招（地面招，不用解锁）。压制落地砸出的冲击波。
+   * 也可以写普通技的位置（'crouch.HK'）：出这个构成在那个位置上的普通技（站姿替换过的就是替换后的），空旋刃落地的下重脚
+   */
   landInto?: string;
   /** 这一招自己带的吸血：打中回复造成伤害的这么多 %（和被动「吸血」叠加） */
   drain?: number;
@@ -219,7 +222,8 @@ export interface MoveData {
    * 前面的每一段伤害是 multi.damage、顿帧 multi.hitstop（默认 5）、不击退不击倒，只把对手钉在原地；
    * 最后一段才用招式本身的 damage / hitstop / 击倒 / 击飞。连击伤害修正整招只算一次（按第一段打中时的）
    */
-  multi?: { count: number; gap: number; damage: number; hitstop?: number };
+  /** end：打满 count 段（打中或被防都算）就收招，空中的招变回普通的跳跃往下落（空旋刃：三下打完就松开，不再滚） */
+  multi?: { count: number; gap: number; damage: number; hitstop?: number; end?: boolean };
   /**
    * 判定框随招式帧变化：从第 from 帧起换成 boxes（之前用 hitboxes）。例如忍者的双段扫「先近再远」。
    * 读判定框一律用 hitboxesAt(m, frame)
@@ -1056,16 +1060,17 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_heavy', hit: 'hit_slash' },
   },
   {
-    // 空旋刃：空中缩成一个球，滚着往斜下方砸下去，三段（身上的刃转着削），不推挤——打中、被防、打空都从对手身上穿过去，
-    // 落在对手身后。判定是包着身子的一圈，所以穿过去之后背后那一段也打得到。中段（必须站防）。
-    // 三段打满第三下把人打倒（原地倒，不往外推——这时候自己多半已经穿到对手身后了），落地接不上追击
+    // 空旋刃：空中缩成一个球滚着转，不改轨迹——接着按跳起来的方向和速度走（前跳就往前下方滚，垂直跳就原地滚着落下），
+    // 身上的刃转着削三下，中段（必须站防）。不推挤：滚着的时候能从对手身上穿过去。
+    // 三下打满（打中、被防都算）就松开、变回普通的跳跃落下，第三下打中把人原地打倒（接不上追击）；
+    // 没打满就滚到了地上，落地顺势接一记下重脚（这个构成的蹲重脚，铁舞是回旋扫腿）
     id: 'sp_spinball', name: '空旋刃', stance: 'air', ...HEAVY, special: true, hitstop: 9,
     motion: { input: '623', button: 'K', window: 14 },
-    startup: 6, active: 40, recovery: 4,
-    dive: { vx: 1150, vy: 720 },
-    passThrough: [4, 49],
+    startup: 6, active: 60, recovery: 4,
+    passThrough: [4, 69],
     hitboxes: [{ x: -30, y: 20, w: 66, h: 96 }],
-    multi: { count: 3, gap: 4, damage: 28, hitstop: 3 },
+    multi: { count: 3, gap: 4, damage: 28, hitstop: 3, end: true },
+    landInto: 'crouch.HK',
     damage: 52, hitstun: 0, blockstun: 12, level: 'high', push: 200, knockdown: true, launchVx: 0,
     sound: { swing: 'whoosh_light', hit: 'hit_slash' },
   },
