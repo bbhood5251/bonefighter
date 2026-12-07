@@ -100,6 +100,8 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 过载：`overload: { frame, life, pct }`，第 `frame` 帧起 `life` 帧内移动速度（走、跑、后跳、跳跃的水平速度）按 `pct`% 的重量重算（`build.ts` 的 `withOverload`，`Fighter.overload` / `overloadPct`），所以越重提速越多；重量本身、跳跃高度、重力、被推多远照旧。可选 `repair`：时间到自然结束时每个部位回复满耐久的 `repair`%（`sim.ts` 的 `repairGear`，打坏的修回来、构成换回带技能的那一份，发 `repair` 事件）。配 `cost` 花能量。部位被打坏换构成（按新构成的重量再算）、换回合时都会处理好。
 - 连投：`projectile.volley: { count, gap, damage, hitstun, dy? }`，前几枚用 volley 的伤害 / 硬直、不击倒，最后一枚用招式本身的（风魔手里剑）。
 - `boxSteps: [{ from, boxes }]`：判定框按招式帧切换（从第 `from` 帧起换成 `boxes`），例如忍者双段扫的「先近再远」。模拟、IK、电脑的距离估计、站姿测试都通过 `hitboxesAt(m, frame)` 读判定框，新代码也要这样读。
+- 喷气加成：`jetBonus: 20`，一跳能喷射的次数（`jetCharges`）每多一次伤害 +20%（天地摔 `sp_skyfall`）。
+- 投起来飞上天的投技：抓住片段（`grabHold.clip`）里用负的 `rootY` 把投方整个抬起来（`rootY` 正 = 往下沉），`pelvis` 180 = 头朝下；`grabHold.jets: [from, to]` 这几帧推进器喷火；`carry` 的 y 要把抬起的高度算进去。参考天地摔。
 - 投技超必杀 = `grab` + `super`（参考 `su_grave`，`noTech`）；空中超必杀 = `stance: 'air'` + `super`，一般配 `dive`（参考 `su_meteor`）。空中普通技碰到对手后可以取消接空中必杀技，不用另外声明。
 - `super: 1 | 2`：超必杀消耗几格能量。出招时全场定格 `CHAR.superFreeze` 帧，起手要给 `invuln`，超必杀命中不攒能量。
 - `evade: { frames: [from, to], through? }`：闪避帧内打击和飞行道具打不到，但**会被投**。期间本来会被打中 = 闪避成功（`evade` 事件，`MoveInstance.evaded`）：攒 `CHAR.evadeMeter` 能量，剩下的帧可以取消出任何非闪避招；被躲开的打击（`move.dodged`）和飞行道具（`projectile.dodged`）不会再打中。`through` = 闪避帧内不推挤，可以穿身。收招要给够，否则闪避没有风险。
@@ -163,7 +165,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 ## 四、被动（只有新被动需要）
 
 1. `src/data/skills.ts` 的 `PassiveId` 加 id。
-2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`）/ air_tech（受身，`airHit` 状态落地时进 `getup` 并带 `Fighter.techRoll`，动画 `tech_roll_f` / `tech_roll_b`））。
+2. `src/logic/sim.ts` 里用 `s.builds[i].passives.includes('<id>')` 实现效果（参考 regen / double_jump / armor / vampire / mikiri（见切，`evading()`）/ just_guard（精准格挡，`justGuard()`）/ jet_jump（喷射跳，`tryDoubleJump()` 里的冲刺分支，`Fighter.jetDash`；可以由多条规则给，一跳能喷几次 = 构成里 jet_jump 的个数 `jetCharges()`，背包和喷气腿甲各一个，`Fighter.jetsUsed` 计数）/ air_tech（受身，`airHit` 状态落地时进 `getup` 并带 `Fighter.techRoll`，动画 `tech_roll_f` / `tech_roll_b`））。
    起身无敌：`getup` 结束（倒地起身、受身翻滚）给 `Fighter.wakeInv = CHAR.wakeInvuln` 帧，期间 `hurtboxes` 为空（打击、飞行道具、投都不中）；出投技以外的招（`startMove`）就清零，所以起身投不会被压制的轻拳打断，但起身乱按别的招没有无敌。
 3. 模拟必须确定性：只用整数和子像素（`SUB = 100`），不用 `Math.random`、时间、浮点累积。
 4. 改了模拟逻辑要升 `src/net/protocol.ts` 的 `PROTOCOL_VERSION`。

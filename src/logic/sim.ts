@@ -439,10 +439,16 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
   }
 }
 
-/** 被动「二段跳」：空中重新按下上（需先松开） */
+/** 一跳能喷射几次：构成里有几个 jet_jump（背包、腿甲各给一个；部位打坏就少一个） */
+export function jetCharges(b: FighterBuild): number {
+  return b.passives.filter((p) => p === 'jet_jump').length;
+}
+
+/** 被动「二段跳」：空中重新按下上（需先松开）。喷射跳可以按喷射的次数连着用 */
 function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
-  const jet = b.passives.includes('jet_jump');
-  if (f.airJumped || (!jet && !b.passives.includes('double_jump'))) return false;
+  const jets = jetCharges(b);
+  const jet = jets > 0;
+  if (jet ? (f.jetsUsed ?? 0) >= jets : f.airJumped || !b.passives.includes('double_jump')) return false;
   // 喷射冲刺：空中「前前」/「后后」，和地面奔跑/后跳同样的按法。和向上的喷射跳共用一次
   if (jet && f.stateFrame >= 2) {
     const d = doubleTap(f, 6) ? 1 : doubleTap(f, 4) ? -1 : 0;
@@ -453,6 +459,7 @@ function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
       f.jetDash = CHAR.jetDashFrames;
       f.jetDir = d;
       f.airJumped = true;
+      f.jetsUsed = (f.jetsUsed ?? 0) + 1;
       f.stateFrame = 0;
       return true;
     }
@@ -464,6 +471,7 @@ function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
   f.vy = Math.trunc((b.jumpVy * (jet ? 95 : 85)) / 100);
   f.vx = dir * b.jumpVx * f.facing;
   f.airJumped = true;
+  if (jet) f.jetsUsed = (f.jetsUsed ?? 0) + 1;
   f.stateFrame = 0;
   return true;
 }
@@ -496,6 +504,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
     f.airActs = 0;
     f.airUsed = [];
     f.airJumped = false;
+    f.jetsUsed = 0;
     // 跑动中起跳跳得更远
     f.vx = (fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
     return;
@@ -1153,6 +1162,7 @@ function land(f: Fighter): void {
   f.airActs = 0;
   f.airUsed = [];
   f.airJumped = false;
+  f.jetsUsed = 0;
   enter(f, 'land');
 }
 
@@ -2036,7 +2046,9 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   }
 
   // 魔法招式的伤害看魔，其余看力
-  const pct = ruleDmg(s, m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct);
+  const basePct = ruleDmg(s, m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct);
+  // 喷气加成（天地摔）：喷射的次数每多一次（第一次以外），伤害 +jetBonus%
+  const pct = m.jetBonus ? Math.trunc((basePct * (100 + m.jetBonus * Math.max(0, jetCharges(s.builds[ai]) - 1))) / 100) : basePct;
 
   // 举盾（盾牌冲锋）：正面来的飞行道具和轻攻击被盾弹开，不掉血、不进硬直，招式照常进行
   const fm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;

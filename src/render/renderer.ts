@@ -16,7 +16,7 @@ import {
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta, strikeLimb } from './animations';
-import { animate, grabCarry, moveAnim } from './animator';
+import { animate, grabCarry, holdThrust, moveAnim } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { GEAR_SLOTS } from '../logic/gear';
@@ -287,7 +287,7 @@ export class Renderer {
     const wind = this.windOf(s, f, idx);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
-    const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : 0;
+    const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : holdThrust(f, s.builds[idx]);
     this.drawTrail(s, f, idx, look, x, y, size);
     const pal = look.palette ?? PALETTES[idx];
     // 属性色描边：平时淡淡一圈，判定生效的那几帧、能量攒满时亮起来

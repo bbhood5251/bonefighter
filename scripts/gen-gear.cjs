@@ -422,6 +422,23 @@ items.pa_greaves = svg(44, 22,
   `<rect x="30" y="10" width="9" height="4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
   neon('M31 12 L38 12', AMBER, '#fff3c4', 0.8) + rivet(6.5, 11, 1.1));
 
+// 喷气腿甲：护胫 + 小腿肚后面一个推进舱，喷口在脚踝上方、朝下偏后（图片 +y 是小腿后侧）。
+// 喷口位置 [41, 23]，火焰方向在 equipment.ts 里用 thrustDir 转过来
+items.pa_jetgreaves = svg(44, 28,
+  lg('m', PLATE) + lg('d', PLATE_D) + lg('b', BRASS) + rg('j', [[0, '#fff3c4'], [0.4, AMBER, 0.9], [1, AMBER, 0]]),
+  // 推进舱（画在护胫后面）
+  P('M15 16 L34 16 Q37 17 37 20 L37 25 Q36 27 33 27 L17 27 Q14 26 14 23 Z', 'url(#d)', 1.3) +
+  P('M35 18 L41 19.5 L42.5 26 L36 26.5 Z', 'url(#b)', 1.1) +
+  `<ellipse cx="41.5" cy="23" rx="1.6" ry="3" fill="url(#j)"/>` +
+  line('M18 21.5 L33 21.5', '#3b4250', 1) + line('M18 24 L33 24', '#3b4250', 1) +
+  // 护胫本体（和动力甲护胫一样）
+  P('M3 3 L42 4 L42 18 L3 19 Z', 'url(#m)') +
+  P('M1 1 Q9 -1 12 4 L12 18 Q9 23 1 21 Z', 'url(#b)', 1.2) +
+  line('M16 6 L40 6.5', '#d6dee8', 0.9, 'opacity="0.7"') +
+  line('M27 4 V18.5', O, 1) +
+  `<rect x="30" y="9" width="9" height="4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
+  neon('M31 11 L38 11', AMBER, '#fff3c4', 0.8) + dot(20, 11, 1, AMBER) + rivet(6.5, 11, 1.1));
+
 // 战靴：厚底、方头、脚背一块甲片
 items.pa_boots = svg(32, 22,
   lg('m', PLATE) + lg('s', [[0, '#2a2c33'], [1, '#121216']]) + lg('b', BRASS),
@@ -745,6 +762,21 @@ items.pa_greaves_q = svg(44, 22,
   line('M28 4 V18.5', O, 1) +
   `<rect x="31" y="8" width="9" height="4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
   neon('M32 10 L39 10', AMBER, '#fff3c4', 0.8) + rivet(7, 9.5, 1.1));
+
+items.pa_jetgreaves_q = svg(44, 28,
+  lg('m', PLATE) + lg('d', PLATE_D) + lg('b', BRASS) + rg('j', [[0, '#fff3c4'], [0.4, AMBER, 0.9], [1, AMBER, 0]]),
+  P('M16 15 L34 15 Q37 16 37 19 L37 24 Q36 26 33 26 L18 26 Q15 25 15 22 Z', 'url(#d)', 1.3) +
+  shadeQ('M16 22 L37 22 L37 24 Q36 26 33 26 L18 26 Q15 25 15 22 Z', 0.3) +
+  P('M35 17 L41 18.5 L42.5 25 L36 25.5 Z', 'url(#b)', 1.1) +
+  `<ellipse cx="41.5" cy="22" rx="1.4" ry="2.8" fill="url(#j)"/>` +
+  line('M19 20.5 L33 20.5', '#3b4250', 1) +
+  P('M3 3 L42 4 L42 18 L3 19 Z', 'url(#m)') +
+  shadeQ('M3 15.2 L42 14.6 L42 18 L3 19 Z') +
+  P('M1 0.5 Q10 -1.5 13 3.5 L13 16 Q10 21 1 19.5 Z', 'url(#b)', 1.2) +
+  line('M17 5.5 L40 6', '#d6dee8', 0.9, 'opacity="0.7"') +
+  line('M28 4 V18.5', O, 1) +
+  `<rect x="31" y="8" width="9" height="4" rx="0.6" fill="#15161c" stroke="${O}" stroke-width="0.8"/>` +
+  neon('M32 10 L39 10', AMBER, '#fff3c4', 0.8) + dot(21, 10, 1, AMBER) + rivet(7, 9.5, 1.1));
 
 items.mb_greaves_q = svg(44, 20,
   lg('p', PEARL) + lg('j', JOINT),

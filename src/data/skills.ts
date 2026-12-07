@@ -61,6 +61,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { arms: ['gun'] }, tags: { heavy: 3 } },
   },
   {
+    id: 'skyfall', name: '天地摔', kind: 'move', grants: 'sp_skyfall', notation: '63214K',
+    desc: '指令投（不能拆）：抓住对手，推进器全开冲到最高处，翻过来把对手头朝下砸进地里。一跳能喷射的次数每多一次（背包 + 喷气腿甲），伤害 +20%',
+    requires: { tags: { jet: 1 }, stats: { wgt: 45 } },
+  },
+  {
     id: 'overload', name: '过载', kind: 'move', grants: 'sp_overload', notation: '214P',
     desc: '花一格能量：动力甲伺服全开 20 秒，移动速度按一半重量算——越重提速越明显；重量本身不变，跳跃、被打飞、被推远都照旧。时间到时自检修复，每个部位的装备回复 20% 耐久（打坏的也修回来）',
     requires: { slotTags: { back: ['jet'] }, tags: { heavy: 4 } },
@@ -540,6 +545,12 @@ const RULES_ZH: SkillRule[] = [
     id: 'jet_jump', name: '喷射跳', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑ / →→ / ←←',
     desc: '空中推进器点火（每次跳跃一次）：↑ 往上冲（比二段跳略高）；→→ 向前平飞冲刺；←← 向后冲刺。冲刺途中可以出空中攻击',
     requires: { slotTags: { back: ['jet'] } },
+  },
+  {
+    // 喷射跳可以由多条规则给：一跳能喷几次 = 构成里有几个 jet_jump（sim.ts jetCharges）
+    id: 'jet_jump_legs', name: '腿部喷气', kind: 'passive', grants: 'jet_jump', notation: '空中 ↑ / →→ / ←←',
+    desc: '腿上的推进舱也能喷射跳（用法同喷射跳）。和背包的喷射叠加：一跳能喷两次',
+    requires: { slotTags: { legs: ['jet'] } },
   },
   {
     id: 'air_dance', name: '风舞', kind: 'passive', grants: 'air_dance', notation: '空中连按',

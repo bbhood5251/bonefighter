@@ -254,7 +254,20 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
   // 火焰在装备后面（先画），从喷口沿图片的 +y（背包朝下）喷出
-  if (thrust > 0 && p.thrusters) for (const [tx, ty] of p.thrusters) drawFlame(ctx, tx - pivot[0], ty - pivot[1], thrust, far);
+  if (thrust > 0 && p.thrusters) {
+    for (const [tx, ty] of p.thrusters) {
+      if (!p.thrustDir) {
+        drawFlame(ctx, tx - pivot[0], ty - pivot[1], thrust, far);
+        continue;
+      }
+      // 喷口朝别的方向（腿上的）：转过去再画
+      ctx.save();
+      ctx.translate(tx - pivot[0], ty - pivot[1]);
+      ctx.rotate(p.thrustDir * RAD);
+      drawFlame(ctx, 0, 0, thrust, far);
+      ctx.restore();
+    }
+  }
   const w = img.naturalWidth;
   const h = img.naturalHeight;
   // 飘动：算出这张图在骨架坐标系里往哪边垂，风把它往自己的方向吹弯

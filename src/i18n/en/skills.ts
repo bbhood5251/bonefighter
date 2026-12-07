@@ -11,6 +11,15 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Overload',
     desc: 'Costs one meter bar: the power armor servos run flat out for 20 seconds and you move as if you weighed half as much. The heavier you are, the bigger the boost. Your weight itself is unchanged, so jumping and how far you get knocked stay the same. When it runs out, a self-repair restores 20% durability to every piece of gear (broken pieces come back too)',
   },
+  skyfall: {
+    name: 'Skyfall Slam',
+    desc: 'Command throw (cannot be teched): grab the opponent, fire every thruster to rocket to the top of the screen, flip over and drive them head-first into the ground. Each extra jet per jump (jump pack + jet greaves) adds 20% damage',
+  },
+  jet_jump_legs: {
+    name: 'Leg Jets',
+    notation: 'Air ↑ / →→ / ←←',
+    desc: 'The thruster pods on your legs can also Jet Jump (same inputs). Stacks with a jet back item: two jets per jump',
+  },
   air_tech: {
     name: 'Tech Roll',
     notation: 'Press any attack button before landing after being knocked down',

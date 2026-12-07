@@ -1478,6 +1478,21 @@
    "projectile"
   ]
  },
+ "sp_skyfall": {
+  "name": "天地摔",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 3,
+  "recovery": 40,
+  "damage": 230,
+  "level": "mid",
+  "input": "63214K",
+  "flags": [
+   "knockdown",
+   "grab"
+  ]
+ },
  "sp_overload": {
   "name": "过载",
   "stance": "stand",

@@ -69,6 +69,7 @@ export const EN_EQUIPMENT: Record<string, En> = {
   pa_greaves: { name: 'Power Armor · Leg Plates' },
   pa_boots: { name: 'Power Armor · Boots' },
   pa_jumppack: { name: 'Jump Pack' },
+  pa_jetgreaves: { name: 'Jet Greaves' },
 
   // 铁舞竞速义体
   mb_visor: { name: 'Racing Visor Helm' },

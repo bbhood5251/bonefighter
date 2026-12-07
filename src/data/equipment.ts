@@ -160,6 +160,11 @@ const ITEMS: EquipItem[] = [
     id: 'pa_greaves', name: '动力甲·腿甲', slot: 'legs', stats: { str: 0, agi: 0, end: 5, wgt: 7, tech: 1 }, tags: ['metal', 'heavy'],
     parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), pair('shin_R', 'pa_greaves', [5, 11])],
   },
+  {
+    // 喷气腿甲：小腿后面带推进舱，也能喷射跳。和动力背包一起穿，一跳能喷两次（喷射的次数 = 带喷气的部位数）
+    id: 'pa_jetgreaves', name: '喷气腿甲', slot: 'legs', stats: { str: 0, agi: 1, end: 4, wgt: 9, tech: 2 }, tags: ['metal', 'heavy', 'jet'],
+    parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), { ...pair('shin_R', 'pa_jetgreaves', [5, 11]), thrusters: [[41, 23]], thrustDir: -60 }],
+  },
   { id: 'pa_boots', name: '动力甲·战靴', slot: 'feet', stats: { str: 2, agi: 0, end: 2, wgt: 7, tech: 1 }, tags: ['metal', 'kick', 'tech'], parts: [pair('foot_R', 'pa_boots', [6, 12])] },
   {
     id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 8, tech: 3 }, tags: ['metal', 'jet'], carry: 30,

@@ -73,6 +73,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(Array.isArray(p.thrusters) && p.thrusters.length
       ? { thrusters: p.thrusters.slice(0, 4).map((t): [number, number] => [num(t?.[0], 0), num(t?.[1], 0)]) }
       : {}),
+    ...(Number.isFinite(Number(p.thrustDir)) && Number(p.thrustDir) ? { thrustDir: Math.max(-180, Math.min(180, Math.trunc(Number(p.thrustDir)))) } : {}),
   });
   // 外观部位（发型、身体外观）只改样子：属性一律 0、没有标签、没有手持形态
   const cosmetic = COSMETIC_SLOTS.has(raw.slot);

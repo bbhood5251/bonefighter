@@ -6,7 +6,7 @@ import { brokenBuild, brokenMask } from '../src/logic/gear';
 import { carryRelief, getAllItems, itemsBuild, itemsStats, loadoutBuild, loadoutItems, sanitizeItem } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
-import { createGame, step } from '../src/logic/sim';
+import { createGame, jetCharges, step } from '../src/logic/sim';
 
 // 钢誓动力甲：一整套重甲，背包（jet）提供二段跳。
 
@@ -411,5 +411,85 @@ describe('科技属性、受身、起身无敌', () => {
     expect(s.fighters[0].wakeInv).toBeGreaterThan(0);
     step(s, [IN.LP, 0]);
     expect(s.fighters[0].wakeInv).toBe(0);
+  });
+});
+
+describe('喷气腿甲、天地摔', () => {
+  const byId = (id: string) => getAllItems().find((it) => it.id === id)!;
+  const PA = ['pa_helm', 'pa_chest', 'pa_pauldron', 'pa_gauntlet', 'pa_greaves', 'pa_boots', 'pa_jumppack'];
+  const JET = PA.map((id) => (id === 'pa_greaves' ? 'pa_jetgreaves' : id));
+  const build = (ids: string[]) => itemsBuild(ids.map(byId), []);
+  const naked = () => itemsBuild([], []);
+  const R = IN.RIGHT;
+  const D = IN.DOWN;
+  const L = IN.LEFT;
+  const HCB_K = [R, R, D | R, D | R, D, D, D | L, D | L, L, L | IN.LK];
+  function fight(b0: ReturnType<typeof naked>, gap = 70) {
+    const s = createGame([b0, naked()]);
+    s.phase = 'fight';
+    s.phaseFrame = 100;
+    s.fighters[1].x = s.fighters[0].x + gap * SUB;
+    return s;
+  }
+
+  it('喷射的次数 = 带喷气的部位数：背包 1、腿甲 1、两件一起 2', () => {
+    expect(jetCharges(build(PA))).toBe(1);
+    expect(jetCharges(build(['pa_jetgreaves']))).toBe(1);
+    expect(jetCharges(build(JET))).toBe(2);
+    expect(jetCharges(naked())).toBe(0);
+  });
+
+  it('背包 + 喷气腿甲：一跳能喷两次，第三次不行', () => {
+    const s = fight(build(JET), 400);
+    const f = s.fighters[0];
+    step(s, [IN.UP, 0]);
+    for (let t = 0; t < 12; t++) step(s, [t < 6 ? IN.UP : 0, 0]);
+    expect(f.state).toBe('air');
+    const ups: number[] = [];
+    for (const at of [0, 8, 16]) {
+      for (let t = 0; t < 8; t++) step(s, [t === 0 ? IN.UP : 0, 0]);
+      ups.push(f.jetsUsed ?? 0);
+      void at;
+    }
+    expect(ups).toEqual([1, 2, 2]);
+    // 只有背包：只能喷一次
+    const one = fight(build(PA), 400);
+    step(one, [IN.UP, 0]);
+    for (let t = 0; t < 12; t++) step(one, [t < 6 ? IN.UP : 0, 0]);
+    for (let k = 0; k < 2; k++) for (let t = 0; t < 8; t++) step(one, [t === 0 ? IN.UP : 0, 0]);
+    expect(one.fighters[0].jetsUsed).toBe(1);
+  });
+
+  it('天地摔：喷气 1 件 + 重量 45 解锁', () => {
+    expect(build(PA).specials).toContain('sp_skyfall');
+    expect(build(JET).specials).toContain('sp_skyfall');
+    // 不背喷气的：重量够也没有
+    expect(build(PA.filter((id) => id !== 'pa_jumppack')).specials).not.toContain('sp_skyfall');
+    // 只有背包、重量不够
+    expect(build(['pa_jumppack', 'pa_chest']).specials).not.toContain('sp_skyfall');
+  });
+
+  function slam(b0: ReturnType<typeof naked>): number {
+    const s = fight(b0);
+    for (let t = 0; t < 140; t++) step(s, [HCB_K[t] ?? 0, 0]);
+    return s.builds[1].maxHp - s.fighters[1].hp;
+  }
+
+  it('天地摔：抓住摔下去，伤害很高；喷射多一次伤害 +20%', () => {
+    const one = slam(build(PA));
+    const two = slam(build(JET));
+    expect(one).toBeGreaterThan(250);
+    expect(two).toBe(Math.trunc((one * 120) / 100));
+  });
+
+  it('天地摔：不能拆，摔完对手倒地', () => {
+    const s = fight(build(JET));
+    let down = false;
+    for (let t = 0; t < 140; t++) {
+      // 被抓的一方一直按拆投
+      step(s, [HCB_K[t] ?? 0, t > 20 && t % 2 ? IN.LP | IN.LK : 0]);
+      if (s.fighters[1].state === 'knockdown') down = true;
+    }
+    expect(down).toBe(true);
   });
 });

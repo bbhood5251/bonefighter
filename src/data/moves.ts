@@ -118,6 +118,8 @@ export interface MoveData {
    * normals 里的普通技位置换成别的招（logic/sim.ts 的 normalsOf）。变身中不能再放变身招。不跨回合
    */
   awaken?: { frame: number; life: number; cut: number; normals?: Partial<Record<NormalSlot, string>> };
+  /** 喷气加成：一跳能喷射的次数（sim.ts jetCharges）每多一次，伤害 +jetBonus%（天地摔 20） */
+  jetBonus?: number;
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
   magic?: boolean;
   /** 判定框在身后（框的 x 写负的）：打中往自己身后推（击退方向反过来） */
@@ -1476,6 +1478,16 @@ const list: MoveData[] = [
     },
     damage: 45, hitstun: 18, blockstun: 12, level: 'mid', hitstop: 8, anim: 'sp_shoulder_cannon',
     sound: { projectile: 'projectile', hit: 'hit_fire' },
+  },
+  {
+    // 天地摔：抓住对手，推进器全开带着人冲到最高处，在空中翻过来、把对手倒过来头朝下砸进地里。
+    // 抓得近、出手慢、不能拆；喷射的次数每多一次（背包 + 腿甲），伤害 +20%
+    id: 'sp_skyfall', name: '天地摔', stance: 'stand', hitstop: 16, push: 0, special: true,
+    motion: { input: '63214', button: 'K', window: 30 },
+    startup: 8, active: 3, recovery: 40,
+    hitboxes: [], grab: { range: 80, noTech: true, hold: 46, release: { x: 46, y: 0 } },
+    damage: 230, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 300, launchVx: 300, jetBonus: 20,
+    sound: { swing: 'jump_jet', hit: 'hit_metal' },
   },
   {
     // 过载：花一格能量，动力甲的伺服全开 20 秒，移动速度按一半重量算（越重提速越多；跳跃、被打飞照旧按原重量）；

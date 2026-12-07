@@ -137,6 +137,16 @@ export function grabHoldOf(m: MoveData, swaps?: ClipSwaps): ClipMeta['grabHold']
   return (m.grab?.back ? meta.backHold : undefined) ?? meta.grabHold;
 }
 
+/** 投技抓住期间推进器喷不喷（grabHold.jets，天地摔）：在 jets 的帧范围里全开，返回火焰强度 0~1 */
+export function holdThrust(f: Fighter, build: FighterBuild, swaps?: ClipSwaps): number {
+  if (f.state !== 'attack' || !f.move?.contact || f.move.hit || f.hitstop <= 0) return 0;
+  const m = moveOf(build, f.move.id);
+  const jets = m.grab ? grabHoldOf(m, swaps)?.jets : undefined;
+  if (!jets) return 0;
+  const t = (m.grab!.hold ?? CHAR.throwTech) - f.hitstop;
+  return t >= jets[0] && t <= jets[1] ? 1 : 0;
+}
+
 /**
  * 被抓住的一方现在该画在哪：投方这一招有 grabHold 时，按抓住后经过的帧数在 carry 关键帧之间插值。
  * 返回相对投方的位置（x 朝投方面朝方向为正）和绕骨盆转的角度；没有就是 null（照常站在身前）
