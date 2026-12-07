@@ -74,7 +74,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'jet' | 'missile' | 'wave' | 'dragon';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -1458,12 +1458,24 @@ const list: MoveData[] = [
     sound: { hit: 'hit_fire' },
   },
   {
-    // 腕炮的喷射（不是能出的招，挂在站重拳上的附加飞行道具，见 extraShot）：拳套泄压，拳头前面喷出一个身位长的高压气，很快就散
+    // 腕炮直拳（腕炮替换站重拳）：拳击后手直拳的帧数据，踏步打出去，拳套同时喷出一个身位长的拳风（fx_wrist_blast），两段。
+    // 动作用自己的片段 s_hp_wrist（出拳期间不受站姿影响）
+    id: 's_hp_wrist', name: '腕炮直拳', stance: 'stand', ...HEAVY, push: 900, anim: 's_hp_wrist',
+    startup: 10, active: 3, recovery: 18,
+    advance: { from: 3, to: 10, vx: 500 },
+    hitboxes: [{ x: 50, y: 98, w: 54, h: 28 }],
+    hurtExtend: { x: 30, y: 98, w: 60, h: 28 },
+    damage: 80, hitstun: 23, blockstun: 18, level: 'mid', specialCancel: true, armor: true,
+    extraShot: { move: 'fx_wrist_blast' },
+    sound: { hit: 'hit_metal' },
+  },
+  {
+    // 腕炮的拳风（不是能出的招，腕炮直拳的附加飞行道具，见 extraShot）：拳头前面喷出一个身位长的拳风，很快就散
     id: 'fx_wrist_blast', name: '腕炮喷射', stance: 'stand', ...LIGHT, hitstop: 6, push: 400,
     startup: 1, active: 1, recovery: 1,
     hitboxes: [],
-    projectile: { frame: 0, x: 0, y: 0, w: 56, h: 26, vx: 500, life: 9, look: 'jet', free: true },
-    damage: 30, hitstun: 16, blockstun: 10, level: 'mid',
+    projectile: { frame: 0, x: 0, y: 0, w: 56, h: 26, vx: 500, life: 9, look: 'gust', free: true },
+    damage: 35, hitstun: 16, blockstun: 10, level: 'mid',
     sound: { projectile: 'jump_jet', hit: 'hit_heavy' },
   },
   {

@@ -148,6 +148,12 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { wings: 1, blood: 2 }, slotTags: { hands: ['claw'] } },
   },
   {
+    // 排在站姿的站重拳替换前面：不管什么站姿，穿着动力拳套都是这一拳（动作不受站姿影响）
+    id: 'wrist_cannon', name: '腕炮', kind: 'normal', grants: 's_hp_wrist', replaces: 'stand.HP',
+    desc: '站重拳换成腕炮直拳：踏步打出后手直拳，拳套同时喷出一个身位长的拳风，两段伤害（拳风是附加飞行道具，不占飞行道具的名额）',
+    requires: { slotTags: { hands: ['gun'] }, tags: { heavy: 4, jet: 1 } },
+  },
+  {
     id: 'low_kick', name: '低扫踢', kind: 'normal', grants: 's_lk_low', replaces: 'stand.LK',
     desc: '站轻脚变为踢小腿的下段，略慢但伤害更高',
     requires: { slotTags: { legs: ['heavy'] } },
@@ -511,12 +517,6 @@ const RULES_ZH: SkillRule[] = [
     modify: { targets: [], moves: ['sp_uppercut'], damage: 40, sound: { swing: 'whoosh_fire', hit: 'hit_fire' } },
     desc: '升龙裹上火焰，伤害更高（需先能用升龙）',
     requires: { slotTags: { hands: ['fist'] }, tags: { fire: 3 }, stats: { str: 16 } },
-  },
-  {
-    id: 'wrist_cannon', name: '腕炮', kind: 'modifier',
-    modify: { targets: ['stand.HP'], extraShot: { move: 'fx_wrist_blast' } },
-    desc: '站重拳打出去之后，拳套泄压往前喷出一股一个身位长的高压气（附加飞行道具，不占飞行道具的名额）',
-    requires: { slotTags: { hands: ['gun'] }, tags: { heavy: 4, jet: 1 } },
   },
   {
     id: 'blaze_wave', name: '爆炎波', kind: 'modifier',

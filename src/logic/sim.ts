@@ -1315,7 +1315,7 @@ function extraShotFrame(m: MoveData): number {
   return m.extraShot!.frame ?? m.startup + 2;
 }
 
-/** 附加飞行道具（MoveData.extraShot）：贴着这一招判定框的前端放出，高度对准判定框中间 */
+/** 附加飞行道具（MoveData.extraShot）：从这一招判定框的中间往前放出（后端压在拳头上，贴身打中被推开后也接得上），高度对准判定框中间 */
 function spawnExtraShot(s: GameState, i: 0 | 1, host: MoveData): void {
   const b = s.builds[i];
   const shot = moveOf(b, host.extraShot!.move);
@@ -1323,7 +1323,7 @@ function spawnExtraShot(s: GameState, i: 0 | 1, host: MoveData): void {
   const box = hitboxesAt(host, host.startup)[0];
   if (!pr || !box) return;
   const f = s.fighters[i];
-  const front = scalePx(box.x + box.w, b.sizePct) + Math.trunc(pr.w / 2);
+  const front = scalePx(box.x + Math.trunc(box.w / 2), b.sizePct) + Math.trunc(pr.w / 2);
   const mid = scalePx(box.y + Math.trunc(box.h / 2), b.sizePct) - Math.trunc(pr.h / 2);
   s.projectiles.push({
     owner: i,

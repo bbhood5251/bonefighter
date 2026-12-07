@@ -159,7 +159,7 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
   it('全套解锁三个技能，肩甲和拳套带科技：一键技能槽开满', () => {
     const b = loadoutBuild(kit.loadout);
     expect(b.specials).toEqual(expect.arrayContaining(['sp_shoulder_cannon', 'sp_overload']));
-    expect(b.moveData[b.normals.stand.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(b.normals.stand.HP).toBe('s_hp_wrist');
     expect(b.quickSlots).toBe(4);
   });
 
@@ -192,11 +192,11 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
   });
 
   it('腕炮：站重拳够不着的距离，喷射照样打中；喷射不占飞行道具名额', () => {
-    // 隔 150 像素：站重拳打空
-    const plain = fight(pa('pa_jumppack'), naked(), 150);
+    // 隔 190 像素：站重拳（连踏步）打空
+    const plain = fight(pa('pa_jumppack'), naked(), 190);
     run(plain, [IN.HP, ...idle(40)]);
     expect(plain.fighters[1].hp).toBe(plain.builds[1].maxHp);
-    const s = fight(pa(), naked(), 150);
+    const s = fight(pa(), naked(), 190);
     run(s, [IN.HP]);
     let blast = false;
     for (let t = 0; t < 40; t++) {
@@ -205,12 +205,12 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     }
     expect(blast).toBe(true);
     expect(s.fighters[1].hp).toBeLessThan(s.builds[1].maxHp);
-    // 喷射还在飞的时候也能马上放肩炮
-    const s2 = fight(pa(), naked(), 400);
+    // 肩炮的导弹还在飞的时候，拳风照样喷得出来
+    const s2 = fight(pa(), naked(), 600);
+    run(s2, [...QCF(IN.LP), ...idle(42)]);
+    expect(s2.projectiles.some((p) => p.moveId === 'sp_shoulder_cannon')).toBe(true);
     run(s2, [IN.HP, ...idle(13)]);
     expect(s2.projectiles.some((p) => p.moveId === 'fx_wrist_blast')).toBe(true);
-    run(s2, [...idle(10), ...QCF(IN.LP)]);
-    expect(s2.fighters[0].move?.id).toBe('sp_shoulder_cannon');
   });
 
   it('腕炮：打中的话喷射是第二下（连段）', () => {
@@ -287,9 +287,14 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(s.builds[0].specials).toContain('sp_overload');
   });
 
-  it('腕炮只挂在站重拳上', () => {
+  it('腕炮替换站重拳（不管什么站姿），蹲 / 跳重拳不变', () => {
     const b = pa();
-    expect(b.moveData[b.normals.stand.HP].extraShot?.move).toBe('fx_wrist_blast');
+    expect(moveOf(b, b.normals.stand.HP).extraShot?.move).toBe('fx_wrist_blast');
+    for (const stance of ['boxing', 'ninja', 'heavy']) {
+      expect(itemsBuild(PA.map(byId), [], undefined, stance).normals.stand.HP, stance).toBe('s_hp_wrist');
+      // 没有腕炮（不背喷气）时是站姿自己的站重拳
+      expect(itemsBuild(PA.filter((id) => id !== 'pa_jumppack').map(byId), [], undefined, stance).normals.stand.HP, stance).not.toBe('s_hp_wrist');
+    }
     expect(moveOf(b, b.normals.crouch.HP).extraShot).toBeUndefined();
     expect(moveOf(b, b.normals.air.HP).extraShot).toBeUndefined();
   });

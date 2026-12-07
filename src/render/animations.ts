@@ -72,6 +72,13 @@ const SKYFALL_LAND: Pose = {
   ...CROUCH, torso: -50, neck: -16, upper_arm_R: 70, forearm_R: -10, upper_arm_L: 80, forearm_L: -14,
 };
 
+/** 拳击的架势（腕炮直拳用；和拳击站姿的 guard 一样） */
+const BOX_GUARD: Pose = {
+  ...GUARD, torso: -84, neck: -8,
+  upper_arm_R: 150, forearm_R: -150, upper_arm_L: 160, forearm_L: -160,
+  ...legs(75, 25, 105, 15),
+};
+
 const walkKey = (tR: number, sR: number, tL: number, sL: number): Pose => ({
   ...GUARD, torso: -78, ...legs(tR, sR, tL, sL),
 });
@@ -445,6 +452,20 @@ export const CLIPS: Record<string, Clip> = {
       upper_arm_R: 150, forearm_R: -140, ...legs(45, 50, 118, 10), rootX: 14, yaw: -12,
     }],
     [27, GUARD],
+  ]),
+  /** 腕炮直拳：拳击的后手直拳（高架双拳护头 → 后撤蓄一下 → 踏步拧身把拳打直），整身直接取值，所有站姿一样 */
+  s_hp_wrist: clip(30, false, [
+    [0, BOX_GUARD],
+    [5, { ...BOX_GUARD, torso: -90, upper_arm_L: 178, forearm_L: -152, upper_arm_R: 146, forearm_R: -140, rootX: -6, yaw: 16 }],
+    [9, {
+      ...BOX_GUARD, torso: -60, neck: -20, upper_arm_L: 58, forearm_L: 0,
+      upper_arm_R: 150, forearm_R: -144, ...legs(40, 52, 122, 8), rootX: 18, yaw: -14,
+    }],
+    [14, {
+      ...BOX_GUARD, torso: -60, neck: -20, upper_arm_L: 58, forearm_L: 0,
+      upper_arm_R: 150, forearm_R: -144, ...legs(40, 52, 122, 8), rootX: 18, yaw: -14,
+    }],
+    [30, BOX_GUARD],
   ]),
   s_lk: clip(17, false, [
     [0, GUARD],
@@ -1974,6 +1995,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   pr_deflect: { ref: 'stand', override: ARMS },
   s_lp: { ref: 'stand', strike: 'arm_R' },
   s_hp: { ref: 'stand', strike: 'arm_L' },
+  // 出拳期间整身直接取值（不受站姿影响），首尾过渡回各自的架势
+  s_hp_wrist: { ref: 'stand', strike: 'arm_L', override: WHOLE, overrideIn: [0, 4, 22, 30] },
   s_lk: { ref: 'stand', strike: 'leg_R' },
   s_hk: { ref: 'stand', strike: 'leg_R' },
   c_lp: { ref: 'crouch', strike: 'arm_R' },

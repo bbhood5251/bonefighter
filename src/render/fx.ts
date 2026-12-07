@@ -307,7 +307,7 @@ export class Fx {
       }
     }
     if (e.move === 'fx_wrist_blast') {
-      // 腕炮的高压气打中：一圈白色气浪 + 往前散开的白气
+      // 腕炮的拳风打中：一圈白色气浪 + 往前散开的气流
       this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 9, max: 9, size: 6, grow: 7, color: '#eaf6ff' });
       for (let i = 0; i < 12; i++) {
         this.particles.push({

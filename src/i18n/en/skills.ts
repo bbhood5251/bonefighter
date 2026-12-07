@@ -27,7 +27,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   wrist_cannon: {
     name: 'Wrist Cannon',
-    desc: 'After a standing heavy punch the gauntlet vents a burst of high-pressure gas one body length further (an extra projectile that does not use up your projectile slot)',
+    desc: 'Your standing heavy punch becomes the Wrist Cannon Straight: a stepping rear straight while the gauntlet blasts a gust of fist wind one body length further. Two hits (the gust is an extra projectile that does not use up your projectile slot)',
   },
   fireball: {
     name: 'Hadou Wave',

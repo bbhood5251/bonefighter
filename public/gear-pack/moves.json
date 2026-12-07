@@ -1451,6 +1451,19 @@
    "knockdown"
   ]
  },
+ "s_hp_wrist": {
+  "name": "腕炮直拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 3,
+  "recovery": 18,
+  "damage": 80,
+  "level": "mid",
+  "flags": [
+   "armor"
+  ]
+ },
  "fx_wrist_blast": {
   "name": "腕炮喷射",
   "stance": "stand",
@@ -1458,7 +1471,7 @@
   "startup": 1,
   "active": 1,
   "recovery": 1,
-  "damage": 30,
+  "damage": 35,
   "level": "mid",
   "flags": [
    "projectile"
