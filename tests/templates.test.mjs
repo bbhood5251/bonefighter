@@ -104,7 +104,8 @@ describe('脚本技能的模板', () => {
   });
 
   it('说明里内嵌的示例和单独的示例文件是同一份', () => {
-    expect(appendixBlock(doc, 'js')).toBe(example.replace(/\r\n/g, '\n'));
+    const lf = (s) => s.replace(/\r\n/g, '\n');
+    expect(lf(appendixBlock(doc, 'js'))).toBe(lf(example));
   });
 
   it('第七节的例子也都能装上', () => {
