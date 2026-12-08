@@ -7,6 +7,12 @@
 
 A 2D fighting game built on skeletal animation, where **your gear is your character**. Every piece of equipment (head, body, back, arms, hands, legs, feet) carries stats and tags. Combine them to unlock special moves, supers, passives and sound effects. Pick a stance and a body type, and the same moves play out differently. Runs in the browser with TypeScript + Canvas; no game engine.
 
+**▶ Play it in your browser: [demo.oldai.vip](https://demo.oldai.vip/)**
+
+### Why this exists
+
+Bone Fighter is a just-for-fun project. It started from a simple wish: let old friends who grew up on fighting games build the fighter they always had in mind and take them into a real match. And for those endless "who would win?" debates, maybe one day we can let AI-controlled fighters settle it in the ring (only half joking).
+
 ![A combo in a CPU vs CPU match](docs/images/combo.png)
 
 | Character select | Gear editor |
@@ -53,6 +59,12 @@ The detailed design documentation below is in Chinese.
 ## 中文介绍
 
 骨骼动画格斗游戏。角色的头、身体、后背、手臂、手、腿、足都可以换装备，**装备就是角色**：每件装备带属性和标签，凑出不同的组合就能解锁不同的必杀技、超必杀、被动和音效；再选站姿和体型，同样的招打出来手感也不一样。浏览器里直接玩，TypeScript + Canvas，不依赖游戏引擎。
+
+**▶ 在线试玩：[demo.oldai.vip](https://demo.oldai.vip/)**
+
+### 项目初衷
+
+这是一个纯娱乐项目。初衷很简单：让喜欢格斗游戏的老朋友们，亲手捏出自己心目中的那个格斗家，拉进场里真刀真枪地打一场。至于那些争了多年的「谁更强」，说不定哪天可以交给 AI 操控的角色上台打一场，让战绩来说话（笑）。
 
 ![对战画面](docs/images/fight.png)
 
