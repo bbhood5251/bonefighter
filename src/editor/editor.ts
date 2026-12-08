@@ -28,6 +28,7 @@ import { PALETTES, drawRig } from '../render/rig';
 import { BODIES, bodyById } from '../data/bodies';
 import { BONES, lowestPoint, solvePose, yawView } from '../render/skeleton';
 import { isEn, tr } from '../i18n/lang';
+import { templateButton } from '../ui/templates';
 
 // 装备编辑器：把任意图片贴到骨骼插槽上，调锚点/偏移/旋转/缩放，在动画中预览，保存为自定义装备。
 
@@ -785,6 +786,8 @@ $('share').addEventListener('click', () => {
 });
 
 $('import').addEventListener('click', () => $('import-file').click());
+// 做一整套装备（方案包）的英文说明；方案包在素材工作台导入
+$('share').after(templateButton('gear'));
 $<HTMLInputElement>('import-file').addEventListener('change', async (e) => {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];

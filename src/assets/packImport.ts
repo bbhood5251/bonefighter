@@ -18,6 +18,7 @@ import { MOVES, type MoveData } from '../data/moves';
 import { STAGES as STAGES_LIST } from '../render/stage';
 import { VICTORIES } from '../render/victory';
 import { tr } from '../i18n/lang';
+import { TEMPLATES, templateLinkHtml, templateUrl } from '../ui/templates';
 import { dataUrlBytes } from './bake';
 import { boneName, moodName, slotName } from './names';
 import { equipPack, localAsset, packFile, packItems, packMoves, pngAlpha, readPackSource, savePackItems, type PackInput, type PackSource } from './pack';
@@ -134,8 +135,9 @@ export function openPackImport(onDone: () => void): void {
         <h2>${tr('导入装备方案包', 'Import Gear Pack')}</h2>
         <span class="hint">${tr('一整套装备的图、属性和标签，一次导入', 'Art, Stats and Tags for a whole set of gear, imported in one go')}</span>
         <span class="spacer"></span>
-        <a href="./gear-pack/SKILL.md" target="_blank" title="${tr('给绘图 agent 看的制作说明', 'How-to for drawing agents')}">${tr('制作说明', 'How-to')}</a>
-        <a href="./gear-pack/example.gearpack.json" download title="${tr('一个能直接导入的样本', 'A sample you can import as-is')}">${tr('示例包', 'Sample pack')}</a>
+        <a href="${tr('./gear-pack/SKILL.md', templateUrl(TEMPLATES.gear.file))}" target="_blank" title="${tr('给绘图 agent 看的制作说明', 'How-to for drawing agents')}">${tr('制作说明', 'How-to')}</a>
+        ${templateLinkHtml('gear')}
+        <a href="${tr('./gear-pack/example.gearpack.json', templateUrl(TEMPLATES.gear.example))}" download title="${tr('一个能直接导入的样本', 'A sample you can import as-is')}">${tr('示例包', 'Sample pack')}</a>
         <button data-act="close">${tr('关闭', 'Close')}</button>
       </div>
       <div class="pk-drop">

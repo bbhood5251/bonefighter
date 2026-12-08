@@ -8,6 +8,7 @@ import {
 } from '../data/scriptSkills';
 import { scriptErrors } from '../logic/scripts';
 import { tr } from '../i18n/lang';
+import { TEMPLATES, templateButton, templateLinkHtml, templateUrl } from '../ui/templates';
 
 // 招式编辑器里的「脚本技能」：上传技能 JS 文件、看每个文件造出了哪些技能、停用 / 删除、下载模板和开发文档。
 // 文件格式和接口见 public/skill-script/SKILL.md（和 .claude/skills/skill-script/SKILL.md 是同一份）。
@@ -52,6 +53,7 @@ export function mountScriptPanel(): void {
   open.textContent = tr('脚本技能', 'Script skills');
   open.title = tr('上传技能 JS 文件，造编辑器做不出来的技能', 'Upload a skill JS file to build skills the editor cannot');
   anchor.after(open);
+  open.after(templateButton('script'));
 
   const style = document.createElement('style');
   style.textContent = `
@@ -98,8 +100,9 @@ export function mountScriptPanel(): void {
       )}</div>
       <div class="row">
         <button data-act="upload" class="primary">${tr('上传技能文件（.js）', 'Upload skill file (.js)')}</button>
-        <a href="./skill-script/template.js" download>${tr('下载模板', 'Template')}</a>
-        <a href="./skill-script/SKILL.md" target="_blank">${tr('开发文档（函数 / 参数）', 'Developer docs (functions / parameters)')}</a>
+        ${templateLinkHtml('script')}
+        <a href="${tr('./skill-script/template.js', templateUrl(TEMPLATES.script.example))}" download>${tr('示例 .js', 'Example .js')}</a>
+        <a href="${tr('./skill-script/SKILL.md', templateUrl(TEMPLATES.script.file))}" target="_blank">${tr('开发文档（函数 / 参数）', 'Developer docs (functions / parameters)')}</a>
         <a href="./play.html?mode=training">${tr('去训练场试', 'Try in Training')}</a>
       </div>
       ${note ? `<div class="${noteErr ? 'sp-err' : 'hint'}">${esc(note)}</div>` : ''}

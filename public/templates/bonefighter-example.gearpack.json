@@ -1,0 +1,103 @@
+{
+  "format": "bone-fighter-gear-pack",
+  "id": "example_rookie",
+  "name": "Example Rookie",
+  "author": "Bone Fighter",
+  "style": "Example",
+  "note": "A minimal sample that shows the format: three pieces of gear (head, hands, feet), each just a few blocks of color, plus one pack move. Replace the art and numbers with your own.",
+  "body": "standard",
+  "stance": "karate",
+  "tagline": "Fresh out of the dojo",
+  "blurb": "A rookie in training gear. Knows one home-made move, the Rookie Dropkick; everything else is fundamentals.",
+  "colors": {
+    "neon": "#9d7bff"
+  },
+  "victory": "bow",
+  "stage": "dawn",
+  "moves": [
+    {
+      "id": "kick",
+      "name": "Rookie Dropkick",
+      "desc": "A lighter, faster Flying Dropkick",
+      "like": "sp_dropkick",
+      "input": "41236K",
+      "pieces": 3,
+      "stats": {
+        "agi": 12
+      },
+      "startup": 11,
+      "damage": 100
+    }
+  ],
+  "items": [
+    {
+      "slot": "head",
+      "name": "Rookie Headband Cap",
+      "stats": {
+        "str": 0,
+        "agi": 2,
+        "end": 1,
+        "wgt": 1
+      },
+      "tags": [
+        "cloth"
+      ],
+      "parts": [
+        {
+          "bone": "head",
+          "side": "head.svg",
+          "quarter": "head_q.svg",
+          "hidesHair": true
+        }
+      ]
+    },
+    {
+      "slot": "hands",
+      "name": "Rookie Gloves",
+      "stats": {
+        "str": 2,
+        "agi": 1,
+        "end": 0,
+        "wgt": 1
+      },
+      "tags": [
+        "fist"
+      ],
+      "parts": [
+        {
+          "bone": "hand_R",
+          "side": "hand.svg",
+          "quarter": "hand_q.svg"
+        }
+      ]
+    },
+    {
+      "slot": "feet",
+      "name": "Rookie Shoes",
+      "stats": {
+        "str": 0,
+        "agi": 2,
+        "end": 0,
+        "wgt": 1
+      },
+      "tags": [
+        "kick"
+      ],
+      "parts": [
+        {
+          "bone": "foot_R",
+          "side": "foot.svg",
+          "quarter": "foot_q.svg"
+        }
+      ]
+    }
+  ],
+  "files": {
+    "head.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cGF0aCBkPSJNOSAyNyBBMTYgMTYgMCAwIDEgNDEgMjcgWiIgZmlsbD0iIzJmNmZiNSIgc3Ryb2tlPSIjMGIwYTEwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zOCAyMyBMNDggMjcgTDM4IDI4IFoiIGZpbGw9IiMxZDQ1NzMiIHN0cm9rZT0iIzBiMGExMCIgc3Ryb2tlLXdpZHRoPSIxLjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48L3N2Zz4K",
+    "head_q.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cGF0aCBkPSJNOSAyNyBBMTYgMTYgMCAwIDEgNDEgMjcgWiIgZmlsbD0iIzJmNmZiNSIgc3Ryb2tlPSIjMGIwYTEwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMCAyMyBMNDYgMjYgTDQ2IDI5IEwzMCAyOCBaIiBmaWxsPSIjMWQ0NTczIiBzdHJva2U9IiMwYjBhMTAiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTkgMjcgQTE2IDE2IDAgMCAxIDE2IDE0IEwxNiAyNyBaIiBmaWxsPSIjMDAwIiBvcGFjaXR5PSIwLjI1Ii8+PC9zdmc+Cg==",
+    "hand.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDI0IDIwIj48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iMTciIGhlaWdodD0iMTYiIHJ4PSI2IiBmaWxsPSIjMmY2ZmI1IiBzdHJva2U9IiMwYjBhMTAiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHBhdGggZD0iTTE1IDYgVjE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmQxNjYiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K",
+    "hand_q.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iMCAwIDI0IDIwIj48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iMTciIGhlaWdodD0iMTYiIHJ4PSI2IiBmaWxsPSIjMmY2ZmI1IiBzdHJva2U9IiMwYjBhMTAiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHJlY3QgeD0iMTMiIHk9IjQiIHdpZHRoPSI2IiBoZWlnaHQ9IjEyIiByeD0iMi41IiBmaWxsPSIjZmZkMTY2IiBzdHJva2U9IiMwYjBhMTAiIHN0cm9rZS13aWR0aD0iMS42Ii8+PHBhdGggZD0iTTMgMTMgSDE2IFYxNyBIMyBaIiBmaWxsPSIjMDAwIiBvcGFjaXR5PSIwLjI1Ii8+PC9zdmc+Cg==",
+    "foot.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMCIgaGVpZ2h0PSIyMiIgdmlld0JveD0iMCAwIDMwIDIyIj48cGF0aCBkPSJNMyA4IEwxNCA4IEwyNiAxMy41IFEzMCAxNyAyOCAyMC41IEwzIDIwLjUgWiIgZmlsbD0iIzFkNDU3MyIgc3Ryb2tlPSIjMGIwYTEwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik01IDE4IEgyNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZkMTY2IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+Cg==",
+    "foot_q.svg": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMCIgaGVpZ2h0PSIyMiIgdmlld0JveD0iMCAwIDMwIDIyIj48cGF0aCBkPSJNMyA4IEwxNCA4IEwyNiAxMy41IFEzMCAxNyAyOCAyMC41IEwzIDIwLjUgWiIgZmlsbD0iIzFkNDU3MyIgc3Ryb2tlPSIjMGIwYTEwIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xOSAxMiBMMjYgMTQgUTI5IDE3IDI3IDIwIEwxOSAyMCBaIiBmaWxsPSIjMmY2ZmI1IiBzdHJva2U9IiMwYjBhMTAiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTUgMTggSDE4IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmQxNjYiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4K"
+  }
+}
