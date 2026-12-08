@@ -1,0 +1,16 @@
+name: Idea / 想法和建议
+description: A new move, gear, mode or tool / 新招式、新装备、新模式或工具
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea / 想法
+      description: What should it do, and why is it fun? / 要做什么，好玩在哪？
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / 细节
+      description: For moves, frame data or a rough sketch of the motion helps; for gear, the stats and tags. / 招式最好写个大概的帧数和动作；装备写属性和标签。

@@ -1,6 +1,73 @@
-# Bone Fighter
+# Bone Fighter · 骨斗
 
-骨骼动画格斗游戏原型。角色的头、身体、后背、手臂、手、腿、足都可以贴图片作为装备；装备的力/敏/耐/重量属性会改变角色的战斗参数。
+[![CI](https://github.com/bbhood/bonefighter/actions/workflows/ci.yml/badge.svg)](https://github.com/bbhood/bonefighter/actions/workflows/ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+
+**English** · [中文](#中文介绍)
+
+A 2D fighting game built on skeletal animation, where **your gear is your character**. Every piece of equipment (head, body, back, arms, hands, legs, feet) carries stats and tags. Combine them to unlock special moves, supers, passives and sound effects. Pick a stance and a body type, and the same moves play out differently. Runs in the browser with TypeScript + Canvas; no game engine.
+
+![A combo in a CPU vs CPU match](docs/images/combo.png)
+
+| Character select | Gear editor |
+| --- | --- |
+| ![Character select](docs/images/select.png) | ![Gear editor](docs/images/editor.png) |
+
+### Features
+
+- **Gear builds the fighter**: equipment stats (STR / AGI / END / weight / magic / tech) change speed, damage and defense; tag combinations plus stat thresholds unlock moves through a rule engine.
+- **Real fighting-game core**: frame data, hit/hurt boxes, motion inputs (236, 623, …), cancels and chains, throws, parries and dodges, meter and supers, stance-specific normals.
+- **Modes**: vs CPU, local 2-player (keyboard / two gamepads / touch), **online play with rollback netcode** (input delay + prediction + resimulation, desync checks), CPU vs CPU watch mode (optionally driven by your own LLM endpoint), a roguelike tower climb, and a side-scrolling brawler.
+- **Creation tools**: gear editor, move editor, asset studio (upload art and align it to the bones), brawler map editor, face and body customization, plus importable **gear packs** and **script skills** (`defineSkill({...})` in a JS file).
+- **Deterministic integer simulation**: same inputs, same match; which is what makes rollback and replays work.
+- Chinese and English UI.
+
+### Quick start
+
+Requires Node.js 18+.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173 — main menu
+npm test         # determinism, rollback, frame data, stats, input parsing…
+npm run build    # type-check + production bundle
+npm run server   # accounts, sharing and the online relay (port 8787); also serves the built game
+```
+
+Controls: P1 moves with `WASD` and attacks with `U I J K` (light/heavy punch, light/heavy kick), `L` throw, `O` skill. P2 uses the arrow keys and the numpad. Gamepads and touch work too.
+
+### Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first; it covers the determinism rules, tests and how to add moves and gear. Security issues: see [SECURITY.md](SECURITY.md).
+
+The detailed design documentation below is in Chinese.
+
+### License
+
+[GPL-3.0-or-later](LICENSE). This covers the code and the bundled art (`public/`), unless a file says otherwise.
+
+---
+
+<a id="中文介绍"></a>
+
+## 中文介绍
+
+骨骼动画格斗游戏。角色的头、身体、后背、手臂、手、腿、足都可以换装备，**装备就是角色**：每件装备带属性和标签，凑出不同的组合就能解锁不同的必杀技、超必杀、被动和音效；再选站姿和体型，同样的招打出来手感也不一样。浏览器里直接玩，TypeScript + Canvas，不依赖游戏引擎。
+
+![对战画面](docs/images/fight.png)
+
+- **装备决定角色**：力 / 敏 / 耐 / 重 / 魔 / 科属性改变速度、伤害和防御；标签组合 + 属性门槛由规则引擎解锁技能
+- **正经的格斗底座**：帧数据、判定框、搓招（236、623……）、取消和连段、投技、招架和闪避、能量条与超必杀、站姿专属普通技
+- **模式**：对战电脑、本地双人（键盘 / 两个手柄 / 触屏）、**回滚联机**（输入延迟 + 预测 + 回滚重算、状态哈希校验）、电脑对电脑观战（可以接自己的大模型接口）、爬塔 Roguelike、横板过关
+- **创作工具**：装备编辑器、招式编辑器、素材工作台（上传图片对位到骨骼）、横板地图编辑器、捏脸和体型，以及可以一次导入的**装备方案包**和**脚本技能**
+- **确定性整数模拟**：同样的输入一定打出同样的对局，回滚联机和录像都靠它
+- 中文 / 英文界面
+
+快速开始见上面的 Quick start；参与开发请先看 [CONTRIBUTING.md](CONTRIBUTING.md)。许可证：[GPL-3.0-or-later](LICENSE)。
+
+## 开发文档
+
+### 里程碑
 
 - **M1**：标准骨骼、本地 1v1、帧数据驱动的基础招式、判定框调试
 - **M2**：装备挂载、装备编辑器、四项属性生效、搓招指令解析、必杀技与飞行道具
@@ -40,6 +107,7 @@ npm run deploy     # 发布到服务器（见下）
 | `freePort` | 端口被别的进程占着（例如以前手动开的 `npm run dev`）时是否直接结束它，默认 `false`（报错让你自己处理） |
 | `keepReleases` | 服务器上保留几个旧版本，默认 3 |
 | `publicUrl` | 发布后从本机做健康检查的地址，留空 = `http://host:port/` |
+| `admins` | 管理员账户名列表，例如 `["yourname"]`：能替换内置装备的图、全服修改内置招式和技能。不填就没有管理员 |
 
 **用法**
 
@@ -728,7 +796,7 @@ followUp: { after: ['sp_clawrush'], button: 'K', on: 'hit' }   // 组合拳一�
 - **设计装备时选素材**：装备编辑器里选中部件 →「从素材库选…」，按部位 / 风格筛选，点一张，图、挂点、缩放都自动填好。
 - **给画师的模板**在 `gear-templates/`（每个部位一张，标了画布、挂点和身体轮廓）。
 - **装备方案包**：一整套装备（各部位的图 + 属性 + 标签 + 建议的体型、体格和站姿）写成 `pack.json` + 图片，玩家在素材工作台「导入方案包…」一次导入并穿上（zip / 单个 `.gearpack.json` / 文件夹都行，导入前有穿在角色身上的预览和解锁招式列表）。制作说明是给绘图 agent 的技能 `.claude/skills/gear-pack/SKILL.md`，随站点发布在 `/gear-pack/`（含模板和示例包）；命令行 `node scripts/gear-pack.mjs check|bundle|new|kit`。
-- **在线上传和编辑**：`assets.html`「素材工作台」——上传图、去底色、在模板上拖动对位、挂在角色身上预览，保存到服务器上的在线素材库，立刻全站可选，不用发版。管理员（名单在 `src/data/admins.json`，`deploy.config.json` 的 `admins` 可以再加人）用和内置图相同的素材名保存 = 在线替换那件装备的图。
+- **在线上传和编辑**：`assets.html`「素材工作台」——上传图、去底色、在模板上拖动对位、挂在角色身上预览，保存到服务器上的在线素材库，立刻全站可选，不用发版。管理员（名单在服务器的环境变量 `ADMINS`，发布时来自 `deploy.config.json` 的 `admins`）用和内置图相同的素材名保存 = 在线替换那件装备的图。
 - 原版图（`public/equipment/`，脚本画的）保留作底：没有同名素材时用它。
 - `npm run assets` 检查全部素材（比例、两张图是否一样大、透明通道、倍数）并更新清单 `src/data/gearAssets.json`；清单过期测试会失败。
 
@@ -778,7 +846,7 @@ followUp: { after: ['sp_clawrush'], button: 'K', on: 'hit' }   // 组合拳一�
 
 ### 管理员：直接改内置招式和技能规则（全服生效）
 
-- 管理员名单只有一处：`src/data/admins.json`（现在是 `taotao`）。客户端用它决定显示不显示管理员功能，服务器启动时也读它（再加上环境变量 / `deploy.config.json` 的 `admins`），真正的权限在服务器上按登录账户检查
+- 管理员名单不在仓库里：服务器启动时读环境变量 `ADMINS`（逗号分隔；`npm run deploy` 从 `deploy.config.json` 的 `admins` 传过去）。登录结果和 `/api/me` 里带 `admin`，客户端只用它决定显示不显示管理员功能，真正的权限在服务器上按登录账户检查
 - 管理员登录后，招式编辑器「载入」里多一组「内置招式」：直接打开内置招式改帧数据、判定框、附加效果、说明和解锁条件，「保存修改（全服）」；改过的标 ●，「还原」回到出厂数据（招式和它的解锁规则一起还原）。出招方式不能改；编辑器管不到的字段（投技、多段、陷阱等）保持原样
 - 顶栏「内置技能规则」：所有内置规则（含被动、修正）的名称、出招表记法、说明、解锁条件（标签件数、部位标签、属性下限 / 上限、站姿），同样可以保存和还原
 - 平衡时想让某条技能谁都放不出来：规则的「停用」。除了「内置技能规则」对话框，主界面「自定义角色 → 技能取舍」里管理员每条技能后面有「全服停用」，停用着的列在下面，点一下恢复（同一个开关）

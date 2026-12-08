@@ -1,5 +1,5 @@
 import { ApiError, api } from './api';
-import { DATA_CHANGED, DATA_KEYS, type DataKey, getSession, keyFor, setSession } from './session';
+import { DATA_CHANGED, DATA_KEYS, type DataKey, getSession, keyFor, noteAdmin, setSession } from './session';
 
 // 存档同步：本地 localStorage 是工作副本（游戏和编辑器照常同步读写），
 // 登录后每次改动在后台上传；打开页面时先拉一次服务器上的版本。
@@ -95,6 +95,7 @@ interface Me {
   name: string;
   data: SyncData | null;
   updated: number;
+  admin?: boolean;
 }
 
 /** 上传本机存档。base 不匹配（别的设备改过）时先合并再强制上传 */
@@ -143,6 +144,7 @@ export async function pull(timeoutMs = 3000): Promise<boolean> {
       return true;
     }
     const me = await api<Me>('GET', '/api/me', undefined, timeoutMs);
+    noteAdmin(user, me.admin);
     let changed = false;
     if (me.updated !== meta.updated) {
       if (me.data) applyData(user, me.data);

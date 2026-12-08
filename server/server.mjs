@@ -7,7 +7,7 @@
 // 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS / LLM_HOSTS 可改）
 
 import { setDefaultResultOrder } from 'node:dns';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,14 +16,6 @@ import { createApi } from './api.mjs';
 import { reservedNames } from './assets.mjs';
 import { DEFAULT_LLM_HOSTS, createLlmProxy } from './llmProxy.mjs';
 import { MAX_MESSAGE, attachRelay } from './relay.mjs';
-
-function builtinAdmins() {
-  try {
-    return JSON.parse(readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '..', 'src', 'data', 'admins.json'), 'utf8')).map(String);
-  } catch {
-    return [];
-  }
-}
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const port = Number(process.env.PORT || 8787);
@@ -43,8 +35,9 @@ const TYPES = {
 };
 
 // 管理员：能上传和内置图同名的素材（= 替换内置装备的图）、能删别人的素材、能全服修改内置招式和技能规则。
-// 名单在 src/data/admins.json（客户端也读它来决定显示管理员功能）；环境变量 ADMINS（逗号分隔）可以再加人
-const admins = [...new Set([...builtinAdmins(), ...(process.env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean)])];
+// 名单只在环境变量 ADMINS（逗号分隔；发布时来自 deploy.config.json 的 admins），不放进仓库。
+// 客户端从登录结果和 /api/me 的 admin 字段知道自己是不是管理员
+const admins = [...new Set((process.env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean))];
 const api = createApi({ file: dataFile, admins, reserved: reservedNames(resolve(here, '..')) });
 
 function serveStatic(req, res) {

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security issue / 安全问题
+    url: https://github.com/bbhood/bonefighter/security/advisories/new
+    about: Please report security problems privately, not in a public issue. / 安全问题请私下报告，不要公开发 issue。

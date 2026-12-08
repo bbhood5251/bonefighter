@@ -152,7 +152,7 @@ export function openLoginDialog(mode: 'login' | 'register' = 'login'): void {
     err.textContent = '';
     const fd = new FormData(form);
     try {
-      const r = await api<{ token: string; name: string }>('POST', `/api/${mode}`, {
+      const r = await api<{ token: string; name: string; admin?: boolean }>('POST', `/api/${mode}`, {
         name: String(fd.get('name') ?? ''),
         password: String(fd.get('password') ?? ''),
       });

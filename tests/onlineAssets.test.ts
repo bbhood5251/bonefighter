@@ -37,6 +37,8 @@ beforeAll(async () => {
   for (const name of ['artist', 'other', 'boss']) {
     const r = await call('POST', '/api/register', { name: name === 'boss' ? 'Boss' : name, password: 'secret1' });
     tokens[name] = r.json.token;
+    // 登录结果直接带管理员身份（名单只在服务器上，客户端靠它决定显示不显示管理员功能）
+    expect(r.json.admin, name).toBe(name === 'boss');
   }
 });
 

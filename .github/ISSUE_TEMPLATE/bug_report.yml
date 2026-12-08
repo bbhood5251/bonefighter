@@ -1,0 +1,36 @@
+name: Bug report / 问题反馈
+description: Something does not work as expected / 有东西没按预期工作
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened / 发生了什么
+      description: What you did, what you expected, what you saw instead. / 你做了什么、期望什么、实际看到什么。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      placeholder: |
+        1. Open play.html?mode=cpu / 打开对战电脑
+        2. Pick 炎拳, press 623 + P / 选炎拳，搓 623 + 拳
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Mode and page / 模式和页面
+      placeholder: 对战电脑 / 联机 / 爬塔 / 横板 / 装备编辑器 / 招式编辑器 …
+  - type: input
+    id: env
+    attributes:
+      label: Browser and device / 浏览器和设备
+      placeholder: Chrome 131, Windows 11, keyboard / 手柄 / 触屏
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, console errors, shared gear codes / 截图、控制台报错、分享码
+      description: A share code for the loadout or custom move helps a lot. / 有配装或自定义招式的分享码最好。

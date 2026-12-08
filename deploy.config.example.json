@@ -9,5 +9,6 @@
   "process": "auto",
   "freePort": false,
   "keepReleases": 3,
-  "publicUrl": ""
+  "publicUrl": "",
+  "admins": []
 }

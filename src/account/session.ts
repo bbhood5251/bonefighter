@@ -6,6 +6,8 @@
 export interface Session {
   name: string;
   token: string;
+  /** 服务器说这个账户是管理员（只决定显示不显示管理员功能，权限在服务器上检查） */
+  admin?: boolean;
 }
 
 const SESSION_KEY = 'bf.session';
@@ -26,6 +28,13 @@ export function getSession(): Session | null {
 export function setSession(s: Session | null): void {
   if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
   else localStorage.removeItem(SESSION_KEY);
+}
+
+/** 服务器回报的管理员身份和本机记的不一样时更新（管理员名单改了不用重新登录） */
+export function noteAdmin(user: string, admin: boolean | undefined): void {
+  const s = getSession();
+  if (!s || s.name !== user || !!s.admin === !!admin) return;
+  setSession({ ...s, admin: !!admin });
 }
 
 /** 某个账户（null = 游客）的存档键 */

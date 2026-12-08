@@ -146,7 +146,7 @@ export function createApi({ file = null, now = () => Date.now(), admins = [], re
     const token = randomBytes(24).toString('base64url');
     db.sessions[sha(token)] = { user: user.name.toLowerCase(), created: now() };
     store.save();
-    return { token, name: user.name };
+    return { token, name: user.name, admin: assets.isAdmin(user) };
   }
 
   const routes = {

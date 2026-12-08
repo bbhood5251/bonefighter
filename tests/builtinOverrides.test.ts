@@ -1,7 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 // @ts-expect-error 服务器是纯 JS 模块
 import { createApi, listenApi } from '../server/api.mjs';
-import { isAdminName } from '../src/account/admin';
 import {
   activeOverrides,
   applyBuiltinOverrides,
@@ -123,11 +122,25 @@ describe('套用修改', () => {
 });
 
 describe('管理员', () => {
-  it('名单在 admins.json：现在只有 taotao（不分大小写）', () => {
-    expect(isAdminName('taotao')).toBe(true);
-    expect(isAdminName('TaoTao')).toBe(true);
-    expect(isAdminName('someone')).toBe(false);
-    expect(isAdminName(null)).toBe(false);
+  it('名单不在仓库里：客户端只看服务器在登录信息里给的 admin，/api/me 变了跟着改', async () => {
+    const store = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> }).localStorage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => void store.set(k, String(v)),
+      removeItem: (k) => void store.delete(k),
+    };
+    const { isAdmin } = await import('../src/account/admin');
+    const { noteAdmin, setSession } = await import('../src/account/session');
+    expect(isAdmin()).toBe(false);
+    setSession({ name: 'someone', token: 't' });
+    expect(isAdmin()).toBe(false);
+    noteAdmin('someone', true);
+    expect(isAdmin()).toBe(true);
+    noteAdmin('other', false);
+    expect(isAdmin()).toBe(true);
+    noteAdmin('someone', false);
+    expect(isAdmin()).toBe(false);
+    setSession(null);
   });
 });
 
