@@ -30,14 +30,14 @@ const BONEKICK = [D, D | L, L | IN.LK];
 /** P2 面朝左：236P 是下、下左、左 */
 const P2_FIREBALL = [D, D | L, L | IN.LP];
 
-type Ev = { kind: string; attacker: number; damage: number; move?: string; frame: number };
+type Ev = { kind: string; attacker: number; damage: number; combo: number; move?: string; frame: number };
 
 /** 跑 n 帧，p1 / p2 是按帧给的输入（超出就是 0），收集事件 */
 function run(s: ReturnType<typeof fight>, n: number, p1: (f: number) => number, p2: (f: number) => number = () => 0): Ev[] {
   const evs: Ev[] = [];
   for (let f = 0; f < n; f++) {
     step(s, [p1(f), p2(f)]);
-    for (const e of s.events) evs.push({ kind: e.kind, attacker: e.attacker, damage: e.damage, move: e.move, frame: f });
+    for (const e of s.events) evs.push({ kind: e.kind, attacker: e.attacker, damage: e.damage, combo: e.combo, move: e.move, frame: f });
   }
   return evs;
 }
@@ -112,10 +112,23 @@ describe('骨头踢', () => {
     expect(s.fighters[1].y).toBeGreaterThan(60 * SUB);
   });
 
+  it('起跳前先蹲一下：轻拳打中后取消出骨头踢接不上（对手先缓过来）', () => {
+    const s = fight(flameBuild(), itemsBuild([], []), 70);
+    // 轻拳，打中后马上搓 214K（取消）
+    const keys = [IN.LP, 0, 0, D, D | L, L | IN.LK];
+    const evs = run(s, 60, seq(keys));
+    const jab = evs.find((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 's_lp');
+    expect(jab).toBeDefined();
+    // 骨头踢照样打中，但对手在它打到之前已经缓过来了：算新的一下，不是连段
+    const kick = evs.find((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_bonekick');
+    expect(kick).toBeDefined();
+    expect(kick!.combo).toBe(1);
+  });
+
   it('飞着挨打不倒地：只吃一记轻拳的硬直，落下来接着能动', () => {
     const s = fight(flameBuild(), itemsBuild([], []), 400);
     // 起跳到半空再把对手挪到跟前、让他出站重拳（升得比踢的判定快）
-    for (let f = 0; f < 8; f++) step(s, [BONEKICK[f] ?? 0, 0]);
+    for (let f = 0; f < 15; f++) step(s, [BONEKICK[f] ?? 0, 0]);
     expect(s.fighters[0].y).toBeGreaterThan(0);
     expect(s.fighters[0].move?.id).toBe('sp_bonekick');
     const a = s.fighters[0];

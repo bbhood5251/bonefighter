@@ -1660,12 +1660,13 @@ const list: MoveData[] = [
     // 骨头踢（空手道 + 力 22 + 敏 15）：往前上方跳起来、一条腿笔直蹬出去，整个飞行过程脚上一直有判定，
     // 打中把人高高踢上天、往前推得不远，自己落地快，正好追上去接对空。
     // 飞着的时候挨打不倒地，只吃一记轻拳那么长的硬直、照常落下来（和对手对攻：换血之后落地还能接着打）。
-    // 是跳攻，站着防得住；被防、踢空落地有硬直
+    // 是跳攻，站着防得住；被防、踢空落地有硬直。
+    // 起跳前先蹲下蓄力（第 0~9 帧还在地上、照常挨打），发生 14 帧比轻拳的命中硬直（13）长，轻拳取消接不上
     id: 'sp_bonekick', name: '骨头踢', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '214', button: 'K', window: 12 },
-    startup: 6, active: 34, recovery: 4,
-    leap: { frame: 3, vx: 650, vy: 1050, landing: 14 },
-    tough: { frames: [3, 44], stun: 13 },
+    startup: 14, active: 34, recovery: 4,
+    leap: { frame: 10, vx: 650, vy: 1050, landing: 14 },
+    tough: { frames: [10, 52], stun: 13 },
     hitboxes: [{ x: 40, y: 36, w: 60, h: 34 }],
     damage: 90, hitstun: 0, blockstun: 14, level: 'high', launch: true, launchVy: 1650, launchVx: 160,
     sound: { swing: 'whoosh_heavy' },

@@ -1669,7 +1669,7 @@
   "name": "骨头踢",
   "stance": "stand",
   "kind": "special",
-  "startup": 6,
+  "startup": 14,
   "active": 34,
   "recovery": 4,
   "damage": 90,

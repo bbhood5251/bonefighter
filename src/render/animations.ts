@@ -1809,17 +1809,17 @@ export const CLIPS: Record<string, Clip> = {
    * 高度由模拟决定，这里只管姿势。打中后接撑头翻越（sp_pounce_vault），扑空就这么落地
    */
   /**
-   * 回受：双手在身前一上一下交替画圈（第 4~60 帧是吸收的架势，两手轮流转两圈），
+   * 回受：双手在身前一上一下交替画圈（第 5~60 帧是吸收的架势，慢慢画一个完整的上下周期，往下画到大腿边），
    * 第 60 帧双手收到腰边蓄力，第 64 帧（放出大波动的前一帧）双掌并排往前推出去、掌心朝前，停一会儿再收回架势。
    * 吸满两下时招式直接跳到第 60 帧，所以动作也是从收手蓄力接下去
    */
   sp_mawashi: clip(90, false, [
     [0, GUARD],
-    [4, { ...GUARD, torso: -84, upper_arm_R: 35, forearm_R: -70, hand_R: -30, upper_arm_L: 115, forearm_L: -35, hand_L: -20 }],
-    [18, { ...GUARD, torso: -84, upper_arm_R: 115, forearm_R: -35, hand_R: -20, upper_arm_L: 35, forearm_L: -70, hand_L: -30 }],
-    [32, { ...GUARD, torso: -84, upper_arm_R: 35, forearm_R: -70, hand_R: -30, upper_arm_L: 115, forearm_L: -35, hand_L: -20 }],
-    [46, { ...GUARD, torso: -84, upper_arm_R: 115, forearm_R: -35, hand_R: -20, upper_arm_L: 35, forearm_L: -70, hand_L: -30 }],
-    [56, { ...GUARD, torso: -84, upper_arm_R: 60, forearm_R: -60, hand_R: -30, upper_arm_L: 80, forearm_L: -60, hand_L: -30 }],
+    // 一个完整的上下周期：前手从上往下画到大腿边、后手从下往上，再各自画回来
+    [5, { ...GUARD, torso: -84, upper_arm_R: 25, forearm_R: -75, hand_R: -30, upper_arm_L: 160, forearm_L: -20, hand_L: -10 }],
+    [30, { ...GUARD, torso: -84, upper_arm_R: 160, forearm_R: -20, hand_R: -10, upper_arm_L: 25, forearm_L: -75, hand_L: -30 }],
+    [54, { ...GUARD, torso: -84, upper_arm_R: 25, forearm_R: -75, hand_R: -30, upper_arm_L: 160, forearm_L: -20, hand_L: -10 }],
+    [57, { ...GUARD, torso: -84, upper_arm_R: 60, forearm_R: -60, hand_R: -30, upper_arm_L: 80, forearm_L: -60, hand_L: -30 }],
     [61, {
       ...GUARD, torso: -96, upper_arm_R: 170, forearm_R: -120, upper_arm_L: 175, forearm_L: -130,
       ...legs(55, 40, 118, 10), rootX: -6,
@@ -1836,14 +1836,16 @@ export const CLIPS: Record<string, Clip> = {
   ]),
   /**
    * 骨头踢：蹲一下蹬地跳起来，前腿笔直朝前上方蹬出去、后腿折在身下，上身往后靠，双臂朝两边甩开；
-   * 判定从第 5 帧一直到落地，姿势一直保持。高度由模拟决定（leap）
+   * 第 0~9 帧蹲下蓄力，第 10 帧离地，判定从第 13 帧一直到落地，姿势一直保持。高度由模拟决定（leap）
    */
-  sp_bonekick: clip(43, false, [
+  sp_bonekick: clip(51, false, [
     [0, GUARD],
-    [2, { ...SQUAT, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 200, forearm_L: -60 }],
-    [5, BONEKICK],
-    [38, BONEKICK],
-    [43, JUMP],
+    // 起跳前蹲下蓄力：沉得很低、双手往后收
+    [4, { ...SQUAT, torso: -64, neck: -10, ...legs(20, 95, 95, 70), upper_arm_R: 175, forearm_R: -70, upper_arm_L: 200, forearm_L: -50 }],
+    [9, { ...SQUAT, torso: -64, neck: -10, ...legs(20, 95, 95, 70), upper_arm_R: 175, forearm_R: -70, upper_arm_L: 200, forearm_L: -50 }],
+    [13, BONEKICK],
+    [46, BONEKICK],
+    [51, JUMP],
   ]),
   sp_pounce: clip(53, false, [
     [0, JUMP],
