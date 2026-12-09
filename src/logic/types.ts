@@ -86,6 +86,8 @@ export interface Fighter {
   airJumped: boolean;
   /** 这一跳已经喷射了几次（喷射跳可以按 jetCharges 连着喷） */
   jetsUsed?: number;
+  /** 落地后要接着出的招（landInto），对手在身后时先转身、转完（CHAR.turnFrames）再出 */
+  landNext?: string;
   /** 喷射冲刺剩余帧（期间悬空平飞，不受重力） */
   jetDash?: number;
   /** 喷射跳的方向：1 = 向前冲，-1 = 向后冲，0 = 向上 */

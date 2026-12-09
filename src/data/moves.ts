@@ -1071,7 +1071,9 @@ const list: MoveData[] = [
     hitboxes: [{ x: -30, y: 20, w: 66, h: 96 }],
     multi: { count: 3, gap: 4, damage: 28, hitstop: 3, end: true },
     landInto: 'crouch.HK',
-    damage: 52, hitstun: 0, blockstun: 12, level: 'high', push: 200, knockdown: true, launchVx: 0,
+    // hitstun 只管前两下（多段中间的一段把人钉住 max(hitstun, gap + 8) 帧，第三下是击倒）：
+    // 滚过对手头顶落在身后时，落地先转身（CHAR.turnFrames）再出下重脚，16 帧才接得上
+    damage: 52, hitstun: 16, blockstun: 12, level: 'high', push: 200, knockdown: true, launchVx: 0,
     sound: { swing: 'whoosh_light', hit: 'hit_slash' },
   },
   // ---------------- 大剑：背上背着大剑（后背装备带 blade）才解锁。出招时剑拔到手上（wield），剑的样子由背上那件装备决定

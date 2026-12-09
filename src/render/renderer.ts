@@ -75,7 +75,7 @@ const CAM_EASE = 0.1;
 const HEAD = 250;
 
 /** 翻面过场的帧数，以及哪些状态下才播（出招、受击、倒地时照旧瞬间翻面） */
-const TURN_FRAMES = 6;
+const TURN_FRAMES = CHAR.turnFrames;
 /** 只为了问「现在播的是哪个片段」，走路的倍率用不上 */
 const NO_RATES = { fwd: 1, back: 1, run: 1, backdash: 1 };
 const TURN_STATES: ReadonlySet<Fighter['state']> = new Set(['idle', 'walkF', 'walkB', 'crouch', 'land']);

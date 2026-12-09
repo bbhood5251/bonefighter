@@ -35,6 +35,8 @@ export const CHAR = {
   jetDashPct: 160,
   jetBackPct: 75,
   landing: 3,
+  /** 转身（对手跑到身后、翻面）画几帧：渲染的转身过场和「落地先转身再出招」（空旋刃落地的下重脚）都按它 */
+  turnFrames: 4,
   pushHalfWidth: 24,
   pushHeight: 140,
   knockdownLie: 40,

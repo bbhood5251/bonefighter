@@ -171,6 +171,33 @@ describe('铁舞术 · 旋刃', () => {
     expect(spinMoves(far, 80).seen).toEqual(['sp_spinball', low]);
   });
 
+  it('空旋刃滚过对手头顶落在身后：先转身再出下重脚，脚朝着对手、接得上', () => {
+    const b = loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout, undefined, 'ironwaltz');
+    const low = b.normals.crouch.HK;
+    const s = fight(b, undefined, 100);
+    let turned = false;
+    let freed = false;
+    let wrongWay = false;
+    const ev: HitEvent[] = [];
+    for (let t = 0; t < 90; t++) {
+      // 对手往这边走过来，空中晚一点出 623K：削两下就滚到他身后落地
+      step(s, [spin(22)(t), L]);
+      ev.push(...s.events);
+      const [f, o] = s.fighters;
+      if (f.landNext) turned = true;
+      if (f.move?.id === low && (o.x > f.x ? 1 : -1) !== f.facing) wrongWay = true;
+      if (ev.some((e) => e.move === 'sp_spinball') && !ev.some((e) => e.move === low) && (o.state === 'idle' || o.state === 'walkF')) freed = true;
+    }
+    const spins = ev.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_spinball');
+    expect(spins.length).toBeGreaterThan(0);
+    expect(spins.length).toBeLessThan(3);
+    expect(turned).toBe(true);
+    expect(wrongWay).toBe(false);
+    expect(ev.some((e) => e.kind === 'hit' && e.attacker === 0 && e.move === low)).toBe(true);
+    // 对手在中间没缓过来（连上了）
+    expect(freed).toBe(false);
+  });
+
   it('空旋刃落地接的下重脚跟着站姿换：铁舞是回旋扫腿', () => {
     const b = loadoutBuild(KITS.find((k) => k.id === 'waltz')!.loadout, undefined, 'ironwaltz');
     const s = fight(b, undefined, 400);

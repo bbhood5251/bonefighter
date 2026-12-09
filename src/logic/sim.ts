@@ -237,6 +237,8 @@ function regenerate(s: GameState): void {
 
 function enter(f: Fighter, st: StateKind): void {
   if (st !== 'air') f.jetDash = 0;
+  // 等着转身出的落地招：一离开落地状态（被打、自己出了别的招）就作废
+  if (st !== 'land') delete f.landNext;
   f.state = st;
   f.stateFrame = 0;
   if (st === 'crouch') f.crouching = true;
@@ -319,12 +321,26 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         const into = f.move && dm?.landInto ? landMove(b, dm.landInto) : undefined;
         land(f);
         if (lag) f.stateFrame = CHAR.landing - lag;
-        if (into) beginMove(s, i, into);
+        if (into) {
+          // 对手跑到了身后（滚着穿过去了）：先转身，转完再出脚，不然脚是朝着背后踢的
+          const o = s.fighters[i === 0 ? 1 : 0];
+          if (o.x !== f.x && (o.x > f.x ? 1 : -1) !== f.facing) f.landNext = into;
+          else beginMove(s, i, into);
+        }
       }
       else if (f.move && f.move.frame >= moveDuration(moveOf(b, f.move.id), b)) f.move = null;
       break;
     }
     case 'land':
+      // 落地先转身（落地状态会自动面向对手），转完接着出落地的那一招
+      if (f.landNext) {
+        if (f.stateFrame >= CHAR.turnFrames) {
+          const id = f.landNext;
+          delete f.landNext;
+          beginMove(s, i, id);
+        }
+        break;
+      }
       if (f.stateFrame >= CHAR.landing) enter(f, 'idle');
       break;
     case 'runStop':
