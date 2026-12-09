@@ -1665,9 +1665,10 @@ const list: MoveData[] = [
     id: 'sp_bonekick', name: '骨头踢', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '214', button: 'K', window: 12 },
     startup: 14, active: 34, recovery: 4,
-    leap: { frame: 10, vx: 650, vy: 1050, landing: 14 },
+    // 踢的那条腿抬得高（脚在离地约 125 像素），所以跳得低、平、快：最高点只离地 43 像素，脚还够得着站着的对手的头胸
+    leap: { frame: 10, vx: 850, vy: 800, landing: 14 },
     tough: { frames: [10, 52], stun: 13 },
-    hitboxes: [{ x: 40, y: 36, w: 60, h: 34 }],
+    hitboxes: [{ x: 30, y: 84, w: 66, h: 50 }],
     damage: 90, hitstun: 0, blockstun: 14, level: 'high', launch: true, launchVy: 1650, launchVx: 160,
     sound: { swing: 'whoosh_heavy' },
   },

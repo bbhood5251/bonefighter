@@ -312,10 +312,15 @@ const FLYKICK: Pose = {
   ...JUMP, torso: -148, neck: 30, head: 12, upper_arm_R: 125, forearm_R: -70, upper_arm_L: 205, forearm_L: -30,
   thigh_R: 8, shin_R: 0, foot_R: -80, thigh_L: 62, shin_L: 125, foot_L: -120,
 };
-/** 骨头踢：在飞踢的基础上身子没那么往后倒，双臂朝前上、后上甩开 */
+/**
+ * 骨头踢（照参考图）：身体朝镜头转开一点（yaw 15，再叠上站姿平时的角度，空手道一共 37°），上身直起来稍往后靠；
+ * 前腿笔直朝前上方抬起（比水平高 28°），后腿膝盖朝前下、小腿往后折；双臂一前一后朝斜上方张开。
+ * 骨骼只在侧面这个平面里转，身体转得越正，朝前朝后的手脚画出来越短（转到 60° 腿就缩成一截、手臂只剩往上），所以只转一点
+ */
 const BONEKICK: Pose = {
-  ...FLYKICK, torso: -132, neck: 24, head: 8,
-  upper_arm_R: 95, forearm_R: -15, hand_R: 0, upper_arm_L: 235, forearm_L: -15, hand_L: 0,
+  pelvis: 0, torso: -100, neck: 12, head: 6, rootX: 0, rootY: 0,
+  upper_arm_R: 72, forearm_R: -8, hand_R: 0, upper_arm_L: -62, forearm_L: 8, hand_L: 0,
+  thigh_R: -28, shin_R: 0, foot_R: -55, thigh_L: 60, shin_L: 100, foot_L: -90, yaw: 15,
 };
 /**
  * 空手道 · 后腿扫（扫出去的那一刻）：整个人压得很低、上身往后倒，两只手撑在身后的地上，
@@ -1835,7 +1840,7 @@ export const CLIPS: Record<string, Clip> = {
     [90, GUARD],
   ]),
   /**
-   * 骨头踢：蹲一下蹬地跳起来，前腿笔直朝前上方蹬出去、后腿折在身下，上身往后靠，双臂朝两边甩开；
+   * 骨头踢：蹲一下蹬地跳起来，身体转向镜头，前腿朝前上方抬起蹬出去、后腿折在身下，双臂朝两边张开（照参考图）；
    * 第 0~9 帧蹲下蓄力，第 10 帧离地，判定从第 13 帧一直到落地，姿势一直保持。高度由模拟决定（leap）
    */
   sp_bonekick: clip(51, false, [
@@ -1845,7 +1850,7 @@ export const CLIPS: Record<string, Clip> = {
     [9, { ...SQUAT, torso: -64, neck: -10, ...legs(20, 95, 95, 70), upper_arm_R: 175, forearm_R: -70, upper_arm_L: 200, forearm_L: -50 }],
     [13, BONEKICK],
     [46, BONEKICK],
-    [51, JUMP],
+    [51, { ...JUMP, yaw: 0 }],
   ]),
   sp_pounce: clip(53, false, [
     [0, JUMP],
@@ -2204,7 +2209,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   su_bloodkill_hold: { ref: 'stand', override: ARMS },
   sp_pounce: { ref: 'stand', override: ARMS },
   sp_mawashi: { ref: 'stand', override: ARMS },
-  sp_bonekick: { ref: 'stand', strike: 'leg_R' },
+  // 身体转向镜头：不走 IK，整身直接取值（所有站姿一样），首尾过渡回各自的架势。动作和判定框靠 karateAdvanced.test.ts 检查
+  sp_bonekick: { ref: 'stand', override: WHOLE, overrideIn: [0, 4, 46, 51] },
   hit_stagger: { ref: 'stand' },
   sp_pounce_vault: { ref: 'stand', override: [...WHOLE, 'pelvis'] },
   thrown: { ref: 'stand', override: ARMS },

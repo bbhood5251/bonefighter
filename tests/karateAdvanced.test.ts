@@ -4,7 +4,12 @@ import { itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
-import type { FighterBuild } from '../src/logic/build';
+import { BASE_BUILD, type FighterBuild } from '../src/logic/build';
+import { MOVES, moveTotal } from '../src/data/moves';
+import { CLIPS } from '../src/render/animations';
+import { poseFighter } from '../src/render/fighterPose';
+import { limbTip } from '../src/render/ik';
+import { STANCES } from '../src/render/stances';
 
 // 空手道的两个进阶技（炎拳凑得齐）：
 // 回受 214P（空手道 + 魔 14 + 敏 15 + 力 20）：架一秒吸收打击和飞行道具（最多两下），然后推出大波动，每吸一下 +50% 伤害。
@@ -125,6 +130,36 @@ describe('骨头踢', () => {
     expect(kick!.combo).toBe(1);
   });
 
+  it('在最高点挨打：硬直完了人还在半空就接着往下落，不会悬空站着', () => {
+    const s = fight(flameBuild(), itemsBuild([], []), 400);
+    // 跳到最高点（往上的速度没了）再挨打
+    let f = 0;
+    for (; f < 40; f++) {
+      step(s, [BONEKICK[f] ?? 0, 0]);
+      if (s.fighters[0].y > 0 && s.fighters[0].vy <= 0) break;
+    }
+    const a = s.fighters[0];
+    expect(a.move?.id).toBe('sp_bonekick');
+    // 放到更高的地方（轻的构成重力小、落得慢，线上旧版跳得高）：落地要的时间比 13 帧硬直长
+    a.y = 90 * SUB;
+    s.fighters[1].x = a.x + 30 * SUB;
+    s.fighters[1].facing = -1;
+    s.fighters[1].state = 'attack';
+    s.fighters[1].move = { id: 's_hp', frame: 7, contact: false, hit: false, armored: false };
+    // 自己的判定框够不着贴身的人，只挨打；对手打完别再动
+    let hurt = false;
+    for (let t = 0; t < 80; t++) {
+      step(s, [0, 0]);
+      if (s.events.some((e) => e.kind === 'hit' && e.attacker === 1)) hurt = true;
+      const me = s.fighters[0];
+      // 只有空中状态（跳、受击硬直、被打飞）可以离地
+      if (me.y > 0) expect(['air', 'hitstun', 'airHit'], `t${t} ${me.state} y${me.y}`).toContain(me.state);
+    }
+    expect(hurt).toBe(true);
+    expect(s.fighters[0].y).toBe(0);
+    expect(['idle', 'crouch']).toContain(s.fighters[0].state);
+  });
+
   it('飞着挨打不倒地：只吃一记轻拳的硬直，落下来接着能动', () => {
     const s = fight(flameBuild(), itemsBuild([], []), 400);
     // 起跳到半空再把对手挪到跟前、让他出站重拳（升得比踢的判定快）
@@ -152,5 +187,31 @@ describe('骨头踢', () => {
     expect(states.has('knockdown')).toBe(false);
     expect(s.fighters[0].y).toBe(0);
     expect(s.fighters[0].state).toBe('idle');
+  });
+
+  it('空中姿势照参考图：身体转向镜头，抬起的那只脚在判定框里（所有站姿一样）', () => {
+    const m = MOVES.sp_bonekick;
+    expect(CLIPS.sp_bonekick.length).toBe(moveTotal(m));
+    const box = m.hitboxes[0];
+    const base = createGame().fighters[0];
+    for (const st of STANCES) {
+      for (const frame of [m.startup - 1, m.startup + 8, m.startup + 20]) {
+        const f = { ...base, state: 'air' as const, y: 40 * SUB, move: { id: m.id, frame, contact: false, hit: false, armored: false } };
+        const fp = poseFighter(f, BASE_BUILD, st);
+        const t = limbTip(fp.sk, 'leg_R');
+        const x = t.x + fp.px;
+        const y = fp.py - t.y;
+        const label = `${st.id} f${frame} (${x.toFixed(1)}, ${y.toFixed(1)})`;
+        expect(x, label).toBeGreaterThanOrEqual(box.x);
+        expect(x, label).toBeLessThanOrEqual(box.x + box.w);
+        expect(y, label).toBeGreaterThanOrEqual(box.y);
+        expect(y, label).toBeLessThanOrEqual(box.y + box.h);
+        // 脚抬得比胯高（胯在空中离脚底 72 像素）
+        expect(y, label).toBeGreaterThan(110);
+        expect(fp.yaw, label).toBeGreaterThan(20);
+        // 站姿平时朝镜头转开的角度会叠上去（重装 47°），不能转太正：朝前的腿会画得很短
+        expect(fp.yaw, label).toBeLessThan(50);
+      }
+    }
   });
 });

@@ -394,7 +394,8 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         airPhysics(f, b);
         if (f.y <= 0) stopOnGround(f);
       }
-      if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
+      // 硬直完了人还在半空（在高处挨的打、构成轻落得慢）：变回普通的跳跃接着往下落，不然站着的状态没有重力，人就悬在空中
+      if (--f.stun <= 0) enter(f, f.y > 0 ? 'air' : f.crouching ? 'crouch' : 'idle');
       break;
     case 'thrown':
       // 拆投窗口内按投技 = 拆投；窗口结束就被投出去
