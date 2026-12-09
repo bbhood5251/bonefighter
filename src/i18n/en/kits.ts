@@ -6,7 +6,7 @@ type En = Partial<Pick<Kit, 'name' | 'blurb' | 'tagline'>>;
 export const EN_KITS: Record<string, En> = {
   flame: {
     name: 'Blaze Fist',
-    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Handstand Spin',
+    blurb: 'Hadou Wave · Blaze Wave, Rising Dragon · Flame Dragon Fist, Handstand Spin, Mawashi Uke, Bone Kick',
     tagline: 'A brawler who meets you head-on with burning fists and feet',
   },
   ninja: {

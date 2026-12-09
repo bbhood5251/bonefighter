@@ -37,7 +37,7 @@ export function kitLook(k: Kit): KitLook {
 // 每套都有自己的躯体（skin）和脸（face，带表情和立绘），有的还有发型（hair）；体型后面带的是体格「大小:胖瘦」
 const KIT_LIST: Kit[] = [
   {
-    id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳、撑地回旋',
+    id: 'flame', name: '炎拳', blurb: '波动·爆炎波、升龙·炎龙拳、撑地回旋、回受、骨头踢',
     stance: 'karate', victory: 'fist', body: 'standard:105:105', tagline: '以火焰拳脚正面硬碰的格斗家',
     colors: 'hair:ff7a1a,gi:7a2416,pants:3a2a22,neon:ffb21f',
     loadout: { skin: 'fl_body', face: 'fl_face', hair: 'fl_hair', hands: 'gauntlet_flame', head: 'crown_flame', torso: 'robe_flame', arms: 'bracer_flame', feet: 'boots_wind' },

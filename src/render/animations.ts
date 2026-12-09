@@ -312,6 +312,11 @@ const FLYKICK: Pose = {
   ...JUMP, torso: -148, neck: 30, head: 12, upper_arm_R: 125, forearm_R: -70, upper_arm_L: 205, forearm_L: -30,
   thigh_R: 8, shin_R: 0, foot_R: -80, thigh_L: 62, shin_L: 125, foot_L: -120,
 };
+/** 骨头踢：在飞踢的基础上身子没那么往后倒，双臂朝前上、后上甩开 */
+const BONEKICK: Pose = {
+  ...FLYKICK, torso: -132, neck: 24, head: 8,
+  upper_arm_R: 95, forearm_R: -15, hand_R: 0, upper_arm_L: 235, forearm_L: -15, hand_L: 0,
+};
 /**
  * 空手道 · 后腿扫（扫出去的那一刻）：整个人压得很低、上身往后倒，两只手撑在身后的地上，
  * 前腿折在身下当轴，后面那条腿贴着地面笔直地扫到身前
@@ -1803,6 +1808,43 @@ export const CLIPS: Record<string, Clip> = {
    * 扑袭（空中必杀技）：空中收身、双爪往后一拉（振翅蓄力）→ 第 3 帧弹出去，身子前倾、双爪朝前张开、两腿收起来扑下去；
    * 高度由模拟决定，这里只管姿势。打中后接撑头翻越（sp_pounce_vault），扑空就这么落地
    */
+  /**
+   * 回受：双手在身前一上一下交替画圈（第 4~60 帧是吸收的架势，两手轮流转两圈），
+   * 第 60 帧双手收到腰边蓄力，第 64 帧（放出大波动的前一帧）双掌并排往前推出去、掌心朝前，停一会儿再收回架势。
+   * 吸满两下时招式直接跳到第 60 帧，所以动作也是从收手蓄力接下去
+   */
+  sp_mawashi: clip(90, false, [
+    [0, GUARD],
+    [4, { ...GUARD, torso: -84, upper_arm_R: 35, forearm_R: -70, hand_R: -30, upper_arm_L: 115, forearm_L: -35, hand_L: -20 }],
+    [18, { ...GUARD, torso: -84, upper_arm_R: 115, forearm_R: -35, hand_R: -20, upper_arm_L: 35, forearm_L: -70, hand_L: -30 }],
+    [32, { ...GUARD, torso: -84, upper_arm_R: 35, forearm_R: -70, hand_R: -30, upper_arm_L: 115, forearm_L: -35, hand_L: -20 }],
+    [46, { ...GUARD, torso: -84, upper_arm_R: 115, forearm_R: -35, hand_R: -20, upper_arm_L: 35, forearm_L: -70, hand_L: -30 }],
+    [56, { ...GUARD, torso: -84, upper_arm_R: 60, forearm_R: -60, hand_R: -30, upper_arm_L: 80, forearm_L: -60, hand_L: -30 }],
+    [61, {
+      ...GUARD, torso: -96, upper_arm_R: 170, forearm_R: -120, upper_arm_L: 175, forearm_L: -130,
+      ...legs(55, 40, 118, 10), rootX: -6,
+    }],
+    [64, {
+      ...GUARD, torso: -68, upper_arm_R: 72, forearm_R: 0, hand_R: -70, upper_arm_L: 78, forearm_L: 0, hand_L: -70,
+      ...legs(36, 54, 122, 8), rootX: 12,
+    }],
+    [80, {
+      ...GUARD, torso: -68, upper_arm_R: 72, forearm_R: 0, hand_R: -70, upper_arm_L: 78, forearm_L: 0, hand_L: -70,
+      ...legs(36, 54, 122, 8), rootX: 12,
+    }],
+    [90, GUARD],
+  ]),
+  /**
+   * 骨头踢：蹲一下蹬地跳起来，前腿笔直朝前上方蹬出去、后腿折在身下，上身往后靠，双臂朝两边甩开；
+   * 判定从第 5 帧一直到落地，姿势一直保持。高度由模拟决定（leap）
+   */
+  sp_bonekick: clip(43, false, [
+    [0, GUARD],
+    [2, { ...SQUAT, upper_arm_R: 150, forearm_R: -90, upper_arm_L: 200, forearm_L: -60 }],
+    [5, BONEKICK],
+    [38, BONEKICK],
+    [43, JUMP],
+  ]),
   sp_pounce: clip(53, false, [
     [0, JUMP],
     [3, { ...JUMP, torso: -70, neck: -20, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 160, forearm_L: -50, ...legs(60, 110, 90, 100) }],
@@ -2159,6 +2201,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   },
   su_bloodkill_hold: { ref: 'stand', override: ARMS },
   sp_pounce: { ref: 'stand', override: ARMS },
+  sp_mawashi: { ref: 'stand', override: ARMS },
+  sp_bonekick: { ref: 'stand', strike: 'leg_R' },
   hit_stagger: { ref: 'stand' },
   sp_pounce_vault: { ref: 'stand', override: [...WHOLE, 'pelvis'] },
   thrown: { ref: 'stand', override: ARMS },

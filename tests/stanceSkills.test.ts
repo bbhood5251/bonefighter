@@ -53,8 +53,8 @@ describe('站姿解锁', () => {
   it('选了站姿只解锁它自己的那些', () => {
     for (const st of STANCES) {
       const got = itemsSkills([], [], st.id).report.filter((r) => r.ok && r.rule.requires.stance).map((r) => r.rule.id);
-      // 另外还要装备条件的（空手道背着大剑的「拔剑」）不算
-      expect(got, st.id).toEqual(stanceRules.filter((r) => r.requires.stance!.includes(st.id) && !r.requires.slotTags).map((r) => r.id));
+      // 另外还要装备条件的（空手道背着大剑的「拔剑」）、属性门槛的（空手道的回受、骨头踢）不算
+      expect(got, st.id).toEqual(stanceRules.filter((r) => r.requires.stance!.includes(st.id) && !r.requires.slotTags && !r.requires.stats).map((r) => r.id));
     }
   });
 

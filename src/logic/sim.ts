@@ -389,6 +389,11 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
       break;
     case 'hitstun':
+      // 空中的受击硬直（硬吃的骨头踢）：照常往下落，落地接着站着硬直
+      if (f.y > 0) {
+        airPhysics(f, b);
+        if (f.y <= 0) stopOnGround(f);
+      }
       if (--f.stun <= 0) enter(f, f.crouching ? 'crouch' : 'idle');
       break;
     case 'thrown':
@@ -1389,6 +1394,25 @@ function reflecting(s: GameState, i: 0 | 1, box: WorldBox): boolean {
   return zone.some((z) => !!overlap(box, worldBox(f, z)));
 }
 
+/** 回受：吸收帧内、还没吸满（打击和飞行道具共用） */
+function absorbing(s: GameState, i: 0 | 1): MoveData | null {
+  const f = s.fighters[i];
+  if (f.state !== 'attack' || !f.move) return null;
+  const m = moveOf(s.builds[i], f.move.id);
+  const a = m.absorb;
+  if (!a || f.move.frame < a.frames[0] || f.move.frame > a.frames[1] || (f.move.absorbed ?? 0) >= a.max) return null;
+  return m;
+}
+
+/** 回受吸收了一下：计数，吸满了直接跳到吸收帧的最后一帧（下一帧就出手） */
+function absorbOne(s: GameState, i: 0 | 1, m: MoveData, x: number, y: number, by: string): void {
+  const f = s.fighters[i];
+  const n = (f.move!.absorbed ?? 0) + 1;
+  f.move!.absorbed = n;
+  if (n >= m.absorb!.max) f.move!.frame = Math.max(f.move!.frame, m.absorb!.frames[1]);
+  s.events.push({ kind: 'parry', attacker: i === 0 ? 1 : 0, x, y, heavy: true, combo: 0, damage: 0, move: by });
+}
+
 /** 招式的第 frame 帧投出第几枚飞行道具（连投 volley 有好几枚）；这一帧不投是 -1 */
 function volleyIndex(m: MoveData, frame: number): number {
   const pr = m.projectile!;
@@ -1402,8 +1426,10 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   const pr = m.projectile!;
   if (pr.trap) s.projectiles = s.projectiles.filter((p) => p.owner !== i || !isTrap(s, p));
   // 同一招连投的后几枚不受「场上只能有一个」限制
-  else if (n === 0 && !pr.free && s.projectiles.some((p) => p.owner === i && limited(s, p))) return;
+  else if (n === 0 && !pr.free && !pr.always && s.projectiles.some((p) => p.owner === i && limited(s, p))) return;
   const f = s.fighters[i];
+  // 回受：吸收了几下，推出去的波动就加几成伤害
+  const boost = m.absorb && f.move?.absorbed ? f.move.absorbed * m.absorb.bonus : 0;
   const dy = pr.volley && n % 2 ? (pr.volley.dy ?? 0) : 0;
   s.projectiles.push({
     owner: i,
@@ -1415,6 +1441,7 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
     ...(pr.vy ? { vy: pr.vy } : {}),
     life: pr.life,
     ...(f.move?.quick ? { quick: true } : {}),
+    ...(boost ? { boost } : {}),
   });
 }
 
@@ -1483,6 +1510,14 @@ function updateProjectiles(s: GameState): void {
       // 陷阱刚放下的一小会儿还没生效
       if (pm.projectile!.trap && pm.projectile!.life - p.life < (pm.projectile!.arm ?? 0)) continue;
       const box = projectileBox(s, p);
+      // 回受：碰到身体就被吸收掉
+      const am = !pm.projectile!.trap ? absorbing(s, di) : null;
+      if (am && bodyBoxes(d, s.builds[di]).some((hu) => !!overlap(box, worldBox(d, hu)))) {
+        p.life = 0;
+        const c = center(box);
+        absorbOne(s, di, am, c.x, c.y, p.moveId);
+        continue;
+      }
       // 刃反：打回去，归反射的人所有，调头加速（陷阱不管）
       if (!pm.projectile!.trap && reflecting(s, di, box)) {
         if (p.src === undefined) p.src = p.owner;
@@ -1525,7 +1560,8 @@ function updateProjectiles(s: GameState): void {
             : more
               ? { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: false, hitstop: 5, push: 150 }
               : pm;
-          applyHit(s, p.owner, { m: hm, ...center(o), dir, quick: p.quick }, true);
+          const bm = p.boost ? { ...hm, damage: Math.trunc((hm.damage * (100 + p.boost)) / 100) } : hm;
+          applyHit(s, p.owner, { m: bm, ...center(o), dir, quick: p.quick }, true);
           // 附带的小飞行道具（腕炮喷射）打中了也接着喷完（画得出来），只是不再打第二下
           if (more) {
             p.hit = (p.hit ?? 0) + 1;
@@ -2073,6 +2109,20 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     return;
   }
 
+  // 回受：打过来的打击被吸收（不掉血、不进硬直），打的一方照常收招；投技不管
+  const am = !m.grab ? absorbing(s, di) : null;
+  if (am) {
+    d.hitstop = Math.min(d.hitstop, 10);
+    if (!projectile && a.move) {
+      a.hitstop = Math.min(a.hitstop, 10);
+      // 被吸掉的打击算打空：剩下的判定帧不再生效，也不能取消（不然连按轻拳能抢在大波动推出去之前打到）
+      a.move.contact = false;
+      a.move.dodged = true;
+    }
+    absorbOne(s, di, am, h.x, h.y, m.id);
+    return;
+  }
+
   // 魔法招式的伤害看魔，其余看力
   const basePct = ruleDmg(s, m.magic ? s.builds[ai].magPct : s.builds[ai].dmgPct);
   // 喷气加成（天地摔）：喷射的次数每多一次（第一次以外），伤害 +jetBonus%
@@ -2198,6 +2248,9 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
 
   const wasCrouching = hurtStance(d, s.builds[di]) === 'crouch';
   const airborne = d.y > 0;
+  // 硬吃（骨头踢）：飞着挨打不倒地，只吃一记轻拳的硬直，照常落下来
+  const tm = d.move ? moveOf(s.builds[di], d.move.id) : null;
+  const tough = tm?.tough && !m.grab && d.move!.frame >= tm.tough.frames[0] && d.move!.frame <= tm.tough.frames[1] ? tm.tough : null;
   d.combo++;
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
   let scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
@@ -2223,6 +2276,14 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     launch(s, di, h.dir, CHAR.airHitVy);
     enter(d, 'ko');
     endRound(s, ai);
+  } else if (tough) {
+    enter(d, 'hitstun');
+    d.crouching = false;
+    d.stun = tough.stun;
+    d.jetDash = 0;
+    d.vx = 0;
+    if (d.vy > 0) d.vy = 0;
+    applyPush(s, ai, h, projectile);
   } else if (more) {
     // 多段招式中间的一段：把对手钉在原地等下一段（空中的对手小小地托一下）
     if (airborne) {

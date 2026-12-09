@@ -76,6 +76,8 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_handspin: { name: 'Handstand Spin' },
   sp_clawrush: { name: 'Combo Punch I' },
   sp_pounce: { name: 'Pounce Strike' },
+  sp_mawashi: { name: 'Mawashi Uke' },
+  sp_bonekick: { name: 'Bone Kick' },
   su_bloodkill: { name: 'Blood Kill' },
   fu_claw_chase: { name: 'Combo Punch II' },
   fu_claw_rend: { name: 'Sky Rend' },

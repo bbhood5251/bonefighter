@@ -1649,5 +1649,34 @@
   "flags": [
    "armor"
   ]
+ },
+ "sp_mawashi": {
+  "name": "回受",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 66,
+  "active": 1,
+  "recovery": 24,
+  "damage": 60,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "magic",
+   "projectile"
+  ]
+ },
+ "sp_bonekick": {
+  "name": "骨头踢",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 6,
+  "active": 34,
+  "recovery": 4,
+  "damage": 90,
+  "level": "high",
+  "input": "214K",
+  "flags": [
+   "launch"
+  ]
  }
 }

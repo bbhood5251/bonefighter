@@ -52,6 +52,8 @@ export interface MoveInstance {
   close?: 1 | -1;
   /** 倒地追击打中后：招式改到这一帧结束（和对手同时起身），不按招式总帧数 */
   until?: number;
+  /** 回受（MoveData.absorb）：已经吸收了几下（打击和飞行道具都算） */
+  absorbed?: number;
   /**
    * 撑头翻越（MoveData.vault）：打中后走的路线（子像素，二次贝塞尔：起点 → 控制点 → 落点，落点在地上），
    * t = 已经走了几帧，走满 MoveData.vault.frames 帧落地。hx / hy = 对手头顶那一点（画的时候双手按在这里，纯表现）
@@ -155,6 +157,8 @@ export interface Projectile {
   hit?: number;
   /** 多段的飞行道具：还要等几帧才判定下一下 */
   cd?: number;
+  /** 伤害加成 %（回受：每吸收一下 +absorb.bonus%），不写 = 0 */
+  boost?: number;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

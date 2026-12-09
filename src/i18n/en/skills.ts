@@ -61,6 +61,14 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
+  mawashi: {
+    name: 'Mawashi Uke',
+    desc: 'Circle both hands into a guard and hold it for one second, absorbing incoming strikes and projectiles (up to two; at two you release at once), then push out a big wave that hits up to two body lengths ahead. Base damage equals Hadou Wave; +50% per absorbed hit. Can be thrown while guarding, and has long recovery if nothing was absorbed',
+  },
+  bonekick: {
+    name: 'Bone Kick',
+    desc: 'Leap forward with one leg thrust straight out; the kick stays active for the whole flight and launches high on hit, and you land fast to chase. Getting hit mid-flight never knocks you down: you only take light-punch hitstun (made for trading hits). A jump-in: blockable standing, punishable on block or whiff',
+  },
   pounce: {
     name: 'Pounce Strike',
     notation: 'Air 63214K',

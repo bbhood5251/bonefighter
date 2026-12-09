@@ -317,6 +317,17 @@ export class CpuController implements Controller {
           return this.out(f, this.queue.shift()!);
         }
       }
+      // 飞过来的飞行道具：有回受就架起来吸掉（吸收帧长，早一点出也行），吸完自己推波动打回去
+      const absorb = threat.key.startsWith('proj:') ? this.specials(b, s, me).find((x) => x.m.absorb) : undefined;
+      if (absorb && this.roll(`absorb:${threat.key}`, this.parryRate())) {
+        const t = threat.arrives - P.reactionFrames;
+        const lead = absorb.steps.length - 1 + absorb.m.absorb!.frames[0];
+        if (t >= lead && t <= lead + 30) {
+          this.queue = this.press(absorb);
+          this.guardUntil = -1;
+          return this.out(f, this.queue.shift()!);
+        }
+      }
       const parry = this.parries(b, s, me, threat.level);
       if (parry && this.roll(`parry:${threat.key}`, this.parryRate())) {
         // 架势在按完指令后（steps - 1 帧）开始，parry 区间内被打到就算成功
@@ -475,7 +486,8 @@ export class CpuController implements Controller {
     for (const x of this.specials(b, s, me)) {
       if (x.m.projectile && ownProj) continue;
       // 空中必杀技（空中层管）、当身（反应层管）不在地面立回里用
-      if (x.m.stance === 'air' || x.m.parry || x.m.evade) continue;
+      // 回受也归反应层（看到飞行道具才架）
+      if (x.m.stance === 'air' || x.m.parry || x.m.evade || x.m.absorb) continue;
       // 变身（誓言觉醒）不打人，立回里看时机开
       if (x.m.super && !supers && !x.m.awaken) continue;
       out.push(x);

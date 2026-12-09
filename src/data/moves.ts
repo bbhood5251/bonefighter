@@ -91,6 +91,8 @@ export interface MoveData {
     trap?: boolean;
     /** 陷阱放下后多少帧才生效（之前踩上去没事） */
     arm?: number;
+    /** 不看「场上只能有一个自己的飞行道具」：自己的波动还在场上也照放（回受推出去的大波动） */
+    always?: boolean;
     /** 破坏飞行道具：和对手的飞行道具相撞时只有对手的那个没了，自己接着飞（波动剑） */
     pierce?: boolean;
     /** 飞了这么多帧就停在原地（到了最远攻击距离），剩下的 life 帧原地不动、照样有判定 */
@@ -242,6 +244,16 @@ export interface MoveData {
    * 改归自己所有、调头加速飞回去，打中原来的主人。陷阱不管
    */
   reflect?: [number, number];
+  /**
+   * 回受：frames 帧内，打过来的打击和飞行道具被吸收（不掉血、不进硬直，打过来的一方照常收招），最多 max 下。
+   * 吸收满了就直接跳到 frames[1] 这一帧往下走（不用等满）。这一招放出的飞行道具每吸收一下伤害 +bonus%。投技不管
+   */
+  absorb?: { frames: [number, number]; max: number; bonus: number };
+  /**
+   * 硬吃：frames 帧内挨打不倒地、不被打飞，只吃 stun 帧的站立受击硬直（像挨了一记轻拳），人在空中就照常落下来。
+   * 伤害照扣。用于和对手对攻的飞踢（骨头踢）
+   */
+  tough?: { frames: [number, number]; stun: number };
   /**
    * 举盾：[from, to] 帧内，从正面打过来的飞行道具和轻攻击（站 / 蹲 / 跳的轻拳轻脚）被盾弹开：
    * 不掉血、不进硬直、招式照常进行。重攻击、必杀技、投照常打得到
@@ -1630,6 +1642,33 @@ const list: MoveData[] = [
     hitboxes: [{ x: 26, y: 70, w: 48, h: 70 }],
     hurtExtend: { x: 10, y: 70, w: 50, h: 70 },
     damage: 95, hitstun: 22, blockstun: 20, level: 'mid', armor: true,
+  },
+  {
+    // 回受（空手道 + 魔 14 + 敏 15 + 力 20）：双手在身前画圈回收、架住一秒（第 1~60 帧），
+    // 期间打过来的打击和飞行道具被吸收（最多两下，吸收满了马上出手），然后双手往前推出一团大波动，打到身前两个身位。
+    // 基础伤害和波动一样（魔法招式），每吸收一下伤害 +50%。架势期间会被投；什么都没吸到也要架满一秒，打空收招长
+    id: 'sp_mawashi', name: '回受', stance: 'stand', ...HEAVY, special: true, magic: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 66, active: 1, recovery: 24,
+    absorb: { frames: [1, 60], max: 2, bonus: 50 },
+    hitboxes: [],
+    projectile: { frame: 65, x: 64, y: 50, w: 66, h: 90, vx: 1100, life: 18, stop: 8, pierce: true, always: true },
+    damage: 60, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 10,
+    sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
+  },
+  {
+    // 骨头踢（空手道 + 力 22 + 敏 15）：往前上方跳起来、一条腿笔直蹬出去，整个飞行过程脚上一直有判定，
+    // 打中把人高高踢上天、往前推得不远，自己落地快，正好追上去接对空。
+    // 飞着的时候挨打不倒地，只吃一记轻拳那么长的硬直、照常落下来（和对手对攻：换血之后落地还能接着打）。
+    // 是跳攻，站着防得住；被防、踢空落地有硬直
+    id: 'sp_bonekick', name: '骨头踢', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '214', button: 'K', window: 12 },
+    startup: 6, active: 34, recovery: 4,
+    leap: { frame: 3, vx: 650, vy: 1050, landing: 14 },
+    tough: { frames: [3, 44], stun: 13 },
+    hitboxes: [{ x: 40, y: 36, w: 60, h: 34 }],
+    damage: 90, hitstun: 0, blockstun: 14, level: 'high', launch: true, launchVy: 1650, launchVx: 160,
+    sound: { swing: 'whoosh_heavy' },
   },
 ];
 

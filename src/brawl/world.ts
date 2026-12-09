@@ -273,7 +273,7 @@ const DEFENSE_PASSIVES = new Set(['shield_guard', 'just_guard']);
 
 /** 是不是防御 / 招架类的招：当身（化劲、铁壁、见势掌）、弹反（刃反）、防御中反击、魔法护盾 */
 export function isDefenseMove(m: MoveData | undefined): boolean {
-  return !!m && !!(m.parry || m.reflect || m.guardCancel || m.shield);
+  return !!m && !!(m.parry || m.reflect || m.guardCancel || m.shield || m.absorb);
 }
 
 /**

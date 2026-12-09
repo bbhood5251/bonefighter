@@ -764,6 +764,17 @@ const RULES_ZH: SkillRule[] = [
     desc: '一格能量：人人都会的超必杀，冲上去连打四拳、第五拳打倒',
     requires: {},
   },
+  {
+    // 回受、骨头踢：空手道的进阶技（炎拳正好凑得齐）。排在别的 214P / 214K 后面：装备另外解锁了同指令的招（旋风腿、炎柱……）就让给它们
+    id: 'mawashi', name: '回受', kind: 'move', grants: 'sp_mawashi', notation: '214P',
+    desc: '双手画圈回收、架住一秒，期间吸收打过来的打击和飞行道具（最多两下，吸满马上出手），然后双手推出一团大波动打到身前两个身位。伤害和波动一样，每吸收一下 +50%。架势会被投，什么都没吸到收招很长',
+    requires: { stance: ['karate'], stats: { mag: 14, agi: 15, str: 20 } },
+  },
+  {
+    id: 'bonekick', name: '骨头踢', kind: 'move', grants: 'sp_bonekick', notation: '214K',
+    desc: '往前跳起一条腿笔直蹬出去，整个飞行过程都有判定，打中把人高高踢上天，落地快好追击。飞着挨打不倒地，只吃一记轻拳的硬直（和对手对攻）。跳攻：站着防得住，被防、踢空落地有硬直',
+    requires: { stance: ['karate'], stats: { str: 22, agi: 15 } },
+  },
   // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞三个都会。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
   {
     id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
