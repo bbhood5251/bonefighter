@@ -314,13 +314,14 @@ const FLYKICK: Pose = {
 };
 /**
  * 骨头踢（照参考图）：身体朝镜头转开一点（yaw 15，再叠上站姿平时的角度，空手道一共 37°），上身直起来稍往后靠；
- * 前腿笔直朝前上方抬起（比水平高 28°），后腿膝盖朝前下、小腿往后折；双臂一前一后朝斜上方张开。
+ * 远侧那条腿（左腿）笔直朝前上方抬起（比水平高 28°），近侧的右腿膝盖朝前下、小腿往后折；左臂朝前上、右臂朝后上张开
+ * （和参考图一样：近镜头的手脚在后、远的在前，转向镜头后看着更长更扁）。
  * 骨骼只在侧面这个平面里转，身体转得越正，朝前朝后的手脚画出来越短（转到 60° 腿就缩成一截、手臂只剩往上），所以只转一点
  */
 const BONEKICK: Pose = {
   pelvis: 0, torso: -100, neck: 12, head: 6, rootX: 0, rootY: 0,
-  upper_arm_R: 72, forearm_R: -8, hand_R: 0, upper_arm_L: -62, forearm_L: 8, hand_L: 0,
-  thigh_R: -28, shin_R: 0, foot_R: -55, thigh_L: 60, shin_L: 100, foot_L: -90, yaw: 15,
+  upper_arm_L: 72, forearm_L: -8, hand_L: 0, upper_arm_R: -62, forearm_R: 8, hand_R: 0,
+  thigh_L: -28, shin_L: 0, foot_L: -55, thigh_R: 60, shin_R: 100, foot_R: -90, yaw: 15,
 };
 /**
  * 空手道 · 后腿扫（扫出去的那一刻）：整个人压得很低、上身往后倒，两只手撑在身后的地上，

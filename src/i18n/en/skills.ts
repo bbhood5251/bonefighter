@@ -63,7 +63,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   mawashi: {
     name: 'Mawashi Uke',
-    desc: 'Circle both hands into a guard and hold it for one second, absorbing incoming strikes and projectiles (up to two; at two you release at once), then push out a big wave that hits up to two body lengths ahead. Base damage equals Hadou Wave; +50% per absorbed hit. Can be thrown while guarding, and has long recovery if nothing was absorbed',
+    desc: 'Circle both hands into a guard for up to one second. The moment it absorbs a strike or projectile you release: both palms push out a big wave that travels the full screen and is never cancelled by other projectiles. Base damage equals Hadou Wave; +50% per absorbed hit (a second hit absorbed before release adds another 50%). Can be thrown while guarding; if nothing is absorbed you hold the full second before releasing',
   },
   bonekick: {
     name: 'Bone Kick',

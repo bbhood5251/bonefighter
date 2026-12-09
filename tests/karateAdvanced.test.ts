@@ -81,21 +81,38 @@ describe('回受', () => {
     expect(Math.abs(hit.damage - Math.trunc((base * 3) / 2))).toBeLessThanOrEqual(1);
   });
 
-  it('吸满两下马上出手（不用等满一秒），伤害翻倍', () => {
+  it('吸到一下马上出手（不用等满一秒），伤害 +50%', () => {
     const base = run(fight(flameBuild(), flameBuild(), 200), 110, seq(MAWASHI)).find((e) => e.kind === 'hit' && e.attacker === 0)!.damage;
     const s = fight(flameBuild(), flameBuild(), 70);
     const hp0 = s.fighters[0].hp;
-    // P2 贴身连按轻拳
-    const evs = run(s, 80, seq(MAWASHI), (f) => (f >= 4 && f < 36 && f % 8 === 4 ? IN.LP : 0));
+    // P2 贴身按一下轻拳
+    const evs = run(s, 60, seq(MAWASHI), (f) => (f === 4 ? IN.LP : 0));
     const absorbed = evs.filter((e) => e.kind === 'parry' && e.attacker === 1);
-    expect(absorbed).toHaveLength(2);
+    expect(absorbed).toHaveLength(1);
     expect(s.fighters[0].hp).toBe(hp0);
     const hit = evs.find((e) => e.kind === 'hit' && e.attacker === 0)!;
     expect(hit.move).toBe('sp_mawashi');
-    // 吸到第二下：顿帧过去后 5 帧推出波动
-    expect(hit.frame).toBeLessThanOrEqual(absorbed[1].frame + 14);
-    expect(hit.frame).toBeLessThan(60);
-    expect(Math.abs(hit.damage - base * 2)).toBeLessThanOrEqual(2);
+    // 吸到之后：顿帧过去后 5 帧推出波动
+    expect(hit.frame).toBeLessThanOrEqual(absorbed[0].frame + 16);
+    expect(hit.frame).toBeLessThan(30);
+    expect(Math.abs(hit.damage - Math.trunc((base * 3) / 2))).toBeLessThanOrEqual(1);
+  });
+
+  it('射程无限：隔着大半个场地也打得到', () => {
+    const s = fight(flameBuild(), flameBuild(), 650);
+    const evs = run(s, 160, seq(MAWASHI));
+    expect(evs.find((e) => e.kind === 'hit' && e.attacker === 0)?.move).toBe('sp_mawashi');
+  });
+
+  it('大波动不会被对手的飞行道具抵消：撞掉对方的波动，接着飞过去打中', () => {
+    const s = fight(flameBuild(), flameBuild(), 450);
+    const hp0 = s.fighters[0].hp;
+    // 对手等回受快出手了才放波动，波动在半路撞上大波动（不会被吸收）
+    const evs = run(s, 160, seq(MAWASHI), (f) => P2_FIREBALL[f - 58] ?? 0);
+    expect(evs.some((e) => e.kind === 'parry')).toBe(false);
+    expect(evs.some((e) => e.kind === 'clash')).toBe(true);
+    expect(evs.find((e) => e.kind === 'hit' && e.attacker === 0)?.move).toBe('sp_mawashi');
+    expect(s.fighters[0].hp).toBe(hp0);
   });
 });
 
@@ -198,7 +215,7 @@ describe('骨头踢', () => {
       for (const frame of [m.startup - 1, m.startup + 8, m.startup + 20]) {
         const f = { ...base, state: 'air' as const, y: 40 * SUB, move: { id: m.id, frame, contact: false, hit: false, armored: false } };
         const fp = poseFighter(f, BASE_BUILD, st);
-        const t = limbTip(fp.sk, 'leg_R');
+        const t = limbTip(fp.sk, 'leg_L');
         const x = t.x + fp.px;
         const y = fp.py - t.y;
         const label = `${st.id} f${frame} (${x.toFixed(1)}, ${y.toFixed(1)})`;

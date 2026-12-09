@@ -1405,12 +1405,14 @@ function absorbing(s: GameState, i: 0 | 1): MoveData | null {
   return m;
 }
 
-/** 回受吸收了一下：计数，吸满了直接跳到吸收帧的最后一帧（下一帧就出手） */
+/** 回受吸收了一下：计数，跳到出手那一帧（写了 release 吸到一下就跳；没写就吸满才跳到吸收帧的最后一帧） */
 function absorbOne(s: GameState, i: 0 | 1, m: MoveData, x: number, y: number, by: string): void {
   const f = s.fighters[i];
+  const a = m.absorb!;
   const n = (f.move!.absorbed ?? 0) + 1;
   f.move!.absorbed = n;
-  if (n >= m.absorb!.max) f.move!.frame = Math.max(f.move!.frame, m.absorb!.frames[1]);
+  if (a.release !== undefined) f.move!.frame = Math.max(f.move!.frame, a.release);
+  else if (n >= a.max) f.move!.frame = Math.max(f.move!.frame, a.frames[1]);
   s.events.push({ kind: 'parry', attacker: i === 0 ? 1 : 0, x, y, heavy: true, combo: 0, damage: 0, move: by });
 }
 
@@ -1494,8 +1496,11 @@ function updateProjectiles(s: GameState): void {
         // 破坏飞行道具的（波动剑）：只打掉对方的，自己接着走；两边都是就一起没
         const pa = !!projMove(s, ps[a]).projectile?.pierce;
         const pc = !!projMove(s, ps[c]).projectile?.pierce;
-        if (!pa || pc) ps[a].life = 0;
-        if (!pc || pa) ps[c].life = 0;
+        // 不会被抵消的（回受的大波动）：撞上什么都接着飞
+        const ua = !!projMove(s, ps[a]).projectile?.unstoppable;
+        const uc = !!projMove(s, ps[c]).projectile?.unstoppable;
+        if (!ua && (!pa || pc)) ps[a].life = 0;
+        if (!uc && (!pc || pa)) ps[c].life = 0;
         const { x, y } = center(o);
         s.events.push({ kind: 'clash', attacker: ps[a].owner, x, y, heavy: false, combo: 0, damage: 0 });
       }

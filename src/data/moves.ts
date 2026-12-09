@@ -93,6 +93,8 @@ export interface MoveData {
     arm?: number;
     /** 不看「场上只能有一个自己的飞行道具」：自己的波动还在场上也照放（回受推出去的大波动） */
     always?: boolean;
+    /** 不会被别的飞行道具抵消：相撞时自己接着飞（配 pierce 就是把对方的打掉；两边都是就都接着飞） */
+    unstoppable?: boolean;
     /** 破坏飞行道具：和对手的飞行道具相撞时只有对手的那个没了，自己接着飞（波动剑） */
     pierce?: boolean;
     /** 飞了这么多帧就停在原地（到了最远攻击距离），剩下的 life 帧原地不动、照样有判定 */
@@ -245,10 +247,11 @@ export interface MoveData {
    */
   reflect?: [number, number];
   /**
-   * 回受：frames 帧内，打过来的打击和飞行道具被吸收（不掉血、不进硬直，打过来的一方照常收招），最多 max 下。
-   * 吸收满了就直接跳到 frames[1] 这一帧往下走（不用等满）。这一招放出的飞行道具每吸收一下伤害 +bonus%。投技不管
+   * 回受：frames 帧内，打过来的打击和飞行道具被吸收（不掉血、不进硬直，打过来的一方算打空），最多 max 下。
+   * 吸到一下就跳到 release 这一帧马上出手（不写 release 就是吸满才跳到 frames[1]）；出手前的几帧照样能吸。
+   * 这一招放出的飞行道具每吸收一下伤害 +bonus%。投技不管
    */
-  absorb?: { frames: [number, number]; max: number; bonus: number };
+  absorb?: { frames: [number, number]; max: number; bonus: number; release?: number };
   /**
    * 硬吃：frames 帧内挨打不倒地、不被打飞，只吃 stun 帧的站立受击硬直（像挨了一记轻拳），人在空中就照常落下来。
    * 伤害照扣。用于和对手对攻的飞踢（骨头踢）
@@ -1645,14 +1648,15 @@ const list: MoveData[] = [
   },
   {
     // 回受（空手道 + 魔 14 + 敏 15 + 力 20）：双手在身前画圈回收、架住一秒（第 1~60 帧），
-    // 期间打过来的打击和飞行道具被吸收（最多两下，吸收满了马上出手），然后双手往前推出一团大波动，打到身前两个身位。
+    // 期间打过来的打击和飞行道具被吸收，吸到一下就马上出手（跳到第 60 帧，出手前的几帧还能再吸一下，最多两下），
+    // 双手往前推出一团大波动，一直飞到场边（射程无限），不会被别的飞行道具抵消、还会把它们打掉。
     // 基础伤害和波动一样（魔法招式），每吸收一下伤害 +50%。架势期间会被投；什么都没吸到也要架满一秒，打空收招长
     id: 'sp_mawashi', name: '回受', stance: 'stand', ...HEAVY, special: true, magic: true,
     motion: { input: '214', button: 'P', window: 12 },
     startup: 66, active: 1, recovery: 24,
-    absorb: { frames: [1, 60], max: 2, bonus: 50 },
+    absorb: { frames: [1, 64], max: 2, bonus: 50, release: 60 },
     hitboxes: [],
-    projectile: { frame: 65, x: 64, y: 50, w: 66, h: 90, vx: 1100, life: 18, stop: 8, pierce: true, always: true },
+    projectile: { frame: 65, x: 64, y: 50, w: 66, h: 90, vx: 1100, life: 140, pierce: true, unstoppable: true, always: true },
     damage: 60, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 10,
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
