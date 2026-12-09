@@ -583,6 +583,6 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   palm: {
     name: 'Burst Palm',
-    desc: 'Link move (Karate, Boxing, Iron Waltz): slowest and hardest-hitting; goes after heavy attacks and cancels into Special Moves',
+    desc: 'Link move (Karate, Boxing, Iron Waltz): → + LP. Slowest and hardest-hitting; goes after normals and cancels into Special Moves (e.g. Standing HP → Burst Palm → Whirlwind Kick)',
   },
 };

@@ -657,7 +657,7 @@
   "recovery": 18,
   "damage": 65,
   "level": "mid",
-  "input": "6HP"
+  "input": "6LP"
  },
  "cmd_overhead": {
   "name": "重锤（中段）",

@@ -775,11 +775,13 @@ const RULES_ZH: SkillRule[] = [
     desc: '往前跳起一条腿笔直蹬出去，整个飞行过程都有判定，打中把人高高踢上天，落地快好追击。飞着挨打不倒地，只吃一记轻拳的硬直（和对手对攻）。跳攻：站着防得住，被防、踢空落地有硬直',
     requires: { stance: ['karate'], stats: { str: 22, agi: 15 } },
   },
-  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞三个都会。放在最后：同样的指令（6HP 重锤、6LK 翻滚）被装备解锁的招占着时让给它们
+  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道崩掌，忍者垫步踢，铁舞垫步踢 + 崩掌（顶肘已停用）。放在最后：同样的指令（6LK 翻滚等）被装备解锁的招占着时让给它们
   {
     id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
     desc: '连携小技（空手道、忍者、铁舞会）：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
     requires: { stance: ['karate', 'ninja', 'ironwaltz'] },
+    // 停用：崩掌改用了 6LP。规则和招式留着，管理员可以在招式编辑器里重新启用
+    disabled: true,
   },
   {
     id: 'stepkick', name: '垫步踢', kind: 'move', grants: 'cmd_stepkick', notation: '6LK',
@@ -787,8 +789,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['ninja', 'sword', 'ironwaltz'] },
   },
   {
-    id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6HP',
-    desc: '连携小技（空手道、拳击、铁舞会）：最慢最疼，接在重攻击后面，再接必杀技',
+    id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6LP',
+    desc: '连携小技（空手道、拳击、铁舞会）：→ + 轻拳，最慢最疼，接在普通技后面，再接必杀技（例：站重拳 → 崩掌 → 旋风腿）',
     requires: { stance: ['karate', 'boxing', 'ironwaltz'] },
   },
 ];

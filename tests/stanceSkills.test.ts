@@ -54,7 +54,7 @@ describe('站姿解锁', () => {
     for (const st of STANCES) {
       const got = itemsSkills([], [], st.id).report.filter((r) => r.ok && r.rule.requires.stance).map((r) => r.rule.id);
       // 另外还要装备条件的（空手道背着大剑的「拔剑」）、属性门槛的（空手道的回受、骨头踢）不算
-      expect(got, st.id).toEqual(stanceRules.filter((r) => r.requires.stance!.includes(st.id) && !r.requires.slotTags && !r.requires.stats).map((r) => r.id));
+      expect(got, st.id).toEqual(stanceRules.filter((r) => !r.disabled && r.requires.stance!.includes(st.id) && !r.requires.slotTags && !r.requires.stats).map((r) => r.id));
     }
   });
 
@@ -203,13 +203,13 @@ describe('各站姿自己的站立普通技', () => {
 describe('连携小技按站姿分', () => {
   const has = (stance: string) => CHAIN.filter((id) => build(stance).commands.includes(id));
 
-  it('重装没有，拳击只有崩掌，剑客只有垫步踢，空手道顶肘 + 崩掌，忍者顶肘 + 垫步踢，铁舞都会', () => {
+  it('重装没有，拳击、空手道只有崩掌，剑客、忍者只有垫步踢，铁舞两个都会（顶肘停用）', () => {
     expect(has('heavy')).toEqual([]);
     expect(has('boxing')).toEqual(['cmd_palm']);
     expect(has('sword')).toEqual(['cmd_stepkick']);
-    expect(has('karate')).toEqual(['cmd_elbow', 'cmd_palm']);
-    expect(has('ninja')).toEqual(['cmd_elbow', 'cmd_stepkick']);
-    expect(has('ironwaltz')).toEqual(CHAIN);
+    expect(has('karate')).toEqual(['cmd_palm']);
+    expect(has('ninja')).toEqual(['cmd_stepkick']);
+    expect(has('ironwaltz')).toEqual(['cmd_stepkick', 'cmd_palm']);
   });
 
   it('没有的那一招，前 + 键出的就是普通技', () => {

@@ -115,10 +115,10 @@ describe('穿影投', () => {
   /** 面朝右：214214K */
   const PHASE_IN = seq(D, D | L, L, D, D | L, L | IN.LK);
 
-  it('两件风 + 两件义体解锁一格能量的投技超必杀；顶肘照旧', () => {
+  it('两件风 + 两件义体解锁一格能量的投技超必杀；垫步踢照旧', () => {
     const b = phaseBuild();
     expect(b.specials).toContain('su_phase');
-    expect(b.commands).toContain('cmd_elbow');
+    expect(b.commands).toContain('cmd_stepkick');
     expect(b.commands).not.toContain('cmd_phase');
     expect(ninja().specials).not.toContain('su_phase');
   });

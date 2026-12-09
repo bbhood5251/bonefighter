@@ -835,9 +835,9 @@ const list: MoveData[] = [
     damage: 55, hitstun: 20, blockstun: 13, level: 'mid', chain: true, specialCancel: true,
   },
   {
-    // 崩掌：最慢最疼，只接得上轻攻击之外的重攻击硬直
+    // 崩掌（→ + 轻拳，顶肘停用后接过了这个指令）：最慢最疼
     id: 'cmd_palm', name: '崩掌', stance: 'stand', ...HEAVY,
-    command: { dir: 6, button: 'HP' },
+    command: { dir: 6, button: 'LP' },
     startup: 11, active: 3, recovery: 18,
     advance: { from: 2, to: 11, vx: 800 },
     hitboxes: [{ x: 34, y: 84, w: 54, h: 36 }],

@@ -66,15 +66,17 @@ describe('连携小技', () => {
   it('不传站姿没有小技；有的时候也不进一键技能槽', () => {
     expect(itemsBuild([], []).commands).toEqual([]);
     const b = withChains([]);
-    expect(b.commands).toEqual(expect.arrayContaining(['cmd_elbow', 'cmd_stepkick', 'cmd_palm']));
+    expect(b.commands).toEqual(expect.arrayContaining(['cmd_stepkick', 'cmd_palm']));
+    // 顶肘停用了（规则 disabled）
+    expect(b.commands).not.toContain('cmd_elbow');
     expect(b.normals.stand).toEqual(MOVE_TABLE.stand);
-    expect(quickCandidates(b)).not.toContain('cmd_elbow');
+    expect(quickCandidates(b)).not.toContain('cmd_palm');
     expect(quickCandidates(fire())).toContain('sp_spinkick');
   });
 
-  it('站重拳 → 顶肘 → 旋风腿：三下连上', () => {
+  it('站重拳 → 崩掌（→ + 轻拳）→ 旋风腿：三下连上', () => {
     const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.LP], [D, D | L, L | IN.HK]]);
-    expect(hits).toEqual(['s_hp', 'cmd_elbow', 'sp_spinkick']);
+    expect(hits).toEqual(['s_hp', 'cmd_palm', 'sp_spinkick']);
     expect(dropped).toBe(false);
   });
 
@@ -84,15 +86,9 @@ describe('连携小技', () => {
     expect(dropped).toBe(false);
   });
 
-  it('站重拳 → 崩掌 → 旋风腿', () => {
-    const { hits, dropped } = combo(fight(fire()), [[IN.HP], [R | IN.HP], [D, D | L, L | IN.HK]]);
-    expect(hits).toEqual(['s_hp', 'cmd_palm', 'sp_spinkick']);
-    expect(dropped).toBe(false);
-  });
-
-  it('轻攻击也能起手：站轻拳 → 顶肘 → 旋风腿', () => {
+  it('轻攻击也能起手：站轻拳 → 崩掌 → 旋风腿', () => {
     const { hits, dropped } = combo(fight(fire(), 70), [[IN.LP], [R | IN.LP], [D, D | L, L | IN.HK]]);
-    expect(hits).toEqual(['s_lp', 'cmd_elbow', 'sp_spinkick']);
+    expect(hits).toEqual(['s_lp', 'cmd_palm', 'sp_spinkick']);
     expect(dropped).toBe(false);
   });
 
@@ -100,7 +96,7 @@ describe('连携小技', () => {
     const a = fight(fire());
     combo(a, [[R | IN.LP], [R | IN.LK]]);
     const twice = combo(fight(fire()), [[R | IN.LP], [R | IN.LK]]);
-    expect(twice.hits).toEqual(['cmd_elbow']);
+    expect(twice.hits).toEqual(['cmd_palm']);
     const hk = combo(fight(fire()), [[IN.HK], [R | IN.LP]]);
     expect(hk.hits).toEqual(['s_hk']);
   });
@@ -115,9 +111,10 @@ describe('连携小技', () => {
     expect(out).toEqual(['s_hp']);
   });
 
-  it('装备解锁的同指令招式优先：重装的 → + 重拳还是重锤', () => {
+  it('崩掌改成 → + 轻拳以后，重装的 → + 重拳还是重锤', () => {
     const heavy = withChains(loadoutItems(DEFAULT_LOADOUTS[1]));
-    expect(heavy.commands.indexOf('cmd_overhead')).toBeLessThan(heavy.commands.indexOf('cmd_palm'));
+    expect(MOVES.cmd_palm.command).toEqual({ dir: 6, button: 'LP' });
+    expect(heavy.commands).toContain('cmd_palm');
     const s = fight(heavy, 300);
     step(s, [R | IN.HP, 0]);
     step(s, [0, 0]);
@@ -177,10 +174,10 @@ describe('一键连招（连按重拳）', () => {
     return { hits, damage: hp0 - s.fighters[1].hp, dropped };
   }
 
-  it('没能量：站重拳 → 顶肘 → 普通必杀技，三下连上', () => {
+  it('没能量：站重拳 → 垫步踢 → 普通必杀技，三下连上', () => {
     const s = fight(fire());
     const { hits, dropped } = mash(s);
-    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_elbow']);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_stepkick']);
     expect(['sp_uppercut', 'sp_spinkick', 'sp_fireball', 'sp_dropkick']).toContain(hits[2]);
     expect(dropped).toBe(false);
     expect(s.fighters[0].meter).toBeLessThan(BAR);
@@ -190,7 +187,7 @@ describe('一键连招（连按重拳）', () => {
     const s = fight(fire());
     s.fighters[0].meter = BAR;
     const { hits, dropped } = mash(s);
-    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_elbow']);
+    expect(hits.slice(0, 2)).toEqual(['s_hp', 'cmd_stepkick']);
     expect(MOVES[hits[2]].super).toBe(1);
     expect(dropped).toBe(false);
     // 打中攒的那点能量不到一格：说明确实扣过一格
@@ -203,14 +200,14 @@ describe('一键连招（连按重拳）', () => {
     const last = MOVES[mash(fight(fire())).hits[2]];
     const motion = [...last.motion!.input].map((d) => ({ '2': D, '3': D | R, '6': R, '1': D | L, '4': L }[d] ?? 0));
     motion[motion.length - 1] |= last.motion!.button === 'P' ? IN.HP : IN.HK;
-    const manual = combo(s, [[IN.HP], [R | IN.LP], motion]);
-    expect(manual.hits).toEqual(['s_hp', 'cmd_elbow', last.id]);
+    const manual = combo(s, [[IN.HP], [R | IN.LK], motion]);
+    expect(manual.hits).toEqual(['s_hp', 'cmd_stepkick', last.id]);
     expect(auto).toBeLessThan(1000 - s.fighters[1].hp);
   });
 
   it('一招必杀技都没有、也没能量：用另一个小技收尾，之后不再接', () => {
     const { hits } = mash(fight(withChains([])));
-    expect(hits).toEqual(['s_hp', 'cmd_elbow', 'cmd_palm']);
+    expect(hits).toEqual(['s_hp', 'cmd_stepkick', 'cmd_palm']);
   });
 
   it('手动接的小技后面也能按重拳收尾', () => {
@@ -237,7 +234,7 @@ describe('一键连招（连按重拳）', () => {
       for (const e of s.events) if (e.kind === 'hit' && e.attacker === 0) hits.push(e.move!);
     }
     expect(hits[0]).toBe('s_hp');
-    expect(hits).not.toContain('cmd_elbow');
+    for (const id of ['cmd_stepkick', 'cmd_palm']) expect(hits).not.toContain(id);
   });
 });
 
