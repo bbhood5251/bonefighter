@@ -31,7 +31,7 @@ import type { SkillPrefs } from './logic/skills';
 import { mountInfoToggles } from './ui/infoToggles';
 import { LoadoutPanel, QUICK_KEYS } from './ui/loadoutPanel';
 import { NetPanel, type NetConnectOptions } from './ui/netPanel';
-import { ruleHow } from './ui/skillText';
+import { ruleHow, SKILL_CATEGORIES, skillCategory } from './ui/skillText';
 import type { CustomMove } from './data/customMoves';
 import { createController, type Controller } from './ai/controller';
 import { SoundDirector } from './audio/director';
@@ -324,21 +324,25 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
   const html = [0, 1]
     .map((i) => {
       const got = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i], undefined, shownPrefs[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule);
+      // 按分类分组：必杀 / 超必杀 / 特殊技 / 被动，每组可以在信息栏顶部单独隐藏（data-cat）
       const list = got.length
-        ? got
-            .map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`)
-            .join('')
-        : `<span class="none">${tr('无（在配装里凑齐标签解锁）', 'None (collect tags in your Loadout to unlock)')}</span>`;
+        ? SKILL_CATEGORIES.map((c) => {
+            const rs = got.filter((r) => skillCategory(r) === c.id);
+            if (!rs.length) return '';
+            const sks = rs.map((r) => `<span class="sk">${esc(r.name)} <kbd>${esc(ruleHow(r))}</kbd></span>`).join('');
+            return `<div class="sk-cat" data-cat="${c.id}"><i>${c.name}</i><span>${sks}</span></div>`;
+          }).join('')
+        : `<div class="sk-cat"><span class="none">${tr('无（在配装里凑齐标签解锁）', 'None (collect tags in your Loadout to unlock)')}</span></div>`;
       // 一键技能：当前对局实际生效的槽
       const b = state.builds[i];
       const quick = b.quick
         .map((id, k) => (id ? `<span class="sk">${esc(moveOf(b, id).name)} <kbd>${esc(QUICK_KEYS[k])}</kbd></span>` : ''))
         .join('');
-      // 每位玩家一行；技能和一键分开标记，下方信息栏可以分别隐藏（src/ui/infoToggles.ts）
+      // 每位玩家一栏、每类一行；技能和一键分开标记，下方信息栏可以分别隐藏（src/ui/infoToggles.ts）
       const p = i + 1;
       return (
-        `<div data-p="${p}"><span data-info="skills" data-p="${p}"><b>${tr(`P${p} 技能`, `P${p} Skills`)}</b>　${list}</span>` +
-        (quick ? `<span data-info="quick" data-p="${p}">　<b>${tr(`P${p} 一键`, `P${p} Quick`)}</b>　${quick}</span>` : '') +
+        `<div class="ml-player" data-p="${p}"><div data-info="skills" data-p="${p}"><b>${tr(`P${p} 技能`, `P${p} Skills`)}</b>${list}</div>` +
+        (quick ? `<div class="sk-cat" data-info="quick" data-p="${p}"><i>${tr('一键', 'Quick')}</i><span>${quick}</span></div>` : '') +
         `</div>`
       );
     })

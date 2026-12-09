@@ -169,7 +169,30 @@
       .help[data-hide~="skills-2"] [data-info="skills"][data-p="2"],
       .help[data-hide~="quick-1"] [data-info="quick"][data-p="1"],
       .help[data-hide~="quick-2"] [data-info="quick"][data-p="2"],
-      .help[data-hide~="tips"] [data-info="tips"] { display: none; }
+      .help[data-hide~="tips"] [data-info="tips"],
+      .help[data-hide~="cat-special"] [data-cat="special"],
+      .help[data-hide~="cat-super"] [data-cat="super"],
+      .help[data-hide~="cat-command"] [data-cat="command"],
+      .help[data-hide~="cat-passive"] [data-cat="passive"] { display: none !important; }
+      /* 出招表的技能分类：小标签 + 该类技能 */
+      /* P1 / P2 各一栏并排，窄屏上下排；每栏里每类技能一行：左边分类标签，右边技能 */
+      #movelist { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 4px 28px; text-align: left; }
+      #movelist > [data-info="tips"] { grid-column: 1 / -1; text-align: center; }
+      /* 一栏是两列网格：分类标签列宽度按最长的标签（英文 Command Normals 也放得下），技能行用 display: contents 直接排进网格 */
+      #movelist .ml-player { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 8px; align-content: start; padding: 4px 10px; border-left: 2px solid #2a2d3a; }
+      #movelist .ml-player > [data-info="skills"], #movelist .sk-cat { display: contents; }
+      #movelist .ml-player b { grid-column: 1 / -1; }
+      #movelist .ml-player { grid-template-columns: auto minmax(0, 1fr); min-width: 0; }
+      #movelist .sk-cat > span { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+      #movelist .sk-cat > span > .sk { margin-right: 0; white-space: normal; max-width: 100%; }
+      #movelist .sk-cat > i {
+        justify-self: start; font-style: normal; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 8px;
+        border: 1px solid currentColor; white-space: nowrap; color: #9aa0b4;
+      }
+      #movelist [data-cat="special"] > i { color: #7cc8ff; }
+      #movelist [data-cat="super"] > i { color: #ffb36b; }
+      #movelist [data-cat="command"] > i { color: #9be29b; }
+      #movelist [data-cat="passive"] > i { color: #b8a6ff; }
       .cp-profile { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #2a2d3a; }
       .cp-title { font-size: 15px; color: #ffd166; font-weight: bold; }
       .cp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }

@@ -81,6 +81,24 @@ export function formatSlot(slot: NormalSlot): string {
 const meter = (v: number) =>
   tr(v >= 1000 ? `${v / 1000} 格能量` : '半格能量', v >= 1000 ? `${v / 1000} bar${v > 1000 ? 's' : ''} of Meter` : 'half a bar of Meter');
 
+/** 出招表里的技能分类：必杀（含衍生技）、超必杀、特殊技（方向 + 按键，含替换的普通技）、被动（含数值修正） */
+export type SkillCategory = 'special' | 'super' | 'command' | 'passive';
+
+export const SKILL_CATEGORIES: readonly { id: SkillCategory; name: string }[] = [
+  { id: 'special', name: tr('必杀', 'Specials') },
+  { id: 'super', name: tr('超必杀', 'Supers') },
+  { id: 'command', name: tr('特殊技', 'Command Normals') },
+  { id: 'passive', name: tr('被动', 'Passives') },
+];
+
+export function skillCategory(rule: SkillRule): SkillCategory {
+  if (rule.kind === 'passive' || rule.kind === 'modifier') return 'passive';
+  if (rule.kind === 'normal') return 'command';
+  const m = rule.move ?? (rule.grants ? MOVES[rule.grants] : undefined);
+  if (m?.super) return 'super';
+  return m?.command ? 'command' : 'special';
+}
+
 /** 技能的出招方式，用于配装面板和出招表 */
 export function ruleHow(rule: SkillRule): string {
   const how = ruleHowBase(rule);

@@ -3,6 +3,7 @@
 // 被隐藏的行在 play.html 里带 data-info（种类）和 data-p（1 / 2，通用说明没有）。
 
 import { tr } from '../i18n/lang';
+import { SKILL_CATEGORIES } from './skillText';
 
 export type InfoKind = 'keys' | 'skills' | 'quick' | 'tips';
 
@@ -54,6 +55,8 @@ export function mountInfoToggles(help: HTMLElement): void {
     [1, 2]
       .map((p) => `<span class="it-group"><b>P${p}</b>${KINDS.map((k) => chip(`${k.kind}-${p}`, k.name, `P${p} ${k.title}`)).join('')}</span>`)
       .join('') +
+    // 技能分类：两位玩家一起生效（出招表里每组带 data-cat）
+    `<span class="it-group"><b>${tr('技能分类', 'Skill types')}</b>${SKILL_CATEGORIES.map((c) => chip(`cat-${c.id}`, c.name, tr(`出招表里的${c.name}`, `${c.name} in the move list`))).join('')}</span>` +
     `<span class="it-group">${chip('tips', tr('操作说明', 'Controls'), tr('连招、一键技能、移动、投技等通用说明', 'General notes on Combos, Quick Skills, movement, Throws and more'))}</span>`;
 
   bar.addEventListener('click', (e) => {
