@@ -2017,9 +2017,6 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   if (!projectile) {
     if (a.move) a.move.contact = true;
     a.hitstop = stop;
-    // 风舞：空中的招碰到对手，身子在空中顿一下（往上托），好接下一招
-    // 贴近的招（背刺）不顿：要赶紧落地接着打
-    if (a.state === 'air' && a.move && !m.closeIn && s.builds[ai].passives.includes('air_dance')) a.vy = Math.max(a.vy, CHAR.airDanceHover);
   }
   d.hitstop = stop;
   const heavy = stop >= 10;
@@ -2223,10 +2220,12 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
       d.slide = 0;
     }
   } else if (airborne || m.knockdown || m.launch) {
-    // 风舞的空中连段：空中普通技 / 空中必杀技打中空中的对手，只把人轻轻托起、推得近，自己跟着往前飘，好接下一招
+    // 风舞的空中连段：空中普通技 / 空中必杀技打中空中的对手，不把人往上打飞，而是让对手跟着自己一起飘（竖直速度和自己一样，
+    // 自己照常下落、不会被托高），推得近，自己跟着往前一点，好接下一招，落地后还能追打
     const dance = airborne && !projectile && a.state === 'air' && !m.knockdown && !m.launch && m.launchVy === undefined && s.builds[ai].passives.includes('air_dance');
     if (dance) {
-      launch(s, di, h.dir, CHAR.airDanceLaunchVy, CHAR.airDanceLaunchVx);
+      launch(s, di, h.dir, 0, CHAR.airDanceLaunchVx);
+      d.vy = a.vy;
       a.vx = h.dir * CHAR.airDanceLaunchVx;
     } else launch(s, di, h.dir, m.launchVy ?? (airborne || m.launch ? CHAR.airHitVy : CHAR.sweepVy), m.launchVx);
     enter(d, 'airHit');

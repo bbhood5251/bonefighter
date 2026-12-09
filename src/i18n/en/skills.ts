@@ -419,7 +419,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   air_dance: {
     name: 'Wind Dance',
     notation: 'Repeat in the air',
-    desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1), each move at most once per jump. An air normal that makes contact can cancel into another air normal, and a hit makes you hang in the air for a moment so the next move connects. E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick. Mashing HP chains it automatically (the air auto combo)',
+    desc: 'Four wind items: up to 4 air attacks / air specials per jump (normally 1), each move at most once per jump. An air normal that makes contact can cancel into another air normal (hits do not lift you, so you land normally and can keep attacking on the ground). E.g. j.LP → j.LK → j.HP → Air Shuriken / Hawk Dive Kick. Mashing HP chains it automatically (the air auto combo)',
   },
   cape_drift: {
     name: 'Wind Ride',

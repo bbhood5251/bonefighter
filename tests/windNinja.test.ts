@@ -130,9 +130,10 @@ describe('风舞', () => {
       const f = s.fighters[0];
       // 跳起来以后：还没出招，或者这一招碰到对手了，就按下一个键
       const ready = t > 10 && (!f.move || f.move.contact) && t % 2 === 0 && k < btns.length;
-      run(1, () => (t === 0 ? IN.UP : ready ? btns[k] : 0), () => (t === 0 ? IN.UP : 0));
+      // 两边都按住上（普通跳，空对空）
+      run(1, () => (t < 5 ? IN.UP : ready ? btns[k] : 0), () => (t < 5 ? IN.UP : 0));
       const mv = s.fighters[0].move;
-      if (mv && mv.id !== order[order.length - 1]) {
+      if (mv && s.fighters[0].state === 'air' && mv.id !== order[order.length - 1]) {
         order.push(mv.id);
         k++;
       }
@@ -151,15 +152,28 @@ describe('风舞', () => {
     expect(events.filter((e) => e.kind === 'hit' && e.attacker === 0).map((e) => e.move)).toEqual(['j_lp']);
   });
 
-  it('打中时身子在空中顿一下（往上托）', () => {
-    const { s, run } = setup(ninja(), build(), 60);
-    run(20, (t) => (t === 0 ? IN.UP : 0), (t) => (t === 4 ? IN.UP : 0));
-    let hovered = false;
-    for (let t = 0; t < 30 && s.fighters[0].state === 'air'; t++) {
-      run(1, () => (t === 0 ? IN.HK : 0), (tt) => (tt === 0 ? 0 : 0));
-      if (s.fighters[0].move?.contact && s.fighters[0].vy >= 450 - s.builds[0].gravity) hovered = true;
+  it('打中不会把自己托高：跳入打中站着的对手，照常落地，落地马上能接着打', () => {
+    const { s, run, events } = setup(ninja(), build(), 270);
+    const a = s.fighters[0];
+    // 往前跳（按住上撑满起跳准备），下落时出跳重脚
+    let vyAtHit: number | null = null;
+    for (let t = 0; t < 60 && vyAtHit === null; t++) {
+      const press = a.state === 'air' && a.vy < 0 && a.y < 175 * SUB && !a.move ? IN.HK : 0;
+      run(1, () => (t < 5 ? IN.UP | R : press));
+      if (events.some((e) => e.kind === 'hit' && e.attacker === 0)) vyAtHit = a.vy;
     }
-    expect(hovered).toBe(true);
+    expect(vyAtHit).not.toBeNull();
+    // 还在往下落（没被往上托）
+    expect(vyAtHit!).toBeLessThanOrEqual(0);
+    let maxY = a.y;
+    // 落地后马上出轻拳，接得上（对手还在硬直里）
+    for (let t = 0; t < 40 && events.filter((e) => e.kind === 'hit' && e.attacker === 0).length < 2; t++) {
+      run(1, () => (a.state !== 'air' && t % 2 === 0 ? IN.LP : 0));
+      if (a.state === 'air' && a.hitstop === 0) maxY = Math.max(maxY, a.y);
+    }
+    const hits = events.filter((e) => e.kind === 'hit' && e.attacker === 0);
+    expect(hits).toHaveLength(2);
+    expect(hits[1].combo).toBe(2);
   });
 });
 
