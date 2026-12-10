@@ -158,6 +158,20 @@ case "$MODE" in
     fi
     [ -f "$rel/dist/index.html" ] || (cd "$rel" && npm run build)
 
+    # 旧版本带哈希的脚本留在新版里：CDN 或浏览器手里还有旧页面时，它引用的旧文件照样能下载，
+    # 不会白屏。从服务器上留着的各个旧版本里取，保留原修改时间，超过 7 天的不再往下带，免得越积越多
+    if [ -d "$rel/dist/assets" ]; then
+      kept=0
+      for old in "$REMOTE_DIR"/releases/*/dist/assets; do
+        [ "$old" = "$rel/dist/assets" ] && continue
+        while IFS= read -r f; do
+          name=$(basename "$f")
+          [ -e "$rel/dist/assets/$name" ] || { cp -p "$f" "$rel/dist/assets/$name"; kept=$((kept + 1)); }
+        done < <(find "$old" -maxdepth 1 -type f -mtime -7)
+      done
+      if [ "$kept" -gt 0 ]; then say "保留旧版本的 $kept 个脚本文件（给还在用旧页面的 CDN / 浏览器）"; fi
+    fi
+
     stop_server
     ln -sfn "$rel" "$REMOTE_DIR/current"
     start_server
