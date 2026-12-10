@@ -105,7 +105,7 @@ const BOSS_LIST: Kit[] = [
     colors: 'hair:e8e4dc,skin:d9b28f,gi:f1ede2,pants:1f1f24,neon:f4f4f4',
     loadout: {
       skin: 'bw_body', face: 'bw_face', hair: 'bw_hair',
-      head: 'mds_head', torso: 'mds_robe', back: 'mds_back', arms: 'mds_arms', hands: 'mds_hands', legs: 'mds_legs', feet: 'mds_feet',
+      head: 'mds_head', torso: 'tc_jacket', back: 'mds_back', arms: 'tc_sleeves', hands: 'mds_hands', legs: 'tc_pants', feet: 'tc_shoes',
     },
   },
 ];

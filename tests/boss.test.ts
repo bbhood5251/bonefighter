@@ -22,6 +22,19 @@ describe('BOSS 装备', () => {
     for (const it of gear) expect(isBossItem(it), it.id).toBe(true);
   });
 
+  it('身体、手臂、腿、足穿太极练功服：每件力 30 敏 30，有图（侧面和 45 度），玩家选不到', () => {
+    const ids = { torso: 'tc_jacket', arms: 'tc_sleeves', legs: 'tc_pants', feet: 'tc_shoes' } as const;
+    for (const [slot, id] of Object.entries(ids)) {
+      expect(boss.loadout[slot as keyof typeof ids], slot).toBe(id);
+      const it = findItem(id)!;
+      expect(it.stats.str, id).toBe(30);
+      expect(it.stats.agi, id).toBe(30);
+      expect(isBossItem(it), id).toBe(true);
+      expect(it.parts.length, id).toBeGreaterThan(0);
+      expect(slotItems(it.slot, false).some((x) => x.id === id), id).toBe(false);
+    }
+  });
+
   it('数值远高于任何一套玩家套装', () => {
     const total = (l: typeof boss.loadout) => {
       const s = loadoutStats(l);

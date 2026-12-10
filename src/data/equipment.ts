@@ -108,16 +108,24 @@ const COSMETICS: EquipItem[] = [
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
  * 数值远高于爬塔极品（极品 = 原件主属性 +6、副属性 +2），一件顶玩家两三件。
- * 马大帅（太极）一套：全套力 31、敏 35、耐 40、重 9、魔 4。图和技能标签还没做（parts 空着，外观先用躯体 / 脸 / 发型）
+ * 马大帅（太极）一套：身体、手臂、腿、足是太极练功服（每件力 30、敏 30），头、背、手还没有图（parts 空着）。
+ * 全套力 135、敏 131、耐 16、重 7、魔 4
  */
 const BOSS_GEAR: EquipItem[] = [
+  // 太极练功服（tc_*）：照参考图画的白色丝绸练功服，图在 gear-packs/taichi.cjs。每件力 30、敏 30
+  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
+  {
+    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    parts: [pair('upper_arm_R', 'tc_sleeve', [9, 16]), pair('forearm_R', 'tc_cuff', [1, 13])],
+  },
+  {
+    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
+  },
+  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
   { id: 'mds_head', name: '马大帅·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 8, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_robe', name: '马大帅·太极袍', slot: 'torso', stats: { str: 4, agi: 4, end: 14, wgt: 3 }, tags: ['boss'], parts: [] },
   { id: 'mds_back', name: '马大帅·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 6, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
-  { id: 'mds_arms', name: '马大帅·缠丝护臂', slot: 'arms', stats: { str: 6, agi: 4, end: 4, wgt: 1 }, tags: ['boss'], parts: [] },
   { id: 'mds_hands', name: '马大帅·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_legs', name: '马大帅·灯笼裤', slot: 'legs', stats: { str: 2, agi: 8, end: 4, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_feet', name: '马大帅·千层底', slot: 'feet', stats: { str: 4, agi: 8, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
 ];
 
 const ITEMS: EquipItem[] = [

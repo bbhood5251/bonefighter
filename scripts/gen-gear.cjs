@@ -1009,6 +1009,10 @@ Object.assign(items, require('../gear-packs/crimson-mage.cjs').art);
 // 同样是照参考图用 gear-from-art skill 做的，图在 gear-packs/silver-exorcist.cjs
 Object.assign(items, require('../gear-packs/silver-exorcist.cjs').art);
 
+// ================= 太极练功服（马大帅的 BOSS 装备，tc_*）=================
+// 照参考图画的，图在 gear-packs/taichi.cjs
+Object.assign(items, require('../gear-packs/taichi.cjs').art);
+
 // ================= 九套套装的身体外观、发型、表情和立绘（<前缀>_*）=================
 // 原创设计，画法和每套的配置在 gear-packs/bodies.cjs。立绘里要叠上每套的头部 / 身体装备，所以放在最后、把已经画好的图传进去
 Object.assign(items, require('../gear-packs/bodies.cjs').build(items));

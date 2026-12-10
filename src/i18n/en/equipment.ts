@@ -98,10 +98,10 @@ export const EN_EQUIPMENT: Record<string, En> = {
   ex_boots: { name: 'Exorcist · Silver War Boots' },
   // BOSS 马大帅
   mds_head: { name: 'Ma Dashuai · Hunyuan Headband' },
-  mds_robe: { name: 'Ma Dashuai · Tai Chi Robe' },
+  tc_jacket: { name: 'Tai Chi · Training Jacket' },
   mds_back: { name: 'Ma Dashuai · Yin-Yang Emblem' },
-  mds_arms: { name: 'Ma Dashuai · Silk-Reeling Bracers' },
+  tc_sleeves: { name: 'Tai Chi · Wide Sleeves' },
   mds_hands: { name: 'Ma Dashuai · Push Hands' },
-  mds_legs: { name: 'Ma Dashuai · Lantern Trousers' },
-  mds_feet: { name: 'Ma Dashuai · Cloth Shoes' },
+  tc_pants: { name: 'Tai Chi · Lantern Trousers' },
+  tc_shoes: { name: 'Tai Chi · Layered-Sole Cloth Shoes' },
 };
