@@ -7,7 +7,7 @@ import { itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import type { FighterBuild } from '../src/logic/build';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
-import { createGame, normalsOf, step } from '../src/logic/sim';
+import { createGame, isActionable, normalsOf, step } from '../src/logic/sim';
 import type { GameState, HitEvent } from '../src/logic/types';
 
 // 银誓驱魔士的第二批：誓言觉醒（236236K，两格能量，变身 20 秒）、波动剑（236P，一格能量，蛇形剑气），
@@ -166,5 +166,38 @@ describe('波动剑', () => {
     expect(ev.some((e) => e.kind === 'clash')).toBe(true);
     expect(ev.some((e) => e.kind === 'hit' && e.attacker === 0)).toBe(true);
     expect(ev.some((e) => e.kind === 'hit' && e.attacker === 1)).toBe(false);
+  });
+});
+
+describe('打中挑飞，能追打', () => {
+  /** 打中之后：自己能动的那一帧对手离地多高（像素），以及之后追一招有没有打中 */
+  function juggle(inputs: number[], gap: number, follow: number[]) {
+    const s = fight(knight(), gap, CHAR.meterBar);
+    let hitAt = -1;
+    for (let t = 0; t < 120 && hitAt < 0; t++) {
+      step(s, [inputs[t] ?? 0, 0]);
+      if (s.events.some((e) => e.kind === 'hit' && e.attacker === 0)) hitAt = t;
+    }
+    expect(hitAt).toBeGreaterThanOrEqual(0);
+    expect(s.fighters[1].state).toBe('airHit');
+    let t = 0;
+    while (!isActionable(s.fighters[0]) && t++ < 120) step(s, [0, 0]);
+    const height = s.fighters[1].y / SUB;
+    // 追打：冲过去（按着前）再出 follow
+    const ev = run(s, follow, 80);
+    return { height, again: ev.some((e) => e.kind === 'hit' && e.attacker === 0) };
+  }
+
+  it('圣痕突：收招完对手还在半空，接一个破魔升斩打得到', () => {
+    const r = juggle([D, D | IN.LEFT, IN.LEFT | IN.HP], 200, [R, D, D | R | IN.HP]);
+    expect(r.height).toBeGreaterThan(40);
+    expect(r.again).toBe(true);
+  });
+
+  it('波动剑：远处打中把人挑高、往回带，走上去用升斩还接得上', () => {
+    // 挑得很高：走近，在对手落下来时用破魔升斩接
+    const r = juggle(qcf(IN.HP), 220, [...Array(10).fill(R), R, D, D | R | IN.HP]);
+    expect(r.height).toBeGreaterThan(40);
+    expect(r.again).toBe(true);
   });
 });

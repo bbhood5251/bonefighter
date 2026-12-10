@@ -3,7 +3,7 @@ import type { EquipItem } from '../equipment/types';
 import type { SkillPrefs } from '../logic/skills';
 
 /** 协议版本：双方不一致时拒绝连接（逻辑或数据有改动时递增） */
-export const PROTOCOL_VERSION = 94;
+export const PROTOCOL_VERSION = 95;
 
 export type NetMessage =
   /**

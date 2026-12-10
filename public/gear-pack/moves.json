@@ -999,7 +999,7 @@
   "input": "236P",
   "flags": [
    "projectile",
-   "knockdown",
+   "launch",
    "weapon"
   ]
  },
@@ -1028,7 +1028,7 @@
   "level": "mid",
   "input": "214P",
   "flags": [
-   "knockdown",
+   "launch",
    "weapon"
   ]
  },

@@ -114,7 +114,7 @@ describe('圣痕突', () => {
     expect(s.fighters[0].meter).toBe(300);
   });
 
-  it('不蓄力：冲得远、命中击倒；对手能防', () => {
+  it('不蓄力：冲得远、命中挑飞；对手能防', () => {
     const s = fight(knight(), 200, CHAR.meterBar);
     const ev = run(s, thrustInputs(0), 40);
     expect(ev.find((e) => e.kind === 'hit' && e.move === 'sp_sword_thrust')).toBeTruthy();

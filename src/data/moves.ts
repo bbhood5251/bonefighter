@@ -1115,7 +1115,8 @@ const list: MoveData[] = [
     hitboxes: [],
     // 中心从 80 出发，每帧 9 像素，走 28 帧到 332，前端（+18）正好 350；再停 10 帧
     projectile: { frame: 19, x: 80, y: 20, w: 36, h: 90, vx: 900, life: 38, stop: 28, look: 'wave', pierce: true },
-    damage: 110, hitstun: 24, blockstun: 16, level: 'mid', knockdown: true, push: 1000,
+    // 打中高高挑起，还往自己这边带一点（剑气是在远处打中的）：落地前冲上去能追打
+    damage: 110, hitstun: 24, blockstun: 16, level: 'mid', launch: true, launchVy: 1700, launchVx: -300, push: 1000,
     sound: { swing: 'whoosh_blade', hit: 'hit_slash', projectile: 'projectile_wind' },
   },
   {
@@ -1142,7 +1143,8 @@ const list: MoveData[] = [
     weapon: 72,
     hitboxes: [{ x: 30, y: 70, w: 128, h: 46 }],
     hurtExtend: { x: 20, y: 90, w: 90, h: 24 },
-    damage: 120, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, push: 1400,
+    // 打中高高挑起、往前飘得少：收招完对手还在空中，能接着追打
+    damage: 120, hitstun: 0, blockstun: 16, level: 'mid', launch: true, launchVy: 1600, launchVx: 150, push: 1400,
     sound: { swing: 'whoosh_blade', hit: 'hit_slash' },
   },
   {
