@@ -13,7 +13,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   skyfall: {
     name: 'Skyfall Slam',
-    desc: 'Throw super (1 meter bar, invulnerable start, cannot be teched): grab the opponent and fire every thruster, spinning round and round as you rocket skyward, then hurl them forward from the top. Each extra jet per jump (jump pack + jet greaves) adds 20% damage',
+    desc: 'Jet-powered upgrade of Mountain Breaker. Throw super (1 meter bar, invulnerable start, cannot be teched): grab the opponent and fire every thruster, spinning round and round as you rocket skyward, then hurl them forward from the top. Each extra jet per jump (jump pack + jet greaves) adds 20% damage (with a single jet it matches Mountain Breaker)',
   },
   jet_jump_legs: {
     name: 'Leg Jets',

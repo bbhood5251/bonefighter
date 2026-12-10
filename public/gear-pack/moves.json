@@ -1541,7 +1541,7 @@
   "startup": 8,
   "active": 3,
   "recovery": 40,
-  "damage": 320,
+  "damage": 330,
   "level": "mid",
   "input": "63214K",
   "flags": [

@@ -1563,13 +1563,13 @@ const list: MoveData[] = [
   },
   {
     // 天地摔（投技超必杀，1 格）：抓住对手，推进器全开，举着人原地转着圈冲到高处，在最高处把人往前方扔出去。
-    // 起手无敌、不能拆；喷射的次数每多一次（背包 + 腿甲），伤害 +20%
+    // 碎岳投的喷气升级版：只能喷一次时伤害和抓取距离跟碎岳投一样；起手无敌、不能拆；喷射的次数每多一次（背包 + 腿甲），伤害 +20%
     id: 'su_skyfall', name: '天地摔', stance: 'stand', hitstop: 18, push: 0, special: true, super: 1,
     motion: { input: '63214', button: 'K', window: 30 },
     startup: 8, active: 3, recovery: 40,
     invuln: [0, 6],
-    hitboxes: [], grab: { range: 80, noTech: true, hold: 42, release: { x: 70, y: 330 } },
-    damage: 320, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 200, launchVx: 1800, jetBonus: 20,
+    hitboxes: [], grab: { range: 92, noTech: true, hold: 42, release: { x: 70, y: 330 } },
+    damage: 330, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, launchVy: 200, launchVx: 1800, jetBonus: 20,
     sound: { swing: 'jump_jet', hit: 'hit_metal' },
   },
   {

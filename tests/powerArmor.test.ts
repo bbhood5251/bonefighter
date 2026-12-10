@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSound } from '../src/audio/resolve';
+import { MOVES } from '../src/data/moves';
 import { KITS } from '../src/data/kits';
 import { WEIGHT_LIMIT, moveOf, withOverload, withWeight } from '../src/logic/build';
 import { brokenBuild, brokenMask } from '../src/logic/gear';
@@ -486,6 +487,9 @@ describe('喷气腿甲、天地摔', () => {
     const one = slam(build(PA));
     const two = slam(build(JET));
     expect(one.dmg).toBeGreaterThan(300);
+    // 碎岳投的升级版：只喷一次时伤害和碎岳投一样，多喷一次更高
+    expect(MOVES.su_skyfall.damage).toBe(MOVES.su_grave.damage);
+    expect(two.dmg).toBeGreaterThan(one.dmg);
     expect(one.meter).toBe(0);
     expect(one.x).toBeGreaterThan(100);
     expect(Math.abs(two.dmg - Math.trunc((one.dmg * 120) / 100))).toBeLessThanOrEqual(1);
