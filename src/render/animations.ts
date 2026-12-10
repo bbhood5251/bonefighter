@@ -315,13 +315,13 @@ const FLYKICK: Pose = {
 /**
  * 骨头踢（照参考图）：身体朝镜头转开一点（yaw 15，再叠上站姿平时的角度，空手道一共 37°），
  * 上身和跳重脚（侧身飞踢）差不多往后倒（-140）；远侧那条腿（左腿）笔直朝前上方蹬出去，
- * 近侧的右腿收起来：大腿朝前、小腿折回身下，膝盖顶向攻击方向；左臂朝前上、右臂朝后张开（手臂的朝向按世界方向算，不跟着上身倒）。
+ * 近侧的右腿收起来：膝盖提到胸前、小腿自然垂下，脚收到踢出那条腿底下（空手道飞踢的收腿；膝盖不能反折，所以靠提膝把脚带到前面）；左臂朝前上、右臂朝后张开（手臂的朝向按世界方向算，不跟着上身倒）。
  * 骨骼只在侧面这个平面里转，身体转得越正，朝前朝后的手脚画出来越短，所以只转一点
  */
 const BONEKICK: Pose = {
   pelvis: 0, torso: -140, neck: 28, head: 10, rootX: 0, rootY: 0,
   upper_arm_L: 112, forearm_L: -8, hand_L: 0, upper_arm_R: -25, forearm_R: 8, hand_R: 0,
-  thigh_L: -22, shin_L: 0, foot_L: -55, thigh_R: -15, shin_R: 150, foot_R: -95, yaw: 15,
+  thigh_L: -22, shin_L: 0, foot_L: -55, thigh_R: -60, shin_R: 140, foot_R: -60, yaw: 15,
 };
 /**
  * 空手道 · 后腿扫（扫出去的那一刻）：整个人压得很低、上身往后倒，两只手撑在身后的地上，
@@ -1849,6 +1849,8 @@ export const CLIPS: Record<string, Clip> = {
     // 起跳前蹲下蓄力：沉得很低、双手往后收
     [4, { ...SQUAT, torso: -64, neck: -10, ...legs(20, 95, 95, 70), upper_arm_R: 175, forearm_R: -70, upper_arm_L: 200, forearm_L: -50 }],
     [9, { ...SQUAT, torso: -64, neck: -10, ...legs(20, 95, 95, 70), upper_arm_R: 175, forearm_R: -70, upper_arm_L: 200, forearm_L: -50 }],
+    // 蹬地：后腿先伸直，再在空中反折收到前腿底下
+    [11, { ...BONEKICK, torso: -110, thigh_R: 80, shin_R: 0, foot_R: 0 }],
     [13, BONEKICK],
     [46, BONEKICK],
     [51, { ...JUMP, yaw: 0 }],
