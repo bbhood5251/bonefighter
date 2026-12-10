@@ -19,6 +19,7 @@ import { CLIPS } from './render/animations';
 import { bodyById, loadBodies, saveBodies } from './data/bodies';
 import type { Mood } from './equipment/types';
 import { mountLookPanel, type LookState } from './ui/lookPanel';
+import { BG_FILL, createPoseMode, jointPoints } from './ui/poseMode';
 import { loadCpuConfig } from './ui/cpuPanel';
 import { mountAccountBar, openImportDialog } from './account/ui';
 import { dataKey, noteLocalChange } from './account/session';
@@ -214,7 +215,16 @@ let editing = false;
 // ---------------------------------------------------------------- 自定义角色面板
 
 const panelEl = document.getElementById('look')!;
+/** 摆姿势模式（临时工具，给技能关键帧截图用）：画面每帧都重画，改了不用另外通知 */
+const poseMode = createPoseMode(() => {});
 const panel = mountLookPanel(panelEl, look, {
+  pose: {
+    el: poseMode.el,
+    onPose(on) {
+      if (on) poseMode.open(show.stance);
+      else poseMode.close();
+    },
+  },
   onChange(next) {
     look = next;
     saveLook(look);
@@ -312,7 +322,11 @@ function openPanel(on: boolean): void {
     if (e.key === 'Enter' || e.key === ' ') openPanel(true);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && editing) openPanel(false);
+    if (e.key === 'Escape' && editing) {
+      // 摆姿势时先退出摆姿势
+      if (poseMode.active) panel.pose(false);
+      else openPanel(false);
+    }
   });
 }
 
@@ -323,7 +337,91 @@ function caption(name: string): void {
   document.getElementById('now')!.textContent = name ? `${base} · ${name}` : base;
 }
 
+/** 摆姿势时画布到骨盆坐标系（投影后）的换算，拖关节用 */
+let poseXf: { cx: number; ground: number; s: number; px: number; py: number } | null = null;
+
+/** 摆姿势：角色定住、朝右、放大放在面板右边空出来的地方，可以换纯色背景、不画装备，画上能拖的关节点 */
+function drawPose(): void {
+  const { body, equip, palette } = show;
+  const v = poseMode.view();
+  const half = W < 760;
+  const pw = half ? 0 : Math.min(440, W);
+  const cx = pw + (W - pw) * 0.5;
+  const ground = half ? H * 0.44 : H * 0.9;
+  const size = body.scale;
+  const k = Math.min((H * (half ? 0.36 : 0.74)) / BODY_H, ((W - pw) * 0.8) / BODY_H);
+  const s = k * size;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (poseMode.bg === 'scene') {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#171322');
+    bg.addColorStop(1, '#08080d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    const gy = ground - BODY_H * k * 0.55;
+    const glow = ctx.createRadialGradient(cx, gy, 10, cx, gy, H * 0.62);
+    glow.addColorStop(0, hexA(palette.neon, 0.26));
+    glow.addColorStop(1, hexA(palette.neon, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = hexA(palette.neon, 0.5);
+    ctx.fillRect(0, ground - 1, W, 1.5);
+  } else {
+    ctx.fillStyle = BG_FILL[poseMode.bg];
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.save();
+  ctx.translate(cx, ground);
+  ctx.scale(s, s);
+  ctx.translate(v.px, -v.py);
+  drawRig(ctx, v.sk, palette, poseMode.gear ? equip : null, { yaw: v.yaw, body, rim: RIM_REST, tick: 0, wind: [-0.22, 0] });
+  if (poseMode.joints) {
+    for (const p of jointPoints(v.sk, v.yaw)) {
+      const on = p.bone === poseMode.selected;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, (on ? 7 : 5.5) / s, 0, Math.PI * 2);
+      // 选中的橙色，近侧黄色，远侧蓝色
+      ctx.fillStyle = on ? 'rgba(255,110,50,0.95)' : p.bone.endsWith('_L') ? 'rgba(110,170,255,0.9)' : 'rgba(255,215,100,0.9)';
+      ctx.fill();
+      ctx.lineWidth = 2 / s;
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  poseXf = { cx, ground, s, px: v.px, py: v.py };
+}
+
+/** 屏幕坐标 → 摆姿势画面里投影后的骨盆坐标系 */
+function posePoint(e: PointerEvent): { x: number; y: number } | null {
+  if (!poseXf) return null;
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left - poseXf.cx) / poseXf.s - poseXf.px, y: (e.clientY - r.top - poseXf.ground) / poseXf.s + poseXf.py };
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (!(editing && poseMode.active)) return;
+  const p = posePoint(e);
+  if (p && poseMode.pointer('down', p.x, p.y, 14 / poseXf!.s)) canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!(editing && poseMode.active)) return;
+  const p = posePoint(e);
+  if (p) poseMode.pointer('move', p.x, p.y, 0);
+});
+const poseUp = (): void => void poseMode.pointer('up', 0, 0, 0);
+canvas.addEventListener('pointerup', poseUp);
+canvas.addEventListener('pointercancel', poseUp);
+
 function draw(): void {
+  if (editing && poseMode.active) {
+    canvas.style.cursor = 'crosshair';
+    canvas.style.touchAction = 'none';
+    drawPose();
+    return;
+  }
+  canvas.style.cursor = '';
+  canvas.style.touchAction = '';
+  poseXf = null;
   const { stance, build, body, equip, palette, fighter } = show;
   const idle = menuIdleAt(tick, stance);
   const a = preview ? { clip: preview.clip, frame: Math.min(preview.at, CLIPS[preview.clip].length), idle: null } : idle;
@@ -385,6 +483,7 @@ function draw(): void {
 
 // 点一下角色（右边空着的地方）：直接看下一段小动作
 canvas.addEventListener('click', () => {
+  if (editing && poseMode.active) return;
   if (preview) preview = null;
   else if (!menuIdleAt(tick, show.stance).idle) tick = nextMenuIdle(tick, show.stance);
 });

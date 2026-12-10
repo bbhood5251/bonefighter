@@ -57,15 +57,25 @@ export interface LookHandlers {
     can(id: string): boolean;
     set(id: string, off: boolean): Promise<void>;
   };
+  /** 摆姿势模式（ui/poseMode.ts）：el = 打开时代替面板内容的那块；onPose = 开 / 关 */
+  pose?: { el: HTMLElement; onPose(on: boolean): void };
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: LookHandlers): { set(s: LookState): void } {
+export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: LookHandlers): { set(s: LookState): void; pose(on: boolean): void } {
   let state = { ...initial };
   let mood: Mood | undefined;
   let bare = false;
   let turn = 0;
+  /** 摆姿势模式开着：面板只剩标题栏和摆姿势的控件 */
+  let posing = false;
+  const setPosing = (on: boolean): void => {
+    if (on === posing || !handlers.pose) return;
+    posing = on;
+    handlers.pose.onPose(on);
+    render();
+  };
   // 图片脸的裁剪器：面板每次重画都是整个换 HTML，它单独留着，重画完再放回原位
   const photoHost = document.createElement('div');
   const photo = mountFacePhoto(photoHost, (r) => {
@@ -91,6 +101,16 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
   const setFace = (face: Face | undefined): void => commit({ colors: colorSpec(parseColors(state.colors), face) });
 
   function render(): void {
+    const head = `<div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b>${
+      handlers.pose ? `<button data-pose class="${posing ? 'on' : ''}" style="margin-left:auto" title="${tr('临时工具：定住角色手动摆姿势，截图当技能关键帧参考', 'Temporary tool: freeze the fighter and pose it by hand for skill keyframe screenshots')}">${tr('摆姿势', 'Pose')}</button>` : ''
+    }</div>`;
+    if (posing && handlers.pose) {
+      root.innerHTML = `${head}<div data-pose-slot></div>`;
+      root.querySelector('[data-pose-slot]')!.replaceWith(handlers.pose.el);
+      root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
+      root.querySelector('[data-pose]')!.addEventListener('click', () => setPosing(false));
+      return;
+    }
     const custom = !!faceOf(state.colors);
     const cover = handlers.covered();
     const face = shownFace();
@@ -149,7 +169,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
         }</div></div><p class="lk-tip">${tr('管理员：上面每条技能后面的「全服停用」对所有玩家生效（和技能编辑器「内置技能规则」里的停用是同一个开关），用来做平衡。', 'Admin: “Disable for all” applies to every player (the same switch as Disabled in the skill editor’s built-in rules). Use it for balance.')}</p>`
       : '';
     root.innerHTML = `
-      <div class="lk-head"><button data-close>${tr('← 返回', '← Back')}</button><b>${tr('自定义角色', 'Customize Fighter')}</b></div>
+      ${head}
       <h3>${tr('脸', 'Face')}<small>${custom ? tr('自定义', 'Custom') : tr('体型原来的', 'Body default')}</small>${custom ? `<button data-face-reset>${tr('恢复原来的脸', 'Restore default')}</button>` : ''}</h3>
       ${cover ? `<p class="lk-warn">${tr(`这身配装带着「${esc(cover.name)}」（头的图），下面捏的脸被它盖住，对战里看不到。`, `This loadout wears “${esc(cover.name)}” (a head image), which covers the face built below.`)}<label><input type="checkbox" data-bare${bare ? ' checked' : ''}>${tr('预览时先摘掉它和头上的装备', 'Hide it and headgear in this preview')}</label></p>` : ''}
       ${FACE_PARTS.map((p) => `<div class="lk-row"><span>${esc(p.name)}</span><div class="lk-chips">${chips(p.id, p.options)}</div></div>`).join('')}
@@ -184,6 +204,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       render();
     });
     root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
+    root.querySelector('[data-pose]')?.addEventListener('click', () => setPosing(true));
     root.querySelectorAll<HTMLElement>('[data-face]').forEach((b) =>
       b.addEventListener('click', () => {
         const [part, id] = b.dataset.face!.split(':');
@@ -265,7 +286,12 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       state = { ...s };
       bare = false;
       turn = 0;
+      if (posing) {
+        posing = false;
+        handlers.pose?.onPose(false);
+      }
       render();
     },
+    pose: setPosing,
   };
 }
