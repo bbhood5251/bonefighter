@@ -850,12 +850,15 @@ const list: MoveData[] = [
 
   // ---------------- 特殊技 / 必杀技（M2 全员可用，M3 起由装备组合解锁）
   {
-    id: 'cmd_overhead', name: '重锤（中段）', stance: 'stand', ...HEAVY,
+    // 摆锤（原来的重锤，id 不变：存档里的一键槽、管理员的修改都还认它）：拳头像钟摆一样从身后往下荡、
+    // 从身前往上锤，把人挑上天。被挑起来的人飞得高、几乎不往外飞，自己收完招对手还在空中，能追打。
+    // 出判定前有霸体（配合被动「霸体」）；被防亏得多
+    id: 'cmd_overhead', name: '摆锤', stance: 'stand', ...HEAVY, hitstop: 12,
     command: { dir: 6, button: 'HP' },
-    startup: 20, active: 3, recovery: 14,
-    hitboxes: [{ x: 44, y: 40, w: 46, h: 60 }],
-    hurtExtend: { x: 24, y: 40, w: 50, h: 60 },
-    damage: 70, hitstun: 18, blockstun: 14, level: 'high', armor: true,
+    startup: 14, active: 4, recovery: 22,
+    hitboxes: [{ x: 34, y: 60, w: 56, h: 110 }],
+    hurtExtend: { x: 20, y: 60, w: 50, h: 90 },
+    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', armor: true, launch: true, launchVy: 1450, launchVx: 120,
   },
   {
     id: 'sp_fireball', name: '波动', stance: 'stand', ...HEAVY, special: true, magic: true,

@@ -49,7 +49,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'nj_body', face: 'nj_face', hair: 'nj_hair', head: 'hood_ninja', hands: 'gloves_wind', legs: 'wraps_wind', feet: 'boots_wind', back: 'cape_wind' },
   },
   {
-    id: 'juggernaut', name: '重装', blurb: '飞身蹬、抱摔、铁山靠、重锤、大剑、刃反、问天、压制、霸体、化劲',
+    id: 'juggernaut', name: '重装', blurb: '飞身蹬、抱摔、铁山靠、摆锤、大剑、刃反、问天、压制、霸体、化劲',
     stance: 'heavy', victory: 'flex', body: 'standard:115:120', tagline: '背着大剑的铁罐头，硬吃一击再还手',
     colors: 'hair:6b5a48,gi:4a4f57,pants:33373d,neon:ffb21f',
     loadout: { skin: 'jg_body', face: 'jg_face', hair: 'jg_hair', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back', hands: 'gauntlet_iron' },
@@ -61,7 +61,7 @@ const KIT_LIST: Kit[] = [
     loadout: { skin: 'bw_body', face: 'bw_face', hair: 'bw_hair', back: 'shield_back', arms: 'bracer_iron', torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', hands: 'gauntlet_iron', feet: 'boots_iron' },
   },
   {
-    id: 'power', name: '钢誓动力甲', blurb: '喷射跳、肩炮、腕炮、过载、飞身蹬、抱摔、铁山靠、重锤、霸体、再生、化劲',
+    id: 'power', name: '钢誓动力甲', blurb: '喷射跳、肩炮、腕炮、过载、飞身蹬、抱摔、铁山靠、摆锤、霸体、再生、化劲',
     stance: 'heavy', victory: 'bow', body: 'standard:110:110', tagline: '重甲配推进背包，能飞的坦克',
     colors: 'hair:2b2b33,gi:3d4a38,pants:2c332a,neon:9dff3a',
     loadout: { skin: 'pa_body', face: 'pa_face', head: 'pa_helm', torso: 'pa_chest', arms: 'pa_pauldron', hands: 'pa_gauntlet', legs: 'pa_greaves', feet: 'pa_boots', back: 'pa_jumppack' },

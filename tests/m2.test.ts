@@ -5,7 +5,7 @@ import { BASE_BUILD, BASE_STATS, addStats, computeBuild, type FighterBuild } fro
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
 import { matchMotion } from '../src/logic/motion';
-import { createGame, hurtboxes, step } from '../src/logic/sim';
+import { createGame, hurtboxes, isActionable, step } from '../src/logic/sim';
 import type { GameState } from '../src/logic/types';
 
 type Inputs = [number, number];
@@ -174,12 +174,27 @@ describe('必杀技', () => {
     expect(s.fighters[1].hp).toBe(1000);
   });
 
-  it('6+重拳 为中段，蹲防挡不住', () => {
+  it('6+重拳 摆锤：往上锤把人挑起来，自己收完招对手还在空中（能追打）', () => {
     const s = fightAt(70);
-    step(s, [R | IN.HP, R | D]);
+    step(s, [R | IN.HP, 0]);
     expect(s.fighters[0].move?.id).toBe('cmd_overhead');
-    hold(s, [0, R | D], 30);
+    let t = 0;
+    while (t++ < 40 && s.fighters[1].state !== 'airHit') step(s, [0, 0]);
     expect(s.fighters[1].hp).toBeLessThan(1000);
+    expect(s.fighters[1].state).toBe('airHit');
+    while (t++ < 120 && !isActionable(s.fighters[0])) step(s, [0, 0]);
+    expect(isActionable(s.fighters[0])).toBe(true);
+    // 自己能动的时候对手还高高地在空中，离得也不远
+    expect(s.fighters[1].y).toBeGreaterThan(80 * SUB);
+    expect(Math.abs(s.fighters[1].x - s.fighters[0].x)).toBeLessThan(140 * SUB);
+  });
+
+  it('摆锤不再是中段：蹲防也挡得住', () => {
+    const s = fightAt(70);
+    // P2 面朝左，按着 → + ↓ 是蹲防
+    step(s, [R | IN.HP, R | D]);
+    hold(s, [0, R | D], 40);
+    expect(s.fighters[1].hp).toBe(1000);
   });
 
   it('轻拳命中可取消接必杀技', () => {

@@ -930,21 +930,30 @@ export const CLIPS: Record<string, Clip> = {
   ]),
 
   // ---------------- 特殊技 / 必杀技
-  cmd_overhead: clip(36, false, [
+  /**
+   * 摆锤：上身前倾、拳头甩到身后（第 7 帧）→ 像钟摆一样从身体下面荡过来（第 11 帧最低）→
+   * 第 13 帧从身前往上锤出去，人跟着挺起来（判定帧 13~16）→ 拳举过头顶，慢慢收回
+   */
+  cmd_overhead: clip(39, false, [
     [0, GUARD],
-    [12, {
-      ...GUARD, torso: -105, upper_arm_R: -40, forearm_R: -30, upper_arm_L: -30, forearm_L: -30,
-      ...legs(50, 30, 110, 20), rootY: -14,
+    [7, {
+      ...GUARD, torso: -64, neck: -18, upper_arm_R: 205, forearm_R: -10, hand_R: 0, upper_arm_L: 120, forearm_L: -110,
+      ...legs(50, 60, 130, 30), rootY: 6,
     }],
-    [19, {
-      ...GUARD, torso: -50, neck: -20, upper_arm_R: 100, forearm_R: 0, upper_arm_L: 105, forearm_L: 0,
-      ...legs(40, 50, 125, 5), rootX: 10, rootY: 0,
+    [11, {
+      ...GUARD, torso: -70, neck: -14, upper_arm_R: 150, forearm_R: -6, hand_R: 0, upper_arm_L: 140, forearm_L: -120,
+      ...legs(45, 55, 128, 25), rootX: 4, rootY: 4,
     }],
-    [22, {
-      ...GUARD, torso: -50, neck: -20, upper_arm_R: 100, forearm_R: 0, upper_arm_L: 105, forearm_L: 0,
-      ...legs(40, 50, 125, 5), rootX: 10, rootY: 0,
+    [13, {
+      ...GUARD, torso: -92, neck: 2, upper_arm_R: 40, forearm_R: -24, hand_R: -10, upper_arm_L: 160, forearm_L: -120,
+      ...legs(30, 25, 140, 10), rootX: 8, rootY: -6,
     }],
-    [36, GUARD],
+    [16, {
+      ...GUARD, torso: -96, neck: 6, upper_arm_R: 20, forearm_R: -30, hand_R: -10, upper_arm_L: 165, forearm_L: -120,
+      ...legs(30, 25, 140, 10), rootX: 8, rootY: -6,
+    }],
+    [24, { ...GUARD, torso: -98, neck: 8, upper_arm_R: -10, forearm_R: -30, upper_arm_L: 160, forearm_L: -120, ...legs(35, 30, 135, 15), rootX: 6 }],
+    [39, GUARD],
   ]),
   /** 忍者 · 突掌：后手收到腰间蓄一下，往前蹿一步拧身，后手立掌直直推出去，前手拉回胸前（判定帧 6~8） */
   s_hp_palm: clip(22, false, [

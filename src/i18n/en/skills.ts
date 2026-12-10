@@ -93,8 +93,8 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     desc: 'Follow-up: a rising slash after Combo Punch II hits that launches. Finishes the three-hit string (needs claws)',
   },
   overhead: {
-    name: 'Hammer',
-    desc: 'Slow overhead. Can\'t be blocked crouching',
+    name: 'Pendulum',
+    desc: 'Swing the fist down from behind like a pendulum and hammer upward, launching the opponent high enough to follow up before they land. Super Armor before it hits (needs the Super Armor passive); very minus on block',
   },
   claw_low: {
     name: 'Combo Punch III',
@@ -436,7 +436,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   armor: {
     name: 'Super Armor',
-    desc: 'Standing HP / Standing HK / Hammer can absorb one hit during early startup (you still take damage)',
+    desc: 'Standing HP / Standing HK / Pendulum can absorb one hit during early startup (you still take damage)',
   },
   vampire: {
     name: 'Lifesteal',

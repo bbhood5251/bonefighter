@@ -65,7 +65,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   cmd_elbow: { name: 'Elbow' },
   cmd_stepkick: { name: 'Step Kick' },
   cmd_palm: { name: 'Burst Palm' },
-  cmd_overhead: { name: 'Hammer (Overhead)' },
+  cmd_overhead: { name: 'Pendulum' },
   cmd_slide: { name: 'Slide' },
   cmd_shoulder: { name: 'Iron Shoulder' },
   // 必杀技 / 衍生技

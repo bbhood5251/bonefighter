@@ -111,7 +111,7 @@ describe('连携小技', () => {
     expect(out).toEqual(['s_hp']);
   });
 
-  it('崩掌改成 → + 轻拳以后，重装的 → + 重拳还是重锤', () => {
+  it('崩掌改成 → + 轻拳以后，重装的 → + 重拳还是摆锤', () => {
     const heavy = withChains(loadoutItems(DEFAULT_LOADOUTS[1]));
     expect(MOVES.cmd_palm.command).toEqual({ dir: 6, button: 'LP' });
     expect(heavy.commands).toContain('cmd_palm');

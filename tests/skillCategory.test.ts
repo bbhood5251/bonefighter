@@ -16,7 +16,7 @@ describe('出招表的技能分类', () => {
   });
 
   it('方向 + 按键的特殊技和替换的普通技归特殊技', () => {
-    expect(skillCategory(byName('重锤'))).toBe('command');
+    expect(skillCategory(byName('摆锤'))).toBe('command');
     expect(skillCategory(byName('滑铲'))).toBe('command');
     expect(skillCategory(byName('刺拳'))).toBe('command');
   });

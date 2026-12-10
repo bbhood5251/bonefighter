@@ -144,8 +144,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['boxing'], slotTags: { hands: ['claw'] }, stats: { agi: 22 } },
   },
   {
-    id: 'overhead', name: '重锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',
-    desc: '慢速中段，蹲防挡不住',
+    id: 'overhead', name: '摆锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',
+    desc: '拳头像钟摆一样从身后荡下来、往上锤，把人挑上天，落下来之前能追打。出手前有霸体（要有被动「霸体」），被防亏得多',
     requires: { stats: { wgt: 30 } },
   },
   {
@@ -576,7 +576,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'armor', name: '霸体', kind: 'passive', grants: 'armor',
-    desc: '站重拳/站重脚/重锤在出招前段可硬吃一击（照常扣血）',
+    desc: '站重拳/站重脚/摆锤在出招前段可硬吃一击（照常扣血）',
     requires: { tags: { heavy: 3 } },
   },
   {

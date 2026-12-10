@@ -16,7 +16,7 @@ export const EN_KITS: Record<string, En> = {
   },
   juggernaut: {
     name: 'Juggernaut',
-    blurb: 'Flying Dropkick, Suplex, Iron Shoulder, Hammer, Greatsword, Blade Reflect, Heaven Piercer, Suppression, Super Armor, Deflect',
+    blurb: 'Flying Dropkick, Suplex, Iron Shoulder, Pendulum, Greatsword, Blade Reflect, Heaven Piercer, Suppression, Super Armor, Deflect',
     tagline: 'A walking tin can with a greatsword: eats a hit, then hits back',
   },
   bulwark: {
@@ -26,7 +26,7 @@ export const EN_KITS: Record<string, En> = {
   },
   power: {
     name: 'Steelsworn Power Armor',
-    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Flying Dropkick, Suplex, Iron Shoulder, Hammer, Super Armor, Regen, Deflect',
+    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Flying Dropkick, Suplex, Iron Shoulder, Pendulum, Super Armor, Regen, Deflect',
     tagline: 'Heavy armor with a jump pack: a tank that flies',
   },
   waltz: {

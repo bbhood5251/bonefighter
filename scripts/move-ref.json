@@ -660,16 +660,17 @@
   "input": "6LP"
  },
  "cmd_overhead": {
-  "name": "重锤（中段）",
+  "name": "摆锤",
   "stance": "stand",
   "kind": "command",
-  "startup": 20,
-  "active": 3,
-  "recovery": 14,
-  "damage": 70,
-  "level": "high",
+  "startup": 14,
+  "active": 4,
+  "recovery": 22,
+  "damage": 80,
+  "level": "mid",
   "input": "6HP",
   "flags": [
+   "launch",
    "armor"
   ]
  },
