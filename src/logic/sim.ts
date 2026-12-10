@@ -368,6 +368,11 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         break;
       }
       if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
+      // 吸收架势里可以走（接化发）：按着前 / 后照走路的速度移动
+      if (m.absorb?.walk && mv.frame >= m.absorb.frames[0] && mv.frame <= m.absorb.frames[1]) {
+        if (f.inputs[0] & forwardBit(f.facing)) f.x += b.walkFwd * f.facing;
+        else if (f.inputs[0] & backBit(f.facing)) f.x -= b.walkBack * f.facing;
+      }
       if (m.projectile) {
         const n = volleyIndex(m, mv.frame);
         if (n >= 0) spawnProjectile(s, i, m, n);
@@ -1416,7 +1421,9 @@ function absorbOne(s: GameState, i: 0 | 1, m: MoveData, x: number, y: number, by
   const a = m.absorb!;
   const n = (f.move!.absorbed ?? 0) + 1;
   f.move!.absorbed = n;
-  if (a.release !== undefined) f.move!.frame = Math.max(f.move!.frame, a.release);
+  if (a.keep) {
+    // 吸到了也照常走完（五鞭）
+  } else if (a.release !== undefined) f.move!.frame = Math.max(f.move!.frame, a.release);
   else if (n >= a.max) f.move!.frame = Math.max(f.move!.frame, a.frames[1]);
   s.events.push({ kind: 'parry', attacker: i === 0 ? 1 : 0, x, y, heavy: true, combo: 0, damage: 0, move: by });
 }
@@ -2076,7 +2083,10 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   const stop = more ? (m.multi!.hitstop ?? 5) : m.hitstop;
   // 蓄满的蓄力招：不能防御，伤害更高
   const charged = !projectile && fullyCharged(a, m);
-  const base = (more ? m.multi!.damage : m.damage) + (charged ? m.charge!.damage : 0);
+  // 吸收招（五鞭）：没有飞行道具的，吸了几下这一招的打击就加几成
+  const absorbBoost = !projectile && m.absorb && !m.projectile && a.move?.absorbed ? a.move.absorbed * m.absorb.bonus : 0;
+  const plain = (more ? m.multi!.damage : m.damage) + (charged ? m.charge!.damage : 0);
+  const base = absorbBoost ? Math.trunc((plain * (100 + absorbBoost)) / 100) : plain;
   if (!projectile) {
     if (a.move) a.move.contact = true;
     a.hitstop = stop;

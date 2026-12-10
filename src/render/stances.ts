@@ -1,4 +1,4 @@
-import { CLIPS, REF_POSES, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
+import { CLIPS, REF_POSES, TAICHI_GUARD, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
 import { limitJoints } from './ik';
 import { BONES, type Pose } from './skeleton';
 import { tr } from '../i18n/lang';
@@ -123,12 +123,10 @@ export const STANCES: readonly Stance[] = [
     id: 'taichi', name: tr('太极', 'Tai Chi'),
     desc: tr('立身松胯，前手平伸探在身前，后手护在胸前，呼吸又慢又匀', 'Upright and relaxed, lead hand reaching out in front, rear hand guarding the chest, slow even breathing'),
     guard: {
-      ...G, torso: -86, neck: -6,
-      // pose 编辑器给的关键帧。近手原本是小臂 159°（超出手肘活动范围），用 IK 换成手放在同一个位置的合法角度
-      upper_arm_R: 126, forearm_R: -154, hand_R: -10, upper_arm_L: 101, forearm_L: -17, hand_L: 0,
+      // pose 编辑器给的关键帧（数值在 animations.ts 的 TAICHI_GUARD）。近手原本是小臂 159°（超出手肘活动范围），用 IK 换成手放在同一个位置的合法角度；
       // 腿：关键帧里是远侧的腿在前；所有通用招式都按近侧的腿在前写，所以左右对调。
       // 近侧的膝盖比关键帧弯一点（小腿 10 → 26）：走路片段叠上去不会顶到膝盖的活动范围，不然后退时那只脚被卡住不动
-      thigh_R: 36, shin_R: 26, foot_R: -50, thigh_L: 114, shin_L: 28, foot_L: -145,
+      ...TAICHI_GUARD,
     },
     // 蹲下：和空手道一样蹲到底（站姿的腿比空手道直，按增量算会蹲不下去），上身比空手道立一点，双手还伸在身前
     crouch: { ...REF_POSES.crouch, torso: -60, neck: -16, upper_arm_R: 104, forearm_R: -52, hand_R: -28, upper_arm_L: 128, forearm_L: -84, hand_L: -24 },

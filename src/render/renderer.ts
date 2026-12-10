@@ -15,7 +15,7 @@ import {
   projMove,
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
-import { clipMeta, strikeLimb } from './animations';
+import { WHIP_REACH, clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
@@ -338,6 +338,48 @@ export class Renderer {
     drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
+    if (!carry) this.drawWhipWind(s, f, idx, look, { sk, px, py, x, y, size });
+  }
+
+  /**
+   * 鞭风（片段标了 whipWind 的招，连鞭）：判定生效的几帧，在出招的手前面甩出一道竖着的月牙风刃，
+   * 往前多伸 WHIP_REACH 像素（和判定框比手多够到的那一截一样），一帧比一帧淡
+   */
+  private drawWhipWind(
+    s: GameState, f: Fighter, idx: number, look: FighterLook,
+    at: { sk: ReturnType<typeof poseFighter>['sk']; px: number; py: number; x: number; y: number; size: number },
+  ): void {
+    if (f.state !== 'attack' || !f.move) return;
+    const m = moveOf(s.builds[idx], f.move.id);
+    const a = moveAnim(m, f.move.frame, look.stance.clips);
+    const meta = clipMeta(a.clip);
+    const limb = strikeLimb(meta, a.frame);
+    if (!meta.whipWind || !limb) return;
+    // 多段招：每一段生效的前 4 帧各甩一道
+    const first = m.startup - 1;
+    const gap = m.multi?.gap ?? m.active;
+    const k = (f.move.frame - first) % gap;
+    if (f.move.frame < first || f.move.frame >= first + m.active || k > 3) return;
+    const tip = limbTip(at.sk, limb);
+    const ang = (at.sk[LIMB_CHAINS[limb].end].angle * Math.PI) / 180;
+    const hx = at.x + f.facing * at.size * (at.px + tip.x + Math.cos(ang) * WHIP_REACH * 0.5);
+    const hy = at.y + at.size * (tip.y + Math.sin(ang) * WHIP_REACH * 0.5 - at.py);
+    const dir = f.facing;
+    const r = 26 * at.size;
+    const fade = 1 - k / 4;
+    const hue = idx === 0 ? [255, 120, 40] : [80, 170, 255];
+    const ctx = this.ctx;
+    ctx.save();
+    for (let n = 2; n >= 0; n--) {
+      const cx = hx + dir * (k * 5 - n * 9);
+      ctx.fillStyle = n === 0 ? `rgba(245,252,255,${0.95 * fade})` : `rgba(${hue[0]},${hue[1]},${hue[2]},${(0.4 - n * 0.12) * fade})`;
+      ctx.beginPath();
+      ctx.moveTo(cx, hy - r);
+      ctx.quadraticCurveTo(cx + dir * r * 0.95, hy, cx, hy + r);
+      ctx.quadraticCurveTo(cx + dir * r * 0.3, hy, cx, hy - r);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   /**
@@ -802,9 +844,10 @@ export class Renderer {
     const cy = GROUND_Y - (b.y0 + b.y1) / 2 / SUB;
     const r = (b.y1 - b.y0) / SUB / 2;
     const dir = p.vx > 0 ? 1 : -1;
-    const hue = p.owner === 0 ? [255, 120, 40] : [80, 170, 255];
+    // 太极的气浪（接化发）是白色的，不分属性色
+    const hue = pd?.look === 'qi' ? [235, 245, 255] : p.owner === 0 ? [255, 120, 40] : [80, 170, 255];
     const flick = 1 + Math.sin(s.frame * 0.9) * 0.08;
-    if (pd?.look === 'gust') {
+    if (pd?.look === 'gust' || pd?.look === 'qi') {
       // 腕炮的拳风：从拳头往前推出去的几道弧形气浪（像「)))」），一道比一道大、一道比一道淡，
       // 外面几条速度线；弧的边上带一点属性色。越到最后越散、越淡
       const age = pd.life - p.life;

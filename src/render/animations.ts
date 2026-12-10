@@ -166,6 +166,40 @@ const TAICHI_JUMP: Pose = {
   pelvis: 0, torso: -88, neck: -6, head: 0, rootX: 0, rootY: 0, ...TAICHI_AIR_ARMS,
   thigh_R: -11, shin_R: 108, foot_R: -97, thigh_L: 33, shin_L: 102, foot_L: -135,
 };
+/** 鞭风：连鞭的判定框比手多够到这么远（像素），画面上月牙也甩到这里 */
+export const WHIP_REACH = 20;
+
+/** 太极站姿（和 render/stances.ts 的 taichi.guard 一样，那边引用这里） */
+export const TAICHI_GUARD: Pose = {
+  pelvis: 0, torso: -86, neck: -6, head: 0, rootX: 0,
+  upper_arm_R: 126, forearm_R: -154, hand_R: -10, upper_arm_L: 101, forearm_L: -17, hand_L: 0,
+  thigh_R: 36, shin_R: 26, foot_R: -50, thigh_L: 114, shin_L: 28, foot_L: -145,
+};
+/**
+ * 空手道基准的关键帧（pose 编辑器「复制为片段关键帧」、太极站姿下摆的）换算成太极站姿下的直接取值：
+ * 太极 + (帧 − 空手道)，手肘、膝盖夹在活动范围里。马大帅的必杀技都用它写、片段 override 整身，所以哪个站姿播都是这个样子
+ */
+function tk(k: Pose): Pose {
+  const out: Pose = { ...TAICHI_GUARD };
+  for (const [b, v] of Object.entries(k)) {
+    if (b === 'rootX' || b === 'rootY' || b === 'yaw' || b === 'pelvis') {
+      out[b] = v;
+      continue;
+    }
+    const raw = (TAICHI_GUARD[b] ?? 0) + angleDiff(GUARD[b] ?? 0, v);
+    // 手肘、膝盖夹在活动范围里（和 ik.ts 的 JOINT_LIMITS 一样）：太极的前手本来就伸直了，按空手道的增量再伸会超出去
+    const lim = b.startsWith('forearm') ? [-170, 8] : b.startsWith('shin') ? [-5, 170] : null;
+    out[b] = lim ? Math.min(lim[1], Math.max(lim[0], raw)) : angleDiff(0, raw);
+  }
+  return out;
+}
+/** 单鞭（四鞭、五鞭打出去的那一刻，pose 编辑器给的关键帧）：远侧的手往前推掌，近侧的手往身后伸直 */
+const WHIP_PUSH = tk({ torso: -80, neck: -5, head: 0, upper_arm_R: -110, forearm_R: 47, hand_R: 8, upper_arm_L: 160, forearm_L: -140, hand_L: 0, thigh_R: 134, shin_R: 31, foot_R: -174, thigh_L: 47, shin_L: 22, foot_L: -65 });
+/** 连鞭的第一下（上段，pose 编辑器给的关键帧）：远侧的手甩到头前，近侧的手甩到身后。近侧小臂原本 131 超出手肘范围，用 IK 换成手在同一个位置 */
+const WHIP_HIGH = { ...tk({ torso: -66, neck: -5, head: -8, upper_arm_R: -128, forearm_R: 131, hand_R: 0, upper_arm_L: 114, forearm_L: -140, hand_L: 0, thigh_R: 123, shin_R: 35, foot_R: -163, thigh_L: 58, shin_L: 13, foot_L: -63, yaw: -4 }), upper_arm_R: -41, forearm_R: -82 };
+/** 连鞭的第二下（中段）：远侧的手往下甩到胸口高度 */
+const WHIP_MID = { ...WHIP_HIGH, torso: -82, neck: -4, head: 0, upper_arm_L: WHIP_PUSH.upper_arm_L + 10, forearm_L: -10, hand_L: 10, yaw: 4 };
+
 /** 太极 · 腾空蹬脚打出去的那一刻（pose 编辑器给的关键帧，直接取值）：远侧的腿朝前蹬直，近侧的腿收着，仰头 */
 const TAICHI_JHK: Pose = {
   pelvis: 0, torso: -67, neck: 29, head: -30, rootX: 0, rootY: 0,
@@ -1057,6 +1091,56 @@ export const CLIPS: Record<string, Clip> = {
     [8, TAICHI_JHK],
     [15, TAICHI_JHK],
     [22, TAICHI_JUMP],
+  ]),
+  /** 接化发：前手在身前慢慢画圈（第 1~60 帧吸收），收到胸前，双掌往前推出白色气浪 */
+  sp_jiehuafa: clip(96, false, [
+    [0, tk(GUARD)],
+    [15, tk({ ...GUARD, upper_arm_R: 105, forearm_R: -70, hand_R: -30, upper_arm_L: 165, forearm_L: -125 })],
+    [30, tk({ ...GUARD, upper_arm_R: 140, forearm_R: -50, hand_R: -40, upper_arm_L: 140, forearm_L: -150 })],
+    [45, tk({ ...GUARD, upper_arm_R: 168, forearm_R: -105, hand_R: -10, upper_arm_L: 125, forearm_L: -105 })],
+    [58, tk({ ...GUARD, torso: -84, upper_arm_R: 125, forearm_R: -120, hand_R: -20, upper_arm_L: 158, forearm_L: -130 })],
+    [62, tk({ ...GUARD, torso: -90, upper_arm_R: 165, forearm_R: -160, hand_R: -40, upper_arm_L: 170, forearm_L: -160, hand_L: -40 })],
+    [66, tk({ ...GUARD, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
+    [76, tk({ ...GUARD, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
+    [96, tk(GUARD)],
+  ]),
+  /** 五鞭：张开双臂旋身往前转一整圈（0~30 帧，往前两个身位），转回正面打出单鞭（判定 31~35） */
+  sp_wubian: clip(58, false, [
+    [0, tk(GUARD)],
+    [4, tk({ ...GUARD, torso: -92, upper_arm_R: 60, forearm_R: -10, upper_arm_L: 210, forearm_L: -20, rootY: 4 })],
+    [10, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 110 })],
+    [18, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 220 })],
+    [26, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 320, rootY: 3 })],
+    [31, { ...WHIP_PUSH, yaw: 360 }],
+    [36, { ...WHIP_PUSH, yaw: 360 }],
+    [58, { ...tk(GUARD), yaw: 360 }],
+  ]),
+  /** 四鞭：沉身、远侧的手收到胸前、近侧的手举到身后蓄力（停在第 8 帧蓄，最多 30 帧），打出单鞭（判定 14~17） */
+  sp_sibian: clip(39, false, [
+    [0, tk(GUARD)],
+    [8, tk({ ...GUARD, torso: -96, neck: -2, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 185, forearm_L: -155, hand_L: -30, thigh_R: 50, shin_R: 70, foot_R: -120, thigh_L: 122, shin_L: 50, foot_L: -172, rootY: 8, yaw: 10 })],
+    [14, WHIP_PUSH],
+    [18, WHIP_PUSH],
+    [39, tk(GUARD)],
+  ]),
+  /** 三鞭：往前小跳，远侧的手举过头顶，落下来单手下劈（判定 13~16） */
+  sp_sanbian: clip(40, false, [
+    [0, tk(GUARD)],
+    [3, tk({ ...GUARD, torso: -84, thigh_R: 50, shin_R: 70, foot_R: -120, thigh_L: 122, shin_L: 50, foot_L: -172, rootY: 8 })],
+    [8, tk({ ...GUARD, torso: -98, upper_arm_R: 110, forearm_R: -70, upper_arm_L: 245, forearm_L: -30, hand_L: -20, thigh_R: 20, shin_R: 100, foot_R: -110, thigh_L: 90, shin_L: 80, foot_L: -160, rootY: -18 })],
+    [13, tk({ ...GUARD, torso: -68, neck: -10, upper_arm_R: 160, forearm_R: -120, upper_arm_L: 112, forearm_L: 0, hand_L: 25, rootY: 2, rootX: 4 })],
+    [17, tk({ ...GUARD, torso: -68, neck: -10, upper_arm_R: 160, forearm_R: -120, upper_arm_L: 112, forearm_L: 0, hand_L: 25, rootY: 2, rootX: 4 })],
+    [40, tk(GUARD)],
+  ]),
+  /** 连鞭：远侧的手往后一拉，甩出去先打上段（判定 7~9）、再往下甩打中段（判定 13~15） */
+  sp_lianbian: clip(44, false, [
+    [0, tk(GUARD)],
+    [4, tk({ ...GUARD, torso: -90, upper_arm_R: 110, forearm_R: -60, upper_arm_L: 195, forearm_L: -110 })],
+    [7, WHIP_HIGH],
+    [10, WHIP_HIGH],
+    [13, WHIP_MID],
+    [16, WHIP_MID],
+    [44, tk(GUARD)],
   ]),
   /** 太极 · 仆步下势：后腿蹲到底，前腿贴着地面伸直铲出去，前手顺着前腿探出，后手勾在身后（判定帧 9~12） */
   c_hk_taichi: clip(34, false, [
@@ -2254,6 +2338,8 @@ export interface ClipMeta {
   turned?: boolean;
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
   trail?: boolean;
+  /** 判定生效时在出招的手前面甩出月牙形的鞭风（连鞭；判定框比手多够到 WHIP_REACH 像素） */
+  whipWind?: boolean;
   /**
    * 片段名不是招式 id 时（站姿专属动作、装备换的动作）：帧号是照着哪一招的帧数据写的。
    * 实际出招的帧数不一样（被修正过、或别的招借用）时按它拉伸
@@ -2315,6 +2401,11 @@ export const CLIP_META: Record<string, ClipMeta> = {
   jump_flip: { ref: 'stand', override: ['pelvis'] },
   jump_flip_back: { ref: 'stand', override: ['pelvis'] },
   jump_taichi: { ref: 'stand', override: WHOLE },
+  sp_jiehuafa: { ref: 'stand', override: WHOLE },
+  sp_wubian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
+  sp_sibian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
+  sp_sanbian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
+  sp_lianbian: { ref: 'stand', override: WHOLE, strike: 'arm_L', whipWind: true },
   walk_taichi: { ref: 'stand', override: [...LEG_R, ...LEG_L] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
   j_hk_waltz: { ref: 'stand', strike: 'leg_R', override: ['pelvis'], trail: true },

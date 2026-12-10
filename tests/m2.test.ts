@@ -15,8 +15,12 @@ type Inputs = [number, number];
  * 火焰地雷和旋风腿是同一个指令、地雷优先（见 skills.ts），这里要测的是旋风腿，所以不带地雷；地雷在 mage.test.ts 里测。
  * 破魔升斩和升龙同理（升斩优先），升斩在 exorcist.test.ts 里测；肩炮和波动同理（肩炮优先），肩炮在 powerArmor.test.ts 里测
  */
+const BOSS_WHIPS = ['sp_jiehuafa', 'sp_wubian', 'sp_sibian', 'sp_sanbian', 'sp_lianbian'];
 const ALL = computeBuild(BASE_STATS, {
-  moves: SKILL_RULES.filter((r) => r.kind === 'move' && r.grants !== 'sp_firemine' && r.grants !== 'sp_sword_rise' && r.grants !== 'sp_shoulder_cannon').map((r) => r.grants!),
+  // 马大帅的五鞭系列（BOSS 专用，排在最前面抢 236P / 214P）也不算进来，在 taichiWhips.test.ts 里测
+  moves: SKILL_RULES.filter(
+    (r) => r.kind === 'move' && r.grants !== 'sp_firemine' && r.grants !== 'sp_sword_rise' && r.grants !== 'sp_shoulder_cannon' && !BOSS_WHIPS.includes(r.grants!),
+  ).map((r) => r.grants!),
   passives: [],
   normals: {},
   mods: [],

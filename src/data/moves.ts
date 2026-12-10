@@ -74,7 +74,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -250,9 +250,10 @@ export interface MoveData {
   /**
    * 回受：frames 帧内，打过来的打击和飞行道具被吸收（不掉血、不进硬直，打过来的一方算打空），最多 max 下。
    * 吸到一下就跳到 release 这一帧马上出手（不写 release 就是吸满才跳到 frames[1]）；出手前的几帧照样能吸。
-   * 这一招放出的飞行道具每吸收一下伤害 +bonus%。投技不管
+   * 这一招放出的飞行道具每吸收一下伤害 +bonus%，没有飞行道具的就加在这一招的打击上（五鞭）。投技不管。
+   * walk = 吸收帧内按着前 / 后可以照走路的速度移动（接化发）；keep = 吸到了也不跳帧，招式照常走完（五鞭边转边往前）
    */
-  absorb?: { frames: [number, number]; max: number; bonus: number; release?: number };
+  absorb?: { frames: [number, number]; max: number; bonus: number; release?: number; walk?: boolean; keep?: boolean };
   /**
    * 硬吃：frames 帧内挨打不倒地、不被打飞，只吃 stun 帧的站立受击硬直（像挨了一记轻拳），人在空中就照常落下来。
    * 伤害照扣。用于和对手对攻的飞踢（骨头踢）
@@ -1727,6 +1728,67 @@ const list: MoveData[] = [
     projectile: { frame: 65, x: 64, y: 50, w: 66, h: 90, vx: 1100, life: 140, pierce: true, unstoppable: true, always: true },
     damage: 60, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 10,
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
+  },
+  // ---------------- BOSS 马大帅（太极）的必杀技：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
+  // 门槛是 80~100 的力 / 敏，只有马大帅那一身 BOSS 装备凑得到（普通装备全身加起来不到 50）
+  {
+    // 接化发（敏 100）：站姿伸出去的那只手在身前慢慢画圈一秒（第 1~60 帧），期间打过来的打击和飞行道具被吸收（最多两下），
+    // 画圈时按着前 / 后可以照走路的速度挪步。吸满两下提前出手，否则画满一秒；双掌推出一团白色气浪，飞一个半身位多就散。
+    // 每吸一下伤害 +50%。架势会被投，打空收招长
+    id: 'sp_jiehuafa', name: '接化发', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 66, active: 1, recovery: 30,
+    absorb: { frames: [1, 60], max: 2, bonus: 50, walk: true },
+    hitboxes: [],
+    projectile: { frame: 65, x: 60, y: 50, w: 80, h: 90, vx: 1000, life: 24, pierce: true, always: true, look: 'qi' },
+    damage: 90, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 11, push: 900,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy', projectile: 'projectile_wind' },
+  },
+  {
+    // 五鞭（力 100 + 敏 100）：张开双臂旋身往前转一整圈、往前两个身位（第 0~30 帧），转回正面打出单鞭（第 31 帧起判定）。
+    // 转的这半秒能吸收三下打击 / 飞行道具（不掉血、不打断，照样往前转），每吸一下伤害 +30%。打中击倒
+    id: 'sp_wubian', name: '五鞭', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '63214', button: 'P', window: 18 },
+    startup: 32, active: 5, recovery: 22,
+    advance: { from: 0, to: 30, vx: 400 },
+    absorb: { frames: [1, 30], max: 3, bonus: 30, keep: true },
+    hitboxes: [{ x: 30, y: 80, w: 70, h: 50 }],
+    damage: 150, hitstun: 30, blockstun: 18, level: 'mid', hitstop: 13, push: 1000, knockdown: true,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 四鞭（力 90 + 敏 90）：沉身蓄力（第 8 帧按住出招的键停住，最多 30 帧 = 半秒），打出单鞭。
+    // 蓄满不能防御、伤害 +60。打中对手长时间踉跄（45 帧），好追击
+    id: 'sp_sibian', name: '四鞭', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '41236', button: 'P', window: 18 },
+    startup: 15, active: 4, recovery: 21,
+    charge: { at: 8, full: 30, damage: 60 },
+    hitboxes: [{ x: 30, y: 80, w: 70, h: 50 }],
+    damage: 120, hitstun: 45, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 三鞭（敏 100 + 力 80）：往前小跳一步（和后跳差不多远，方向相反），远侧的手举过头顶、落下来单手下劈。
+    // 劈下来的是中段（必须站着防）；打中把对手往自己这边拉近
+    id: 'sp_sanbian', name: '三鞭', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '236', button: 'K', window: 12 },
+    startup: 14, active: 4, recovery: 23,
+    advance: { from: 2, to: 12, vx: 600 },
+    hitboxes: [{ x: 40, y: 88, w: 60, h: 54 }],
+    damage: 90, hitstun: 24, blockstun: 14, level: 'high', hitstop: 11, push: -700,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 连鞭（敏 90 + 力 90）：远侧的手往后一拉、甩出去，先打上段（头的高度，蹲下躲得开），再往下甩打中段（胸口）。
+    // 甩手带鞭风：判定比手多够到 20 像素
+    id: 'sp_lianbian', name: '连鞭', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 8, active: 9, recovery: 28,
+    multi: { count: 2, gap: 6, damage: 55 },
+    hitboxes: [{ x: 50, y: 133, w: 62, h: 30 }],
+    boxSteps: [{ from: 13, boxes: [{ x: 36, y: 70, w: 62, h: 40 }] }],
+    damage: 55, hitstun: 22, blockstun: 14, level: 'mid', hitstop: 11, push: 800,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
     // 骨头踢（空手道 + 力 22 + 敏 15）：往前上方跳起来、一条腿笔直蹬出去，整个飞行过程脚上一直有判定，

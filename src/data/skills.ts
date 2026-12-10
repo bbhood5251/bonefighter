@@ -54,6 +54,33 @@ export interface SkillRule {
 }
 
 const RULES_ZH: SkillRule[] = [
+  // ---------------- BOSS 马大帅（太极）的五鞭系列：门槛 80~100 的力 / 敏只有 BOSS 装备凑得到。
+  // 排在最前面：和波动（236P）、回受（214P）这些同指令的招撞了，马大帅出的是自己的
+  {
+    id: 'jiehuafa', name: '接化发', kind: 'move', grants: 'sp_jiehuafa', notation: '214P',
+    desc: '伸出去的手在身前慢慢画圈一秒，期间吸收打过来的打击和飞行道具（最多两下），画圈时还能前后挪步；吸满两下提前出手，否则画满一秒，双掌推出一团白色气浪（射程一个半身位多）。每吸一下伤害 +50%。架势会被投',
+    requires: { stats: { agi: 100 } },
+  },
+  {
+    id: 'wubian', name: '五鞭', kind: 'move', grants: 'sp_wubian', notation: '63214P',
+    desc: '张开双臂旋身往前转两个身位，半秒后转回正面打出单鞭，打中击倒。转的时候能吸收三下打击 / 飞行道具（不掉血、不打断），每吸一下伤害 +30%',
+    requires: { stats: { str: 100, agi: 100 } },
+  },
+  {
+    id: 'sibian', name: '四鞭', kind: 'move', grants: 'sp_sibian', notation: '41236P',
+    desc: '沉身蓄力打出单鞭，按住出招的键能蓄最多半秒，蓄满不能防御、伤害更高。打中对手长时间踉跄，好追击',
+    requires: { stats: { str: 90, agi: 90 } },
+  },
+  {
+    id: 'sanbian', name: '三鞭', kind: 'move', grants: 'sp_sanbian', notation: '236K',
+    desc: '往前小跳一步，单手从头顶劈下来（中段，必须站着防），打中把对手拉到身前',
+    requires: { stats: { agi: 100, str: 80 } },
+  },
+  {
+    id: 'lianbian', name: '连鞭', kind: 'move', grants: 'sp_lianbian', notation: '236P',
+    desc: '甩手两连击：先打上段（头的高度，蹲下躲得开），再往下甩打中段。甩手带月牙形的鞭风，比手多够到一截',
+    requires: { stats: { agi: 90, str: 90 } },
+  },
   {
     // 排在波动前面：同一个指令，穿着动力甲肩甲的出肩炮
     id: 'shoulder_cannon', name: '肩炮', kind: 'move', grants: 'sp_shoulder_cannon', notation: '236P',

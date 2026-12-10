@@ -1739,6 +1739,67 @@
    "projectile"
   ]
  },
+ "sp_jiehuafa": {
+  "name": "接化发",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 66,
+  "active": 1,
+  "recovery": 30,
+  "damage": 90,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_wubian": {
+  "name": "五鞭",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 32,
+  "active": 5,
+  "recovery": 22,
+  "damage": 150,
+  "level": "mid",
+  "input": "63214P",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_sibian": {
+  "name": "四鞭",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 15,
+  "active": 4,
+  "recovery": 21,
+  "damage": 120,
+  "level": "mid",
+  "input": "41236P"
+ },
+ "sp_sanbian": {
+  "name": "三鞭",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 14,
+  "active": 4,
+  "recovery": 23,
+  "damage": 90,
+  "level": "high",
+  "input": "236K"
+ },
+ "sp_lianbian": {
+  "name": "连鞭",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 9,
+  "recovery": 28,
+  "damage": 55,
+  "level": "mid",
+  "input": "236P"
+ },
  "sp_bonekick": {
   "name": "骨头踢",
   "stance": "stand",

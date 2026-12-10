@@ -61,6 +61,26 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
+  jiehuafa: {
+    name: 'Receive, Transform, Release',
+    desc: 'The outstretched hand slowly circles in front for one second, absorbing strikes and projectiles (up to two), and you can step forward or back while circling. Two absorbs release early; otherwise after the full second both palms push out a white qi wave (about one and a half body lengths). +50% damage per absorbed hit. Can be thrown while circling',
+  },
+  wubian: {
+    name: 'Five Whips',
+    desc: 'Spin forward two body lengths with arms spread, then turn back after half a second and strike with a single whip that knocks down. While spinning it absorbs three strikes or projectiles (no damage, no interruption); +30% damage per absorbed hit',
+  },
+  sibian: {
+    name: 'Four Whips',
+    desc: 'Sink and charge a single whip; hold the button to charge up to half a second. Fully charged it cannot be blocked and hits harder. On hit the opponent staggers for a long time, easy to follow up',
+  },
+  sanbian: {
+    name: 'Three Whips',
+    desc: 'Hop forward a step and chop one hand down from overhead (overhead: must block standing). On hit it pulls the opponent in close',
+  },
+  lianbian: {
+    name: 'Chain Whip',
+    desc: 'Two flicks of the hand: high first (head height, ducks under it), then mid. The flick throws a crescent of whip wind that reaches a little past the hand',
+  },
   mawashi: {
     name: 'Mawashi Uke',
     desc: 'Circle both hands into a guard for up to one second. The moment it absorbs a strike or projectile you release: both palms push out a big wave that travels the full screen and is never cancelled by other projectiles. Base damage equals Hadou Wave; +50% per absorbed hit (a second hit absorbed before release adds another 50%). Can be thrown while guarding; if nothing is absorbed you hold the full second before releasing',
