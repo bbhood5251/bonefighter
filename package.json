@@ -30,7 +30,7 @@
     "dev:lan": "vite --host",
     "server": "node server/server.mjs",
     "relay": "node server/server.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/compress-dist.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "node scripts/deploy.mjs",
