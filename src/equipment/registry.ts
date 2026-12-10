@@ -1,3 +1,4 @@
+import { isAdmin } from '../account/admin';
 import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { sanitizeSounds } from '../audio/presets';
 import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
@@ -10,7 +11,7 @@ import { bodyById, bodyStats } from '../data/bodies';
 import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
 import { rimColor } from './rim';
-import { COSMETIC_SLOTS, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
+import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -96,7 +97,8 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     name: String(raw.name || tr('未命名装备', 'Untitled gear')),
     slot: raw.slot,
     stats: { str: int(raw.stats?.str), agi: int(raw.stats?.agi), end: int(raw.stats?.end), wgt: int(raw.stats?.wgt), ...(int(raw.stats?.mag) ? { mag: int(raw.stats?.mag) } : {}), ...(int(raw.stats?.tech) ? { tech: int(raw.stats?.tech) } : {}) },
-    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
+    // BOSS 标签只有内置装备能带：自定义、导入、联机发来的一律去掉
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String).filter((t) => t !== BOSS_TAG) : [],
     parts: (raw.parts ?? []).map(part),
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
     ...(int(raw.carry) > 0 ? { carry: Math.min(CARRY_MAX, int(raw.carry)) } : {}),
@@ -408,7 +410,9 @@ export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [
 
 export function loadLoadouts(): [Loadout, Loadout] {
   const v = readJson<[Loadout, Loadout] | null>(LOADOUT_KEY, null);
-  return Array.isArray(v) && v.length === 2 ? v : structuredClone(DEFAULT_LOADOUTS);
+  if (!Array.isArray(v) || v.length !== 2) return structuredClone(DEFAULT_LOADOUTS);
+  // 管理员调试时可以穿 BOSS 装备；别的账户存档里的一律去掉
+  return isAdmin() ? v : [withoutBossGear(v[0] ?? {}), withoutBossGear(v[1] ?? {})];
 }
 
 export function saveLoadouts(l: [Loadout, Loadout]): void {
@@ -451,8 +455,14 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
   return view;
 }
 
-export function slotItems(slot: EquipSlot): EquipItem[] {
-  return getAllItems().filter((it) => it.slot === slot);
+/** 玩家能选的这个部位的装备（BOSS 装备不列；管理员调试用，也列出来） */
+export function slotItems(slot: EquipSlot, admin = isAdmin()): EquipItem[] {
+  return getAllItems().filter((it) => it.slot === slot && (admin || !isBossItem(it)));
+}
+
+/** 去掉配装里的 BOSS 装备：玩家的配装（存档、分享来的）不能穿 */
+export function withoutBossGear(l: Loadout): Loadout {
+  return Object.fromEntries(Object.entries(l).filter(([, id]) => !isBossItem(findItem(id) ?? { tags: [] }))) as Loadout;
 }
 
 /** stance 给了就按站姿处理背部（stanceLook）：剑客低架背上不是剑的不画，空着画一把没有属性的剑 */

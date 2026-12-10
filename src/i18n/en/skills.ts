@@ -250,7 +250,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   greatsword_draw: {
     name: 'Draw Sword',
-    desc: 'Iron Waltz stance with a greatsword on your back: Standing HP draws the sword for a horizontal slash instead of kicking',
+    desc: 'Iron Waltz or Tai Chi stance with a greatsword on your back: Standing HP draws the sword for a horizontal slash instead of kicking or palm-pushing',
   },
   st_waltz_chp: {
     name: 'Skyward Kick',
@@ -267,6 +267,26 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   st_waltz_hk: {
     name: 'Gliding Kick',
     desc: 'Iron Waltz stance: Standing HK kicks while gliding forward. Short recovery, no Super Armor',
+  },
+  st_taichi_lp: {
+    name: 'Probing Palm',
+    desc: 'Tai Chi stance: Standing LP becomes a small circling palm push. One frame slower, pushes further, plus on hit',
+  },
+  st_taichi_hp: {
+    name: 'Double Push',
+    desc: 'Tai Chi stance: Standing HP sinks, then steps in with both palms. Slow, but shoves the opponent far away. No Super Armor',
+  },
+  st_taichi_lk: {
+    name: 'Golden Rooster',
+    desc: 'Tai Chi stance: Standing LK becomes a rising knee. Close range, combos into HP and HK',
+  },
+  st_taichi_hk: {
+    name: 'White Crane Kick',
+    desc: 'Tai Chi stance: Standing HK crosses the hands, spreads them and thrusts the lead foot out, kicking the opponent far away. No Super Armor',
+  },
+  st_sweep_taichi: {
+    name: 'Snake Creeps Down',
+    desc: 'Tai Chi stance: sink onto one leg and slide the other along the floor. Long range, knockdown, slow recovery',
   },
   st_sweep_ninja: {
     name: 'Twin Sweep',
@@ -583,6 +603,6 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   palm: {
     name: 'Burst Palm',
-    desc: 'Link move (Karate, Boxing, Iron Waltz): → + LP. Slowest and hardest-hitting; goes after normals and cancels into Special Moves (e.g. Standing HP → Burst Palm → Whirlwind Kick)',
+    desc: 'Link move (Karate, Boxing, Iron Waltz, Tai Chi): → + LP. Slowest and hardest-hitting; goes after normals and cancels into Special Moves (e.g. Standing HP → Burst Palm → Whirlwind Kick)',
   },
 };

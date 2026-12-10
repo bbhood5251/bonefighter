@@ -49,4 +49,9 @@ export const EN_KITS: Record<string, En> = {
     blurb: 'Hadou Wave · Blaze Wave, Flame Pillar, Fire Mine, Magic Shield, Blink, Flame Bind, Flame Bullet, Flame Dragon Wave',
     tagline: 'A long-range mage who commands fire',
   },
+  ma_dashuai: {
+    name: 'Ma Dashuai',
+    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Snake Creeps Down, Burst Palm',
+    tagline: 'Tai Chi grandmaster: turns your force against you and pushes you off the stage',
+  },
 };

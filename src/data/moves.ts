@@ -739,6 +739,50 @@ const list: MoveData[] = [
     hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
     damage: 85, hitstun: 21, blockstun: 16, level: 'mid',
   },
+  // ---------------- 太极（BOSS 马大帅的站姿）：借力打力——出手不算快，但推得远、打中有利，重拳把人整个按出去
+  {
+    // 单鞭探掌：前手画个小圈再立掌推出去，比别人的轻拳略慢、推得开
+    id: 's_lp_taichi', name: '探掌', stance: 'stand', hitstop: 7, push: 650,
+    startup: 5, active: 3, recovery: 8,
+    hitboxes: [{ x: 46, y: 100, w: 44, h: 26 }],
+    hurtExtend: { x: 28, y: 102, w: 50, h: 22 },
+    damage: 32, hitstun: 15, blockstun: 12, level: 'mid',
+    cancelInto: ['stand.LP', 'stand.HP', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 双按掌（揽雀尾·按）：坐身蓄劲，双掌往前一按、跟上半步，把人整个推出去
+    id: 's_hp_taichi', name: '双按掌', stance: 'stand', hitstop: 12, push: 1300,
+    startup: 10, active: 4, recovery: 16,
+    advance: { from: 5, to: 10, vx: 400 },
+    hitboxes: [{ x: 46, y: 86, w: 50, h: 40 }],
+    hurtExtend: { x: 26, y: 88, w: 56, h: 34 },
+    damage: 100, hitstun: 23, blockstun: 19, level: 'mid', specialCancel: true,
+  },
+  {
+    // 金鸡独立：提膝顶出去，判定贴身、出得快，能接重拳重脚
+    id: 's_lk_taichi', name: '金鸡独立', stance: 'stand', ...LIGHT,
+    startup: 5, active: 3, recovery: 11,
+    hitboxes: [{ x: 24, y: 70, w: 40, h: 40 }],
+    hurtExtend: { x: 14, y: 70, w: 40, h: 36 },
+    damage: 40, hitstun: 16, blockstun: 13, level: 'mid',
+    cancelInto: ['stand.HP', 'stand.HK', 'crouch.HK'], specialCancel: true,
+  },
+  {
+    // 分脚（白鹤亮翅）：双手十字交叉再向两边分开，同时前脚往前蹬出去，把人踢开一大截
+    id: 's_hk_taichi', name: '白鹤分脚', stance: 'stand', ...HEAVY, push: 1100,
+    startup: 11, active: 4, recovery: 18,
+    hitboxes: [{ x: 48, y: 84, w: 52, h: 38 }],
+    hurtExtend: { x: 18, y: 80, w: 64, h: 40 },
+    damage: 105, hitstun: 23, blockstun: 18, level: 'mid',
+  },
+  {
+    // 仆步下势：一条腿蹲到底，另一条腿贴着地面铲出去，双手一前一后展开。距离远，下段击倒，收招慢
+    id: 'c_hk_taichi', name: '仆步下势', stance: 'crouch', ...HEAVY,
+    startup: 10, active: 4, recovery: 21,
+    hitboxes: [{ x: 40, y: 0, w: 68, h: 22 }],
+    hurtExtend: { x: 20, y: 0, w: 76, h: 26 },
+    damage: 92, hitstun: 0, blockstun: 13, level: 'low', knockdown: true,
+  },
   // ---------------- 剑技（data/skills.ts 的 sword_* 规则：背着剑、够轻、力敏够高，依次换掉蹲重拳、跳重拳、蹲轻拳）
   // 都是把背上的剑拔到手里（wield），weapon = 剑长，weaponDir = 砍到位时剑指的方向；声音是刀刃声
   {

@@ -147,6 +147,13 @@ const HANDSPIN: Pose = {
   ...GUARD, torso: -120, neck: 22, head: 15, upper_arm_R: 80, forearm_R: -30, upper_arm_L: 215, forearm_L: 0, hand_L: 0,
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
+/** 太极站姿的手（和 render/stances.ts 里太极的 guard 一样）：前手平伸、后手护胸 */
+const TAICHI_ARMS: Pose = { upper_arm_R: 112, forearm_R: -40, hand_R: -10, upper_arm_L: 138, forearm_L: -70, hand_L: 0 };
+/** 太极仆步：后腿折到底坐低，前腿贴着地面伸直、脚尖翘起；前手顺着前腿探出，后手勾在身后 */
+const TAICHI_CREEP: Pose = {
+  ...CROUCH, torso: -48, neck: -24, upper_arm_R: 72, forearm_R: -6, hand_R: -20, upper_arm_L: 248, forearm_L: 6, hand_L: 70,
+  thigh_R: 29, shin_R: 0, foot_R: -89, thigh_L: 40, shin_L: 120, foot_L: -160, rootX: 6,
+};
 /** 站姿专属下重脚用到的姿势 */
 /** 忍者下重脚换腿时的过渡：后腿（左）收起来贴着身子，免得从后往前摆的时候把人顶高 */
 const NINJA_TUCK: Pose = { ...CROUCH, thigh_L: 70, shin_L: 110, foot_L: -60 };
@@ -934,6 +941,79 @@ export const CLIPS: Record<string, Clip> = {
     [6, FLICK],
     [9, { ...GUARD, torso: -100, thigh_R: 20, shin_R: 100, foot_R: -50, ...legsBack(108, 18), rootX: 4 }],
     [17, GUARD],
+  ]),
+
+  // ---------------- 太极的站立普通技和下重脚（BOSS 马大帅）。手臂一律直接取值（override ARMS），首尾淡回站姿
+  /** 太极 · 探掌：前手往里画个小圈，再立掌往前推，后手收回胸前（判定帧 4~6） */
+  s_lp_taichi: clip(15, false, [
+    [0, { ...GUARD, ...TAICHI_ARMS }],
+    [2, { ...GUARD, torso: -90, upper_arm_R: 132, forearm_R: -74, hand_R: -40, upper_arm_L: 140, forearm_L: -80, hand_L: -24, yaw: 8 }],
+    [4, { ...GUARD, torso: -84, upper_arm_R: 90, forearm_R: -6, hand_R: -55, upper_arm_L: 150, forearm_L: -112, hand_L: -30, rootX: 4, yaw: -8 }],
+    [6, { ...GUARD, torso: -84, upper_arm_R: 90, forearm_R: -6, hand_R: -55, upper_arm_L: 150, forearm_L: -112, hand_L: -30, rootX: 4, yaw: -8 }],
+    [15, { ...GUARD, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 双按掌：坐身、双手收到胸前掌心朝前，跟上半步双掌一起按出去（判定帧 9~12） */
+  s_hp_taichi: clip(29, false, [
+    [0, { ...GUARD, ...TAICHI_ARMS }],
+    [5, {
+      ...GUARD, torso: -94, neck: -2, upper_arm_R: 150, forearm_R: -122, hand_R: -45, upper_arm_L: 158, forearm_L: -126, hand_L: -45,
+      ...legs(66, 40, 118, 24), rootX: -4, rootY: 3, yaw: 10,
+    }],
+    [9, {
+      ...GUARD, torso: -78, neck: -10, upper_arm_R: 98, forearm_R: -14, hand_R: -62, upper_arm_L: 104, forearm_L: -18, hand_L: -62,
+      ...legs(40, 40, 128, 4), rootX: 8, yaw: -10,
+    }],
+    [12, {
+      ...GUARD, torso: -78, neck: -10, upper_arm_R: 98, forearm_R: -14, hand_R: -62, upper_arm_L: 104, forearm_L: -18, hand_L: -62,
+      ...legs(40, 40, 128, 4), rootX: 8, yaw: -10,
+    }],
+    [20, { ...GUARD, torso: -84, upper_arm_R: 110, forearm_R: -40, hand_R: -40, upper_arm_L: 125, forearm_L: -60, hand_L: -30, ...legs(48, 34, 122, 10), rootX: 4 }],
+    [29, { ...GUARD, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 金鸡独立：前膝提到腰上顶出去，前手护到脸边，后手往下按在胯旁（判定帧 4~6） */
+  s_lk_taichi: clip(18, false, [
+    [0, { ...GUARD, ...TAICHI_ARMS }],
+    [2, { ...GUARD, torso: -90, thigh_R: 10, shin_R: 90, foot_R: -60, ...legsBack(96, 4), upper_arm_R: 140, forearm_R: -100, hand_R: -20, upper_arm_L: 160, forearm_L: -40, hand_L: -50 }],
+    [4, { ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 }],
+    [6, { ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 }],
+    [10, { ...GUARD, torso: -90, thigh_R: 20, shin_R: 80, foot_R: -70, ...legsBack(100, 6), upper_arm_R: 130, forearm_R: -80, hand_R: -20, upper_arm_L: 160, forearm_L: -50, hand_L: -40 }],
+    [18, { ...GUARD, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 白鹤分脚：双手在胸前十字交叉、提膝，再双手一前一后分开、前脚蹬出去（判定帧 10~13） */
+  s_hk_taichi: clip(32, false, [
+    [0, { ...GUARD, ...TAICHI_ARMS }],
+    [5, {
+      ...GUARD, torso: -90, neck: -4, upper_arm_R: 122, forearm_R: -118, hand_R: -20, upper_arm_L: 116, forearm_L: -126, hand_L: -20,
+      thigh_R: -40, shin_R: 120, foot_R: -60, ...legsBack(94, 4),
+    }],
+    [10, {
+      ...GUARD, torso: -98, neck: 4, upper_arm_R: 66, forearm_R: -10, hand_R: -50, upper_arm_L: 290, forearm_L: 8, hand_L: -40,
+      thigh_R: -12, shin_R: 4, foot_R: -82, ...legsBack(96, 2), rootX: 2,
+    }],
+    [13, {
+      ...GUARD, torso: -98, neck: 4, upper_arm_R: 66, forearm_R: -10, hand_R: -50, upper_arm_L: 290, forearm_L: 8, hand_L: -40,
+      thigh_R: -12, shin_R: 4, foot_R: -82, ...legsBack(96, 2), rootX: 2,
+    }],
+    [20, {
+      ...GUARD, torso: -92, upper_arm_R: 80, forearm_R: -30, hand_R: -40, upper_arm_L: 250, forearm_L: 0, hand_L: -30,
+      thigh_R: -30, shin_R: 112, foot_R: -60, ...legsBack(98, 6),
+    }],
+    [32, { ...GUARD, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 仆步下势：后腿蹲到底，前腿贴着地面伸直铲出去，前手顺着前腿探出，后手勾在身后（判定帧 9~12） */
+  c_hk_taichi: clip(34, false, [
+    [0, { ...CROUCH, ...TAICHI_ARMS }],
+    [5, {
+      ...CROUCH, torso: -60, neck: -20, upper_arm_R: 100, forearm_R: -30, hand_R: -30, upper_arm_L: 220, forearm_L: 4, hand_L: 60,
+      thigh_R: 45, shin_R: 20, foot_R: -95, thigh_L: 60, shin_L: 110, foot_L: -170,
+    }],
+    [9, TAICHI_CREEP],
+    [12, TAICHI_CREEP],
+    [24, {
+      ...CROUCH, torso: -58, neck: -18, upper_arm_R: 100, forearm_R: -40, hand_R: -30, upper_arm_L: 200, forearm_L: 0, hand_L: 40,
+      thigh_R: 30, shin_R: 50, foot_R: -90, thigh_L: 80, shin_L: 90, foot_L: -170,
+    }],
+    [34, { ...CROUCH, ...TAICHI_ARMS }],
   ]),
 
   // ---------------- 特殊技 / 必杀技
@@ -2192,6 +2272,12 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lk_stamp: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
   s_lp_palm: { ref: 'stand', strike: 'arm_R', timing: 's_lp' },
   s_lk_flick: { ref: 'stand', strike: 'leg_R', timing: 's_lk' },
+  s_lp_taichi: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 2, 8, 15] },
+  s_hp_taichi: { ref: 'stand', strike: 'arm_R', override: ARMS, overrideIn: [0, 3, 20, 29] },
+  // 膝撞：出招的是膝盖不是脚尖，不写 strike（IK 拉的是脚尖）
+  s_lk_taichi: { ref: 'stand', override: ARMS, overrideIn: [0, 2, 10, 18] },
+  s_hk_taichi: { ref: 'stand', strike: 'leg_R', override: ARMS, overrideIn: [0, 3, 22, 32] },
+  c_hk_taichi: { ref: 'crouch', strike: 'leg_R', override: ARMS, overrideIn: [0, 3, 26, 34] },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
   throw_f: {
     ref: 'stand', override: ARMS, backThrow: 'throw_b',

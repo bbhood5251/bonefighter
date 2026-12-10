@@ -40,7 +40,7 @@ export const KNOWN_TAGS = ['metal', 'heavy', 'wind', 'cloth', 'fire', 'leather',
 export const BODY_IDS = ['standard', 'lithe', 'agile'];
 /** 体格（大小 / 胖瘦，百分比）能写的范围，和 src/data/bodies.ts 的 FRAME_RANGE 一致 */
 export const FRAME_LIMITS = { size: [80, 125], girth: [80, 130] };
-export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz'];
+export const STANCE_IDS = ['karate', 'boxing', 'sword', 'ninja', 'heavy', 'ironwaltz', 'taichi'];
 export const STAT_KEYS = ['str', 'agi', 'end', 'wgt', 'mag', 'tech'];
 const LAYERS = ['behind', 'under', 'body', 'over', 'front'];
 

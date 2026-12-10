@@ -6,7 +6,8 @@ import { RIM_COLORS } from '../equipment/rim';
 import { getSession } from '../account/session';
 import { kitPayload } from '../account/share';
 import { openShareDialog } from '../account/ui';
-import { KITS } from '../data/kits';
+import { selectableKits } from '../data/kits';
+import { isAdmin } from '../account/admin';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
 import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems, stanceAllows } from '../equipment/registry';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
@@ -156,7 +157,7 @@ export class LoadoutPanel {
     });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-kit]').forEach((sel) => {
       sel.addEventListener('change', () => {
-        const kit = KITS.find((k) => k.id === sel.value);
+        const kit = selectableKits(isAdmin()).find((k) => k.id === sel.value);
         if (!kit) return;
         this.loadouts[Number(sel.dataset.kit)] = structuredClone(kit.loadout);
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
@@ -273,7 +274,10 @@ export class LoadoutPanel {
       (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,
     ).join('');
     const cur = STANCES.find((s) => s.id === this.stances[p]);
-    const kitOpts = KITS.map((k) => `<option value="${k.id}" title="${esc(k.blurb)}">${esc(k.name)}：${esc(k.blurb)}</option>`).join('');
+    // 管理员（调试用）连 BOSS 的套装也能一键套用
+    const kitOpts = selectableKits(isAdmin())
+      .map((k) => `<option value="${k.id}" title="${esc(k.blurb)}">${k.boss ? '👑 ' : ''}${esc(k.name)}：${esc(k.blurb)}</option>`)
+      .join('');
     const kitRow = `<label><span>${tr('套装', 'Kit')}</span><select data-kit="${p}"><option value="">${tr('一键套用…', 'Apply a Kit…')}</option>${kitOpts}</select></label>`;
     const stanceRow = `<label title="${esc(cur?.desc ?? '')}"><span>${tr('站姿', 'Stance')}</span><select data-stance="${p}">${stanceOpts}</select></label>`;
 

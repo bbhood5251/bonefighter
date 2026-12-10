@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { BUILTIN_ITEMS } from '../src/data/equipment';
+import { BOSS_KITS, KITS, kitLook, selectableKits } from '../src/data/kits';
+import { MOVES } from '../src/data/moves';
+import { findItem, loadoutBuild, loadoutItems, loadoutSkills, loadoutStats, sanitizeItem, slotItems, withoutBossGear } from '../src/equipment/registry';
+import { BOSS_TAG, COSMETIC_SLOTS, EQUIP_SLOTS, GEAR_SLOT_LIST, isBossItem } from '../src/equipment/types';
+import { moveOf } from '../src/logic/build';
+import { nodeLoot } from '../src/tower/run';
+import { STANCES } from '../src/render/stances';
+
+// BOSS：带 boss 标签的高数值装备只给 BOSS 角色穿，玩家哪里都选不到；BOSS 马大帅用太极站姿。
+
+const boss = BOSS_KITS.find((k) => k.id === 'ma_dashuai')!;
+const bossGear = BUILTIN_ITEMS.filter(isBossItem);
+
+describe('BOSS 装备', () => {
+  it('马大帅一身七个部位都是 BOSS 装备，外观借用现成的', () => {
+    expect(boss.boss).toBe(true);
+    for (const [slot, id] of Object.entries(boss.loadout)) expect(findItem(id)?.slot, id).toBe(slot);
+    const gear = loadoutItems(boss.loadout).filter((it) => !COSMETIC_SLOTS.has(it.slot));
+    expect(gear.map((it) => it.slot).sort()).toEqual(GEAR_SLOT_LIST.map((s) => s.id).sort());
+    for (const it of gear) expect(isBossItem(it), it.id).toBe(true);
+  });
+
+  it('数值远高于任何一套玩家套装', () => {
+    const total = (l: typeof boss.loadout) => {
+      const s = loadoutStats(l);
+      return s.str + s.agi + s.end;
+    };
+    const best = Math.max(...KITS.map((k) => total(k.loadout)));
+    expect(total(boss.loadout)).toBeGreaterThan(best * 1.5);
+  });
+
+  it('玩家选不到：配装面板 / 外观面板的列表、玩家套装、随机对手都没有', () => {
+    for (const slot of EQUIP_SLOTS) for (const it of slotItems(slot.id)) expect(isBossItem(it), it.id).toBe(false);
+    for (const k of KITS) {
+      expect(k.boss, k.id).toBeFalsy();
+      for (const id of Object.values(k.loadout)) expect(isBossItem(findItem(id)!), `${k.id} ${id}`).toBe(false);
+    }
+    expect(KITS.some((k) => k.id === boss.id)).toBe(false);
+  });
+
+  it('管理员（调试用）能选：部位列表里有 BOSS 装备，套装里有 BOSS', () => {
+    expect(slotItems('hands', true).map((it) => it.id)).toContain('mds_hands');
+    expect(slotItems('hands', false).map((it) => it.id)).not.toContain('mds_hands');
+    expect(selectableKits(true).map((k) => k.id)).toContain(boss.id);
+    expect(selectableKits(false)).toBe(KITS);
+  });
+
+  it('爬塔不掉 BOSS 装备', () => {
+    const ids = new Set(bossGear.map((it) => it.id));
+    for (let i = 0; i < 60; i++) {
+      for (const d of nodeLoot(`seed${i}`, null)) expect(ids.has(d.base)).toBe(false);
+      const node = { id: `5-${i % 3}`, floor: 5, kind: i % 2 ? 'lord' : 'fight', next: [] } as unknown as Parameters<typeof nodeLoot>[1];
+      for (const d of nodeLoot(`seed${i}`, node)) expect(ids.has(d.base)).toBe(false);
+    }
+  });
+
+  it('自定义 / 导入 / 联机发来的装备带不上 boss 标签；玩家配装里的 BOSS 装备会被去掉', () => {
+    const fake = sanitizeItem({ id: 'x', name: 'x', slot: 'hands', stats: { str: 99, agi: 0, end: 0, wgt: 0 }, tags: ['palm', BOSS_TAG], parts: [] });
+    expect(fake.tags).toEqual(['palm']);
+    expect(withoutBossGear({ hands: 'mds_hands', feet: 'boots_wind', face: 'bw_face' })).toEqual({ feet: 'boots_wind', face: 'bw_face' });
+  });
+});
+
+describe('太极站姿（马大帅）', () => {
+  it('站姿存在；站立四键和下重脚都换成太极自己的招', () => {
+    expect(STANCES.map((s) => s.id)).toContain('taichi');
+    const look = kitLook(boss);
+    expect(look.stance).toBe('taichi');
+    const b = loadoutBuild(boss.loadout, undefined, look.stance, look.body);
+    expect(b.normals.stand).toEqual({ LP: 's_lp_taichi', HP: 's_hp_taichi', LK: 's_lk_taichi', HK: 's_hk_taichi' });
+    expect(b.normals.crouch.HK).toBe('c_hk_taichi');
+    expect(b.commands).toContain('cmd_palm');
+  });
+
+  it('借力打力：双按掌推得最远；仆步下势是下段击倒', () => {
+    const b = loadoutBuild(boss.loadout, undefined, 'taichi');
+    const hp = moveOf(b, 's_hp_taichi');
+    for (const id of Object.keys(MOVES).filter((k) => /^s_hp(_|$)/.test(k) && k !== 's_hp_taichi')) {
+      expect(hp.push, id).toBeGreaterThanOrEqual(MOVES[id].push ?? 0);
+    }
+    expect(MOVES.c_hk_taichi.level).toBe('low');
+    expect(MOVES.c_hk_taichi.knockdown).toBe(true);
+  });
+
+  it('介绍里写的技能都解锁了', () => {
+    const look = kitLook(boss);
+    const got = loadoutSkills(boss.loadout, look.stance, look.body).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name);
+    for (const name of boss.blurb.split(/[、·]/)) expect(got).toContain(name);
+  });
+
+  it('玩家配装里有 BOSS 装备时去掉后不影响其他部位', () => {
+    expect(withoutBossGear(boss.loadout)).toEqual({ skin: 'bw_body', face: 'bw_face', hair: 'bw_hair' });
+  });
+});

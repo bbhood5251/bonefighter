@@ -1009,6 +1009,12 @@ function openSelect(): void {
       opponents[1] = newOpponent();
       return opponents[1].kit;
     },
+    // BOSS：性格照样随机，难度至少「困难」
+    onBoss: (kit) => {
+      const o = newOpponent();
+      opponents[1] = { cfg: { ...o.cfg, difficulty: o.cfg.difficulty === 'master' ? 'master' : 'hard' }, kit };
+      return kit;
+    },
     onDone: (p) => {
       selecting = null;
       picks = p;

@@ -75,7 +75,7 @@ describe('站姿解锁', () => {
 });
 
 describe('各站姿自己的站立普通技', () => {
-  it('五个站姿各有四招，都是独立的招式，动作片段都存在', () => {
+  it('六个站姿各有四招，都是独立的招式，动作片段都存在', () => {
     const seen = new Set<string>();
     for (const st of STANCES.filter((s) => s.id !== 'karate')) {
       const b = build(st.id);
@@ -90,7 +90,7 @@ describe('各站姿自己的站立普通技', () => {
         expect(m.hurtExtend, id).toBeDefined();
       }
     }
-    expect(seen.size).toBe(20);
+    expect(seen.size).toBe(24);
   });
 
   it('拳击：手快脚弱。刺拳全场最快；摆拳能接后手直拳；重脚位置是拳，能接必杀技', () => {

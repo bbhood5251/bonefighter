@@ -67,7 +67,7 @@ requires: {
   slotTags: { hands: ['claw'] },     // 手部那件带其中一个标签。部位：head torso back arms hands legs feet
   stats: { str: 16 },                // 属性下限。属性：str 力 agi 敏 end 耐 wgt 重 mag 魔 tech 科技（基础都是 10，科技是 0）
   statsMax: { wgt: 34 },             // 属性上限
-  stance: ['boxing', 'ninja'],       // 站姿之一：karate boxing sword ninja heavy ironwaltz
+  stance: ['boxing', 'ninja'],       // 站姿之一：karate boxing sword ninja heavy ironwaltz taichi
 }
 ```
 

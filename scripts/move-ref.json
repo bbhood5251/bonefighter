@@ -516,6 +516,59 @@
   "damage": 85,
   "level": "mid"
  },
+ "s_lp_taichi": {
+  "name": "探掌",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 8,
+  "damage": 32,
+  "level": "mid"
+ },
+ "s_hp_taichi": {
+  "name": "双按掌",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 4,
+  "recovery": 16,
+  "damage": 100,
+  "level": "mid"
+ },
+ "s_lk_taichi": {
+  "name": "金鸡独立",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 11,
+  "damage": 40,
+  "level": "mid"
+ },
+ "s_hk_taichi": {
+  "name": "白鹤分脚",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 11,
+  "active": 4,
+  "recovery": 18,
+  "damage": 105,
+  "level": "mid"
+ },
+ "c_hk_taichi": {
+  "name": "仆步下势",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 10,
+  "active": 4,
+  "recovery": 21,
+  "damage": 92,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
  "c_hp_sword": {
   "name": "下砍",
   "stance": "crouch",

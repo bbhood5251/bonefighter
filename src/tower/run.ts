@@ -3,7 +3,7 @@ import { Rng } from '../ai/rng';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { KITS } from '../data/kits';
 import type { Stats } from '../logic/build';
-import { COSMETIC_SLOTS, type EquipItem, type EquipSlot, type Loadout } from '../equipment/types';
+import { COSMETIC_SLOTS, isBossItem, type EquipItem, type EquipSlot, type Loadout } from '../equipment/types';
 import { tr } from '../i18n/lang';
 
 // 爬塔（Roguelike）：15 层，每层 2~3 个节点，节点连向上一层的 1~2 个节点。
@@ -250,7 +250,7 @@ export function nodeLoot(seed: string, node: TowerNode | null): Drop[] {
   if (node && node.kind === 'rest') return [];
   const rng = new Rng(`${seed}#${node?.id ?? 'start'}#loot`);
   // 外观部位（发型、身体外观）不掉落
-  const pool = BUILTIN_ITEMS.filter((it) => !COSMETIC_SLOTS.has(it.slot));
+  const pool = BUILTIN_ITEMS.filter((it) => !COSMETIC_SLOTS.has(it.slot) && !isBossItem(it));
   const out: Drop[] = [];
   const f = node?.floor ?? 0;
   while (out.length < 3 && pool.length) {
@@ -410,7 +410,7 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
     // 首领穿满全身：套装没有的部位也补上强化装备
     if (node.kind === 'lord') {
       for (const slot of SLOTS.filter((sl) => !items.some((it) => it.slot === sl))) {
-        const pool = BUILTIN_ITEMS.filter((it) => it.slot === slot);
+        const pool = BUILTIN_ITEMS.filter((it) => it.slot === slot && !isBossItem(it));
         items.push(mk(pool[rng.int(0, pool.length - 1)].id, tier));
       }
     }
@@ -426,7 +426,7 @@ export function enemyOf(run: TowerRun, node: TowerNode): Enemy {
     const slots = SLOTS.filter((sl) => !items.some((it) => it.slot === sl));
     while (items.length < count && slots.length) {
       const slot = slots.splice(rng.int(0, slots.length - 1), 1)[0];
-      const pool = BUILTIN_ITEMS.filter((it) => it.slot === slot);
+      const pool = BUILTIN_ITEMS.filter((it) => it.slot === slot && !isBossItem(it));
       items.push(mk(pool[rng.int(0, pool.length - 1)].id, tier));
     }
   }

@@ -27,6 +27,14 @@ export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
 
 /** 外观部位：只改样子。属性一律是 0、没有标签（sanitizeItem 强制），不进爬塔掉落 */
 export const COSMETIC_SLOTS: ReadonlySet<string> = new Set<EquipSlot>(['face', 'hair', 'skin']);
+/**
+ * BOSS 装备的标签：只给 BOSS 角色（data/kits.ts 的 BOSS_KITS）穿的内置装备，数值远高于爬塔的极品。
+ * 玩家选不到——配装面板、外观面板、爬塔掉落、装备编辑器都不列；存档、分享、自定义装备、联机对方发来的装备
+ * 里带这个标签的一律去掉（sanitizeItem），所以只有内置的才算
+ */
+export const BOSS_TAG = 'boss';
+export const isBossItem = (it: { tags: readonly string[] }): boolean => it.tags.includes(BOSS_TAG);
+
 /** 带属性和标签的 7 个装备部位 */
 export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id));
 

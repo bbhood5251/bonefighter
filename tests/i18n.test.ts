@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILTIN_ITEMS } from '../src/data/equipment';
-import { KITS } from '../src/data/kits';
+import { BOSS_KITS, KITS } from '../src/data/kits';
 import { MOVES } from '../src/data/moves';
 import { SKILL_RULES } from '../src/data/skills';
 import { EN_EQUIPMENT } from '../src/i18n/en/equipment';
@@ -36,7 +36,7 @@ describe('i18n', () => {
   });
 
   it('every kit has an English name', () => {
-    const ids = KITS.map((k) => k.id);
+    const ids = [...KITS, ...BOSS_KITS].map((k) => k.id);
     expect(missing(ids, EN_KITS)).toEqual([]);
     expect(extra(ids, EN_KITS)).toEqual([]);
   });

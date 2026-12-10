@@ -351,8 +351,8 @@ const RULES_ZH: SkillRule[] = [
   {
     // 铁舞的站重拳是踢，背着大剑时让给拔剑横斩（用默认的那一拳，「大剑」的修正再加在它上面）
     id: 'greatsword_draw', name: '拔剑', kind: 'normal', grants: 's_hp', replaces: 'stand.HP',
-    desc: '铁舞站姿背着大剑：站重拳不踢了，改成拔剑横斩',
-    requires: { stance: ['ironwaltz'], slotTags: { back: ['blade'] } },
+    desc: '铁舞、太极站姿背着大剑：站重拳不踢、不按掌了，改成拔剑横斩',
+    requires: { stance: ['ironwaltz', 'taichi'], slotTags: { back: ['blade'] } },
   },
   {
     id: 'st_waltz_chp', name: '冲天踢', kind: 'normal', grants: 'c_hp_waltz', replaces: 'crouch.HP',
@@ -374,6 +374,26 @@ const RULES_ZH: SkillRule[] = [
     desc: '铁舞站姿：站重脚边滑边踢，收招短，没有霸体',
     requires: { stance: ['ironwaltz'] },
   },
+  {
+    id: 'st_taichi_lp', name: '探掌', kind: 'normal', grants: 's_lp_taichi', replaces: 'stand.LP',
+    desc: '太极站姿：站轻拳变成画个小圈立掌推出去的探掌：慢一帧，推得开，打中有利',
+    requires: { stance: ['taichi'] },
+  },
+  {
+    id: 'st_taichi_hp', name: '双按掌', kind: 'normal', grants: 's_hp_taichi', replaces: 'stand.HP',
+    desc: '太极站姿：站重拳变成坐身蓄劲、跟上半步的双按掌：慢，但把人整个推出去，没有霸体',
+    requires: { stance: ['taichi'] },
+  },
+  {
+    id: 'st_taichi_lk', name: '金鸡独立', kind: 'normal', grants: 's_lk_taichi', replaces: 'stand.LK',
+    desc: '太极站姿：站轻脚变成提膝顶出去，判定贴身，能接重拳、重脚',
+    requires: { stance: ['taichi'] },
+  },
+  {
+    id: 'st_taichi_hk', name: '白鹤分脚', kind: 'normal', grants: 's_hk_taichi', replaces: 'stand.HK',
+    desc: '太极站姿：站重脚双手十字一分、前脚蹬出去，把人踢开一大截，没有霸体',
+    requires: { stance: ['taichi'] },
+  },
   // 下重脚按站姿换成不同的招（不只是动作，帧数据、距离、段数都不同）。空手道是后腿扫（见上面），剑客用原来的扫堂腿
   {
     id: 'st_sweep_ninja', name: '双段扫', kind: 'normal', grants: 'c_hk_ninja', replaces: 'crouch.HK',
@@ -394,6 +414,11 @@ const RULES_ZH: SkillRule[] = [
     id: 'st_sweep_waltz', name: '回旋扫腿', kind: 'normal', grants: 'c_hk_waltz', replaces: 'crouch.HK',
     desc: '铁舞站姿：贴地转一圈扫出去，距离适中、收招快',
     requires: { stance: ['ironwaltz'] },
+  },
+  {
+    id: 'st_sweep_taichi', name: '仆步下势', kind: 'normal', grants: 'c_hk_taichi', replaces: 'crouch.HK',
+    desc: '太极站姿：一条腿蹲到底，另一条腿贴着地面铲出去，距离远、击倒，收招慢',
+    requires: { stance: ['taichi'] },
   },
   {
     id: 'claw_swipe', name: '爪挥', kind: 'modifier',
@@ -775,7 +800,7 @@ const RULES_ZH: SkillRule[] = [
     desc: '往前跳起一条腿笔直蹬出去，整个飞行过程都有判定，打中把人高高踢上天，落地快好追击。飞着挨打不倒地，只吃一记轻拳的硬直（和对手对攻）。跳攻：站着防得住，被防、踢空落地有硬直',
     requires: { stance: ['karate'], stats: { str: 22, agi: 15 } },
   },
-  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道崩掌，忍者垫步踢，铁舞垫步踢 + 崩掌（顶肘已停用）。放在最后：同样的指令（6LK 翻滚等）被装备解锁的招占着时让给它们
+  // ---------------- 连携小技：按站姿分——重装一个都没有，拳击只有崩掌，剑客只有垫步踢，空手道崩掌，忍者垫步踢，铁舞垫步踢 + 崩掌，太极崩掌（顶肘已停用）。放在最后：同样的指令（6LK 翻滚等）被装备解锁的招占着时让给它们
   {
     id: 'elbow', name: '顶肘', kind: 'move', grants: 'cmd_elbow', notation: '6LP',
     desc: '连携小技（空手道、忍者、铁舞会）：能取消的普通技打中后接顶肘，顶肘再接必杀技（例：站重拳 → 顶肘 → 旋风腿）',
@@ -790,8 +815,8 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'palm', name: '崩掌', kind: 'move', grants: 'cmd_palm', notation: '6LP',
-    desc: '连携小技（空手道、拳击、铁舞会）：→ + 轻拳，最慢最疼，接在普通技后面，再接必杀技（例：站重拳 → 崩掌 → 旋风腿）',
-    requires: { stance: ['karate', 'boxing', 'ironwaltz'] },
+    desc: '连携小技（空手道、拳击、铁舞、太极会）：→ + 轻拳，最慢最疼，接在普通技后面，再接必杀技（例：站重拳 → 崩掌 → 旋风腿）',
+    requires: { stance: ['karate', 'boxing', 'ironwaltz', 'taichi'] },
   },
 ];
 

@@ -52,6 +52,11 @@ export const EN_MOVES: Record<string, { name: string }> = {
   c_hp_waltz: { name: 'Skyward Kick' },
   s_lk_waltz: { name: 'Flick Kick' },
   s_hk_waltz: { name: 'Gliding Kick' },
+  s_lp_taichi: { name: 'Probing Palm' },
+  s_hp_taichi: { name: 'Double Push' },
+  s_lk_taichi: { name: 'Golden Rooster' },
+  s_hk_taichi: { name: 'White Crane Kick' },
+  c_hk_taichi: { name: 'Snake Creeps Down' },
   // 装备换上的普通技
   c_hp_sword: { name: 'Downward Cleave' },
   j_hp_sword: { name: 'Air Cleave' },

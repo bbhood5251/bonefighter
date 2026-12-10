@@ -254,6 +254,8 @@ export const STARTERS: Readonly<Record<string, { item: string; skills: readonly 
   ninja: { item: 'cape_wind', skills: ['spinkick'] },
   heavy: { item: 'shield_back', skills: ['dropkick'] },
   ironwaltz: { item: 'mb_skates', skills: ['flipblade'] },
+  // 太极：掌甲 + 见势掌（读招卸力、还一记震掌），借力打力
+  taichi: { item: 'mb_knuckles', skills: ['readpalm'] },
 };
 
 const starterKey = (stance: string): string => (Object.hasOwn(STARTERS, stance) ? stance : 'karate');

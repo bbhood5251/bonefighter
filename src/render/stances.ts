@@ -108,6 +108,19 @@ export const STANCES: readonly Stance[] = [
     },
     idleRate: 1.5, idleAmp: 0.8, yaw: 24,
   }),
+  stance({
+    // 太极：身子立直、膝盖微屈，前手平伸在身前、掌心斜朝下，后手护在胸前，两只手一前一后都伸在身前（BOSS 马大帅的站姿）
+    id: 'taichi', name: tr('太极', 'Tai Chi'),
+    desc: tr('立身松胯，前手平伸探在身前，后手护在胸前，呼吸又慢又匀', 'Upright and relaxed, lead hand reaching out in front, rear hand guarding the chest, slow even breathing'),
+    guard: {
+      ...G, torso: -86, neck: -6,
+      upper_arm_R: 112, forearm_R: -40, hand_R: -10, upper_arm_L: 138, forearm_L: -70, hand_L: 0,
+      ...legs(64, 28, 110, 10),
+    },
+    // 蹲下：和空手道一样蹲到底（站姿的腿比空手道直，按增量算会蹲不下去），上身比空手道立一点，双手还伸在身前
+    crouch: { ...REF_POSES.crouch, torso: -60, neck: -16, upper_arm_R: 104, forearm_R: -52, hand_R: -28, upper_arm_L: 128, forearm_L: -84, hand_L: -24 },
+    idleRate: 0.45, idleAmp: 0.7, yaw: 26,
+  }),
 ];
 
 export const DEFAULT_STANCE = 'karate';

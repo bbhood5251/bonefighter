@@ -18,6 +18,8 @@ export interface Kit {
   colors?: string;
   /** 选人界面上的一句话介绍 */
   tagline?: string;
+  /** BOSS：只当电脑对手，玩家选不到（穿的是带 boss 标签的装备） */
+  boss?: boolean;
 }
 
 /** 一位玩家这一局的完整样子：装备 + 站姿 + 胜利动作 + 体型 + 配色 */
@@ -92,5 +94,27 @@ const KIT_LIST: Kit[] = [
   },
 ];
 
+/**
+ * BOSS：只当电脑对手（选人界面电脑那一边的「挑战 BOSS」），不进玩家能选的套装、不进随机对手和爬塔。
+ * 穿带 boss 标签的高数值装备（data/equipment.ts 的 BOSS_GEAR），外观先借用现成的躯体 / 脸 / 发型
+ */
+const BOSS_LIST: Kit[] = [
+  {
+    id: 'ma_dashuai', name: '马大帅', boss: true, blurb: '探掌、双按掌、金鸡独立、白鹤分脚、仆步下势、崩掌',
+    stance: 'taichi', victory: 'bow', body: 'standard:110:110', tagline: '太极宗师：借力打力，一掌把人按出场外',
+    colors: 'hair:e8e4dc,skin:d9b28f,gi:f1ede2,pants:1f1f24,neon:f4f4f4',
+    loadout: {
+      skin: 'bw_body', face: 'bw_face', hair: 'bw_hair',
+      head: 'mds_head', torso: 'mds_robe', back: 'mds_back', arms: 'mds_arms', hands: 'mds_hands', legs: 'mds_legs', feet: 'mds_feet',
+    },
+  },
+];
+
 /** 英文模式下名字和介绍换成英文（src/i18n/en/kits.ts） */
 export const KITS: readonly Kit[] = localize(KIT_LIST, EN_KITS);
+export const BOSS_KITS: readonly Kit[] = localize(BOSS_LIST, EN_KITS);
+
+/** 玩家能选的套装；管理员（调试用）连 BOSS 也能选 */
+export function selectableKits(admin: boolean): readonly Kit[] {
+  return admin ? [...KITS, ...BOSS_KITS] : KITS;
+}

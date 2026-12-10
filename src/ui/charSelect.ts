@@ -1,7 +1,8 @@
 import { itemsBio, loadoutBuild, loadoutItems } from '../equipment/registry';
 import { powerOf, powerTip } from '../logic/power';
 import { bodyById, frameLabel } from '../data/bodies';
-import { KITS, kitLook, type Kit, type KitLook } from '../data/kits';
+import { isAdmin } from '../account/admin';
+import { BOSS_KITS, kitLook, selectableKits, type Kit, type KitLook } from '../data/kits';
 import { drawPortrait } from '../render/portrait';
 import { STANCES } from '../render/stances';
 import { VICTORIES } from '../render/victory';
@@ -24,6 +25,8 @@ export interface CharSelectOptions {
   cpuKit?: Kit;
   /** 换一个电脑对手，返回新抽到的套装 */
   onReroll?: () => Kit;
+  /** 电脑那一边换成这个 BOSS（BOSS_KITS 里的；玩家自己选不到 BOSS），返回换上的套装 */
+  onBoss?: (kit: Kit) => Kit;
   /** 都选好了：每边选的套装，null = 我的配装 */
   onDone(picks: [Kit | null, Kit | null]): void;
   onBack(): void;
@@ -37,7 +40,8 @@ const name = (list: readonly { id: string; name: string }[], id: string) => list
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export class CharSelect {
-  private readonly cards: Card[] = [null, ...KITS];
+  /** 管理员（调试用）连 BOSS 也能选，排在最后 */
+  private readonly cards: Card[] = [null, ...selectableKits(isAdmin())];
   private cursor: [number, number] = [0, 1];
   private done: [boolean, boolean] = [false, false];
   private cpuKit: Kit | undefined;
@@ -76,7 +80,7 @@ export class CharSelect {
               (c, i) => `
             <button type="button" class="cs-card" data-i="${i}" title="${esc(c ? tr(`${c.name}：${c.tagline ?? ''}`, `${c.name}: ${c.tagline ?? ''}`) : tr('配装面板里自己配的那一套', 'The set you built in the Loadout panel'))}">
               <canvas width="96" height="112"></canvas>
-              <span>${esc(c ? c.name : tr('我的配装', 'My Loadout'))}</span>
+              <span>${c?.boss ? '👑 ' : ''}${esc(c ? c.name : tr('我的配装', 'My Loadout'))}</span>
               <i class="cs-tag1">1P</i><i class="cs-tag2">2P</i>
             </button>`,
             )
@@ -126,7 +130,7 @@ export class CharSelect {
       const card: Card = seat === 'cpu' ? (this.cpuKit ?? null) : this.cards[this.cursor[side]];
       const look = this.lookOf(card, side);
       const who = seat === 'cpu' ? tr('电脑', 'CPU') : `P${side + 1}`;
-      const status = seat === 'cpu' ? tr('随机对手', 'Random opponent') : this.done[side] ? tr('已确定', 'Ready') : tr('选择中…', 'Choosing…');
+      const status = seat === 'cpu' ? (card?.boss ? '👑 BOSS' : tr('随机对手', 'Random opponent')) : this.done[side] ? tr('已确定', 'Ready') : tr('选择中…', 'Choosing…');
       const pw = powerOf(loadoutBuild(look.loadout, undefined, look.stance, look.body));
       // 自己配的那一套：穿着方案包带来的角色时，用它的名字、定位和简介
       const bio = card ? undefined : itemsBio(loadoutItems(look.loadout));
@@ -144,13 +148,18 @@ export class CharSelect {
         <p class="cs-blurb">${esc(card ? card.blurb : bio?.blurb ?? '')}</p>
         ${
           seat === 'cpu'
-            ? `<button type="button" class="cs-reroll">${tr('换一个对手', 'New opponent')}</button>`
+            ? `<button type="button" class="cs-reroll">${tr('换一个对手', 'New opponent')}</button>${
+                this.opts.onBoss
+                  ? BOSS_KITS.map((k) => `<button type="button" class="cs-boss${card?.id === k.id ? ' on' : ''}" data-boss="${esc(k.id)}">👑 ${tr(`挑战 BOSS · ${esc(k.name)}`, `Challenge Boss · ${esc(k.name)}`)}</button>`).join('')
+                  : ''
+              }`
             : this.done[side]
               ? `<button type="button" class="cs-cancel">${tr('取消', 'Cancel')}</button>`
               : `<button type="button" class="cs-ok primary">${tr('确定', 'Confirm')}</button>`
         }`;
       void drawPortrait(el.querySelector('canvas')!, { loadout: look.loadout, stance: look.stance, body: look.body, colors: look.colors, side });
       el.querySelector('.cs-reroll')?.addEventListener('click', () => this.reroll());
+      el.querySelectorAll<HTMLButtonElement>('.cs-boss').forEach((b) => b.addEventListener('click', () => this.boss(b.dataset.boss!)));
       el.querySelector('.cs-cancel')?.addEventListener('click', () => this.cancel(side));
       el.querySelector('.cs-ok')?.addEventListener('click', () => this.confirm(side));
     }
@@ -217,6 +226,13 @@ export class CharSelect {
   private reroll(): void {
     if (this.opts.seats[1] !== 'cpu' || !this.opts.onReroll || this.finished) return;
     this.cpuKit = this.opts.onReroll();
+    this.updateSides();
+  }
+
+  private boss(id: string): void {
+    const kit = BOSS_KITS.find((k) => k.id === id);
+    if (this.opts.seats[1] !== 'cpu' || !this.opts.onBoss || !kit || this.finished) return;
+    this.cpuKit = this.opts.onBoss(kit);
     this.updateSides();
   }
 

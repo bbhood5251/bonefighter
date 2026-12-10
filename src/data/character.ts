@@ -137,4 +137,10 @@ export const STANCE_FRAMES: Record<string, StanceFrame> = {
     crouch: [{ x: -22, y: 0, w: 67, h: 82 }, { x: 25, y: 82, w: 25, h: 27 }],
     pushHalfWidth: 25, pushHeight: 130,
   },
+  // 太极：身子立得直、头不前探，和空手道差不多高，头框在正上方
+  taichi: {
+    stand: [{ x: -20, y: 0, w: 44, h: 131 }, { x: -12, y: 131, w: 25, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 60, h: 98 }, { x: 12, y: 98, w: 24, h: 29 }],
+    pushHalfWidth: 24, pushHeight: 142,
+  },
 };
