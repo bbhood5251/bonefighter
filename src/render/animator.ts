@@ -148,6 +148,27 @@ export function holdThrust(f: Fighter, build: FighterBuild, swaps?: ClipSwaps): 
   return t >= jets[0] && t <= jets[1] ? 1 : 0;
 }
 
+/** 一次往后扇多少帧、扇到多少度 */
+const FLAP_BEAT = 10;
+const FLAP_BACK = 55;
+/** 弹出去那一下往前猛扇多少度、几帧回正 */
+const FLAP_KICK = 35;
+const FLAP_KICK_FRAMES = 8;
+
+/**
+ * 翅膀扇动的角度（度，正 = 往后）：空中悬着蓄力的招（leap.hover，扑袭）蓄力时一下一下往后扇，
+ * 弹出去那一刻往前猛扇一下再回正。别的时候 0
+ */
+export function wingFlap(f: Fighter, build: FighterBuild): number {
+  if (f.state !== 'air' || !f.move || f.move.vault) return 0;
+  const leap = moveOf(build, f.move.id).leap;
+  if (!leap?.hover) return 0;
+  const t = f.move.frame;
+  if (t < leap.frame) return (FLAP_BACK * (1 - Math.cos((2 * Math.PI * t) / FLAP_BEAT))) / 2;
+  const k = t - leap.frame;
+  return k < FLAP_KICK_FRAMES ? -FLAP_KICK * (1 - k / FLAP_KICK_FRAMES) : 0;
+}
+
 /**
  * 被抓住的一方现在该画在哪：投方这一招有 grabHold 时，按抓住后经过的帧数在 carry 关键帧之间插值。
  * 返回相对投方的位置（x 朝投方面朝方向为正）和绕骨盆转的角度；没有就是 null（照常站在身前）

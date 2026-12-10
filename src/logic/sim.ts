@@ -286,7 +286,12 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         vaultStep(s, i, dm.vault.frames);
         break;
       }
-      // 空中的扑袭：振翅一下，往前上方弹出去，之后跟着重力落
+      // 空中的扑袭：先悬着振翅蓄力（hover），到了那一帧往前上方弹出去，之后跟着重力落
+      const hang = !!dm?.leap?.hover && f.move!.frame < dm.leap.frame;
+      if (hang) {
+        f.vx = 0;
+        f.vy = 0;
+      }
       if (dm?.leap && f.move!.frame === dm.leap.frame) {
         f.vx = dm.leap.vx * f.facing;
         f.vy = dm.leap.vy;
@@ -303,7 +308,7 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (dm?.closeIn && f.move!.close) closeStep(s, i, dm.closeIn);
       if (dm?.extraShot && f.move!.frame === extraShotFrame(dm)) spawnExtraShot(s, i, dm);
       // 御风：空中按着左右微微挪动（下冲、喷射冲刺时不管）
-      if (b.passives.includes('air_drift') && !f.jetDash && !dm?.dive) {
+      if (b.passives.includes('air_drift') && !f.jetDash && !dm?.dive && !hang) {
         const held = f.inputs[0];
         f.x += held & IN.RIGHT ? CHAR.airDrift : held & IN.LEFT ? -CHAR.airDrift : 0;
       }
@@ -311,7 +316,7 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         // 喷射冲刺：悬空平飞（可以在途中出空中攻击），结束后留三分之一的速度继续落
         f.x += f.vx;
         if (--f.jetDash === 0) f.vx = Math.trunc(f.vx / 3);
-      } else airPhysics(f, b);
+      } else if (!hang) airPhysics(f, b);
       // 打满段数就收招的空中招（空旋刃）：最后一段打完、顿帧过去，就变回普通的跳跃往下落，落地也不接 landInto
       if (dm?.multi?.end && f.move && (f.move.hitN ?? 0) >= dm.multi.count) f.move = null;
       if (f.y <= 0) {

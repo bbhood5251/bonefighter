@@ -373,6 +373,13 @@ const CLAWDIVE: Pose = {
   thigh_R: 150, shin_R: 112, foot_R: -60, thigh_L: 172, shin_L: 122, foot_L: -60,
 };
 /** 血杀 / 扑袭：整个人压低朝前扑出去，两只爪子张开在身前 */
+/** 扑袭蓄力：悬在空中，身子挺直、双爪收到身后、两腿蜷起 */
+const PULL: Pose = {
+  ...GUARD, torso: -88, neck: -14, upper_arm_R: 160, forearm_R: -55, hand_R: -20, upper_arm_L: 170, forearm_L: -45, hand_L: -20,
+  ...legs(55, 110, 85, 105),
+};
+/** 扇翅膀的间隙：身子微微后仰、爪子稍稍抬起 */
+const PULL_UP: Pose = { ...PULL, torso: -94, neck: -8, upper_arm_R: 150, upper_arm_L: 160, ...legs(48, 100, 78, 95) };
 const POUNCE: Pose = {
   ...GUARD, torso: -22, neck: -52, upper_arm_R: 20, forearm_R: -10, hand_R: -25, upper_arm_L: 32, forearm_L: -12, hand_L: -25,
   ...legs(14, 40, 162, 10), rootX: 12,
@@ -1820,10 +1827,6 @@ export const CLIPS: Record<string, Clip> = {
     [44, { ...MAUL, torso: -70, upper_arm_R: 210, forearm_R: -50, upper_arm_L: 218, forearm_L: -50 }],
   ]),
   /**
-   * 扑袭（空中必杀技）：空中收身、双爪往后一拉（振翅蓄力）→ 第 3 帧弹出去，身子前倾、双爪朝前张开、两腿收起来扑下去；
-   * 高度由模拟决定，这里只管姿势。打中后接撑头翻越（sp_pounce_vault），扑空就这么落地
-   */
-  /**
    * 回受：双手在身前一上一下交替画圈（第 5~60 帧是吸收的架势，慢慢画一个完整的上下周期，往下画到大腿边），
    * 第 60 帧双手收到腰边蓄力，第 64 帧（放出大波动的前一帧）双掌并排往前推出去、掌心朝前，停一会儿再收回架势。
    * 吸满两下时招式直接跳到第 60 帧，所以动作也是从收手蓄力接下去
@@ -1864,12 +1867,22 @@ export const CLIPS: Record<string, Clip> = {
     [46, BONEKICK],
     [51, { ...JUMP, yaw: 0 }],
   ]),
-  sp_pounce: clip(53, false, [
+  /**
+   * 扑袭（空中必杀技）：第 0~29 帧悬在空中蓄力——身子挺直、双爪收到身后、两腿蜷起，跟着翅膀一下一下往后扇微微起伏
+   * （翅膀本身的扇动由渲染器按 wingFlap 转）；第 30 帧弹出去，身子前倾、双爪朝前张开、两腿收起来扑下去。
+   * 高度由模拟决定，这里只管姿势。打中后接撑头翻越（sp_pounce_vault），扑空就这么落地
+   */
+  sp_pounce: clip(79, false, [
     [0, JUMP],
-    [3, { ...JUMP, torso: -70, neck: -20, upper_arm_R: 150, forearm_R: -60, upper_arm_L: 160, forearm_L: -50, ...legs(60, 110, 90, 100) }],
-    [6, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
-    [46, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
-    [53, JUMP],
+    [4, PULL],
+    [9, PULL_UP],
+    [14, PULL],
+    [19, PULL_UP],
+    [24, PULL],
+    [29, { ...PULL, torso: -96, upper_arm_R: 175, upper_arm_L: 185 }],
+    [32, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [72, { ...POUNCE, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [79, JUMP],
   ]),
   /**
    * 扑袭打中后撑头翻越（帧数 = MoveData.vault.frames）：骨盆往前转一整圈。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KITS } from '../src/data/kits';
-import { MOVES, hitboxesAt } from '../src/data/moves';
+import { MOVES, hitboxesAt, movePhase } from '../src/data/moves';
 import { getAllItems, itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
@@ -215,6 +215,34 @@ describe('扑袭', () => {
     expect(a.y).toBe(0);
   });
 
+  it('前摇：先悬在空中扇翅膀蓄力半秒（不动、没有判定），然后才扑出去', () => {
+    const m = MOVES.sp_pounce;
+    expect(m.leap!.hover).toBe(true);
+    expect(m.leap!.frame).toBeGreaterThanOrEqual(30);
+    expect(m.startup).toBeGreaterThan(m.leap!.frame);
+    const s = fight(bloodBuild(), 160);
+    const drive = pouncer({ fwd: false });
+    const ys: number[] = [];
+    const xs: number[] = [];
+    let moved = false;
+    for (let t = 0; t < 90; t++) {
+      step(s, [drive(s), 0]);
+      const a = s.fighters[0];
+      if (a.move?.id !== 'sp_pounce') continue;
+      if (a.move.frame < m.leap!.frame) {
+        ys.push(a.y);
+        xs.push(a.x);
+        expect(movePhase(m, a.move.frame)).toBe('startup');
+      } else if (a.x !== xs[0]) moved = true;
+    }
+    expect(ys.length).toBeGreaterThanOrEqual(m.leap!.frame - 1);
+    // 蓄力时一动不动地悬着
+    expect(new Set(ys).size).toBe(1);
+    expect(new Set(xs).size).toBe(1);
+    expect(ys[0]).toBeGreaterThanOrEqual(m.minHeight! * SUB);
+    expect(moved).toBe(true);
+  });
+
   it('防得住：站着按后就挡下来，不翻越、不重后仰', () => {
     expect(MOVES.sp_pounce.unblockable).toBeFalsy();
     const s = fight(bloodBuild(), 160);
@@ -222,8 +250,9 @@ describe('扑袭', () => {
     let blocked = false;
     let pouncing = false;
     for (let t = 0; t < 90; t++) {
-      if (s.fighters[0].move?.id === 'sp_pounce') pouncing = true;
-      // p2 看到扑过来才站着按后（早按就走开了）
+      const mv = s.fighters[0].move;
+      if (mv?.id === 'sp_pounce' && mv.frame >= MOVES.sp_pounce.leap!.frame) pouncing = true;
+      // p2 看到扑过来（蓄完力弹出去）才站着按后（早按就走开了）
       step(s, [drive(s), pouncing ? IN.RIGHT : 0]);
       for (const e of s.events) {
         if (e.kind === 'block' && e.attacker === 0) blocked = true;

@@ -79,6 +79,8 @@ export interface RigOptions {
    * 渲染器给：平时淡淡的一圈，出招打中的那几帧、能量攒满时亮起来。不给 / 0 = 不描
    */
   rim?: number;
+  /** 翅膀扇动的角度（度，正 = 往后扇）：带 flap 的部件绕挂点转这么多。不给 = 不扇 */
+  flap?: number;
   /** 现在是第几帧（60 帧 / 秒）：带动图的部件（EquipPart.frames）按它播。渲染器给模拟帧号，不给 = 停在第一帧 */
   tick?: number;
   /** 部位破坏：每个部位的装备坏到哪一步（render/wear.ts）。破损的换成有裂纹缺角的图，崩坏的缺一大块、不再发光。不给 = 都完好 */
@@ -112,7 +114,7 @@ export function drawRig(
   const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
     if (p.hair && helmet) return;
     const stage = p.gear && opts.wear ? (opts.wear[p.gear as keyof WearMap] ?? 0) : 0;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage, opts.flap);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -211,9 +213,10 @@ function waistScale(d: number): number {
  * mood：部件有这个表情的图就用它（侧面和 45 度都用这一张；还没加载完先用平时的图）。
  * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）。
  * tick：第几帧，带动图的部件按它选播到哪一张。
- * wear：这个部件坏到哪一步（1 破损、2 崩坏）：有自己的破损图 / 崩坏图就用，没有就用游戏啃出来的；崩坏的不描边
+ * wear：这个部件坏到哪一步（1 破损、2 崩坏）：有自己的破损图 / 崩坏图就用，没有就用游戏啃出来的；崩坏的不描边。
+ * flap：扇动角度（度），带 flap 的部件（翅膀）绕挂点转
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0, flap = 0): void {
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -251,6 +254,8 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   const waist = !!fit.waist && Math.abs(Math.abs(p.rotation) - 90) < 1;
   if (!waist && fit !== NO_FIT) ctx.scale(fit.along, fit.across);
   ctx.translate(p.offset[0], p.offset[1]);
+  // 扇翅膀：在骨头的坐标系里绕挂点转（正 = 往后，骨头坐标 +x 朝前）
+  if (flap && p.flap) ctx.rotate(-flap * p.flap * RAD);
   ctx.rotate(p.rotation * RAD);
   ctx.scale(p.scale, p.scale);
   // 火焰在装备后面（先画），从喷口沿图片的 +y（背包朝下）喷出

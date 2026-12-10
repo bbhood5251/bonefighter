@@ -72,7 +72,7 @@ export interface PackPart {
   pivot: [number, number];
   custom: boolean;
   px: [number, number] | null;
-  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number]; sway?: number };
+  extra: { hidesHair?: true; layer?: 'behind' | 'under' | 'body' | 'over' | 'front'; offset?: [number, number]; sway?: number; flap?: number };
   thrusters?: [number, number][];
   /** 状态图（头上的就是表情图）：状态、文件名或内嵌的 data URL、上传时用的素材名 */
   faces?: { mood: 'attack' | 'hurt' | 'down' | 'win'; ref: string; assetId: string }[];

@@ -1616,7 +1616,7 @@
   "name": "扑袭",
   "stance": "air",
   "kind": "special",
-  "startup": 7,
+  "startup": 34,
   "active": 40,
   "recovery": 6,
   "damage": 30,

@@ -119,7 +119,7 @@ const ITEMS: EquipItem[] = [
   { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3, mag: 1 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
 
   { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [cape('cape_wind', [40, 22])] },
-  { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [back('wings', [62, 44])] },
+  { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [{ ...back('wings', [62, 44]), flap: 1 }] },
   {
     // 盾卫的塔盾：平时背在背上；防御（被动「格挡」）和用盾的招（铁壁、防反、盾牌冲锋）时挂到前面那只手的小臂上
     id: 'shield_back', name: '背负塔盾', slot: 'back', stats: { str: 0, agi: -1, end: 7, wgt: 8 }, tags: ['metal', 'heavy', 'shield'],

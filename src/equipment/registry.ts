@@ -66,6 +66,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),
+    ...(num(p.flap, 0) > 0 ? { flap: Math.min(1, num(p.flap, 0)) } : {}),
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
     ...(typeof p.damaged === 'string' && p.damaged ? { damaged: p.damaged } : {}),
     ...(typeof p.broken === 'string' && p.broken ? { broken: p.broken } : {}),

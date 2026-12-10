@@ -72,7 +72,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   pounce: {
     name: 'Pounce Strike',
     notation: 'Air 63214K',
-    desc: 'In the air, once high enough (110px up; a short hop is too low), flap once and swoop down claws first (a jump-in: blockable standing, not crouching). On hit it only does light-punch damage, but you vault over and land behind them while they reel far back with their back to you: free follow-up. Long recovery on whiff. Bound to the claws',
+    desc: 'In the air, once high enough (110px up; a short hop is too low), hang in the air beating your wings back for half a second, then swoop down claws first (a jump-in: blockable standing, not crouching). You hold still while charging, an easy anti-air target. On hit it only does light-punch damage, but you vault over and land behind them while they reel far back with their back to you: free follow-up. Long recovery on whiff. Bound to the claws',
   },
   blood_kill: {
     name: 'Blood Kill',

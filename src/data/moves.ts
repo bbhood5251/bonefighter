@@ -202,9 +202,10 @@ export interface MoveData {
   /**
    * 跳起来的招（扑袭）：地面招第 frame 帧离地，进入空中状态；空中招第 frame 帧把速度换成这个（振翅弹一下）。
    * vx 往前、vy 往上，子像素/帧，照常受重力，招式接着在空中走完；落地就结束招式。用空中的受击框、会被对空打下来。
+   * hover（空中招）：弹出去之前悬在空中不动（振翅蓄力，扑袭的半秒前摇），这段时间照样挨打。
    * landing：没打中就落地（扑空）时多停这么多帧落地硬直。判定一直留到落地（打中一下就不再打）
    */
-  leap?: { frame: number; vx: number; vy: number; landing?: number };
+  leap?: { frame: number; vx: number; vy: number; landing?: number; hover?: boolean };
   /**
    * 空中的招离地至少多少像素才放得出来（扑袭：小跳够不着、大跳刚起跳也不行，得跳到一定高度），
    * 防止落地马上起跳再放一次接成无限连
@@ -1619,15 +1620,16 @@ const list: MoveData[] = [
   },
   {
     // 扑袭（空中必杀技）：跳到离地 110 像素以上才放得出来（小跳够不着，落地马上起跳也得等一会儿，接不成无限连），
-    // 振一下翅膀往前上方弹出去、双爪朝前扑下来。是跳攻，站着防得住、蹲着防不住；人在空中，对空能打下来。
+    // 先悬在空中往后扇翅膀蓄力半秒（30 帧，这段时间不动、照样挨打，看到了能对空、能走开），
+    // 再往前上方弹出去、双爪朝前扑下来。是跳攻，站着防得住、蹲着防不住；人在空中，对空能打下来。
     // 碰到对手只有轻拳的伤害，一手按住对手的头往前翻一整圈越过去，落在身后；对手被扑得重重往后一仰（长硬直），
     // 背对着落地的你，正好接着打背后。打空落地有硬直
     id: 'sp_pounce', name: '扑袭', stance: 'air', special: true, hitstop: 8, push: 0,
     motion: { input: '63214', button: 'K', window: 18 },
-    startup: 7, active: 40, recovery: 6,
+    startup: 34, active: 40, recovery: 6,
     minHeight: 110,
-    leap: { frame: 3, vx: 680, vy: 420, landing: 14 },
-    passThrough: [3, 60],
+    leap: { frame: 30, vx: 680, vy: 420, landing: 14, hover: true },
+    passThrough: [30, 90],
     vault: { frames: 18, gap: 46 },
     hitboxes: [{ x: 0, y: -30, w: 46, h: 72 }],
     damage: 30, hitstun: 40, blockstun: 12, level: 'high',

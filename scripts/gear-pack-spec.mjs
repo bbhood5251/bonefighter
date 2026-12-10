@@ -294,6 +294,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
       if (part.layer !== undefined && !LAYERS.includes(part.layer)) problems.push(`${at}：layer 只能是 ${LAYERS.join(' / ')}`);
       if (part.offset !== undefined && !pair(part.offset)) problems.push(`${at}：offset 要是 [x, y]`);
       if (part.sway !== undefined && !(typeof part.sway === 'number' && part.sway >= 0 && part.sway <= 1)) problems.push(`${at}：sway（飘动）要是 0~1 的数`);
+      if (part.flap !== undefined && !(typeof part.flap === 'number' && part.flap >= 0 && part.flap <= 1)) problems.push(`${at}：flap（扇动）要是 0~1 的数`);
       if (part.thrusters !== undefined && !(Array.isArray(part.thrusters) && part.thrusters.length <= 4 && part.thrusters.every(pair))) problems.push(`${at}：thrusters 要是 [[x, y], ...]，最多 4 个`);
 
       let px = null;
@@ -385,6 +386,7 @@ export function checkPack(raw, slots, sizeOf, moveRef) {
           ...(LAYERS.includes(part.layer) ? { layer: part.layer } : it.slot === 'skin' || it.slot === 'face' ? { layer: 'body' } : {}),
           ...(pair(part.offset) ? { offset: [...part.offset] } : {}),
           ...(typeof part.sway === 'number' && part.sway > 0 && part.sway <= 1 ? { sway: part.sway } : {}),
+          ...(typeof part.flap === 'number' && part.flap > 0 && part.flap <= 1 ? { flap: part.flap } : {}),
         },
         ...(Array.isArray(part.thrusters) && part.thrusters.length && part.thrusters.every(pair) ? { thrusters: part.thrusters.map((t) => [...t]) } : {}),
         ...(faces.length ? { faces } : {}),

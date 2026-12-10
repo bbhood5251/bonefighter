@@ -16,7 +16,7 @@ import {
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { clipMeta, strikeLimb } from './animations';
-import { animate, grabCarry, holdThrust, moveAnim } from './animator';
+import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
 import { GEAR_SLOTS } from '../logic/gear';
@@ -288,6 +288,7 @@ export class Renderer {
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
     const thrust = jet ? (f.jetDash ? 1 : Math.max(f.vy > 0 ? 0.3 : 0, 1 - f.stateFrame / 18)) : holdThrust(f, s.builds[idx]);
+    const flap = wingFlap(f, s.builds[idx]);
     this.drawTrail(s, f, idx, look, x, y, size);
     const pal = look.palette ?? PALETTES[idx];
     // 属性色描边：平时淡淡一圈，判定生效的那几帧、能量攒满时亮起来
@@ -303,7 +304,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear });
+      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
       ctx.save();
       ctx.shadowColor = '#ffc21a';
       ctx.shadowBlur = 14;
@@ -334,7 +335,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear });
+    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
   }
