@@ -32,7 +32,7 @@ function backFlip(clip: string, f: Fighter): string {
   return f.vx * f.facing < 0 && CLIPS[`${clip}_back`] ? `${clip}_back` : clip;
 }
 
-export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, swaps?: ClipSwaps, jumpClip?: string): AnimFrame {
+export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, swaps?: ClipSwaps, jumpClip?: string, walkClip = 'walk'): AnimFrame {
   const g = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: true });
   const a = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: false });
   const mv = (grounded: boolean): AnimFrame => ({ ...moveAnim(moveOf(build, f.move!.id), f.move!.frame, swaps), grounded, move: true });
@@ -41,9 +41,9 @@ export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, sw
     case 'idle':
       return g('idle', f.stateFrame);
     case 'walkF':
-      return g('walk', f.stateFrame * walkRate.fwd);
+      return g(walkClip, f.stateFrame * walkRate.fwd);
     case 'walkB':
-      return g('walk', -f.stateFrame * walkRate.back);
+      return g(walkClip, -f.stateFrame * walkRate.back);
     case 'run':
       return g('run', f.stateFrame * walkRate.run);
     case 'runStop':

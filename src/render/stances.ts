@@ -30,6 +30,16 @@ export interface Stance {
   clips?: Partial<Record<string, string>>;
   /** 起跳的动作片段（不写 = 默认的收腿跳）。从离地那一帧播起，播完停在最后一帧。纯外观 */
   jump?: string;
+  /**
+   * 走路的片段（不写 = 通用的 walk）。通用的走路是按空手道的腿写的增量，腿的前后和空手道差很多的站姿
+   * （太极）叠上去两只脚不会轮流着地，就给它一个自己的片段。纯外观，片段长度要和 walk 一样
+   */
+  walk?: string;
+}
+
+/** 这个站姿走路播哪个片段 */
+export function walkClip(st: Stance): string {
+  return st.walk ?? 'walk';
 }
 
 const BONE_NAMES = BONES.map((b) => b.name);
@@ -114,12 +124,15 @@ export const STANCES: readonly Stance[] = [
     desc: tr('立身松胯，前手平伸探在身前，后手护在胸前，呼吸又慢又匀', 'Upright and relaxed, lead hand reaching out in front, rear hand guarding the chest, slow even breathing'),
     guard: {
       ...G, torso: -86, neck: -6,
-      upper_arm_R: 112, forearm_R: -40, hand_R: -10, upper_arm_L: 138, forearm_L: -70, hand_L: 0,
-      ...legs(64, 28, 110, 10),
+      // pose 编辑器给的关键帧。近手原本是小臂 159°（超出手肘活动范围），用 IK 换成手放在同一个位置的合法角度
+      upper_arm_R: 126, forearm_R: -154, hand_R: -10, upper_arm_L: 101, forearm_L: -17, hand_L: 0,
+      // 腿：关键帧里是远侧的腿在前；所有通用招式都按近侧的腿在前写，所以左右对调。
+      // 近侧的膝盖比关键帧弯一点（小腿 10 → 26）：走路片段叠上去不会顶到膝盖的活动范围，不然后退时那只脚被卡住不动
+      thigh_R: 36, shin_R: 26, foot_R: -50, thigh_L: 114, shin_L: 28, foot_L: -145,
     },
     // 蹲下：和空手道一样蹲到底（站姿的腿比空手道直，按增量算会蹲不下去），上身比空手道立一点，双手还伸在身前
     crouch: { ...REF_POSES.crouch, torso: -60, neck: -16, upper_arm_R: 104, forearm_R: -52, hand_R: -28, upper_arm_L: 128, forearm_L: -84, hand_L: -24 },
-    idleRate: 0.45, idleAmp: 0.7, yaw: 26,
+    idleRate: 0.45, idleAmp: 0.7, yaw: 34, jump: 'jump_taichi', walk: 'walk_taichi',
   }),
 ];
 

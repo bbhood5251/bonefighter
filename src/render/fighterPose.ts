@@ -7,7 +7,7 @@ import { CLIPS, angleDiff, clipMeta, strikeLimb } from './animations';
 import { animate, type AnimRates } from './animator';
 import { LIMB_CHAINS, limbTip, reachTip, type Point } from './ik';
 import { lowestPoint, solvePose, type Pose, type SolvedSkeleton } from './skeleton';
-import { stancePose, stanceTurn, type Stance } from './stances';
+import { stancePose, stanceTurn, walkClip, type Stance } from './stances';
 
 // 角色最终姿势 = 站姿 + 动作增量 → 贴地 → 出招肢体 IK 对准判定框。
 // 坐标约定：骨盆坐标系 x 向前、y 向下；「局部坐标」x 向前、y 为离脚底的高度（与判定框一致）。
@@ -30,7 +30,7 @@ export interface FighterPose {
 
 /** force：不看逻辑状态，直接播这个片段（胜利动作用） */
 export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?: { clip: string; frame: number }): FighterPose {
-  const a = force && CLIPS[force.clip] ? { ...force, grounded: true, move: false } : animate(f, walkRates(st, build), build, st.clips, st.jump);
+  const a = force && CLIPS[force.clip] ? { ...force, grounded: true, move: false } : animate(f, walkRates(st, build), build, st.clips, st.jump, walkClip(st));
   let pose = stancePose(st, a.clip, a.frame);
   let sk = solvePose(pose);
   const px = pose.rootX ?? 0;
@@ -38,7 +38,7 @@ export function poseFighter(f: Fighter, build: FighterBuild, st: Stance, force?:
   // 实际的转身角度：站姿平时就朝镜头转开一点，再加上片段自己的
   const yaw = stanceTurn(st, a.clip, a.frame, pose.yaw ?? 0);
 
-  if (a.clip === 'walk' && (f.state === 'walkF' || f.state === 'walkB')) {
+  if (a.clip === walkClip(st) && (f.state === 'walkF' || f.state === 'walkB')) {
     pose = plantFoot(f, build, st, pose, sk);
     sk = solvePose(pose);
   }
@@ -117,12 +117,12 @@ const strideCache = new Map<string, number>();
 export function walkStride(st: Stance): number {
   const hit = strideCache.get(st.id);
   if (hit !== undefined) return hit;
-  const L = CLIPS.walk.length;
+  const L = CLIPS[walkClip(st)].length;
   let sum = 0;
   let n = 0;
   let prev: { foot: string; x: number } | null = null;
   for (let t = 0; t <= L; t++) {
-    const planted = plantedFoot(solvePose(stancePose(st, 'walk', t)));
+    const planted = plantedFoot(solvePose(stancePose(st, walkClip(st), t)));
     if (prev && prev.foot === planted.foot) {
       sum += Math.abs(planted.x - prev.x);
       n++;
@@ -168,8 +168,8 @@ function walkTable(st: Stance): { foot: string[]; x: number[] } {
   let t = tableCache.get(st.id);
   if (t) return t;
   t = { foot: [], x: [] };
-  for (let tau = 0; tau < CLIPS.walk.length; tau += TABLE_STEP) {
-    const p = plantedFoot(solvePose(stancePose(st, 'walk', tau)));
+  for (let tau = 0; tau < CLIPS[walkClip(st)].length; tau += TABLE_STEP) {
+    const p = plantedFoot(solvePose(stancePose(st, walkClip(st), tau)));
     t.foot.push(p.foot);
     t.x.push(p.x);
   }
@@ -178,7 +178,7 @@ function walkTable(st: Stance): { foot: string[]; x: number[] } {
 }
 
 function sampleTable(t: { foot: string[]; x: number[] }, tau: number): { foot: string; x: number } {
-  const L = CLIPS.walk.length;
+  const L = t.foot.length * TABLE_STEP;
   const i = Math.round((((tau % L) + L) % L) / TABLE_STEP) % t.foot.length;
   return { foot: t.foot[i], x: t.x[i] };
 }
@@ -199,7 +199,7 @@ function plantFoot(f: Fighter, b: FighterBuild, st: Stance, pose: Pose, sk: Solv
 
   // 往回找这只脚开始着地的时刻（真实帧）
   const ds = TABLE_STEP / rate;
-  const maxBack = CLIPS.walk.length / rate;
+  const maxBack = CLIPS[walkClip(st)].length / rate;
   let s0 = s;
   while (s0 - ds >= 0 && s - (s0 - ds) < maxBack && sampleTable(table, dir * (s0 - ds) * rate).foot === cur.foot) s0 -= ds;
 

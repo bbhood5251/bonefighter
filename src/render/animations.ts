@@ -148,7 +148,30 @@ const HANDSPIN: Pose = {
   thigh_R: 8, shin_R: 0, foot_R: -40, thigh_L: -30, shin_L: 140, foot_L: -110, rootX: 0,
 };
 /** 太极站姿的手（和 render/stances.ts 里太极的 guard 一样）：前手平伸、后手护胸 */
-const TAICHI_ARMS: Pose = { upper_arm_R: 112, forearm_R: -40, hand_R: -10, upper_arm_L: 138, forearm_L: -70, hand_L: 0 };
+const TAICHI_ARMS: Pose = { upper_arm_R: 126, forearm_R: -154, hand_R: -10, upper_arm_L: 101, forearm_L: -17, hand_L: 0 };
+/**
+ * 太极站姿换成 pose 编辑器的关键帧以后腿的角度变了，按旧站姿写的出招中间帧用它保持原来的腿：
+ * 增量片段 = 新站姿 + (帧 − 空手道)，所以帧上加「旧站姿 − 新站姿」就和以前一样
+ */
+function tcOld(p: Pose): Pose {
+  const d: Pose = { thigh_R: 28, foot_R: -42, thigh_L: -4, foot_L: 25 };
+  const out: Pose = { ...p };
+  for (const k of Object.keys(d)) out[k] = (p[k] ?? 0) + d[k];
+  return out;
+}
+/** 太极在空中的双手（照 pose 编辑器给的跳重脚关键帧）：近侧的手高举、远侧的手往后下方伸直。直接取值 */
+const TAICHI_AIR_ARMS: Pose = { upper_arm_R: -79, forearm_R: 8, hand_R: -10, upper_arm_L: 66, forearm_L: 8, hand_L: 0 };
+/** 太极在空中（直接取值）：腿照旧站姿的收腿跳，双手是 TAICHI_AIR_ARMS */
+const TAICHI_JUMP: Pose = {
+  pelvis: 0, torso: -88, neck: -6, head: 0, rootX: 0, rootY: 0, ...TAICHI_AIR_ARMS,
+  thigh_R: -11, shin_R: 108, foot_R: -97, thigh_L: 33, shin_L: 102, foot_L: -135,
+};
+/** 太极 · 腾空蹬脚打出去的那一刻（pose 编辑器给的关键帧，直接取值）：远侧的腿朝前蹬直，近侧的腿收着，仰头 */
+const TAICHI_JHK: Pose = {
+  pelvis: 0, torso: -67, neck: 29, head: -30, rootX: 0, rootY: 0,
+  upper_arm_R: -79, forearm_R: 8, hand_R: -10, upper_arm_L: 66, forearm_L: 8, hand_L: 0,
+  thigh_R: -37, shin_R: 130, foot_R: -77, thigh_L: -12, shin_L: 3, foot_L: -21, yaw: 0,
+};
 /** 太极仆步：后腿折到底坐低，前腿贴着地面伸直、脚尖翘起；前手顺着前腿探出，后手勾在身后 */
 const TAICHI_CREEP: Pose = {
   ...CROUCH, torso: -48, neck: -24, upper_arm_R: 72, forearm_R: -6, hand_R: -20, upper_arm_L: 248, forearm_L: 6, hand_L: 70,
@@ -456,6 +479,14 @@ export const CLIPS: Record<string, Clip> = {
     [48, GUARD],
   ]),
   walk: clip(32, true, [
+    [0, walkKey(50, 45, 115, 5)],
+    [8, walkKey(75, 20, 90, 55)],
+    [16, walkKey(110, 10, 55, 40)],
+    [24, walkKey(85, 55, 80, 20)],
+    [32, walkKey(50, 45, 115, 5)],
+  ]),
+  /** 太极走路：腿直接照空手道的走路取值（两只脚轮流着地），上身和双手还是太极的架势 */
+  walk_taichi: clip(32, true, [
     [0, walkKey(50, 45, 115, 5)],
     [8, walkKey(75, 20, 90, 55)],
     [16, walkKey(110, 10, 55, 40)],
@@ -793,6 +824,8 @@ export const CLIPS: Record<string, Clip> = {
     [30, { ...JUMP, pelvis: 360 }],
   ]),
   /** 向后跳的筋斗：同一团身，往后翻（骨盆转 -360°） */
+  /** 太极起跳：腿照常收起，双手保持跳重脚那样（近侧的手高举、远侧的手往后下方伸） */
+  jump_taichi: clip(1, false, [[0, TAICHI_JUMP]]),
   jump_flip_back: clip(30, false, [
     [0, { ...JUMP, pelvis: 0 }],
     [4, { ...FLIP_TUCK, pelvis: 0 }],
@@ -963,49 +996,49 @@ export const CLIPS: Record<string, Clip> = {
   /** 太极 · 双按掌：坐身、双手收到胸前掌心朝前，跟上半步双掌一起按出去（判定帧 9~12） */
   s_hp_taichi: clip(29, false, [
     [0, { ...GUARD, ...TAICHI_ARMS }],
-    [5, {
+    [5, tcOld({
       ...GUARD, torso: -94, neck: -2, upper_arm_R: 150, forearm_R: -122, hand_R: -45, upper_arm_L: 158, forearm_L: -126, hand_L: -45,
       ...legs(66, 40, 118, 24), rootX: -4, rootY: 3, yaw: 10,
-    }],
-    [9, {
+    })],
+    [9, tcOld({
       ...GUARD, torso: -78, neck: -10, upper_arm_R: 98, forearm_R: -14, hand_R: -62, upper_arm_L: 104, forearm_L: -18, hand_L: -62,
       ...legs(40, 40, 128, 4), rootX: 8, yaw: -10,
-    }],
-    [12, {
+    })],
+    [12, tcOld({
       ...GUARD, torso: -78, neck: -10, upper_arm_R: 98, forearm_R: -14, hand_R: -62, upper_arm_L: 104, forearm_L: -18, hand_L: -62,
       ...legs(40, 40, 128, 4), rootX: 8, yaw: -10,
-    }],
-    [20, { ...GUARD, torso: -84, upper_arm_R: 110, forearm_R: -40, hand_R: -40, upper_arm_L: 125, forearm_L: -60, hand_L: -30, ...legs(48, 34, 122, 10), rootX: 4 }],
+    })],
+    [20, tcOld({ ...GUARD, torso: -84, upper_arm_R: 110, forearm_R: -40, hand_R: -40, upper_arm_L: 125, forearm_L: -60, hand_L: -30, ...legs(48, 34, 122, 10), rootX: 4 })],
     [29, { ...GUARD, ...TAICHI_ARMS }],
   ]),
   /** 太极 · 金鸡独立：前膝提到腰上顶出去，前手护到脸边，后手往下按在胯旁（判定帧 4~6） */
   s_lk_taichi: clip(18, false, [
     [0, { ...GUARD, ...TAICHI_ARMS }],
-    [2, { ...GUARD, torso: -90, thigh_R: 10, shin_R: 90, foot_R: -60, ...legsBack(96, 4), upper_arm_R: 140, forearm_R: -100, hand_R: -20, upper_arm_L: 160, forearm_L: -40, hand_L: -50 }],
-    [4, { ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 }],
-    [6, { ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 }],
-    [10, { ...GUARD, torso: -90, thigh_R: 20, shin_R: 80, foot_R: -70, ...legsBack(100, 6), upper_arm_R: 130, forearm_R: -80, hand_R: -20, upper_arm_L: 160, forearm_L: -50, hand_L: -40 }],
+    [2, tcOld({ ...GUARD, torso: -90, thigh_R: 10, shin_R: 90, foot_R: -60, ...legsBack(96, 4), upper_arm_R: 140, forearm_R: -100, hand_R: -20, upper_arm_L: 160, forearm_L: -40, hand_L: -50 })],
+    [4, tcOld({ ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 })],
+    [6, tcOld({ ...GUARD, torso: -94, neck: -4, thigh_R: -32, shin_R: 122, foot_R: -40, ...legsBack(94, 2), upper_arm_R: 150, forearm_R: -132, hand_R: -10, upper_arm_L: 178, forearm_L: -12, hand_L: -80, rootX: 3 })],
+    [10, tcOld({ ...GUARD, torso: -90, thigh_R: 20, shin_R: 80, foot_R: -70, ...legsBack(100, 6), upper_arm_R: 130, forearm_R: -80, hand_R: -20, upper_arm_L: 160, forearm_L: -50, hand_L: -40 })],
     [18, { ...GUARD, ...TAICHI_ARMS }],
   ]),
   /** 太极 · 白鹤分脚：双手在胸前十字交叉、提膝，再双手一前一后分开、前脚蹬出去（判定帧 10~13） */
   s_hk_taichi: clip(32, false, [
     [0, { ...GUARD, ...TAICHI_ARMS }],
-    [5, {
+    [5, tcOld({
       ...GUARD, torso: -90, neck: -4, upper_arm_R: 122, forearm_R: -118, hand_R: -20, upper_arm_L: 116, forearm_L: -126, hand_L: -20,
       thigh_R: -40, shin_R: 120, foot_R: -60, ...legsBack(94, 4),
-    }],
-    [10, {
+    })],
+    [10, tcOld({
       ...GUARD, torso: -98, neck: 4, upper_arm_R: 66, forearm_R: -10, hand_R: -50, upper_arm_L: 290, forearm_L: 8, hand_L: -40,
       thigh_R: -12, shin_R: 4, foot_R: -82, ...legsBack(96, 2), rootX: 2,
-    }],
-    [13, {
+    })],
+    [13, tcOld({
       ...GUARD, torso: -98, neck: 4, upper_arm_R: 66, forearm_R: -10, hand_R: -50, upper_arm_L: 290, forearm_L: 8, hand_L: -40,
       thigh_R: -12, shin_R: 4, foot_R: -82, ...legsBack(96, 2), rootX: 2,
-    }],
-    [20, {
+    })],
+    [20, tcOld({
       ...GUARD, torso: -92, upper_arm_R: 80, forearm_R: -30, hand_R: -40, upper_arm_L: 250, forearm_L: 0, hand_L: -30,
       thigh_R: -30, shin_R: 112, foot_R: -60, ...legsBack(98, 6),
-    }],
+    })],
     [32, { ...GUARD, ...TAICHI_ARMS }],
   ]),
   /** 太极 · 托天掌：从蹲姿往上站，前手掌心朝前上方斜着推出去（45°），后手收在胸前（判定帧 6~10） */
@@ -1017,13 +1050,13 @@ export const CLIPS: Record<string, Clip> = {
     [20, { ...CROUCH, torso: -70, upper_arm_R: 110, forearm_R: -50, hand_R: -30, upper_arm_L: 135, forearm_L: -90, hand_L: -10 }],
     [29, { ...CROUCH, ...TAICHI_ARMS }],
   ]),
-  /** 太极 · 腾空蹬脚：照骨头踢的姿势——身子后倒、远侧的腿朝前上方蹬直、近侧的腿收在身下，双臂张开（判定帧 8~15） */
+  /** 太极 · 腾空蹬脚：照 pose 编辑器给的关键帧——远侧的腿朝前蹬直、近侧的腿收在身下，近手高举、远手往后伸（判定帧 8~15） */
   j_hk_taichi: clip(22, false, [
-    [0, JUMP],
-    [4, { ...JUMP, torso: -110, neck: 10, thigh_L: -40, shin_L: 120, foot_L: -70, thigh_R: -50, shin_R: 140, foot_R: -60, upper_arm_L: 140, forearm_L: -40, upper_arm_R: 60, forearm_R: -20, yaw: 8 }],
-    [8, BONEKICK],
-    [15, BONEKICK],
-    [22, { ...JUMP, yaw: 0 }],
+    [0, TAICHI_JUMP],
+    [4, { ...TAICHI_JHK, torso: -78, neck: 14, head: -14, thigh_L: -30, shin_L: 110, foot_L: -60, thigh_R: -20, shin_R: 140 }],
+    [8, TAICHI_JHK],
+    [15, TAICHI_JHK],
+    [22, TAICHI_JUMP],
   ]),
   /** 太极 · 仆步下势：后腿蹲到底，前腿贴着地面伸直铲出去，前手顺着前腿探出，后手勾在身后（判定帧 9~12） */
   c_hk_taichi: clip(34, false, [
@@ -2281,6 +2314,8 @@ export const CLIP_META: Record<string, ClipMeta> = {
   j_hk_ninja: { ref: 'stand' },
   jump_flip: { ref: 'stand', override: ['pelvis'] },
   jump_flip_back: { ref: 'stand', override: ['pelvis'] },
+  jump_taichi: { ref: 'stand', override: WHOLE },
+  walk_taichi: { ref: 'stand', override: [...LEG_R, ...LEG_L] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
   j_hk_waltz: { ref: 'stand', strike: 'leg_R', override: ['pelvis'], trail: true },
   j_hp_waltz: { ref: 'stand', strike: 'arm_R', trail: true },
@@ -2305,7 +2340,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   c_hk_taichi: { ref: 'crouch', strike: 'leg_R', override: ARMS, overrideIn: [0, 3, 26, 34] },
   c_hp_taichi: { ref: 'crouch', strike: 'arm_R', override: ARMS, overrideIn: [0, 2, 20, 29] },
   // 姿势和骨头踢一样整身取值（站姿不影响），蹬出去的是远侧那条腿
-  j_hk_taichi: { ref: 'stand', strike: 'leg_L', override: WHOLE, overrideIn: [0, 3, 17, 22] },
+  j_hk_taichi: { ref: 'stand', strike: 'leg_L', override: WHOLE },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
   throw_f: {
     ref: 'stand', override: ARMS, backThrow: 'throw_b',

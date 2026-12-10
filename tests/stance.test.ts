@@ -9,7 +9,7 @@ import { moveAnim } from '../src/render/animator';
 import { plantedFoot, poseFighter } from '../src/render/fighterPose';
 import { JOINT_LIMITS, limbTip, reachTip } from '../src/render/ik';
 import { solvePose } from '../src/render/skeleton';
-import { STANCES, stanceById, stancePose } from '../src/render/stances';
+import { STANCES, stanceById, stancePose, walkClip } from '../src/render/stances';
 
 // 站姿系统的自动校验：任何站姿下出招都打在判定框里、站立时双脚着地、走路不滑步。
 
@@ -136,6 +136,20 @@ describe('出招对准判定框', () => {
           expect(tip.y, label).toBeLessThanOrEqual(box.y + box.h + 1);
         }
       }
+    });
+  }
+});
+
+describe('走路两只脚轮流着地', () => {
+  // 曾经：太极站姿的前后腿和空手道差很多，通用走路叠上去近侧的脚一直着地、远侧的脚只是来回晃，后退时看着一只脚不动
+  for (const st of STANCES) {
+    it(`${st.name}：一个走路循环里每只脚着地的时间在 30%~70%`, () => {
+      const clip = walkClip(st);
+      let r = 0;
+      const n = CLIPS[clip].length;
+      for (let t = 0; t < n; t++) if (plantedFoot(solvePose(stancePose(st, clip, t))).foot === 'foot_R') r++;
+      expect(r / n, st.id).toBeGreaterThanOrEqual(0.3);
+      expect(r / n, st.id).toBeLessThanOrEqual(0.7);
     });
   }
 });

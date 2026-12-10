@@ -305,8 +305,9 @@ describe('各站姿空中的招', () => {
   it('忍者：起跳带一个筋斗，只是动作——不会二段跳', () => {
     for (const st of STANCES) expect(build(st.id).passives, st.id).not.toContain('double_jump');
     expect(jumpAttack('ninja', 0, { again: true }).jumps).toBe(1);
-    // 筋斗：只有忍者站姿有，骨盆转一整圈
-    expect(STANCES.filter((x) => x.jump).map((x) => x.id)).toEqual(['ninja']);
+    // 筋斗：只有忍者站姿有，骨盆转一整圈（太极也换了起跳片段，但只是双手的姿势，不翻）
+    expect(STANCES.filter((x) => x.jump).map((x) => x.id)).toEqual(['ninja', 'taichi']);
+    expect(CLIPS.jump_taichi.keys.every((k) => !k.pose.pelvis)).toBe(true);
     const flip = CLIPS[stanceById('ninja').jump!];
     expect(flip.keys[0].pose.pelvis).toBe(0);
     expect(flip.keys[flip.keys.length - 1].pose.pelvis).toBe(360);
