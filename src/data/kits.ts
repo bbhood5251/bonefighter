@@ -100,7 +100,7 @@ const KIT_LIST: Kit[] = [
  */
 const BOSS_LIST: Kit[] = [
   {
-    id: 'ma_dashuai', name: '马大帅', boss: true, blurb: '探掌、双按掌、金鸡独立、白鹤分脚、仆步下势、崩掌',
+    id: 'ma_dashuai', name: '马大帅', boss: true, blurb: '探掌、双按掌、金鸡独立、白鹤分脚、托天掌、仆步下势、腾空蹬脚、崩掌',
     stance: 'taichi', victory: 'bow', body: 'standard:110:110', tagline: '太极宗师：借力打力，一掌把人按出场外',
     colors: 'hair:e8e4dc,skin:d9b28f,gi:f1ede2,pants:1f1f24,neon:f4f4f4',
     loadout: {

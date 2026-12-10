@@ -57,6 +57,8 @@ export const EN_MOVES: Record<string, { name: string }> = {
   s_lk_taichi: { name: 'Golden Rooster' },
   s_hk_taichi: { name: 'White Crane Kick' },
   c_hk_taichi: { name: 'Snake Creeps Down' },
+  c_hp_taichi: { name: 'Heaven-Lifting Palm' },
+  j_hk_taichi: { name: 'Soaring Heel Kick' },
   // 装备换上的普通技
   c_hp_sword: { name: 'Downward Cleave' },
   j_hp_sword: { name: 'Air Cleave' },

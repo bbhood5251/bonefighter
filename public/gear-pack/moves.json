@@ -569,6 +569,26 @@
    "knockdown"
   ]
  },
+ "c_hp_taichi": {
+  "name": "托天掌",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 7,
+  "active": 5,
+  "recovery": 18,
+  "damage": 88,
+  "level": "mid"
+ },
+ "j_hk_taichi": {
+  "name": "腾空蹬脚",
+  "stance": "air",
+  "kind": "normal",
+  "startup": 9,
+  "active": 8,
+  "recovery": 6,
+  "damage": 98,
+  "level": "high"
+ },
  "c_hp_sword": {
   "name": "下砍",
   "stance": "crouch",

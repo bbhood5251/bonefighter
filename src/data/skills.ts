@@ -416,6 +416,16 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['ironwaltz'] },
   },
   {
+    id: 'st_taichi_chp', name: '托天掌', kind: 'normal', grants: 'c_hp_taichi', replaces: 'crouch.HP',
+    desc: '太极站姿：蹲重拳变成站起来、前手掌心朝前上方斜着推出去的托天掌，对空，判定偏前',
+    requires: { stance: ['taichi'] },
+  },
+  {
+    id: 'st_taichi_jhk', name: '腾空蹬脚', kind: 'normal', grants: 'j_hk_taichi', replaces: 'air.HK',
+    desc: '太极站姿：跳重脚照骨头踢的样子，身子后倒、一条腿笔直朝前上方蹬出去，判定偏高、留得久',
+    requires: { stance: ['taichi'] },
+  },
+  {
     id: 'st_sweep_taichi', name: '仆步下势', kind: 'normal', grants: 'c_hk_taichi', replaces: 'crouch.HK',
     desc: '太极站姿：一条腿蹲到底，另一条腿贴着地面铲出去，距离远、击倒，收招慢',
     requires: { stance: ['taichi'] },

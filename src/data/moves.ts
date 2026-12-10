@@ -783,6 +783,22 @@ const list: MoveData[] = [
     hurtExtend: { x: 20, y: 0, w: 76, h: 26 },
     damage: 92, hitstun: 0, blockstun: 13, level: 'low', knockdown: true,
   },
+  {
+    // 托天掌：从蹲姿站起来，前手掌心朝前上方斜着推出去（45°），对空。出手和收招都比蹲重拳慢一点，判定偏前
+    id: 'c_hp_taichi', name: '托天掌', stance: 'crouch', ...HEAVY, push: 900,
+    startup: 7, active: 5, recovery: 18,
+    hitboxes: [{ x: 28, y: 104, w: 48, h: 52 }],
+    hurtExtend: { x: 14, y: 100, w: 46, h: 56 },
+    damage: 88, hitstun: 21, blockstun: 16, level: 'mid', specialCancel: true,
+  },
+  {
+    // 腾空蹬脚：照骨头踢的样子——身子往后倒，远侧那条腿笔直朝前上方蹬出去，近侧的腿收在身下，双臂张开。
+    // 判定偏高、留得久，空对空好用，压站着的对手要早按
+    id: 'j_hk_taichi', name: '腾空蹬脚', stance: 'air', ...HEAVY,
+    startup: 9, active: 8, recovery: 6,
+    hitboxes: [{ x: 30, y: 50, w: 58, h: 44 }],
+    damage: 98, hitstun: 19, blockstun: 14, level: 'high', sound: { swing: 'whoosh_heavy' },
+  },
   // ---------------- 剑技（data/skills.ts 的 sword_* 规则：背着剑、够轻、力敏够高，依次换掉蹲重拳、跳重拳、蹲轻拳）
   // 都是把背上的剑拔到手里（wield），weapon = 剑长，weaponDir = 砍到位时剑指的方向；声音是刀刃声
   {

@@ -64,13 +64,15 @@ describe('BOSS 装备', () => {
 });
 
 describe('太极站姿（马大帅）', () => {
-  it('站姿存在；站立四键和下重脚都换成太极自己的招', () => {
+  it('站姿存在；站立四键、下重拳、下重脚、跳重脚都换成太极自己的招', () => {
     expect(STANCES.map((s) => s.id)).toContain('taichi');
     const look = kitLook(boss);
     expect(look.stance).toBe('taichi');
     const b = loadoutBuild(boss.loadout, undefined, look.stance, look.body);
     expect(b.normals.stand).toEqual({ LP: 's_lp_taichi', HP: 's_hp_taichi', LK: 's_lk_taichi', HK: 's_hk_taichi' });
     expect(b.normals.crouch.HK).toBe('c_hk_taichi');
+    expect(b.normals.crouch.HP).toBe('c_hp_taichi');
+    expect(b.normals.air.HK).toBe('j_hk_taichi');
     expect(b.commands).toContain('cmd_palm');
   });
 

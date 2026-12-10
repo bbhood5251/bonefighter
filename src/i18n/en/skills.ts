@@ -284,6 +284,14 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'White Crane Kick',
     desc: 'Tai Chi stance: Standing HK crosses the hands, spreads them and thrusts the lead foot out, kicking the opponent far away. No Super Armor',
   },
+  st_taichi_chp: {
+    name: 'Heaven-Lifting Palm',
+    desc: 'Tai Chi stance: Crouching HP rises into a palm pushed up and forward at 45 degrees. Anti-air, reaches further forward',
+  },
+  st_taichi_jhk: {
+    name: 'Soaring Heel Kick',
+    desc: 'Tai Chi stance: Jumping HK leans back like Bone Kick and thrusts one leg straight up and forward. High hitbox that stays out long',
+  },
   st_sweep_taichi: {
     name: 'Snake Creeps Down',
     desc: 'Tai Chi stance: sink onto one leg and slide the other along the floor. Long range, knockdown, slow recovery',

@@ -51,7 +51,7 @@ export const EN_KITS: Record<string, En> = {
   },
   ma_dashuai: {
     name: 'Ma Dashuai',
-    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Snake Creeps Down, Burst Palm',
+    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Burst Palm',
     tagline: 'Tai Chi grandmaster: turns your force against you and pushes you off the stage',
   },
 };

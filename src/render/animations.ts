@@ -154,6 +154,11 @@ const TAICHI_CREEP: Pose = {
   ...CROUCH, torso: -48, neck: -24, upper_arm_R: 72, forearm_R: -6, hand_R: -20, upper_arm_L: 248, forearm_L: 6, hand_L: 70,
   thigh_R: 29, shin_R: 0, foot_R: -89, thigh_L: 40, shin_L: 120, foot_L: -160, rootX: 6,
 };
+/** 太极托天掌推到位：站起来一半，前手朝前上方 45° 伸直、掌根推出去，后手收在胸前 */
+const TAICHI_LIFT: Pose = {
+  ...GUARD, torso: -90, neck: -4, upper_arm_R: 54, forearm_R: -4, hand_R: -50, upper_arm_L: 150, forearm_L: -120, hand_L: -20,
+  ...legs(50, 45, 112, 20), rootX: 6, rootY: -4,
+};
 /** 站姿专属下重脚用到的姿势 */
 /** 忍者下重脚换腿时的过渡：后腿（左）收起来贴着身子，免得从后往前摆的时候把人顶高 */
 const NINJA_TUCK: Pose = { ...CROUCH, thigh_L: 70, shin_L: 110, foot_L: -60 };
@@ -999,6 +1004,23 @@ export const CLIPS: Record<string, Clip> = {
       thigh_R: -30, shin_R: 112, foot_R: -60, ...legsBack(98, 6),
     }],
     [32, { ...GUARD, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 托天掌：从蹲姿往上站，前手掌心朝前上方斜着推出去（45°），后手收在胸前（判定帧 6~10） */
+  c_hp_taichi: clip(29, false, [
+    [0, { ...CROUCH, ...TAICHI_ARMS }],
+    [3, { ...CROUCH, torso: -66, neck: -14, upper_arm_R: 140, forearm_R: -110, hand_R: -50, upper_arm_L: 140, forearm_L: -100, hand_L: -20 }],
+    [6, TAICHI_LIFT],
+    [10, { ...TAICHI_LIFT, rootY: -6 }],
+    [20, { ...CROUCH, torso: -70, upper_arm_R: 110, forearm_R: -50, hand_R: -30, upper_arm_L: 135, forearm_L: -90, hand_L: -10 }],
+    [29, { ...CROUCH, ...TAICHI_ARMS }],
+  ]),
+  /** 太极 · 腾空蹬脚：照骨头踢的姿势——身子后倒、远侧的腿朝前上方蹬直、近侧的腿收在身下，双臂张开（判定帧 8~15） */
+  j_hk_taichi: clip(22, false, [
+    [0, JUMP],
+    [4, { ...JUMP, torso: -110, neck: 10, thigh_L: -40, shin_L: 120, foot_L: -70, thigh_R: -50, shin_R: 140, foot_R: -60, upper_arm_L: 140, forearm_L: -40, upper_arm_R: 60, forearm_R: -20, yaw: 8 }],
+    [8, BONEKICK],
+    [15, BONEKICK],
+    [22, { ...JUMP, yaw: 0 }],
   ]),
   /** 太极 · 仆步下势：后腿蹲到底，前腿贴着地面伸直铲出去，前手顺着前腿探出，后手勾在身后（判定帧 9~12） */
   c_hk_taichi: clip(34, false, [
@@ -2278,6 +2300,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   s_lk_taichi: { ref: 'stand', override: ARMS, overrideIn: [0, 2, 10, 18] },
   s_hk_taichi: { ref: 'stand', strike: 'leg_R', override: ARMS, overrideIn: [0, 3, 22, 32] },
   c_hk_taichi: { ref: 'crouch', strike: 'leg_R', override: ARMS, overrideIn: [0, 3, 26, 34] },
+  c_hp_taichi: { ref: 'crouch', strike: 'arm_R', override: ARMS, overrideIn: [0, 2, 20, 29] },
+  // 姿势和骨头踢一样整身取值（站姿不影响），蹬出去的是远侧那条腿
+  j_hk_taichi: { ref: 'stand', strike: 'leg_L', override: WHOLE, overrideIn: [0, 3, 17, 22] },
   cmd_overhead: { ref: 'stand', strike: 'arm_R' },
   throw_f: {
     ref: 'stand', override: ARMS, backThrow: 'throw_b',
