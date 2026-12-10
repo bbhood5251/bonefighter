@@ -417,7 +417,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'st_taichi_chp', name: '托天掌', kind: 'normal', grants: 'c_hp_taichi', replaces: 'crouch.HP',
-    desc: '太极站姿：蹲重拳变成站起来、前手掌心朝前上方斜着推出去的托天掌，对空，判定偏前',
+    desc: '太极站姿：蹲重拳变成站起来提膝独立、一手托过头顶一手平推的托天掌，头顶上方和身前各有一个判定，对空也打站着的人',
     requires: { stance: ['taichi'] },
   },
   {

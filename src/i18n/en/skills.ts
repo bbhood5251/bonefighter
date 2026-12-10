@@ -286,7 +286,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   st_taichi_chp: {
     name: 'Heaven-Lifting Palm',
-    desc: 'Tai Chi stance: Crouching HP rises into a palm pushed up and forward at 45 degrees. Anti-air, reaches further forward',
+    desc: 'Tai Chi stance: Crouching HP rises onto one leg, one palm lifted overhead and the other pushed forward. Hits both above the head and in front, so it works as anti-air and against standing opponents',
   },
   st_taichi_jhk: {
     name: 'Soaring Heel Kick',

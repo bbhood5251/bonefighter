@@ -156,8 +156,11 @@ const TAICHI_CREEP: Pose = {
 };
 /** 太极托天掌推到位：站起来一半，前手朝前上方 45° 伸直、掌根推出去，后手收在胸前 */
 const TAICHI_LIFT: Pose = {
-  ...GUARD, torso: -90, neck: -4, upper_arm_R: 54, forearm_R: -4, hand_R: -50, upper_arm_L: 150, forearm_L: -120, hand_L: -20,
-  ...legs(50, 45, 112, 20), rootX: 6, rootY: -4,
+  ...GUARD, torso: -96, neck: -2, head: 4,
+  // 近侧的手笔直举过头顶、手掌翻平托着（上）；远侧的手平着推到胸前、立掌（中）
+  upper_arm_R: 14, forearm_R: -6, hand_R: 95, upper_arm_L: 98, forearm_L: -4, hand_L: -70,
+  // 后腿站直，前腿提膝、小腿垂下脚尖勾着
+  thigh_R: -18, shin_R: 118, foot_R: -60, thigh_L: 92, shin_L: 2, foot_L: -94, rootX: 2,
 };
 /** 站姿专属下重脚用到的姿势 */
 /** 忍者下重脚换腿时的过渡：后腿（左）收起来贴着身子，免得从后往前摆的时候把人顶高 */

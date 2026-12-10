@@ -784,11 +784,12 @@ const list: MoveData[] = [
     damage: 92, hitstun: 0, blockstun: 13, level: 'low', knockdown: true,
   },
   {
-    // 托天掌：从蹲姿站起来，前手掌心朝前上方斜着推出去（45°），对空。出手和收招都比蹲重拳慢一点，判定偏前
+    // 托天掌：从蹲姿站起来提膝独立，近侧的手翻掌托过头顶、远侧的手立掌平推到胸前。
+    // 两个判定：头顶上方一个（对空），身前一个（打站着的人）
     id: 'c_hp_taichi', name: '托天掌', stance: 'crouch', ...HEAVY, push: 900,
     startup: 7, active: 5, recovery: 18,
-    hitboxes: [{ x: 28, y: 104, w: 48, h: 52 }],
-    hurtExtend: { x: 14, y: 100, w: 46, h: 56 },
+    hitboxes: [{ x: -4, y: 150, w: 48, h: 58 }, { x: 26, y: 112, w: 50, h: 40 }],
+    hurtExtend: { x: 14, y: 110, w: 46, h: 40 },
     damage: 88, hitstun: 21, blockstun: 16, level: 'mid', specialCancel: true,
   },
   {

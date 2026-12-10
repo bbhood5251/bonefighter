@@ -72,6 +72,11 @@ describe('太极站姿（马大帅）', () => {
     expect(b.normals.stand).toEqual({ LP: 's_lp_taichi', HP: 's_hp_taichi', LK: 's_lk_taichi', HK: 's_hk_taichi' });
     expect(b.normals.crouch.HK).toBe('c_hk_taichi');
     expect(b.normals.crouch.HP).toBe('c_hp_taichi');
+    // 托天掌：头顶上方一个判定（对空）、身前一个判定（中段）
+    const [up, front] = MOVES.c_hp_taichi.hitboxes;
+    expect(up.y).toBeGreaterThanOrEqual(150);
+    expect(front.y + front.h).toBeLessThanOrEqual(up.y + 4);
+    expect(front.x + front.w).toBeGreaterThan(up.x + up.w);
     expect(b.normals.air.HK).toBe('j_hk_taichi');
     expect(b.commands).toContain('cmd_palm');
   });
