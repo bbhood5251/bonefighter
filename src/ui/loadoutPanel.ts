@@ -39,6 +39,8 @@ export interface LoadoutPanelHandlers {
   onColors?(colors: [string, string]): void;
   /** 换了体型：外观立刻预览；属性要「应用并重开」后才生效 */
   onBody?(bodies: [string, string]): void;
+  /** 训练场：谁都能套用 BOSS 套装、穿 BOSS 装备（别的模式只有管理员能） */
+  allowBoss?: boolean;
 }
 
 export class LoadoutPanel {
@@ -50,6 +52,11 @@ export class LoadoutPanel {
   private bodies: [string, string];
   /** 双方的技能取舍（喜好 / 放弃，主界面「自定义角色」里设的）：这里只照着算，不在这里改 */
   prefs: [SkillPrefs, SkillPrefs] = [{}, {}];
+
+  /** 能不能选 BOSS 套装和装备：训练场谁都能，别的模式只有管理员 */
+  private get boss(): boolean {
+    return isAdmin() || !!this.handlers.allowBoss;
+  }
 
   constructor(
     private root: HTMLElement,
@@ -157,9 +164,11 @@ export class LoadoutPanel {
     });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-kit]').forEach((sel) => {
       sel.addEventListener('change', () => {
-        const kit = selectableKits(isAdmin()).find((k) => k.id === sel.value);
+        const kit = selectableKits(this.boss).find((k) => k.id === sel.value);
         if (!kit) return;
         this.loadouts[Number(sel.dataset.kit)] = structuredClone(kit.loadout);
+        // 套装自带站姿（大师马是太极）：一起换上
+        if (kit.stance) this.stances[Number(sel.dataset.kit)] = kit.stance;
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
         this.render();
       });
@@ -252,7 +261,7 @@ export class LoadoutPanel {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
       // 剑客低架的背部只列剑（stanceAllows）
-      const opts = slotItems(slot.id)
+      const opts = slotItems(slot.id, this.boss)
         .filter((it) => stanceAllows(it, this.stances[p]))
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
@@ -274,8 +283,8 @@ export class LoadoutPanel {
       (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,
     ).join('');
     const cur = STANCES.find((s) => s.id === this.stances[p]);
-    // 管理员（调试用）连 BOSS 的套装也能一键套用
-    const kitOpts = selectableKits(isAdmin())
+    // 训练场、管理员（调试用）连 BOSS 的套装也能一键套用
+    const kitOpts = selectableKits(this.boss)
       .map((k) => `<option value="${k.id}" title="${esc(k.blurb)}">${k.boss ? '👑 ' : ''}${esc(k.name)}：${esc(k.blurb)}</option>`)
       .join('');
     const kitRow = `<label><span>${tr('套装', 'Kit')}</span><select data-kit="${p}"><option value="">${tr('一键套用…', 'Apply a Kit…')}</option>${kitOpts}</select></label>`;

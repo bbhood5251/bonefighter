@@ -6,12 +6,13 @@ import { IN } from '../src/logic/input';
 import { createGame, step } from '../src/logic/sim';
 import type { FighterBuild } from '../src/logic/build';
 
-// BOSS 马大帅的五鞭系列（太极）：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
+// BOSS 大师马的五鞭系列（太极）：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
 // 接化发 214P（敏 100）：画圈一秒吸收（最多两下、每下 +50%），画圈时能走，推出白色气浪
 // 五鞭 63214P（力敏 100）：旋身前进两个身位，半秒后出手；转的时候吸收三下、每下 +30%（近身打击也加）
-// 四鞭 41236P（力敏 90）：蓄力最多半秒，蓄满破防；打中长踉跄
-// 三鞭 236K（敏 100 力 80）：往前小跳单手下劈（中段），打中把对手拉近
-// 连鞭 236P（力敏 90）：两连击，先上段（蹲下躲得开）再中段
+// 四鞭 236P（力敏 90）：蓄力最多半秒，蓄满破防；跨一大步够到三个身位；打中长踉跄
+// 三鞭 6LP（敏 100 力 80）：连携小技，往前小跳单手下劈（中段），打中把对手拉近
+// 连鞭 站重拳（力敏 90）：两连击，先上段（蹲下躲得开）再中段
+// 连段：连鞭 → 三鞭 → 四鞭；扑袭绑在后背上
 
 const boss = BOSS_KITS.find((k) => k.id === 'ma_dashuai')!;
 const bossBuild = () => loadoutBuild(boss.loadout, undefined, 'taichi');
@@ -26,12 +27,12 @@ function fight(p1: FighterBuild, p2: FighterBuild, gap: number) {
   return s;
 }
 
-type Ev = { kind: string; attacker: number; damage: number; move?: string; frame: number };
+type Ev = { kind: string; attacker: number; damage: number; combo: number; move?: string; frame: number };
 function run(s: ReturnType<typeof fight>, n: number, p1: (f: number) => number, p2: (f: number) => number = () => 0): Ev[] {
   const evs: Ev[] = [];
   for (let f = 0; f < n; f++) {
     step(s, [p1(f), p2(f)]);
-    for (const e of s.events) evs.push({ kind: e.kind, attacker: e.attacker, damage: e.damage, move: e.move, frame: f });
+    for (const e of s.events) evs.push({ kind: e.kind, attacker: e.attacker, damage: e.damage, combo: e.combo, move: e.move, frame: f });
   }
   return evs;
 }
@@ -41,18 +42,22 @@ const { LEFT: L, RIGHT: R, DOWN: D, LP } = IN;
 /** 面朝右 */
 const JIEHUAFA = [D, D | L, L | LP];
 const WUBIAN = [R, D | R, D, D | L, L | LP];
-const SIBIAN = [L, D | L, D, D | R, R | LP];
-const SANBIAN = [D, D | R, R | IN.LK];
-const LIANBIAN = [D, D | R, R | LP];
+const SIBIAN = [D, D | R, R | LP];
+const SANBIAN = [R | LP];
+const LIANBIAN = [IN.HP];
 const firstHit = (evs: Ev[]) => evs.find((e) => e.kind === 'hit' && e.attacker === 0);
 
-describe('马大帅的五鞭系列', () => {
-  it('马大帅解锁五招；普通套装凑不到门槛', () => {
+describe('大师马的五鞭系列', () => {
+  it('大师马解锁五招；普通套装凑不到门槛', () => {
     const b = bossBuild();
-    for (const id of ['sp_jiehuafa', 'sp_wubian', 'sp_sibian', 'sp_sanbian', 'sp_lianbian']) expect(b.specials, id).toContain(id);
+    for (const id of ['sp_jiehuafa', 'sp_wubian', 'sp_sibian', 'sp_pounce']) expect(b.specials, id).toContain(id);
+    expect(b.commands).toContain('sp_sanbian');
+    expect(JSON.stringify(b.normals)).toContain('s_hp_lianbian');
     for (const k of KITS) {
       const kb = loadoutBuild(k.loadout, undefined, k.stance);
-      for (const id of ['sp_jiehuafa', 'sp_wubian', 'sp_sibian', 'sp_sanbian', 'sp_lianbian']) expect(kb.specials, `${k.id} ${id}`).not.toContain(id);
+      for (const id of ['sp_jiehuafa', 'sp_wubian', 'sp_sibian']) expect(kb.specials, `${k.id} ${id}`).not.toContain(id);
+      expect(kb.commands, k.id).not.toContain('sp_sanbian');
+      expect(JSON.stringify(kb.normals), k.id).not.toContain('s_hp_lianbian');
     }
   });
 
@@ -87,12 +92,12 @@ describe('马大帅的五鞭系列', () => {
     expect(back.fighters[0].x).toBeLessThan(500 * SUB - 20 * SUB);
   });
 
-  it('五鞭：转着往前两个身位，半秒后才出判定；转的时候吸到的轻拳不掉血，打击伤害 +30%', () => {
+  it('五鞭：转着往前两个身位，转完才出判定；转的时候吸到的轻拳不掉血，打击伤害 +30%', () => {
     const plain = fight(bossBuild(), dummy(), 200);
     const evs0 = run(plain, 80, seq(WUBIAN));
     const base = firstHit(evs0)!;
     expect(base.move).toBe('sp_wubian');
-    expect(base.frame).toBeGreaterThanOrEqual(30);
+    expect(base.frame).toBeGreaterThanOrEqual(22);
     const s = fight(bossBuild(), dummy(), 120);
     const hp0 = s.fighters[0].hp;
     const evs = run(s, 80, seq(WUBIAN), (f) => (f === 12 ? IN.LP : 0));
@@ -131,10 +136,53 @@ describe('马大帅的五鞭系列', () => {
     expect(s.fighters[1].x - s.fighters[0].x).toBeLessThan(gapHit);
   });
 
+  it('四鞭够到三个身位（约 180 像素）', () => {
+    expect(firstHit(run(fight(bossBuild(), dummy(), 175), 60, seq(SIBIAN)))?.move).toBe('sp_sibian');
+  });
+
+  it('连段：连鞭 → 三鞭 → 四鞭，全部连上', () => {
+    const s = fight(bossBuild(), dummy(), 90);
+    const evs = run(s, 120, (f) => (f === 0 ? IN.HP : f === 20 ? R | LP : f >= 44 && f < 47 ? SIBIAN[f - 44] : 0));
+    const hits = evs.filter((e) => e.kind === 'hit' && e.attacker === 0);
+    expect(hits.map((h) => h.move)).toEqual(['s_hp_lianbian', 's_hp_lianbian', 'sp_sanbian', 'sp_sibian']);
+    expect(hits.at(-1)!.combo).toBe(4);
+  });
+
+  it('四鞭打中后搓五鞭可以直接取消接上，五鞭击倒', () => {
+    const s = fight(bossBuild(), dummy(), 120);
+    // 四鞭在第 3 帧出手，打中后（顿帧里）搓 63214P
+    const evs = run(s, 90, (f) => (f < 3 ? SIBIAN[f] : f >= 18 && f < 23 ? WUBIAN[f - 18] : 0));
+    const hits = evs.filter((e) => e.kind === 'hit' && e.attacker === 0);
+    expect(hits.map((h) => h.move)).toEqual(['sp_sibian', 'sp_wubian']);
+    expect(hits[1].combo).toBe(2);
+    expect(s.fighters[1].state).toBe('knockdown');
+  });
+
+  it('四鞭没打中不能取消接五鞭', () => {
+    const s = fight(bossBuild(), dummy(), 400);
+    run(s, 23, (f) => (f < 3 ? SIBIAN[f] : f >= 18 && f < 23 ? WUBIAN[f - 18] : 0));
+    expect(s.fighters[0].move?.id).toBe('sp_sibian');
+  });
+
+  it('一键连招（连按重拳）：连鞭 → 三鞭 → 四鞭 → 五鞭，最后击倒', () => {
+    const s = fight(bossBuild(), dummy(), 90);
+    const evs = run(s, 200, (f) => (f % 4 === 0 ? IN.HP : 0));
+    const hits = evs.filter((e) => e.kind === 'hit' && e.attacker === 0).map((h) => h.move);
+    // 连按时连鞭打中第一下就取消接三鞭
+    expect(hits.slice(0, 4)).toEqual(['s_hp_lianbian', 'sp_sanbian', 'sp_sibian', 'sp_wubian']);
+    const last = evs.findIndex((e) => e.kind === 'hit' && e.move === 'sp_wubian');
+    expect(evs[last].combo).toBe(4);
+  });
+
+  it('扑袭绑在后背：后背换掉就没有', () => {
+    const { back: _b, ...rest } = boss.loadout;
+    expect(loadoutBuild(rest, undefined, 'taichi').specials).not.toContain('sp_pounce');
+  });
+
   it('连鞭：站着的对手吃两下；蹲着的躲开上段、只吃中段', () => {
     const stand = run(fight(bossBuild(), dummy(), 110), 40, seq(LIANBIAN));
-    expect(stand.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_lianbian')).toHaveLength(2);
+    expect(stand.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 's_hp_lianbian')).toHaveLength(2);
     const crouch = run(fight(bossBuild(), dummy(), 110), 40, seq(LIANBIAN), () => D);
-    expect(crouch.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 'sp_lianbian')).toHaveLength(1);
+    expect(crouch.filter((e) => e.kind === 'hit' && e.attacker === 0 && e.move === 's_hp_lianbian')).toHaveLength(1);
   });
 });

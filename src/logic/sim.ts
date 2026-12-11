@@ -769,20 +769,20 @@ function tryCancel(s: GameState, i: 0 | 1): void {
     f.move!.auto = 2;
     return true;
   };
-  if (!cur.cancelInto && !cur.specialCancel) {
+  if (!cur.cancelInto && !cur.specialCancel && !cur.cancelTo) {
     autoFollow();
     return;
   }
-  // 技能键也能取消：和搓招一样，只有能取消接必杀技的招才行
-  if (cur.specialCancel) {
-    const q = takeQuick(s, i, (id) => !!moveOf(b, id).special);
+  // 技能键也能取消：和搓招一样，只有能取消接必杀技的招才行（cancelTo 只接点名的几招）
+  if (cur.specialCancel || cur.cancelTo) {
+    const q = takeQuick(s, i, (id) => !!moveOf(b, id).special && (!!cur.specialCancel || !!cur.cancelTo?.includes(id)));
     if (q) return beginMove(s, i, q, true);
   }
   // 普通技按按键位置判断能否接续，所以被装备替换过的位置照样能连
   // 连携小技（chain）：接在能取消的普通技后面；小技、必杀技后面不能再接小技
   const allow = (id: string, slot?: NormalSlot) => {
     const m = moveOf(b, id);
-    if (m.special) return !!cur.specialCancel;
+    if (m.special) return !!cur.specialCancel || !!cur.cancelTo?.includes(id);
     if (m.chain && !slot) return !cur.chain && !cur.special && !cur.command && !cur.followUp;
     return !!slot && !!cur.cancelInto?.includes(slot);
   };
@@ -813,8 +813,19 @@ function autoNext(s: GameState, i: 0 | 1): string | null {
   const b = s.builds[i];
   const mv = f.move!;
   const cur = moveOf(b, mv.id);
+  // 必杀技接必杀技（四鞭 → 五鞭）：收尾之后再按重拳接点名的那一招
+  if (cur.cancelTo) {
+    const next = cur.cancelTo.find((id) => b.specials.includes(id) && canUseMove(s, i, id));
+    if (next) return next;
+  }
   if (cur.special || cur.followUp || (cur.command && !cur.chain) || cur.stance === 'air') return null;
-  const chains = b.commands.filter((id) => moveOf(b, id).chain);
+  // 同一个指令被排在前面的招占着的小技（大师马的三鞭占了崩掌的 → + 轻拳）手动按不出来，一键连招也不用
+  const sameCmd = (x: string, y: string) => {
+    const cx = moveOf(b, x).command;
+    const cy = moveOf(b, y).command;
+    return !!cx && !!cy && cx.dir === cy.dir && cx.button === cy.button;
+  };
+  const chains = b.commands.filter((id, n) => moveOf(b, id).chain && !b.commands.slice(0, n).some((o) => sameCmd(o, id)));
   if (!cur.chain) {
     if (!cur.specialCancel) return null;
     let link: string | null = null;
@@ -865,7 +876,9 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
     // 够得着最要紧（飞行道具一定够得着；其余看判定框最远处加上出招时的前冲）
     const adv = m.advance ? Math.trunc(((m.advance.to - m.advance.from) * m.advance.vx) / SUB) : 0;
     const reach = m.projectile || m.hitboxes.some((h) => scalePx(h.x + h.w, b.sizePct) + adv >= gap) ? 1 : 0;
-    const score = reach * 100_000_000 + (m.super ?? 0) * 1_000_000 + links * 100_000 + m.damage;
+    // 接得上的招里，后面还能再取消接一招的（四鞭 → 五鞭）优先：一键连招能多打一下
+    const extend = m.cancelTo?.some((x) => b.specials.includes(x)) ? 1 : 0;
+    const score = reach * 100_000_000 + (m.super ?? 0) * 1_000_000 + links * 100_000 + extend * 50_000 + m.damage;
     if (score > bestScore) {
       best = id;
       bestScore = score;

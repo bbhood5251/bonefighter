@@ -8,7 +8,9 @@ import {
   itemsArt,
   loadoutItems,
   saveLoadouts,
+  withoutBossGear,
 } from './equipment/registry';
+import { isAdmin } from './account/admin';
 import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
@@ -173,7 +175,8 @@ devices.extraP1 = () => touch.bits;
 touch.onMenu = () => togglePause();
 let fx = new Fx();
 
-let loadouts = loadLoadouts();
+// 训练场里谁都能穿 BOSS 装备（套用大师马），别的模式只有管理员
+let loadouts = loadLoadouts(MODE === 'training');
 // 技能取舍（喜好 / 放弃）：主界面「自定义角色」里设的，每位玩家一份
 const prefs = loadPrefs();
 /** 当前画面（出招表）用的技能取舍：联机时是双方交换来的 */
@@ -355,6 +358,7 @@ mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
 // ---------------------------------------------------------------- 配装面板
 
 const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, quicks, {
+  allowBoss: MODE === 'training',
   onPreview(l, st) {
     viewsOf(itemsOf(l));
     shownStances = st;
@@ -604,7 +608,8 @@ function connect(opts: NetConnectOptions): void {
     },
   };
   const me = look(0);
-  entry.play = new Netplay(transport, loadoutItems(me.loadout), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors, opts.cap, curPrefs()[0]);
+  // 训练场里穿的 BOSS 装备不带到联机对局（管理员调试除外）
+  entry.play = new Netplay(transport, loadoutItems(isAdmin() ? me.loadout : withoutBossGear(me.loadout)), opts.inputDelay, events, me.stance, quicks[0], me.victory, me.body, me.colors, opts.cap, curPrefs()[0]);
 }
 
 function backToLocal(msg: string): void {

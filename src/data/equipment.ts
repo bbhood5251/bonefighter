@@ -108,7 +108,7 @@ const COSMETICS: EquipItem[] = [
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
  * 数值远高于爬塔极品（极品 = 原件主属性 +6、副属性 +2），一件顶玩家两三件。
- * 马大帅（太极）一套：身体、手臂、腿、足是太极练功服（每件力 30、敏 30），头、背、手还没有图（parts 空着）。
+ * 大师马（太极）一套：身体、手臂、腿、足是太极练功服（每件力 30、敏 30），头、背、手还没有图（parts 空着）。
  * 全套力 135、敏 131、耐 16、重 7、魔 4
  */
 const BOSS_GEAR: EquipItem[] = [
@@ -123,9 +123,9 @@ const BOSS_GEAR: EquipItem[] = [
     parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
   },
   { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
-  { id: 'mds_head', name: '马大帅·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 8, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_back', name: '马大帅·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 6, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
-  { id: 'mds_hands', name: '马大帅·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 8, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 6, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
+  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
 ];
 
 const ITEMS: EquipItem[] = [

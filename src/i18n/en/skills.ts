@@ -63,23 +63,28 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   jiehuafa: {
     name: 'Receive, Transform, Release',
-    desc: 'The outstretched hand slowly circles in front for one second, absorbing strikes and projectiles (up to two), and you can step forward or back while circling. Two absorbs release early; otherwise after the full second both palms push out a white qi wave (about one and a half body lengths). +50% damage per absorbed hit. Can be thrown while circling',
+    desc: 'Sink into a half squat while the outstretched hand slowly circles in front for one second, absorbing strikes and projectiles (up to two), and you can step forward or back while circling. Two absorbs release early; otherwise after the full second both palms push out a white qi wave (about one and a half body lengths). +50% damage per absorbed hit. Can be thrown while circling',
   },
   wubian: {
     name: 'Five Whips',
-    desc: 'Spin forward two body lengths with arms spread, then turn back after half a second and strike with a single whip that knocks down. While spinning it absorbs three strikes or projectiles (no damage, no interruption); +30% damage per absorbed hit',
+    desc: 'Spin forward two body lengths with arms spread, then turn back and strike with a single whip that knocks down (Four Whips cancels into it on hit). While spinning it absorbs three strikes or projectiles (no damage, no interruption); +30% damage per absorbed hit',
   },
   sibian: {
     name: 'Four Whips',
-    desc: 'Sink and charge a single whip; hold the button to charge up to half a second. Fully charged it cannot be blocked and hits harder. On hit the opponent staggers for a long time, easy to follow up',
+    desc: 'Sink and charge, then take a big step and strike with a single whip that reaches three body lengths. Hold the button to charge up to half a second; fully charged it cannot be blocked and hits harder. On hit the opponent staggers for a long time, easy to follow up; on hit it cancels straight into Five Whips (the one-button combo does this too)',
   },
   sanbian: {
     name: 'Three Whips',
-    desc: 'Hop forward a step and chop one hand down from overhead (overhead: must block standing). On hit it pulls the opponent in close',
+    desc: 'Link move (replaces Palm Strike): hop forward a step and chop one hand down from overhead (overhead: must block standing). On hit it pulls the opponent in close. Chains after normals and cancels into specials such as Four Whips',
   },
   lianbian: {
     name: 'Chain Whip',
-    desc: 'Two flicks of the hand: high first (head height, ducks under it), then mid. The flick throws a crescent of whip wind that reaches a little past the hand',
+    desc: 'Replaces standing heavy punch with two flicks of the hand: high first (head height, ducks under it), then mid. The flick throws a crescent of whip wind that reaches a little past the hand. On contact it cancels into Three Whips and specials',
+  },
+  pounce_boss: {
+    name: 'Pounce Strike',
+    notation: 'Air 63214K',
+    desc: 'Jump high enough, hover and charge for half a second, then dive forward (a jump-in: blockable standing, not crouching). On hit you vault over and land behind a turned-around opponent, ready to keep attacking. Bound to the back piece (Yin-Yang)',
   },
   mawashi: {
     name: 'Mawashi Uke',

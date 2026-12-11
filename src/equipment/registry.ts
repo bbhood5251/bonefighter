@@ -408,11 +408,11 @@ export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [
   { torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back' },
 ];
 
-export function loadLoadouts(): [Loadout, Loadout] {
+export function loadLoadouts(allowBoss = false): [Loadout, Loadout] {
   const v = readJson<[Loadout, Loadout] | null>(LOADOUT_KEY, null);
   if (!Array.isArray(v) || v.length !== 2) return structuredClone(DEFAULT_LOADOUTS);
-  // 管理员调试时可以穿 BOSS 装备；别的账户存档里的一律去掉
-  return isAdmin() ? v : [withoutBossGear(v[0] ?? {}), withoutBossGear(v[1] ?? {})];
+  // 管理员调试时、训练场里（allowBoss）可以穿 BOSS 装备；别的模式下存档里的一律去掉
+  return isAdmin() || allowBoss ? v : [withoutBossGear(v[0] ?? {}), withoutBossGear(v[1] ?? {})];
 }
 
 export function saveLoadouts(l: [Loadout, Loadout]): void {

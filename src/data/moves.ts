@@ -66,6 +66,11 @@ export interface MoveData {
   cancelInto?: NormalSlot[];
   /** 命中/被防后可取消接必杀技 */
   specialCancel?: boolean;
+  /**
+   * 必杀技接必杀技：碰到对手后可以取消接这几招（要已经解锁），一键连招收尾后再按重拳也接这一招（四鞭 → 五鞭）。
+   * 和 specialCancel 不同，只开放点名的几招
+   */
+  cancelTo?: string[];
   /** 必杀技：不受敏捷收招修正 */
   special?: boolean;
   /** 搓招指令，P = 任意拳，K = 任意脚 */
@@ -740,7 +745,7 @@ const list: MoveData[] = [
     hurtExtend: { x: 16, y: 84, w: 56, h: 56 },
     damage: 85, hitstun: 21, blockstun: 16, level: 'mid',
   },
-  // ---------------- 太极（BOSS 马大帅的站姿）：借力打力——出手不算快，但推得远、打中有利，重拳把人整个按出去
+  // ---------------- 太极（BOSS 大师马的站姿）：借力打力——出手不算快，但推得远、打中有利，重拳把人整个按出去
   {
     // 单鞭探掌：前手画个小圈再立掌推出去，比别人的轻拳略慢、推得开
     id: 's_lp_taichi', name: '探掌', stance: 'stand', hitstop: 7, push: 650,
@@ -774,7 +779,7 @@ const list: MoveData[] = [
     startup: 11, active: 4, recovery: 18,
     hitboxes: [{ x: 48, y: 84, w: 52, h: 38 }],
     hurtExtend: { x: 18, y: 80, w: 64, h: 40 },
-    damage: 105, hitstun: 23, blockstun: 18, level: 'mid',
+    damage: 105, hitstun: 23, blockstun: 18, level: 'mid', specialCancel: true,
   },
   {
     // 仆步下势：一条腿蹲到底，另一条腿贴着地面铲出去，双手一前一后展开。距离远，下段击倒，收招慢
@@ -1729,8 +1734,9 @@ const list: MoveData[] = [
     damage: 60, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 10,
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
-  // ---------------- BOSS 马大帅（太极）的必杀技：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
-  // 门槛是 80~100 的力 / 敏，只有马大帅那一身 BOSS 装备凑得到（普通装备全身加起来不到 50）
+  // ---------------- BOSS 大师马（太极）的必杀技：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
+  // 门槛是 80~100 的力 / 敏，只有大师马那一身 BOSS 装备凑得到（普通装备全身加起来不到 50）。
+  // 连段：普通技 → 连鞭（站重拳）→ 三鞭（→ + 轻拳，连携小技，拉近）→ 四鞭（236P）
   {
     // 接化发（敏 100）：站姿伸出去的那只手在身前慢慢画圈一秒（第 1~60 帧），期间打过来的打击和飞行道具被吸收（最多两下），
     // 画圈时按着前 / 后可以照走路的速度挪步。吸满两下提前出手，否则画满一秒；双掌推出一团白色气浪，飞一个半身位多就散。
@@ -1745,33 +1751,36 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy', projectile: 'projectile_wind' },
   },
   {
-    // 五鞭（力 100 + 敏 100）：张开双臂旋身往前转一整圈、往前两个身位（第 0~30 帧），转回正面打出单鞭（第 31 帧起判定）。
-    // 转的这半秒能吸收三下打击 / 飞行道具（不掉血、不打断，照样往前转），每吸一下伤害 +30%。打中击倒
+    // 五鞭（力 100 + 敏 100）：张开双臂旋身往前转一整圈、往前两个身位（第 0~22 帧），转回正面打出单鞭（第 23 帧起判定）。
+    // 转的时候能吸收三下打击 / 飞行道具（不掉血、不打断，照样往前转），每吸一下伤害 +30%。打中击倒。
+    // 四鞭打中后可以直接取消接五鞭（一键连招的最后一下）：发生 24 帧在四鞭的 45 帧踉跄里
     id: 'sp_wubian', name: '五鞭', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '63214', button: 'P', window: 18 },
-    startup: 32, active: 5, recovery: 22,
-    advance: { from: 0, to: 30, vx: 400 },
-    absorb: { frames: [1, 30], max: 3, bonus: 30, keep: true },
+    startup: 24, active: 5, recovery: 22,
+    advance: { from: 0, to: 22, vx: 545 },
+    absorb: { frames: [1, 22], max: 3, bonus: 30, keep: true },
     hitboxes: [{ x: 30, y: 80, w: 70, h: 50 }],
     damage: 150, hitstun: 30, blockstun: 18, level: 'mid', hitstop: 13, push: 1000, knockdown: true,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
-    // 四鞭（力 90 + 敏 90）：沉身蓄力（第 8 帧按住出招的键停住，最多 30 帧 = 半秒），打出单鞭。
-    // 蓄满不能防御、伤害 +60。打中对手长时间踉跄（45 帧），好追击
-    id: 'sp_sibian', name: '四鞭', stance: 'stand', ...HEAVY, special: true,
-    motion: { input: '41236', button: 'P', window: 18 },
-    startup: 15, active: 4, recovery: 21,
+    // 四鞭（力 90 + 敏 90，236P）：沉身蓄力（第 8 帧按住出招的键停住，最多 30 帧 = 半秒），往前跨一大步打出单鞭，
+    // 够到身前三个身位（约 180 像素：跨出 70 + 判定到 110）。蓄满不能防御、伤害 +60。打中对手长时间踉跄（45 帧），好追击；
+    // 碰到对手后可以取消接五鞭（一键连招：连鞭 → 三鞭 → 四鞭 → 五鞭击倒）。收招短，打空也不太亏
+    id: 'sp_sibian', name: '四鞭', stance: 'stand', ...HEAVY, special: true, cancelTo: ['sp_wubian'],
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 15, active: 4, recovery: 14,
     charge: { at: 8, full: 30, damage: 60 },
-    hitboxes: [{ x: 30, y: 80, w: 70, h: 50 }],
+    advance: { from: 9, to: 14, vx: 1400 },
+    hitboxes: [{ x: 40, y: 80, w: 70, h: 50 }],
     damage: 120, hitstun: 45, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
-    // 三鞭（敏 100 + 力 80）：往前小跳一步（和后跳差不多远，方向相反），远侧的手举过头顶、落下来单手下劈。
-    // 劈下来的是中段（必须站着防）；打中把对手往自己这边拉近
-    id: 'sp_sanbian', name: '三鞭', stance: 'stand', ...HEAVY, special: true,
-    motion: { input: '236', button: 'K', window: 12 },
+    // 三鞭（敏 100 + 力 80，→ + 轻拳，把太极的崩掌换掉）：往前小跳一步（和后跳差不多远，方向相反），远侧的手举过头顶、落下来单手下劈。
+    // 劈下来的是中段（必须站着防）；打中把对手往自己这边拉近。是连携小技：接在普通技后面，再取消接四鞭等必杀技
+    id: 'sp_sanbian', name: '三鞭', stance: 'stand', ...HEAVY, chain: true, specialCancel: true,
+    command: { dir: 6, button: 'LP' },
     startup: 14, active: 4, recovery: 23,
     advance: { from: 2, to: 12, vx: 600 },
     hitboxes: [{ x: 40, y: 88, w: 60, h: 54 }],
@@ -1779,10 +1788,9 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
-    // 连鞭（敏 90 + 力 90）：远侧的手往后一拉、甩出去，先打上段（头的高度，蹲下躲得开），再往下甩打中段（胸口）。
-    // 甩手带鞭风：判定比手多够到 20 像素
-    id: 'sp_lianbian', name: '连鞭', stance: 'stand', ...HEAVY, special: true,
-    motion: { input: '236', button: 'P', window: 12 },
+    // 连鞭（敏 90 + 力 90，把太极的站重拳换掉）：远侧的手往后一拉、甩出去，先打上段（头的高度，蹲下躲得开），再往下甩打中段（胸口）。
+    // 甩手带鞭风：判定比手多够到 20 像素。碰到对手后可以取消接三鞭（→ + 轻拳）和必杀技
+    id: 's_hp_lianbian', name: '连鞭', stance: 'stand', ...HEAVY, specialCancel: true,
     startup: 8, active: 9, recovery: 28,
     multi: { count: 2, gap: 6, damage: 55 },
     hitboxes: [{ x: 50, y: 133, w: 62, h: 30 }],

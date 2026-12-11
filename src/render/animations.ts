@@ -166,6 +166,11 @@ const TAICHI_JUMP: Pose = {
   pelvis: 0, torso: -88, neck: -6, head: 0, rootX: 0, rootY: 0, ...TAICHI_AIR_ARMS,
   thigh_R: -11, shin_R: 108, foot_R: -97, thigh_L: 33, shin_L: 102, foot_L: -135,
 };
+/** 半蹲（接化发画圈的时候）：腿在站姿和蹲姿中间 */
+const HALF_SQUAT: Pose = Object.fromEntries(
+  ['thigh_R', 'shin_R', 'foot_R', 'thigh_L', 'shin_L', 'foot_L'].map((b) => [b, GUARD[b] + angleDiff(GUARD[b], CROUCH[b]) * 0.5]),
+);
+
 /** 鞭风：连鞭的判定框比手多够到这么远（像素），画面上月牙也甩到这里 */
 export const WHIP_REACH = 20;
 
@@ -177,7 +182,7 @@ export const TAICHI_GUARD: Pose = {
 };
 /**
  * 空手道基准的关键帧（pose 编辑器「复制为片段关键帧」、太极站姿下摆的）换算成太极站姿下的直接取值：
- * 太极 + (帧 − 空手道)，手肘、膝盖夹在活动范围里。马大帅的必杀技都用它写、片段 override 整身，所以哪个站姿播都是这个样子
+ * 太极 + (帧 − 空手道)，手肘、膝盖夹在活动范围里。大师马的必杀技都用它写、片段 override 整身，所以哪个站姿播都是这个样子
  */
 function tk(k: Pose): Pose {
   const out: Pose = { ...TAICHI_GUARD };
@@ -1018,7 +1023,7 @@ export const CLIPS: Record<string, Clip> = {
     [17, GUARD],
   ]),
 
-  // ---------------- 太极的站立普通技和下重脚（BOSS 马大帅）。手臂一律直接取值（override ARMS），首尾淡回站姿
+  // ---------------- 太极的站立普通技和下重脚（BOSS 大师马）。手臂一律直接取值（override ARMS），首尾淡回站姿
   /** 太极 · 探掌：前手往里画个小圈，再立掌往前推，后手收回胸前（判定帧 4~6） */
   s_lp_taichi: clip(15, false, [
     [0, { ...GUARD, ...TAICHI_ARMS }],
@@ -1092,36 +1097,36 @@ export const CLIPS: Record<string, Clip> = {
     [15, TAICHI_JHK],
     [22, TAICHI_JUMP],
   ]),
-  /** 接化发：前手在身前慢慢画圈（第 1~60 帧吸收），收到胸前，双掌往前推出白色气浪 */
+  /** 接化发：沉成半蹲，前手在身前慢慢画圈（第 1~60 帧吸收），收到胸前，双掌往前推出白色气浪，再站起来 */
   sp_jiehuafa: clip(96, false, [
     [0, tk(GUARD)],
-    [15, tk({ ...GUARD, upper_arm_R: 105, forearm_R: -70, hand_R: -30, upper_arm_L: 165, forearm_L: -125 })],
-    [30, tk({ ...GUARD, upper_arm_R: 140, forearm_R: -50, hand_R: -40, upper_arm_L: 140, forearm_L: -150 })],
-    [45, tk({ ...GUARD, upper_arm_R: 168, forearm_R: -105, hand_R: -10, upper_arm_L: 125, forearm_L: -105 })],
-    [58, tk({ ...GUARD, torso: -84, upper_arm_R: 125, forearm_R: -120, hand_R: -20, upper_arm_L: 158, forearm_L: -130 })],
-    [62, tk({ ...GUARD, torso: -90, upper_arm_R: 165, forearm_R: -160, hand_R: -40, upper_arm_L: 170, forearm_L: -160, hand_L: -40 })],
-    [66, tk({ ...GUARD, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
-    [76, tk({ ...GUARD, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
+    [15, tk({ ...GUARD, ...HALF_SQUAT, upper_arm_R: 105, forearm_R: -70, hand_R: -30, upper_arm_L: 165, forearm_L: -125 })],
+    [30, tk({ ...GUARD, ...HALF_SQUAT, upper_arm_R: 140, forearm_R: -50, hand_R: -40, upper_arm_L: 140, forearm_L: -150 })],
+    [45, tk({ ...GUARD, ...HALF_SQUAT, upper_arm_R: 168, forearm_R: -105, hand_R: -10, upper_arm_L: 125, forearm_L: -105 })],
+    [58, tk({ ...GUARD, ...HALF_SQUAT, torso: -84, upper_arm_R: 125, forearm_R: -120, hand_R: -20, upper_arm_L: 158, forearm_L: -130 })],
+    [62, tk({ ...GUARD, ...HALF_SQUAT, torso: -90, upper_arm_R: 165, forearm_R: -160, hand_R: -40, upper_arm_L: 170, forearm_L: -160, hand_L: -40 })],
+    [66, tk({ ...GUARD, ...HALF_SQUAT, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
+    [76, tk({ ...GUARD, ...HALF_SQUAT, torso: -76, upper_arm_R: 122, forearm_R: -10, hand_R: -90, upper_arm_L: 130, forearm_L: -10, hand_L: -90, rootX: 6 })],
     [96, tk(GUARD)],
   ]),
-  /** 五鞭：张开双臂旋身往前转一整圈（0~30 帧，往前两个身位），转回正面打出单鞭（判定 31~35） */
-  sp_wubian: clip(58, false, [
+  /** 五鞭：张开双臂旋身往前转一整圈（0~22 帧，往前两个身位），转回正面打出单鞭（判定 23~27） */
+  sp_wubian: clip(50, false, [
     [0, tk(GUARD)],
-    [4, tk({ ...GUARD, torso: -92, upper_arm_R: 60, forearm_R: -10, upper_arm_L: 210, forearm_L: -20, rootY: 4 })],
-    [10, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 110 })],
-    [18, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 220 })],
-    [26, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 320, rootY: 3 })],
-    [31, { ...WHIP_PUSH, yaw: 360 }],
-    [36, { ...WHIP_PUSH, yaw: 360 }],
-    [58, { ...tk(GUARD), yaw: 360 }],
+    [3, tk({ ...GUARD, torso: -92, upper_arm_R: 60, forearm_R: -10, upper_arm_L: 210, forearm_L: -20, rootY: 4 })],
+    [8, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 110 })],
+    [14, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 220 })],
+    [19, tk({ ...GUARD, torso: -88, upper_arm_R: 40, forearm_R: -6, upper_arm_L: 220, forearm_L: -8, yaw: 320, rootY: 3 })],
+    [23, { ...WHIP_PUSH, yaw: 360 }],
+    [28, { ...WHIP_PUSH, yaw: 360 }],
+    [50, { ...tk(GUARD), yaw: 360 }],
   ]),
-  /** 四鞭：沉身、远侧的手收到胸前、近侧的手举到身后蓄力（停在第 8 帧蓄，最多 30 帧），打出单鞭（判定 14~17） */
-  sp_sibian: clip(39, false, [
+  /** 四鞭：沉身、远侧的手收到胸前、近侧的手举到身后蓄力（停在第 8 帧蓄，最多 30 帧），往前跨一大步打出单鞭（判定 14~17） */
+  sp_sibian: clip(32, false, [
     [0, tk(GUARD)],
     [8, tk({ ...GUARD, torso: -96, neck: -2, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 185, forearm_L: -155, hand_L: -30, thigh_R: 50, shin_R: 70, foot_R: -120, thigh_L: 122, shin_L: 50, foot_L: -172, rootY: 8, yaw: 10 })],
     [14, WHIP_PUSH],
     [18, WHIP_PUSH],
-    [39, tk(GUARD)],
+    [32, tk(GUARD)],
   ]),
   /** 三鞭：往前小跳，远侧的手举过头顶，落下来单手下劈（判定 13~16） */
   sp_sanbian: clip(40, false, [
@@ -1132,8 +1137,8 @@ export const CLIPS: Record<string, Clip> = {
     [17, tk({ ...GUARD, torso: -68, neck: -10, upper_arm_R: 160, forearm_R: -120, upper_arm_L: 112, forearm_L: 0, hand_L: 25, rootY: 2, rootX: 4 })],
     [40, tk(GUARD)],
   ]),
-  /** 连鞭：远侧的手往后一拉，甩出去先打上段（判定 7~9）、再往下甩打中段（判定 13~15） */
-  sp_lianbian: clip(44, false, [
+  /** 连鞭（太极站重拳）：远侧的手往后一拉，甩出去先打上段（判定 7~9）、再往下甩打中段（判定 13~15） */
+  s_hp_lianbian: clip(44, false, [
     [0, tk(GUARD)],
     [4, tk({ ...GUARD, torso: -90, upper_arm_R: 110, forearm_R: -60, upper_arm_L: 195, forearm_L: -110 })],
     [7, WHIP_HIGH],
@@ -2405,7 +2410,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_wubian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   sp_sibian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   sp_sanbian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
-  sp_lianbian: { ref: 'stand', override: WHOLE, strike: 'arm_L', whipWind: true },
+  s_hp_lianbian: { ref: 'stand', override: WHOLE, strike: 'arm_L', whipWind: true },
   walk_taichi: { ref: 'stand', override: [...LEG_R, ...LEG_L] },
   j_hk_heavy: { ref: 'stand', strike: 'leg_R' },
   j_hk_waltz: { ref: 'stand', strike: 'leg_R', override: ['pelvis'], trail: true },

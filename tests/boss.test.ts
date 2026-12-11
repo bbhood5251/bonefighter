@@ -8,13 +8,13 @@ import { moveOf } from '../src/logic/build';
 import { nodeLoot } from '../src/tower/run';
 import { STANCES } from '../src/render/stances';
 
-// BOSS：带 boss 标签的高数值装备只给 BOSS 角色穿，玩家哪里都选不到；BOSS 马大帅用太极站姿。
+// BOSS：带 boss 标签的高数值装备只给 BOSS 角色穿，玩家哪里都选不到；BOSS 大师马用太极站姿。
 
 const boss = BOSS_KITS.find((k) => k.id === 'ma_dashuai')!;
 const bossGear = BUILTIN_ITEMS.filter(isBossItem);
 
 describe('BOSS 装备', () => {
-  it('马大帅一身七个部位都是 BOSS 装备，外观借用现成的', () => {
+  it('大师马一身七个部位都是 BOSS 装备，外观借用现成的', () => {
     expect(boss.boss).toBe(true);
     for (const [slot, id] of Object.entries(boss.loadout)) expect(findItem(id)?.slot, id).toBe(slot);
     const gear = loadoutItems(boss.loadout).filter((it) => !COSMETIC_SLOTS.has(it.slot));
@@ -76,13 +76,14 @@ describe('BOSS 装备', () => {
   });
 });
 
-describe('太极站姿（马大帅）', () => {
+describe('太极站姿（大师马）', () => {
   it('站姿存在；站立四键、下重拳、下重脚、跳重脚都换成太极自己的招', () => {
     expect(STANCES.map((s) => s.id)).toContain('taichi');
     const look = kitLook(boss);
     expect(look.stance).toBe('taichi');
     const b = loadoutBuild(boss.loadout, undefined, look.stance, look.body);
-    expect(b.normals.stand).toEqual({ LP: 's_lp_taichi', HP: 's_hp_taichi', LK: 's_lk_taichi', HK: 's_hk_taichi' });
+    // 站重拳被大师马的连鞭换掉（双按掌留给别的太极站姿配装）
+    expect(b.normals.stand).toEqual({ LP: 's_lp_taichi', HP: 's_hp_lianbian', LK: 's_lk_taichi', HK: 's_hk_taichi' });
     expect(b.normals.crouch.HK).toBe('c_hk_taichi');
     expect(b.normals.crouch.HP).toBe('c_hp_taichi');
     // 托天掌：头顶上方一个判定（对空）、身前一个判定（中段）
@@ -91,7 +92,8 @@ describe('太极站姿（马大帅）', () => {
     expect(front.y + front.h).toBeLessThanOrEqual(up.y + 4);
     expect(front.x + front.w).toBeGreaterThan(up.x + up.w);
     expect(b.normals.air.HK).toBe('j_hk_taichi');
-    expect(b.commands).toContain('cmd_palm');
+    // → + 轻拳是三鞭（排在崩掌前面）
+    expect(b.commands[0]).toBe('sp_sanbian');
   });
 
   it('借力打力：双按掌推得最远；仆步下势是下段击倒', () => {

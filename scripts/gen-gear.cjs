@@ -1009,7 +1009,7 @@ Object.assign(items, require('../gear-packs/crimson-mage.cjs').art);
 // 同样是照参考图用 gear-from-art skill 做的，图在 gear-packs/silver-exorcist.cjs
 Object.assign(items, require('../gear-packs/silver-exorcist.cjs').art);
 
-// ================= 太极练功服（马大帅的 BOSS 装备，tc_*）=================
+// ================= 太极练功服（大师马的 BOSS 装备，tc_*）=================
 // 照参考图画的，图在 gear-packs/taichi.cjs
 Object.assign(items, require('../gear-packs/taichi.cjs').art);
 

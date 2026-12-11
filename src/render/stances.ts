@@ -119,7 +119,7 @@ export const STANCES: readonly Stance[] = [
     idleRate: 1.5, idleAmp: 0.8, yaw: 24,
   }),
   stance({
-    // 太极：身子立直、膝盖微屈，前手平伸在身前、掌心斜朝下，后手护在胸前，两只手一前一后都伸在身前（BOSS 马大帅的站姿）
+    // 太极：身子立直、膝盖微屈，前手平伸在身前、掌心斜朝下，后手护在胸前，两只手一前一后都伸在身前（BOSS 大师马的站姿）
     id: 'taichi', name: tr('太极', 'Tai Chi'),
     desc: tr('立身松胯，前手平伸探在身前，后手护在胸前，呼吸又慢又匀', 'Upright and relaxed, lead hand reaching out in front, rear hand guarding the chest, slow even breathing'),
     guard: {

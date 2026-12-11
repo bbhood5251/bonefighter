@@ -88,7 +88,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_wubian: { name: 'Five Whips' },
   sp_sibian: { name: 'Four Whips' },
   sp_sanbian: { name: 'Three Whips' },
-  sp_lianbian: { name: 'Chain Whip' },
+  s_hp_lianbian: { name: 'Chain Whip' },
   sp_bonekick: { name: 'Bone Kick' },
   su_bloodkill: { name: 'Blood Kill' },
   fu_claw_chase: { name: 'Combo Punch II' },

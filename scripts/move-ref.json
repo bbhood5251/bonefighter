@@ -1757,7 +1757,7 @@
   "name": "五鞭",
   "stance": "stand",
   "kind": "special",
-  "startup": 32,
+  "startup": 24,
   "active": 5,
   "recovery": 22,
   "damage": 150,
@@ -1773,32 +1773,31 @@
   "kind": "special",
   "startup": 15,
   "active": 4,
-  "recovery": 21,
+  "recovery": 14,
   "damage": 120,
   "level": "mid",
-  "input": "41236P"
+  "input": "236P"
  },
  "sp_sanbian": {
   "name": "三鞭",
   "stance": "stand",
-  "kind": "special",
+  "kind": "command",
   "startup": 14,
   "active": 4,
   "recovery": 23,
   "damage": 90,
   "level": "high",
-  "input": "236K"
+  "input": "6LP"
  },
- "sp_lianbian": {
+ "s_hp_lianbian": {
   "name": "连鞭",
   "stance": "stand",
-  "kind": "special",
+  "kind": "normal",
   "startup": 8,
   "active": 9,
   "recovery": 28,
   "damage": 55,
-  "level": "mid",
-  "input": "236P"
+  "level": "mid"
  },
  "sp_bonekick": {
   "name": "骨头踢",

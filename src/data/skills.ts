@@ -54,32 +54,39 @@ export interface SkillRule {
 }
 
 const RULES_ZH: SkillRule[] = [
-  // ---------------- BOSS 马大帅（太极）的五鞭系列：门槛 80~100 的力 / 敏只有 BOSS 装备凑得到。
-  // 排在最前面：和波动（236P）、回受（214P）这些同指令的招撞了，马大帅出的是自己的
+  // ---------------- BOSS 大师马（太极）的五鞭系列：门槛 80~100 的力 / 敏只有 BOSS 装备凑得到。
+  // 排在最前面：和波动（236P）、回受（214P）、崩掌（6LP）、太极的站重拳这些同指令 / 同位置的撞了，大师马出的是自己的。
+  // 连段：普通技 → 连鞭（站重拳）→ 三鞭（→ + 轻拳）→ 四鞭（236P）
   {
     id: 'jiehuafa', name: '接化发', kind: 'move', grants: 'sp_jiehuafa', notation: '214P',
-    desc: '伸出去的手在身前慢慢画圈一秒，期间吸收打过来的打击和飞行道具（最多两下），画圈时还能前后挪步；吸满两下提前出手，否则画满一秒，双掌推出一团白色气浪（射程一个半身位多）。每吸一下伤害 +50%。架势会被投',
+    desc: '沉成半蹲，伸出去的手在身前慢慢画圈一秒，期间吸收打过来的打击和飞行道具（最多两下），画圈时还能前后挪步；吸满两下提前出手，否则画满一秒，双掌推出一团白色气浪（射程一个半身位多）。每吸一下伤害 +50%。架势会被投',
     requires: { stats: { agi: 100 } },
   },
   {
     id: 'wubian', name: '五鞭', kind: 'move', grants: 'sp_wubian', notation: '63214P',
-    desc: '张开双臂旋身往前转两个身位，半秒后转回正面打出单鞭，打中击倒。转的时候能吸收三下打击 / 飞行道具（不掉血、不打断），每吸一下伤害 +30%',
+    desc: '张开双臂旋身往前转两个身位，转回正面打出单鞭，打中击倒（四鞭打中后可以直接取消接）。转的时候能吸收三下打击 / 飞行道具（不掉血、不打断），每吸一下伤害 +30%',
     requires: { stats: { str: 100, agi: 100 } },
   },
   {
-    id: 'sibian', name: '四鞭', kind: 'move', grants: 'sp_sibian', notation: '41236P',
-    desc: '沉身蓄力打出单鞭，按住出招的键能蓄最多半秒，蓄满不能防御、伤害更高。打中对手长时间踉跄，好追击',
+    id: 'sibian', name: '四鞭', kind: 'move', grants: 'sp_sibian', notation: '236P',
+    desc: '沉身蓄力，往前跨一大步打出单鞭，够到身前三个身位。按住出招的键能蓄最多半秒，蓄满不能防御、伤害更高。打中对手长时间踉跄，好追击；打中后可以直接取消接五鞭（一键连招也会接）',
     requires: { stats: { str: 90, agi: 90 } },
   },
   {
-    id: 'sanbian', name: '三鞭', kind: 'move', grants: 'sp_sanbian', notation: '236K',
-    desc: '往前小跳一步，单手从头顶劈下来（中段，必须站着防），打中把对手拉到身前',
+    id: 'sanbian', name: '三鞭', kind: 'move', grants: 'sp_sanbian', notation: '6LP',
+    desc: '连携小技（换掉崩掌）：往前小跳一步，单手从头顶劈下来（中段，必须站着防），打中把对手拉到身前。接在普通技后面，再接四鞭等必杀技',
     requires: { stats: { agi: 100, str: 80 } },
   },
   {
-    id: 'lianbian', name: '连鞭', kind: 'move', grants: 'sp_lianbian', notation: '236P',
-    desc: '甩手两连击：先打上段（头的高度，蹲下躲得开），再往下甩打中段。甩手带月牙形的鞭风，比手多够到一截',
+    id: 'lianbian', name: '连鞭', kind: 'normal', grants: 's_hp_lianbian', replaces: 'stand.HP',
+    desc: '站重拳换成甩手两连击：先打上段（头的高度，蹲下躲得开），再往下甩打中段。甩手带月牙形的鞭风，比手多够到一截。碰到对手后可以接三鞭和必杀技',
     requires: { stats: { agi: 90, str: 90 } },
+  },
+  {
+    // 扑袭绑在大师马的后背（阴阳图）上：后背被打坏就没了
+    id: 'pounce_boss', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
+    desc: '跳到够高悬在空中蓄力半秒，再朝前扑下去（跳攻：站着防得住，蹲着防不住）。打中从对手头上越过去落在身后，对手背对着你，正好接着打。绑在后背（阴阳图）上',
+    requires: { slotTags: { back: ['boss'] } },
   },
   {
     // 排在波动前面：同一个指令，穿着动力甲肩甲的出肩炮
