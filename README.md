@@ -19,10 +19,19 @@ Bone Fighter is a just-for-fun project. It started from a simple wish: let old f
 | --- | --- |
 | ![Character select](docs/images/select.png) | ![Gear editor](docs/images/editor.png) |
 
+**Boss fight: Master Ma.** Win three in a row against the CPU and he cuts in.
+
+| He cuts in before the fight | A word before the countdown |
+| --- | --- |
+| ![Master Ma cuts in: "Young man, mind your martial virtue!"](docs/images/boss_cutin.png) | ![Letterboxed intro: "Take care of yourself."](docs/images/boss_intro.png) |
+| **Beaten: "I was careless..."** | **You walk off: all clear** |
+| ![Master Ma lies KO'd: "I was careless..."](docs/images/boss_defeat.png) | ![All clear](docs/images/boss_clear.png) |
+
 ### Features
 
 - **Gear builds the fighter**: equipment stats (STR / AGI / END / weight / magic / tech) change speed, damage and defense; tag combinations plus stat thresholds unlock moves through a rule engine.
 - **Real fighting-game core**: frame data, hit/hurt boxes, motion inputs (236, 623, …), cancels and chains, throws, parries and dodges, meter and supers, stance-specific normals.
+- **Boss fights with cutscenes**: three straight wins against the CPU bring in a boss with a cut-in banner, letterboxed dialogue before the fight and after the KO, and an ending where your fighter walks off into the distance. When the CPU beats you, it leaves a taunt on the defeat screen. Scenes are plain data, so new bosses need no new code.
 - **Modes**: vs CPU, local 2-player (keyboard / two gamepads / touch), **online play with rollback netcode** (input delay + prediction + resimulation, desync checks), CPU vs CPU watch mode (optionally driven by your own LLM endpoint), a roguelike tower climb, and a side-scrolling brawler.
 - **Creation tools**: gear editor, move editor, asset studio (upload art and align it to the bones), brawler map editor, face and body customization, plus importable **gear packs** and **script skills** (`defineSkill({...})` in a JS file).
 - **Deterministic integer simulation**: same inputs, same match; which is what makes rollback and replays work.
@@ -68,8 +77,17 @@ The detailed design documentation below is in Chinese.
 
 ![对战画面](docs/images/fight.png)
 
+**BOSS 战：大师马。** 对战电脑连胜 3 场，他就乱入了。
+
+| 开打前乱入 | 倒计时前放话 |
+| --- | --- |
+| ![大师马乱入：年轻人，要讲武德！](docs/images/boss_cutin.png) | ![电影黑边里：好自为之。](docs/images/boss_intro.png) |
+| **被打败：我大意了** | **主角走向远方：通关** |
+| ![大师马倒地：我大意了……](docs/images/boss_defeat.png) | ![通关](docs/images/boss_clear.png) |
+
 - **装备决定角色**：力 / 敏 / 耐 / 重 / 魔 / 科属性改变速度、伤害和防御；标签组合 + 属性门槛由规则引擎解锁技能
 - **正经的格斗底座**：帧数据、判定框、搓招（236、623……）、取消和连段、投技、招架和闪避、能量条与超必杀、站姿专属普通技
+- **BOSS 战和剧情演出**：对战电脑连胜 3 场，BOSS 乱入；开打前、被打败后在电影黑边里对话，通关时主角走向远方。输给电脑时，对手会在败北界面挑衅一句。演出都是数据，加新 BOSS 不用改代码
 - **模式**：对战电脑、本地双人（键盘 / 两个手柄 / 触屏）、**回滚联机**（输入延迟 + 预测 + 回滚重算、状态哈希校验）、电脑对电脑观战（可以接自己的大模型接口）、爬塔 Roguelike、横板过关
 - **创作工具**：装备编辑器、招式编辑器、素材工作台（上传图片对位到骨骼）、横板地图编辑器、捏脸和体型，以及可以一次导入的**装备方案包**和**脚本技能**
 - **确定性整数模拟**：同样的输入一定打出同样的对局，回滚联机和录像都靠它
@@ -337,7 +355,30 @@ Roguelike 模式：从塔底空手出发，打到第 15 层塔顶。
 | 绯红法师 | 剑客低架 | 矫健（女） | 抱拳 |
 | 银誓驱魔士 | 剑客低架 | 矫健（女） | 抱拳 |
 
+选人界面电脑那一边有「👑 挑战 BOSS」：直接和 BOSS 打（难度至少「困难」）。开场和被打败的对话照样演，但不算通关，见下面的 BOSS 战。
+
 训练场以外：`Esc` 暂停菜单（继续 / 重开 / 配装 / 换个对手 / 返回主菜单；对战电脑、双人对战、爬塔时还能直接改**一键技能**每个槽放哪招，改了当场生效、不用重开），比赛结束停在结算画面；训练用的热键（1~8）不生效，`9` 音效照常。
+
+## BOSS 战与剧情演出（`src/story/`）
+
+对战电脑按**路线**走：连胜到路线上的场数，下一个对手就换成 BOSS。现在路线上只有一个：连胜 3 场后挑战**大师马**，打赢他就是通关，连胜从头算。
+
+| 时刻 | 演出 | 大师马 |
+|---|---|---|
+| 换上 BOSS 的那一刻 | `challenge`：画面一闪，斜着砸进一条带头像的横幅，「⚠ 强敌乱入 ⚠」 | 年轻人，要讲武德！ |
+| 倒计时（ROUND 1）之前 | `intro`：上下电影黑边，镜头推近，头上聊天框逐字打出 | 好自为之。 |
+| BOSS 被打败（比赛结束） | `defeat`：电影黑边，镜头推近倒地的 BOSS | 我大意了…… / 没有闪。 |
+| 打赢路线上最后一个 BOSS | `ending`：主角背对 BOSS 走向远方（越走越小、越淡），大字「通关」，淡出，结算框是「通关！」 | 用默认的 `DEFAULT_ENDING` |
+| BOSS 赢了 | `victory`（可不写） | 不演；败北界面挑衅 |
+
+![大师马赢了：败北界面的挑衅](docs/images/boss_taunt.png)
+
+- 演出中隐藏血条、倒计时和回合字样，对局照常往前走（人在呼吸、倒地的还躺着），只是开场不开始倒计时、结束不重开。重开本局只演 `intro`，不再乱入
+- `Enter`、`Esc` 或点画面跳过：正在打字的那句先打完，再按一次跳到下一步
+- **剧本是数据**（`story/scenes.ts`）：一段演出是一串步骤，按顺序播：`bars`（黑边进出）、`focus`（镜头对准谁、拉多近）、`say`（聊天框）、`cutIn`（乱入横幅）、`wait`、`walkAway`（走向远方）、`title`（大字）、`fade`（淡到黑）。人按角色写（`boss` / `player`），不按 P1 / P2。台词都写成 `[中文, English]`
+- **加一个 BOSS**：在 `data/kits.ts` 的 `BOSS_LIST` 加套装，在 `STORIES` 加一条 `{ kit, challenge?, intro?, defeat?, ending?, victory?, portrait? }`（不写的时刻就不演），在 `ARCADE_ROUTE` 排上 `{ wins: 连胜几场, kit }`。路线上最后一个就是通关的那个。播放器（`story/director.ts`）和 `main.ts` 的接入不用改
+- **败北界面的挑衅**：输给电脑时，对手在结算框里说一句。`TAUNTS` 按人物（套装 id）指定几句，每次随机抽一句；没指定的人物从 `DEFAULT_TAUNTS` 里抽。大师马是「来学习马家内功吧。」和「这个年轻人，还算有武德。」
+- **头像自动适配**：BOSS 的外观常借现成的脸和发型，那件装备带的立绘画的是原来的角色。所以穿着 BOSS 装备时，只用 BOSS 装备自己带的立绘（`equipment/registry.ts` 的 `itemsArt`）；没有就用骨骼和装备画头像。选人、乱入横幅、结算框都这样，以后加的 BOSS 不用另外处理。剧本里写 `portrait`（图片地址）可以单独指定乱入横幅上的图
 
 ## 操作
 

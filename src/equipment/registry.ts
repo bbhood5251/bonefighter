@@ -178,9 +178,12 @@ const ART_ORDER: readonly string[] = ['face', 'skin', 'torso', 'head', 'back', '
 
 /** 这一身的立绘：先看脸，再看躯体、身体，然后按部位顺序，第一件带立绘的。都没有返回 undefined */
 export function itemsArt(items: readonly EquipItem[]): string | undefined {
+  // BOSS 的外观常常借现成的脸、发型，那件装备带的立绘画的是原来的角色：穿着 BOSS 装备时只认 BOSS 装备自己带的立绘，
+  // 没有就不用立绘（头像改用骨骼和装备画）。以后加的 BOSS 都自动这样
+  const boss = items.some(isBossItem);
   for (const slot of ART_ORDER) {
-    const art = items.find((it) => it.slot === slot)?.art;
-    if (art) return art;
+    const it = items.find((x) => x.slot === slot);
+    if (it?.art && (!boss || isBossItem(it))) return it.art;
   }
   return undefined;
 }

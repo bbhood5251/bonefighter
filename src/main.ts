@@ -16,7 +16,7 @@ import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
 import { dataKey, noteLocalChange } from './account/session';
 import { moveOf, quickCandidates, resolveQuick, type FighterBuild } from './logic/build';
-import { createGame, hashState, resetMatch, step } from './logic/sim';
+import { MATCH_END_FRAMES, createGame, hashState, resetMatch, step } from './logic/sim';
 import type { GameState } from './logic/types';
 import { Netplay, cleanQuick, type NetplayEvents } from './net/netplay';
 import type { RollbackSession } from './net/session';
@@ -45,11 +45,14 @@ import { llmReady, loadLlmConfig } from './ai/llm/jev';
 import { CpuController } from './ai/cpu';
 import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './ai/personality';
 import { Rng } from './ai/rng';
-import { KITS, kitLook, type Kit, type KitLook } from './data/kits';
+import { BOSS_KITS, KITS, kitLook, type Kit, type KitLook } from './data/kits';
 import { CharSelect, type SelectSeat } from './ui/charSelect';
 import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
 import { loadTower, loadTowerLook, saveTower, towerLookItems } from './tower/store';
 import { tr } from './i18n/lang';
+import { drawPortrait } from './render/portrait';
+import { Director } from './story/director';
+import { DEFAULT_ENDING, arcadeBossAt, isFinalBoss, storyOf, tauntOf, type BossStory, type Cutscene } from './story/scenes';
 
 // ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
 
@@ -684,6 +687,9 @@ function tick(): void {
     sound.observe(state);
     return;
   }
+  if (cut && !cut.done) return cutTick();
+  if (bossFight && !bossFight.ended && state.phase === 'matchEnd' && state.phaseFrame >= 40) bossMatchEnd();
+  if (cut && !cut.done) return;
   if (MODE !== 'training' && matchOver()) return;
   if (waitForLlm && advisors().some((a) => a?.waiting)) return;
   state.training.p2AutoBlock = devices.dummy === 'block';
@@ -709,7 +715,8 @@ function uiState(): UiState {
         : MODE === 'versus'
           ? 'P2'
           : `P2 · ${oppLabel(opponents[1])}`,
-    notice: performance.now() < notice.until ? notice.text : undefined,
+    notice: performance.now() < notice.until && !cut?.active ? notice.text : undefined,
+    cinema: cut?.active ? cut.view(state) : undefined,
   };
   if (!s || net?.local == null) return base;
   const you = net.local;
@@ -744,6 +751,7 @@ function draw(): void {
     { ...stanceViews(0, shownStances[0]), stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },
     { ...stanceViews(1, shownStances[1]), stance: stanceById(shownStances[1]), victory: shownVictories[1], body: bodyById(shownBodies[1]).shape, palette: paletteFor(1, mirror ? '' : shownColors[1]) },
   ]);
+  if (cut?.active) cut.draw(canvas.getContext('2d')!, state, (x, y) => renderer.toScreen(x, y));
 }
 
 // ---------------------------------------------------------------- 暂停菜单与结算（训练场以外的模式）
@@ -835,6 +843,7 @@ function withQuick(box: HTMLElement, players: readonly (0 | 1)[]): HTMLElement {
 }
 
 function togglePause(): void {
+  if (cut && !cut.done) return cut.skip(state);
   if (selecting || !resultEl.hidden) return;
   if (panel.isOpen) {
     viewsOf(viewItems());
@@ -894,7 +903,14 @@ function closePause(): void {
 
 /** 重开；换对手时重新抽种子和套装 */
 function newMatch(newOpponents: boolean): void {
-  if (newOpponents) opponents = [newOpponent(), newOpponent()];
+  cut = null;
+  if (newOpponents) {
+    opponents = [newOpponent(), newOpponent()];
+    // 对战电脑：连胜到路线上的场数，下一个对手换成 BOSS（乱入）
+    const bossId = MODE === 'cpu' ? arcadeBossAt(readStreak()) : undefined;
+    bossFight = bossId ? startBoss(bossId, true) : null;
+  }
+  if (bossFight) bossFight.ended = false;
   syncShown();
   cpu = advised(controllerOf(opponents[1].cfg));
   cpu0 = advised(controllerOf(opponents[0].cfg));
@@ -908,7 +924,119 @@ function newMatch(newOpponents: boolean): void {
   pauseEl.hidden = true;
   resultEl.hidden = true;
   ui.paused = false;
-  if (MODE === 'cpu' && newOpponents) showNotice(tr(`新对手：${oppLabel(opponents[1])}`, `New opponent: ${oppLabel(opponents[1])}`));
+  if (bossFight) {
+    // 换上 BOSS 的那一场先乱入，再开场；重开只演开场
+    const { story } = bossFight;
+    if (newOpponents) playCut(story.challenge, () => playCut(story.intro));
+    else playCut(story.intro);
+  } else if (MODE === 'cpu' && newOpponents) showNotice(tr(`新对手：${oppLabel(opponents[1])}`, `New opponent: ${oppLabel(opponents[1])}`));
+}
+
+// ---------------------------------------------------------------- BOSS 战的剧情演出（数据在 story/scenes.ts）
+
+/** 这一场是 BOSS 战：它的剧情；route = 按连胜路线打到的（打赢最后一个才算通关），ended = 比赛结束的演出已经开始 */
+let bossFight: { story: BossStory; route: boolean; ended: boolean; portrait: HTMLCanvasElement } | null = null;
+/** 正在播的演出（播完、但画面还黑着 / 黑边还在时也留着） */
+let cut: Director | null = null;
+let cutThen: (() => void) | null = null;
+
+function readStreak(): number {
+  try {
+    return Number(localStorage.getItem(STREAK_KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 把电脑对手换成这个 BOSS（性格照样随机，难度至少「困难」），备好乱入横幅用的立绘 */
+function startBoss(id: string, route: boolean): typeof bossFight {
+  const kit = BOSS_KITS.find((k) => k.id === id);
+  if (!kit) return null;
+  const o = newOpponent();
+  opponents[1] = { cfg: { ...o.cfg, difficulty: o.cfg.difficulty === 'master' ? 'master' : 'hard' }, kit };
+  const story = storyOf(id) ?? { kit: id };
+  const portrait = document.createElement('canvas');
+  portrait.width = portrait.height = 440;
+  if (story.portrait) {
+    // 剧本指定了立绘图：加载好就画上去（铺满、上对齐）
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.max(440 / img.naturalWidth, 440 / img.naturalHeight);
+      portrait.getContext('2d')?.drawImage(img, (440 - img.naturalWidth * k) / 2, 0, img.naturalWidth * k, img.naturalHeight * k);
+    };
+    img.src = story.portrait;
+  } else {
+    const l = kitLook(kit);
+    void drawPortrait(portrait, { loadout: l.loadout, stance: l.stance, body: l.body, colors: l.colors, side: 1 });
+  }
+  return { story, route, ended: false, portrait };
+}
+
+/** 播一段演出，播完调 then；没有这一段就直接调 then */
+function playCut(scene: Cutscene | undefined, then?: () => void): void {
+  if (!scene?.length || !bossFight) {
+    then?.();
+    return;
+  }
+  cut = new Director(scene, {
+    roles: { player: 0, boss: 1 },
+    names: { player: tr('你', 'You'), boss: opponents[1].kit.name },
+    portraits: { boss: bossFight.portrait },
+    sfx: (id) => synth.play(id),
+    stepSim: cutStepSim,
+  });
+  cutThen = then ?? null;
+}
+
+/** 演出期间对局照样往前走（人在呼吸、倒地的还躺着），只是开场不倒计时、结束不重开 */
+function cutStepSim(): void {
+  step(state, [0, 0]);
+  if (state.phase === 'intro') state.phaseFrame = 0;
+  if (state.phase === 'matchEnd') state.phaseFrame = Math.min(state.phaseFrame, MATCH_END_FRAMES - 2);
+  fx.step(state);
+  sound.ingest(state.frame, state.events, state);
+  sound.observe(state);
+}
+
+function cutTick(): void {
+  const c = cut!;
+  c.tick(state);
+  if (!c.done) return;
+  if (!c.active) cut = null;
+  const then = cutThen;
+  cutThen = null;
+  then?.();
+}
+
+/** BOSS 战比赛结束：BOSS 输了演「被打败」（路线上最后一个再接通关），赢了演它的胜利台词；之后照常出结算 */
+function bossMatchEnd(): void {
+  const b = bossFight!;
+  b.ended = true;
+  const won = state.fighters[0].roundWins > state.fighters[1].roundWins;
+  const scene: Cutscene = won
+    ? [...(b.story.defeat ?? []), ...(b.route && isFinalBoss(b.story.kit) ? (b.story.ending ?? DEFAULT_ENDING) : [])]
+    : (b.story.victory ?? []);
+  playCut(scene);
+}
+
+// 演出中：Enter / 点画面跳过（Esc 也行，走暂停键那条路）
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' && cut && !cut.done) cut.skip(state);
+});
+canvas.addEventListener('pointerdown', () => {
+  if (cut && !cut.done) cut.skip(state);
+});
+
+/** 结算框里对手的一句挑衅：名字 + 台词 */
+function tauntEl(name: string, line: readonly [string, string]): HTMLElement {
+  const el = document.createElement('div');
+  el.className = 'result-taunt';
+  el.style.cssText = 'margin:2px 0 8px;padding:8px 12px;border-radius:10px;background:#fffdf6;color:#141414;font-size:16px;font-weight:bold;text-align:left;position:relative;';
+  const who = document.createElement('span');
+  who.textContent = name;
+  who.style.cssText = 'display:block;color:#b3261e;font-size:12px;margin-bottom:2px;';
+  el.append(who, tr(`「${line[0]}」`, `"${line[1]}"`));
+  return el;
 }
 
 /** 爬塔：记下这一场的结果，显示结算（赢了回地图领奖，输了可以再打一次） */
@@ -963,25 +1091,30 @@ function matchOver(): boolean {
   }
   let title = tr(`P${w + 1} 获胜`, `P${w + 1} Wins`);
   let note = `${state.fighters[0].roundWins} : ${state.fighters[1].roundWins}`;
+  // 按路线打赢了最后一个 BOSS：通关，连胜从头算（再来一轮又会遇到 BOSS）
+  const cleared = MODE === 'cpu' && w === 0 && !!bossFight?.route && isFinalBoss(bossFight.story.kit);
   if (MODE === 'cpu') {
     let streak = 0;
     try {
       streak = w === 0 ? Number(localStorage.getItem(STREAK_KEY) ?? 0) + 1 : 0;
-      localStorage.setItem(STREAK_KEY, String(streak));
+      localStorage.setItem(STREAK_KEY, String(cleared ? 0 : streak));
     } catch {
       /* 存不了就算了 */
     }
-    title = w === 0 ? tr('胜利！', 'Victory!') : tr('败北', 'Defeat');
+    title = cleared ? tr('通关！', 'All Clear!') : w === 0 ? tr('胜利！', 'Victory!') : tr('败北', 'Defeat');
     note += tr(`　对手：${oppLabel(opponents[1])}${streak > 1 ? `<br>连胜 ${streak} 场` : ''}`, `　Opponent: ${oppLabel(opponents[1])}${streak > 1 ? `<br>Win streak: ${streak}` : ''}`);
   }
   const buttons: [string, () => void, boolean?][] = [];
-  if (MODE === 'cpu') buttons.push([tr('下一个对手', 'Next opponent'), () => newMatch(true), w === 0], [tr('再战一次', 'Rematch'), () => newMatch(false), w !== 0]);
+  if (cleared) buttons.push([tr('再来一轮', 'New run'), () => newMatch(true), true]);
+  else if (MODE === 'cpu') buttons.push([tr('下一个对手', 'Next opponent'), () => newMatch(true), w === 0], [tr('再战一次', 'Rematch'), () => newMatch(false), w !== 0]);
   else buttons.push([tr('再来一局', 'Rematch'), () => newMatch(false), true]);
   if (HAS_SELECT) buttons.push([tr('重新选人', 'Character select'), openSelect]);
   buttons.push([tr('配装', 'Loadout'), () => (newMatch(false), openPanel())], [tr('返回主菜单', 'Main menu'), toMenu]);
   const box = menuBox(title, note, buttons);
-  // 赢的那一方带了立绘：放在结算框上面
-  const art = itemsArt(viewItems()[w]);
+  // 对战电脑输了：对手挑衅一句（story/scenes.ts 的 TAUNTS，没指定的人物从默认的几句里抽）
+  if (MODE === 'cpu' && w === 1) box.querySelector('p')?.after(tauntEl(opponents[1].kit.name, tauntOf(opponents[1].kit.id, Math.random())));
+  // 赢的那一方带了立绘：放在结算框上面。BOSS 赢了、自己没有立绘：用乱入横幅那张头像
+  const art = itemsArt(viewItems()[w]) ?? (w === 1 && bossFight ? bossFight.portrait.toDataURL() : undefined);
   if (art) {
     const img = document.createElement('img');
     img.className = 'result-art';
@@ -1012,17 +1145,18 @@ function openSelect(): void {
     cpuKit: MODE === 'cpu' ? opponents[1].kit : undefined,
     onReroll: () => {
       opponents[1] = newOpponent();
+      bossFight = null;
       return opponents[1].kit;
     },
-    // BOSS：性格照样随机，难度至少「困难」
+    // BOSS：性格照样随机，难度至少「困难」；有剧情的照样演开场和被打败（不算通关）
     onBoss: (kit) => {
-      const o = newOpponent();
-      opponents[1] = { cfg: { ...o.cfg, difficulty: o.cfg.difficulty === 'master' ? 'master' : 'hard' }, kit };
+      bossFight = startBoss(kit.id, false);
       return kit;
     },
     onDone: (p) => {
       selecting = null;
       picks = p;
+      if (!opponents[1].kit.boss) bossFight = null;
       newMatch(false);
       if (MODE === 'online') {
         ui.paused = true;

@@ -29,6 +29,7 @@ import type { Stance } from './stances';
 import { victoryClip } from './victory';
 import type { BodyShape } from '../data/bodies';
 import { tr } from '../i18n/lang';
+import type { CinemaView } from '../story/director';
 
 export const VIEW_W = STAGE_WIDTH;
 export const VIEW_H = 720;
@@ -55,6 +56,8 @@ export interface UiState {
   net?: { lines: string[]; warn?: string };
   /** 临时提示（画面中下方） */
   notice?: string;
+  /** 剧情演出中（story/director.ts）：藏起血条和回合字样，镜头 / 远处的人按演出来 */
+  cinema?: CinemaView;
 }
 
 /** 躺在地上时，地面以下还画这么多像素（身体的描边、影子那一圈） */
@@ -132,13 +135,18 @@ export class Renderer {
   }
 
   /** 跟随两名角色：中点居中，距离越近拉得越近；跳得高时往上抬，镜头不出舞台 */
-  private updateCamera(s: GameState): void {
+  private updateCamera(s: GameState, cinema?: CinemaView): void {
     const cam = this.cam;
     if (!cam) return;
     const [a, b] = s.fighters;
-    const ax = a.x / SUB;
-    const bx = b.x / SUB;
-    const zt = Math.min(ZOOM_MAX, Math.max(1, VIEW_W / (Math.abs(ax - bx) + FRAME_PAD)));
+    let ax = a.x / SUB;
+    let bx = b.x / SUB;
+    // 演出的镜头：对准一个人拉近（两个点都放在他身上）
+    if (cinema?.cam) ax = bx = cinema.cam.x;
+    // 演出里走向远方的人不算进镜头
+    else if (cinema?.depth?.[0]) ax = bx;
+    else if (cinema?.depth?.[1]) bx = ax;
+    const zt = cinema?.cam ? cinema.cam.zoom : Math.min(ZOOM_MAX, Math.max(1, VIEW_W / (Math.abs(ax - bx) + FRAME_PAD)));
     cam.z += (zt - cam.z) * CAM_EASE;
     const half = VIEW_W / 2 / cam.z;
     const xt = Math.min(VIEW_W - half, Math.max(half, (ax + bx) / 2));
@@ -149,6 +157,13 @@ export class Renderer {
     const head = GROUND_Y - Math.max(a.y, b.y) / SUB - HEAD;
     const lt = Math.min(Math.max(0, top - (head - 30)), top);
     cam.lift += (lt - cam.lift) * CAM_EASE * 2;
+  }
+
+  /** 世界坐标 → 屏幕坐标（按当前镜头，不含震屏）。z = 镜头缩放 */
+  toScreen(x: number, y: number): { x: number; y: number; z: number } {
+    const cam = this.cam;
+    if (!cam) return { x, y, z: 1 };
+    return { x: VIEW_W / 2 + (x - cam.x) * cam.z, y: GROUND_Y + (y - (GROUND_Y - cam.lift)) * cam.z, z: cam.z };
   }
 
   private applyCamera(): void {
@@ -169,7 +184,7 @@ export class Renderer {
     const sx = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
     const sy = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
     ctx.translate(sx, sy);
-    this.updateCamera(s);
+    this.updateCamera(s, ui.cinema);
     this.applyCamera();
 
     this.drawStage();
@@ -179,11 +194,26 @@ export class Renderer {
       ctx.fillStyle = `rgba(6,2,14,${0.62 * k})`;
       ctx.fillRect(-200, -200, VIEW_W + 400, VIEW_H + 400);
     }
-    s.fighters.forEach((f, i) => this.drawShadow(f, s.builds[i]));
-    // 正在出招的一方画在上层
-    const order = s.fighters[0].move && !s.fighters[1].move ? [1, 0] : [0, 1];
+    const depth = ui.cinema?.depth;
+    s.fighters.forEach((f, i) => depth?.[i] || this.drawShadow(f, s.builds[i]));
+    // 正在出招的一方画在上层；演出里走向远方的人画在最下面
+    const order = (depth?.[1] ? [1, 0] : depth?.[0] ? [0, 1] : s.fighters[0].move && !s.fighters[1].move ? [1, 0] : [0, 1]);
     for (const i of order) {
       const f = s.fighters[i];
+      const far = depth?.[i];
+      if (far) {
+        // 绕脚底缩小、往地平线抬、变淡
+        const fx0 = f.x / SUB;
+        ctx.save();
+        ctx.globalAlpha = far.alpha;
+        ctx.translate(fx0, GROUND_Y - far.lift);
+        ctx.scale(far.k, far.k);
+        ctx.translate(-fx0, -GROUND_Y);
+        this.drawShadow(f, s.builds[i]);
+        this.drawFighter(s, f, i, looks[i], false);
+        ctx.restore();
+        continue;
+      }
       // 超必杀出招期间全身发光（和霸体同一套发光）
       // 蓄力招蓄满之后也一样发光（提醒对手：这一下防不住）
       const sup = !!f.move && f.state === 'attack' && (!!moveOf(s.builds[i], f.move.id).super || fullyCharged(f, moveOf(s.builds[i], f.move.id)));
@@ -205,9 +235,11 @@ export class Renderer {
     this.drawParticles(fx);
     ctx.restore();
 
-    this.drawHud(s, fx, ui);
-    this.drawSuperBanner(s, fx);
-    this.drawAnnouncer(s);
+    if (!ui.cinema) {
+      this.drawHud(s, fx, ui);
+      this.drawSuperBanner(s, fx);
+      this.drawAnnouncer(s);
+    }
     if (ui.debug) this.drawDebugPanel(s);
     if (ui.paused) this.banner(tr('暂停 — 按 4 单步，按 3 继续', 'Paused — 4 to step a frame, 3 to resume'), 690, 18, '#ffd166');
     if (ui.net) this.drawNet(ui.net);
