@@ -106,10 +106,12 @@ export interface Fighter {
   /** 最后一次被消耗的按键所在的全局帧号，防止缓冲重复触发 */
   consumed: number;
   roundWins: number;
-  /** 距上次受伤的帧数（被动「再生」用） */
+  /** 距上次受伤的帧数 */
   calm: number;
   /** 能量（0 ~ CHAR.meterBar × CHAR.meterBars），跨回合保留；放超必杀消耗 */
   meter: number;
+  /** 周期类自动技能（sim.ts 的 AUTO_SKILLS，按那个顺序）各自攒了多少帧，攒够一个雷达周期就放。没有自动技能的角色没有这一项；换回合重新计 */
+  auto?: number[];
   /** 魔法护盾剩余帧：期间挨的第一下打击被护盾吃掉（只掉一点血、不进硬直），然后护盾碎掉。投技和超必杀不管它 */
   shield?: number;
   /** 过载剩余帧（MoveData.overload）：期间移动速度按 overloadPct% 的重量算（build.ts withOverload），到 0 换回来 */
@@ -165,8 +167,8 @@ export interface Projectile {
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */
 export interface HitEvent {
-  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel' | 'break' | 'repair' | 'ukemi';
-  /** kind = 'break'：被打坏的是哪个部位的装备（attacker 是打坏它的人）。kind = 'repair'：过载结束修好了装备（attacker 是自己） */
+  kind: 'hit' | 'block' | 'clash' | 'armor' | 'parry' | 'grab' | 'tech' | 'super' | 'evade' | 'justguard' | 'guardcancel' | 'break' | 'repair' | 'ukemi' | 'auto' | 'finish';
+  /** kind = 'finish'：超级破坏（最后一击把对手这一段的装备整件打飞，slot 是 high / mid / low / all；纯演出）。kind = 'break'：被打坏的是哪个部位的装备（attacker 是打坏它的人）。kind = 'repair'：修好了装备（过载结束、自动修复；attacker 是自己）。kind = 'auto'：周期类自动技能放了一次（slot 是被动 id，attacker 是自己） */
   slot?: string;
   /** 造成这个事件的招式（打中 / 被防 / 霸体），表现层据此选声音 */
   move?: string;

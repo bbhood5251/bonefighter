@@ -4,6 +4,7 @@
 // 发光同样用叠描边，不用 filter / shadowBlur。
 
 import { tr } from '../i18n/lang';
+import { SCENES, SceneStage, sceneReady, type SceneView, type StageScene } from './scenes';
 
 const MARGIN = 20;
 
@@ -46,6 +47,11 @@ export interface StageTheme {
   pools: [string, string, string];
   /** 空中飘的东西 */
   air: { kind: 'dust' | 'rain' | 'snow' | 'ember'; color: string };
+  /**
+   * 图层舞台 / 3D 舞台（render/scenes.ts）：有这个的主题，背景和地面改用图片素材或着色器画，
+   * 上面那些颜色只在图还没加载好、或设备画不了 3D 的时候顶一下
+   */
+  scene?: StageScene;
 }
 
 export const STAGES: readonly StageTheme[] = [
@@ -114,6 +120,119 @@ export const STAGES: readonly StageTheme[] = [
     pools: ['255,170,60', '120,220,255', '255,150,170'],
     air: { kind: 'dust', color: 'rgba(255,240,215,0.4)' },
   },
+  // ---- 下面几套是图层舞台 / 3D 舞台（scene），颜色是图没加载好时的替补
+  {
+    id: 'px_city', name: tr('像素 · 赛博都市', 'Pixel · Cyber City'),
+    sky: ['#05030f', '#14082c', '#3a1050', '#7a1f6a'],
+    sun: null,
+    far: '#1a0f3a', farWindow: 'rgba(255,80,200,0.3)', near: '#0a0618',
+    neon: ['rgba(255,60,190,0.8)', 'rgba(40,220,255,0.8)', 'rgba(160,110,255,0.8)'],
+    haze: '90,40,150', smog: '60,30,110',
+    floor: ['#2a2440', '#171428', '#0a0914'],
+    seam: 'rgba(160,120,255,0.1)', crack: 'rgba(0,0,0,0.5)', sand: null, horizon: 'rgba(255,90,210,0.4)',
+    sign: null,
+    pools: ['255,60,190', '40,220,255', '160,110,255'],
+    air: { kind: 'rain', color: 'rgba(190,170,255,0.32)' },
+    scene: SCENES.px_city,
+  },
+  {
+    id: 'px_dusk', name: tr('像素 · 暮色群山', 'Pixel · Dusk Peaks'),
+    sky: ['#1b1030', '#4a2346', '#b0484a', '#f09058'],
+    sun: { core: 'rgba(255,200,140,0.9)', glow: '255,140,90', band: '#b0484a' },
+    far: '#3a1f3a', farWindow: null, near: '#1c0f1e',
+    neon: ['rgba(255,170,110,0.6)', 'rgba(255,120,120,0.6)', 'rgba(255,210,150,0.6)'],
+    haze: '240,144,88', smog: '200,90,70',
+    floor: ['#3a1f2e', '#241320', '#120a12'],
+    seam: 'rgba(255,170,130,0.07)', crack: 'rgba(0,0,0,0.5)', sand: 'rgba(200,110,80,0.16)', horizon: 'rgba(255,180,130,0.45)',
+    sign: null,
+    pools: ['255,150,110', '255,110,130', '255,200,140'],
+    air: { kind: 'dust', color: 'rgba(255,200,160,0.4)' },
+    scene: SCENES.px_dusk,
+  },
+  {
+    id: 'px_forest', name: tr('像素 · 金色密林', 'Pixel · Golden Woods'),
+    sky: ['#2a1c10', '#6a4418', '#b87a24', '#d99a3a'],
+    sun: null,
+    far: '#5a3a18', farWindow: null, near: '#22180f',
+    neon: ['rgba(190,255,160,0.6)', 'rgba(150,240,220,0.6)', 'rgba(230,255,170,0.6)'],
+    haze: '217,154,58', smog: '110,70,30',
+    floor: ['#5a3d24', '#33261c', '#171210'],
+    seam: 'rgba(200,255,200,0.05)', crack: 'rgba(0,0,0,0.45)', sand: 'rgba(120,160,90,0.14)', horizon: 'rgba(190,255,200,0.3)',
+    sign: null,
+    pools: ['190,255,160', '150,240,220', '230,255,170'],
+    air: { kind: 'dust', color: 'rgba(210,255,190,0.35)' },
+    scene: SCENES.px_forest,
+  },
+  {
+    id: 'px_factory', name: tr('像素 · 废弃工厂', 'Pixel · Dead Factory'),
+    sky: ['#0c1614', '#12221f', '#1c3630', '#2a5246'],
+    sun: null,
+    far: '#162a26', farWindow: 'rgba(120,255,200,0.3)', near: '#0a1412',
+    neon: ['rgba(120,255,200,0.75)', 'rgba(90,220,255,0.7)', 'rgba(200,255,150,0.7)'],
+    haze: '60,130,110', smog: '40,110,90',
+    floor: ['#1d302b', '#12201d', '#08100f'],
+    seam: 'rgba(120,220,180,0.08)', crack: 'rgba(0,0,0,0.5)', sand: null, horizon: 'rgba(120,255,200,0.35)',
+    sign: null,
+    pools: ['90,255,190', '90,220,255', '200,255,150'],
+    air: { kind: 'ember', color: 'rgba(150,255,210,0.7)' },
+    scene: SCENES.px_factory,
+  },
+  {
+    id: 'px_deep', name: tr('像素 · 深海', 'Pixel · Abyss'),
+    sky: ['#06222e', '#0a3442', '#0f4a58', '#125866'],
+    sun: null,
+    far: '#0e3a44', farWindow: null, near: '#07232b',
+    neon: ['rgba(150,240,255,0.6)', 'rgba(120,255,220,0.6)', 'rgba(200,255,255,0.6)'],
+    haze: '30,110,130', smog: '20,90,110',
+    floor: ['#1c4a50', '#12333c', '#081c24'],
+    seam: 'rgba(160,240,230,0.07)', crack: 'rgba(0,0,0,0.4)', sand: 'rgba(120,200,190,0.14)', horizon: 'rgba(160,240,255,0.35)',
+    sign: null,
+    pools: ['150,240,255', '120,255,220', '200,255,255'],
+    air: { kind: 'snow', color: 'rgba(190,245,255,0.6)' },
+    scene: SCENES.px_deep,
+  },
+  {
+    id: 'gl_grid', name: tr('3D · 合成波落日', '3D · Synthwave Sunset'),
+    sky: ['#0d0528', '#5c1475', '#c83a8a', '#fc5c85'],
+    sun: { core: 'rgba(255,220,90,0.95)', glow: '255,90,140', band: '#c83a8a' },
+    far: '#4d1260', farWindow: null, near: '#1a0833',
+    neon: ['rgba(40,240,255,0.8)', 'rgba(255,50,220,0.8)', 'rgba(255,230,90,0.8)'],
+    haze: '252,92,133', smog: '150,40,150',
+    floor: ['#12052a', '#0a0320', '#050212'],
+    seam: 'rgba(40,240,255,0.3)', crack: 'rgba(255,50,220,0.25)', sand: null, horizon: 'rgba(255,90,160,0.7)',
+    sign: null,
+    pools: ['40,240,255', '255,50,220', '255,230,90'],
+    air: { kind: 'ember', color: 'rgba(255,120,220,0.6)' },
+    scene: SCENES.gl_grid,
+  },
+  {
+    id: 'gl_hall', name: tr('3D · 月下大殿', '3D · Moonlit Hall'),
+    sky: ['#05070f', '#0c1226', '#1a2748', '#2c3f6a'],
+    sun: { core: 'rgba(225,238,255,0.9)', glow: '170,200,255', band: '#1a2748' },
+    far: '#141c34', farWindow: 'rgba(255,150,70,0.3)', near: '#080b16',
+    neon: ['rgba(255,150,70,0.8)', 'rgba(150,190,255,0.7)', 'rgba(255,200,120,0.7)'],
+    haze: '60,80,140', smog: '40,55,100',
+    floor: ['#2a2830', '#18171e', '#0a0a0e'],
+    seam: 'rgba(170,190,255,0.08)', crack: 'rgba(0,0,0,0.5)', sand: null, horizon: 'rgba(170,200,255,0.3)',
+    sign: null,
+    pools: ['255,150,70', '150,190,255', '255,200,120'],
+    air: { kind: 'ember', color: 'rgba(255,170,80,0.75)' },
+    scene: SCENES.gl_hall,
+  },
+  {
+    id: 'gl_orbit', name: tr('3D · 轨道平台', '3D · Orbital Deck'),
+    sky: ['#020308', '#070a1c', '#0d1838', '#1c3a6a'],
+    sun: { core: 'rgba(255,240,210,0.95)', glow: '120,180,255', band: '#0d1838' },
+    far: '#0c1430', farWindow: 'rgba(80,220,255,0.3)', near: '#05070f',
+    neon: ['rgba(60,230,255,0.8)', 'rgba(255,120,40,0.75)', 'rgba(255,255,255,0.7)'],
+    haze: '40,90,170', smog: '20,40,90',
+    floor: ['#232830', '#14181e', '#08090d'],
+    seam: 'rgba(120,200,255,0.1)', crack: 'rgba(0,0,0,0.5)', sand: null, horizon: 'rgba(80,220,255,0.45)',
+    sign: null,
+    pools: ['60,230,255', '255,120,40', '255,255,255'],
+    air: { kind: 'dust', color: 'rgba(200,230,255,0.3)' },
+    scene: SCENES.gl_orbit,
+  },
 ];
 
 export function stageById(id: unknown): StageTheme {
@@ -172,7 +291,52 @@ export class Stage {
     return this.theme.id;
   }
 
-  draw(ctx: CanvasRenderingContext2D, now: number): void {
+  private scenes: SceneStage | null = null;
+
+  /**
+   * 画舞台。ctx 这时候已经套好了镜头（舞台坐标）；cam = 那个镜头（没有镜头不用传），
+   * 图层舞台 / 3D 舞台要靠它算每一层错开多少
+   */
+  draw(ctx: CanvasRenderingContext2D, now: number, cam?: { x: number; z: number; lift: number }): void {
+    const T = this.theme;
+    if (T.scene && sceneReady(T.scene)) {
+      const view: SceneView = { x: cam?.x ?? this.w / 2, z: cam?.z ?? 1, lift: cam?.lift ?? 0, ground: this.ground };
+      // 先把镜头退掉回到画面坐标，各层按自己的远近重新套
+      ctx.save();
+      ctx.translate(view.x, this.ground - view.lift);
+      ctx.scale(1 / view.z, 1 / view.z);
+      ctx.translate(-this.w / 2, -this.ground);
+      const ok = (this.scenes ??= new SceneStage(this.w, this.h)).draw(ctx, T.scene, now, view);
+      ctx.restore();
+      if (ok) {
+        if (T.scene.air) this.scenes.drawAir(ctx, T.scene.air, now, this.ground);
+        else this.drawAir(ctx, now);
+        return;
+      }
+    }
+    this.drawPainted(ctx, now);
+  }
+
+  /**
+   * 横板过关用：图层舞台 / 3D 舞台跟着一路往右卷（scroll = 走了多远），地面线在 ground。
+   * ctx 是画面坐标。这个主题不是这类舞台（或者还画不了）返回 false，调用的一方照老办法画
+   */
+  drawScrolling(ctx: CanvasRenderingContext2D, now: number, scroll: number, ground: number): boolean {
+    const T = this.theme;
+    if (!T.scene || !sceneReady(T.scene)) return false;
+    this.scenes ??= new SceneStage(this.w, this.h);
+    if (!this.scenes.draw(ctx, T.scene, now, { x: this.w / 2 + scroll, z: 1, lift: 0, ground })) return false;
+    if (T.scene.air) this.scenes.drawAir(ctx, T.scene.air, now, ground + 60);
+    else {
+      ctx.save();
+      ctx.translate(0, ground - this.ground);
+      this.drawAir(ctx, now);
+      ctx.restore();
+    }
+    return true;
+  }
+
+  private drawPainted(ctx: CanvasRenderingContext2D, now: number): void {
     if (!this.cache) this.cache = this.bake();
     ctx.drawImage(this.cache, -MARGIN, -MARGIN, this.w + MARGIN * 2, this.h + MARGIN * 2);
     if (this.theme.sign) this.drawSign(ctx, now, this.theme.sign);

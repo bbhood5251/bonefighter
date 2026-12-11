@@ -7,7 +7,7 @@ import {
   type NormalSlot, hitboxesAt, holdSpec } from '../data/moves';
 import { BASE_BUILD, QUICK_DMG_PCT, moveOf, scaleBox, scalePx, withOverload, withWeight, type FighterBuild } from './build';
 import { moveHurtBoxes } from './moveHurt';
-import { GEAR_SLOTS, brokenBuild, brokenMask, freshBuild, gearCuts } from './gear';
+import { GEAR_SLOTS, brokenBuild, brokenMask, finishRegion, freshBuild, gearCuts } from './gear';
 import { FPS, SUB } from './fixed';
 import {
   BUFFER_FRAMES,
@@ -117,6 +117,18 @@ function wearGear(s: GameState, ai: 0 | 1, h: HitInfo, amount: number, blocked: 
 }
 
 /**
+ * 超级破坏：这一下把对手打倒了，而且够重（重攻击、投出去的那一下、超必杀）→ 发一个 finish 事件，
+ * slot 是打飞哪一段的装备（high / mid / low / all）。纯演出，逻辑上什么都不改（见 logic/gear.ts 的 finishRegion）
+ */
+function finishBreak(s: GameState, ai: 0 | 1, h: HitInfo, heavy: boolean): void {
+  const di = ai === 0 ? 1 : 0;
+  const b = s.builds[di];
+  const height = Math.trunc(((h.y - Math.trunc(s.fighters[di].y / SUB)) * 100) / b.sizePct);
+  const region = finishRegion(b.gear?.max, height, heavy || !!h.release, !!h.m.super);
+  if (region) s.events.push({ kind: 'finish', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, slot: region, move: h.m.id });
+}
+
+/**
  * 修装备（过载结束）：每个部位回复满耐久的 pct%，不超过满值。打坏的部位修回来，丢的技能跟着回来（构成换回那一份）
  */
 function repairGear(s: GameState, i: 0 | 1, pct: number): void {
@@ -208,8 +220,95 @@ export function step(s: GameState, rawInputs: readonly [number, number]): void {
   updatePhase(s);
 }
 
-/** 被动「再生」：REGEN_DELAY 帧没受伤后，每 10 帧回 2 点 */
-const REGEN_DELAY = 180;
+/**
+ * 周期类自动技能（被动）：不用按键，每过一个雷达周期自己放一次，不占出招动作。
+ * 周期看头上的雷达：默认 base，每点科技 -perTech，被动「雷达增幅」再 -boost，最短 min；
+ * 头部装备被打坏（或者没戴）= 没有雷达，固定 broken，什么都缩不短。构成不带耐久数据（测试、打不坏的敌人）按默认算
+ */
+export const AUTO = {
+  base: 20 * FPS,
+  broken: 60 * FPS,
+  min: 8 * FPS,
+  perTech: 30,
+  boost: 4 * FPS,
+  /** 几个自动技能开局各错开这么多帧，不会同一帧全放 */
+  stagger: 60,
+  /** 自动飞弹放的飞行道具（招式 id） */
+  missile: 'fx_auto_missile',
+  /** 自动护盾持续帧 */
+  shieldLife: 3 * FPS,
+  /** 自动修复：每个部位回复满耐久的百分之几 */
+  repairPct: 8,
+  /** 自动回血：一次回多少 */
+  heal: 70,
+} as const;
+
+/** 周期类自动技能的被动 id，下标就是 Fighter.auto 的下标 */
+export const AUTO_SKILLS = ['auto_missile', 'auto_shield', 'auto_repair', 'auto_heal'] as const;
+
+/** 雷达没了：头部装备被打坏，或者没戴头部装备 */
+export function radarBroken(s: GameState, i: number): boolean {
+  return !!s.builds[i].gear && (s.gear[i]?.[0] ?? 0) <= 0;
+}
+
+/** 这个角色现在的雷达周期（帧） */
+export function radarPeriod(s: GameState, i: number): number {
+  if (radarBroken(s, i)) return AUTO.broken;
+  const b = s.builds[i];
+  const cut = Math.max(0, b.stats.tech) * AUTO.perTech + (b.passives.includes('radar_boost') ? AUTO.boost : 0);
+  return Math.max(AUTO.min, AUTO.base - cut);
+}
+
+/** 这些状态下飞弹放不出来（挨打、倒地、被抓），顺延到能动的那一帧 */
+const NO_FIRE: ReadonlySet<StateKind> = new Set<StateKind>(['hitstun', 'airHit', 'knockdown', 'getup', 'ko', 'thrown']);
+
+/** 周期类自动技能：各自计时，到点就放；这一帧放不了的（没东西可修、满血、正在挨打）先留着，能放了马上放 */
+function autoSkills(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (s.phase !== 'fight' || f.hp <= 0 || !AUTO_SKILLS.some((id) => b.passives.includes(id))) return;
+  const t = (f.auto ??= AUTO_SKILLS.map((_, k) => -k * AUTO.stagger));
+  const period = radarPeriod(s, i);
+  const px = Math.trunc(f.x / SUB);
+  const py = Math.trunc(f.y / SUB) + 90;
+  AUTO_SKILLS.forEach((id, k) => {
+    if (!b.passives.includes(id)) return;
+    if (++t[k] < period) return;
+    let fired = false;
+    if (id === 'auto_missile') {
+      const m = moveOf(b, AUTO.missile);
+      const pr = m?.projectile;
+      if (pr && !NO_FIRE.has(f.state)) {
+        // 从肩上放出去；蹲着的时候跟着矮下来
+        const y = f.crouching ? pr.y - 34 : pr.y;
+        s.projectiles.push({
+          owner: i, moveId: m.id,
+          x: f.x + scalePx(pr.x, b.sizePct) * SUB * f.facing,
+          y: f.y + scalePx(y, b.sizePct) * SUB,
+          vx: pr.vx * f.facing,
+          ...(pr.vy ? { vy: pr.vy } : {}),
+          life: pr.life,
+        });
+        fired = true;
+      }
+    } else if (id === 'auto_shield') {
+      f.shield = Math.max(f.shield ?? 0, AUTO.shieldLife);
+      fired = true;
+    } else if (id === 'auto_repair') {
+      const g = b.gear;
+      if (g && g.max.some((max, n) => max > 0 && s.gear[i][n] < max)) {
+        repairGear(s, i, AUTO.repairPct);
+        fired = true;
+      }
+    } else if (f.hp < b.maxHp) {
+      f.hp = Math.min(b.maxHp, f.hp + AUTO.heal);
+      fired = true;
+    }
+    if (!fired) return;
+    t[k] = 0;
+    if (id !== 'auto_repair') s.events.push({ kind: 'auto', slot: id, attacker: i, x: px, y: py, heavy: false, combo: 0, damage: 0 });
+  });
+}
 
 function regenerate(s: GameState): void {
   s.fighters.forEach((f, i) => {
@@ -226,10 +325,7 @@ function regenerate(s: GameState): void {
       if (f.overloadRepair) repairGear(s, i as 0 | 1, f.overloadRepair);
       f.overloadRepair = undefined;
     }
-    if (s.phase !== 'fight' || f.hp <= 0 || f.hp >= s.builds[i].maxHp) return;
-    if (f.calm >= REGEN_DELAY && f.calm % 10 === 0 && s.builds[i].passives.includes('regen')) {
-      f.hp = Math.min(s.builds[i].maxHp, f.hp + 2);
-    }
+    autoSkills(s, i as 0 | 1);
   });
 }
 
@@ -2276,6 +2372,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     if (d.hp === 0) {
       enter(d, 'ko');
       endRound(s, ai);
+      finishBreak(s, ai, h, heavy);
     }
     return;
   }
@@ -2363,6 +2460,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   }
   s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
   wearGear(s, ai, h, dmg, false, projectile);
+  if (d.hp === 0 && !more) finishBreak(s, ai, h, heavy);
   startAdv(s, ai, 'hit');
 }
 

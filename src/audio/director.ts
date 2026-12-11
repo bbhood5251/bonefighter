@@ -66,6 +66,10 @@ export class SoundDirector {
         case 'ukemi':
           this.player.play('evade', { pan });
           break;
+        case 'auto':
+          // 周期类自动技能（飞弹自己带发射声）
+          if (e.slot !== 'auto_missile') this.player.play('parry', { pan, volume: 0.4 });
+          break;
         case 'repair':
           this.player.play('parry', { pan, volume: 0.6 });
           break;

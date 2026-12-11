@@ -1624,6 +1624,15 @@ const list: MoveData[] = [
     sound: { projectile: 'jump_jet', hit: 'hit_heavy' },
   },
   {
+    // 自动飞弹（不是能出的招，被动 auto_missile 每个雷达周期放一枚，见 sim.ts 的 autoSkills）：不占名额、不和别的飞行道具相撞
+    id: 'fx_auto_missile', name: '自动飞弹', stance: 'stand', ...LIGHT, hitstop: 8, push: 500,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [],
+    projectile: { frame: 0, x: 24, y: 118, w: 24, h: 10, vx: 1000, vy: -90, life: 70, look: 'missile', free: true },
+    damage: 45, hitstun: 18, blockstun: 12, level: 'mid',
+    sound: { projectile: 'projectile', hit: 'hit_fire' },
+  },
+  {
     // 肩炮：肩上的发射架连射两枚小导弹，略往下斜着飞（蹲着的也打得到）
     id: 'sp_shoulder_cannon', name: '肩炮', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '236', button: 'P', window: 12 },

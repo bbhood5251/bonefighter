@@ -13,17 +13,22 @@ import {
   type WorldBox,
   fullyCharged,
   projMove,
+  AUTO,
+  AUTO_SKILLS,
+  radarBroken,
+  radarPeriod,
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { WHIP_REACH, clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
 import type { Fx } from './fx';
+import { FINISH, type FinishShow } from './finish';
 import { GEAR_SLOTS } from '../logic/gear';
 import { SLOT_SHORT, hashText, seeded, slotHeight, wearFrom, wearRises, type WearMap } from './wear';
 import { LIMB_CHAINS, limbTip } from './ik';
 import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
-import { PALETTES, drawRig, type Palette } from './rig';
+import { PALETTES, drawRig, gearFit, type Palette } from './rig';
 import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
@@ -146,8 +151,15 @@ export class Renderer {
     // 演出里走向远方的人不算进镜头
     else if (cinema?.depth?.[0]) ax = bx;
     else if (cinema?.depth?.[1]) bx = ax;
-    const zt = cinema?.cam ? cinema.cam.zoom : Math.min(ZOOM_MAX, Math.max(1, VIEW_W / (Math.abs(ax - bx) + FRAME_PAD)));
-    cam.z += (zt - cam.z) * CAM_EASE;
+    let zt = cinema?.cam ? cinema.cam.zoom : Math.min(ZOOM_MAX, Math.max(1, VIEW_W / (Math.abs(ax - bx) + FRAME_PAD)));
+    // 超级破坏的定格特写：对准打中的地方再推近一些，推得比平时快
+    const focus = cinema ? 0 : (this.show?.focus ?? 0);
+    if (focus > 0) {
+      zt *= 1 + (FINISH.zoom - 1) * focus;
+      ax += (this.show!.x - ax) * focus;
+      bx += (this.show!.x - bx) * focus;
+    }
+    cam.z += (zt - cam.z) * (focus > 0 ? 0.3 : CAM_EASE);
     const half = VIEW_W / 2 / cam.z;
     const xt = Math.min(VIEW_W - half, Math.max(half, (ax + bx) / 2));
     cam.x += (xt - cam.x) * CAM_EASE * 1.5;
@@ -177,8 +189,15 @@ export class Renderer {
 
   private lastLooks?: readonly [FighterLook, FighterLook];
 
+  /** 正在演的超级破坏（render/finish.ts） */
+  private show: FinishShow | null = null;
+
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
     this.lastLooks = looks;
+    // 超级破坏：定格和慢动作期间画的是存下来的、稍早一点的状态
+    const show = fx.finish && !fx.finish.over ? fx.finish : null;
+    this.show = show;
+    if (show) s = show.view(s);
     const ctx = this.ctx;
     ctx.save();
     const sx = fx.shake ? (Math.random() - 0.5) * fx.shake : 0;
@@ -194,6 +213,7 @@ export class Renderer {
       ctx.fillStyle = `rgba(6,2,14,${0.62 * k})`;
       ctx.fillRect(-200, -200, VIEW_W + 400, VIEW_H + 400);
     }
+    show?.drawDim(ctx, VIEW_W, VIEW_H);
     const depth = ui.cinema?.depth;
     s.fighters.forEach((f, i) => depth?.[i] || this.drawShadow(f, s.builds[i]));
     // 正在出招的一方画在上层；演出里走向远方的人画在最下面
@@ -227,6 +247,7 @@ export class Renderer {
     }
     for (const d of s.decoys ?? []) this.drawDecoy(s, d, looks[d.owner]);
     this.drawDebris(s);
+    show?.drawWorld(ctx, GROUND_Y);
     for (const p of s.projectiles) this.drawProjectile(s, p);
     if (ui.debug) {
       s.fighters.forEach((f, i) => this.drawBoxes(f, s.builds[i]));
@@ -239,6 +260,7 @@ export class Renderer {
       this.drawHud(s, fx, ui);
       this.drawSuperBanner(s, fx);
       this.drawAnnouncer(s);
+      show?.drawScreen(ctx, VIEW_W, VIEW_H);
     }
     if (ui.debug) this.drawDebugPanel(s);
     if (ui.paused) this.banner(tr('暂停 — 按 4 单步，按 3 继续', 'Paused — 4 to step a frame, 3 to resume'), 690, 18, '#ffd166');
@@ -270,8 +292,13 @@ export class Renderer {
     this.stage.setTheme(stageById(id));
   }
 
+  /** 横板过关：图层舞台 / 3D 舞台跟着卷（画不了返回 false） */
+  protected drawStageScrolling(scroll: number, ground: number): boolean {
+    return this.stage.drawScrolling(this.ctx, performance.now(), scroll, ground);
+  }
+
   protected drawStage(): void {
-    this.stage.draw(this.ctx, performance.now());
+    this.stage.draw(this.ctx, performance.now(), this.cam ?? undefined);
   }
 
   protected drawShadow(f: Fighter, build: FighterBuild): void {
@@ -314,7 +341,13 @@ export class Renderer {
       x = other.x / SUB + other.facing * carry.x * os;
       y = GROUND_Y - other.y / SUB - carry.y * os;
     }
-    const equip = equipFor(f, s.builds[idx], look);
+    const show = this.show;
+    const worn = equipFor(f, s.builds[idx], look);
+    // 超级破坏：定格一结束，被打那一段的部件从身上摘下来飞出去，之后身上就不画它们了
+    if (show?.wantsBurst(idx) && !carry) {
+      show.burstFrom(worn, sk, { x, y, px, py, size, facing: f.facing }, (slot) => gearFit(slot, look.body), other.x <= f.x ? 1 : -1, GROUND_Y);
+    }
+    const equip = show ? show.strip(idx, worn) : worn;
     const mood = moodOf(f, won);
     const wind = this.windOf(s, f, idx);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
@@ -325,7 +358,7 @@ export class Renderer {
     const pal = look.palette ?? PALETTES[idx];
     // 属性色描边：平时淡淡一圈，判定生效的那几帧、能量攒满时亮起来
     const rim = rimLevel(f, s.builds[idx], s.frame);
-    const wear = this.wearOf(s, f, idx, look);
+    const wear = show ? show.wear(idx, this.wearOf(s, f, idx, look)) : this.wearOf(s, f, idx, look);
     this.trackStreak(s, f, idx, look, carry ? null : { sk, px, py, x, y, size });
     if (armorGlow) {
       // 发光：先把角色画到离屏图层，再带阴影贴一次。不能用 ctx.filter——它对每个肢体、每件装备都单独模糊一遍，
@@ -575,6 +608,43 @@ export class Renderer {
         ctx.fillRect(px, y + H + 1, W, 2);
       }
     });
+    ctx.restore();
+  }
+
+  /**
+   * 雷达：有周期类自动技能的角色，血条下面一个小圆表，外圈是最快要放的那个技能攒了多少，中间是还剩几秒。
+   * 头被打坏（没有雷达，周期拉长）变红
+   */
+  private drawRadarHud(s: GameState, idx: number, x: number, y: number): void {
+    const b = s.builds[idx];
+    const owned = AUTO_SKILLS.map((id, k) => (b.passives.includes(id) ? k : -1)).filter((k) => k >= 0);
+    if (!owned.length) return;
+    const period = radarPeriod(s, idx);
+    const t = s.fighters[idx].auto;
+    const got = Math.max(0, Math.min(period, Math.max(...owned.map((k) => t?.[k] ?? -k * AUTO.stagger))));
+    const broken = radarBroken(s, idx);
+    const color = broken ? '#ff3b5c' : '#4fd8ff';
+    const ctx = this.ctx;
+    const R = 9;
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,6,12,0.82)';
+    ctx.beginPath();
+    ctx.arc(x, y, R + 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = hexAlpha(color, 0.3);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, R - 1, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, R - 1, -Math.PI / 2, -Math.PI / 2 + (got / period) * Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `bold 10px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = broken ? color : '#f2f4ff';
+    ctx.fillText(String(Math.ceil((period - got) / 60)), x, y + 0.5);
     ctx.restore();
   }
 
@@ -1434,6 +1504,7 @@ export class Renderer {
       // 耐久格子跟在名字后面：名字长（英文）时往后挪，不压字
       const gap = Math.max(96, Math.ceil(ctx.measureText(name).width) + 14);
       this.drawGearHud(s, i, left ? x + gap : x + barW - gap, top + barH + 9, left, neon);
+      this.drawRadarHud(s, i, left ? x + barW - 62 : x + 62, top + barH + 16);
       this.drawMeter(f.meter, left ? x : x + barW, top + barH + 38, left, neon);
       // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {

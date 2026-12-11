@@ -45,7 +45,7 @@ describe('解锁', () => {
     expect(build('wraps_wind', 'boots_wind').commands).toContain('cmd_slide');
     expect(build('chest_iron', 'gauntlet_iron').commands).toContain('cmd_shoulder');
     expect(build('mask_oni', 'robe_blood').passives).toContain('vampire');
-    expect(build('chest_iron', 'helm_iron', 'greaves_iron', 'shield_back').passives).toContain('regen');
+    expect(build('chest_iron', 'helm_iron', 'greaves_iron', 'shield_back').passives).toContain('auto_heal');
     expect(build().specials).toEqual(['su_burst']);
   });
 
@@ -154,14 +154,12 @@ describe('被动', () => {
     expect(s.fighters[0].hp).toBe(500 + Math.trunc(hit.damage / 5));
   });
 
-  it('再生：3 秒没受伤才开始回血，不超过上限', () => {
+  it('自动回血：每个雷达周期回一次，不超过上限（细的在 autoSkills.test.ts）', () => {
     const { s, run } = setup(['chest_iron', 'helm_iron', 'greaves_iron', 'shield_back']);
     s.fighters[0].hp = s.builds[0].maxHp - 30;
-    run(170);
+    run(600);
     expect(s.fighters[0].hp).toBe(s.builds[0].maxHp - 30);
-    run(60);
-    expect(s.fighters[0].hp).toBeGreaterThan(s.builds[0].maxHp - 30);
-    run(300);
+    run(1200);
     expect(s.fighters[0].hp).toBe(s.builds[0].maxHp);
   });
 

@@ -21,7 +21,7 @@ describe('钢誓动力甲', () => {
     expect(b.stats.str).toBeGreaterThanOrEqual(20);
     expect(b.stats.agi).toBeLessThan(10);
     expect(b.maxHp).toBeGreaterThan(1200);
-    expect(b.passives).toEqual(expect.arrayContaining(['jet_jump', 'armor', 'regen']));
+    expect(b.passives).toEqual(expect.arrayContaining(['jet_jump', 'armor', 'auto_heal', 'auto_missile', 'auto_shield', 'auto_repair']));
     // 背包是喷射跳，不是羽翼的翻身二段跳
     expect(b.passives).not.toContain('double_jump');
   });
@@ -278,6 +278,8 @@ describe('动力甲的科技技能：肩炮、腕炮、过载', () => {
     expect(s.builds[0].specials).not.toContain('sp_overload');
     let repaired = false;
     for (let t = 0; t < 1200 && !repaired; t++) {
+      // 周期类的自动修复先不算（每帧把计时清掉），这里只看过载结束的那一次
+      s.fighters[0].auto = undefined;
       step(s, [0, 0]);
       repaired = s.events.some((e) => e.kind === 'repair' && e.attacker === 0);
     }

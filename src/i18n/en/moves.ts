@@ -119,6 +119,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   fx_wrist_blast: { name: 'Wrist Cannon Gust' },
   s_hp_wrist: { name: 'Wrist Cannon Straight' },
   sp_shoulder_cannon: { name: 'Shoulder Cannon' },
+  fx_auto_missile: { name: 'Auto Missile' },
   sp_overload: { name: 'Overload' },
   su_skyfall: { name: 'Skyfall Slam' },
   fx_clone_punch: { name: 'Clone Barrage' },

@@ -1,4 +1,5 @@
 import { grabCarry } from './animator';
+import { FinishShow, loadFinishPref } from './finish';
 import { MOVES } from '../data/moves';
 import { SUB } from '../logic/fixed';
 import { tr } from '../i18n/lang';
@@ -59,6 +60,8 @@ export class Fx {
   particles: Particle[] = [];
   callouts: Callout[] = [];
   shake = 0;
+  /** 正在演的超级破坏（render/finish.ts），没有就是 null */
+  finish: FinishShow | null = null;
   combo: ComboPopup | null = null;
   /** 血条残影（红色缓降部分） */
   hpTrail: [number, number] = [1000, 1000];
@@ -105,7 +108,12 @@ export class Fx {
       this.hpTrail = [s.fighters[0].hp, s.fighters[1].hp];
     }
 
-    this.observe(s);
+    // 超级破坏：画面比逻辑晚一点放，落地的尘土这些也跟着画面走
+    if (this.finish) {
+      this.finish.record(s);
+      if (this.finish.over) this.finish = null;
+    }
+    this.observe(this.finish?.view(s) ?? s);
     for (const p of this.particles) {
       p.x += p.vx;
       p.y += p.vy;
@@ -359,6 +367,11 @@ export class Fx {
   }
 
   private spawn(e: HitEvent): void {
+    if (e.kind === 'finish') {
+      // 超级破坏：演出交给 FinishShow（本机关掉了就什么都不做，照常 KO）
+      if (loadFinishPref()) this.finish = new FinishShow(e);
+      return;
+    }
     const call = CALLOUTS[e.kind];
     if (call) this.callouts.push({ x: e.x, y: Math.max(e.y, 150) + 20, text: call[0], color: call[1], t: 40 });
     // 装备被打坏：只要字，火花和震屏是打中的那一下自己带的
@@ -366,6 +379,19 @@ export class Fx {
     if (e.kind === 'ukemi') {
       // 受身：落地那一下扬起一点土
       this.dust(e.x, 5, 0, 1);
+      return;
+    }
+    if (e.kind === 'auto') {
+      // 周期类自动技能：回血冒绿点，护盾 / 飞弹闪一圈青色的雷达光点
+      const heal = e.slot === 'auto_heal';
+      for (let i = 0; i < 14; i++) {
+        this.particles.push({
+          x: e.x + (Math.random() - 0.5) * 50, y: e.y + (Math.random() - 0.5) * 110,
+          vx: (Math.random() - 0.5) * (heal ? 1.2 : 5), vy: heal ? 1.5 + Math.random() * 2 : (Math.random() - 0.5) * 3,
+          life: 16 + Math.floor(Math.random() * 8), max: 24,
+          size: 2 + Math.random() * 2, color: heal ? (i % 3 ? '#7dff9a' : '#e9fffb') : i % 3 ? '#4fd8ff' : '#e9fffb',
+        });
+      }
       return;
     }
     if (e.kind === 'repair') {

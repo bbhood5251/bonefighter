@@ -63,6 +63,25 @@ export function hitRegion(height: number): GearRegion {
   return height >= GEAR.high ? 'high' : height < GEAR.low ? 'low' : 'mid';
 }
 
+/** 超级破坏打飞哪一段的装备：一段，或者全身（超必杀） */
+export type FinishRegion = GearRegion | 'all';
+
+/** 超级破坏会打飞的部位：这一段里穿了装备的（后背算中段，不管从哪边打） */
+export function finishSlots(max: readonly number[] | undefined, region: FinishRegion): GearSlot[] {
+  if (!max) return [];
+  return GEAR_SLOTS.filter((s, i) => (max[i] ?? 0) > 0 && (region === 'all' || SLOT_HIT[s].region === region));
+}
+
+/**
+ * 超级破坏（最后一击）：重的一击打倒对手时，把打中那一段的装备整件打飞；超必杀打飞全身的。
+ * 纯演出：不改耐久、不丢技能，下一回合装备照旧。返回 null = 不触发（轻攻击，或者那一段没穿装备）
+ */
+export function finishRegion(max: readonly number[] | undefined, height: number, heavy: boolean, whole: boolean): FinishRegion | null {
+  if (!heavy && !whole) return null;
+  const region: FinishRegion = whole ? 'all' : hitRegion(height);
+  return finishSlots(max, region).length ? region : null;
+}
+
 /**
  * 一次打击扣哪些部位、各扣多少。blocked = 防住了：只磨防御的那个部位（crouching 决定手臂还是腿），按 blockPct 打折。
  * fromBehind = 打在身体靠后的一半上（只有这时才扣后背）。

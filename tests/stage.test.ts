@@ -75,4 +75,20 @@ describe('舞台主题', () => {
     st.setTheme(stageById('neon'));
     expect(st.themeId).toBe('neon');
   });
+
+  it('图层舞台 / 3D 舞台：用到的图都在 public/stages 里，每一层的远近在 0~1 之间', () => {
+    const files = Object.keys(import.meta.glob('../public/stages/**/*.png'));
+    const scenes = STAGES.filter((s) => s.scene);
+    expect(scenes.length).toBeGreaterThanOrEqual(8);
+    expect(scenes.filter((s) => s.scene!.gl).length).toBeGreaterThanOrEqual(3);
+    for (const s of scenes) {
+      if (s.scene!.gl) continue;
+      expect(s.scene!.layers?.length, s.id).toBeGreaterThan(0);
+      for (const l of s.scene!.layers ?? []) {
+        expect(l.p, s.id).toBeGreaterThanOrEqual(0);
+        expect(l.p, s.id).toBeLessThanOrEqual(1);
+        for (const f of l.frames) expect(files, s.id).toContain(`../public/stages/${f}`);
+      }
+    }
+  });
 });

@@ -142,8 +142,11 @@ export class BrawlRenderer extends Renderer {
       g.addColorStop(1, '#3a3b46');
       ctx.fillStyle = g;
       ctx.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100);
+    } else if ((this.setStage(theme), this.drawStageScrolling(scroll, FLOOR_Y))) {
+      // 图层舞台 / 3D 舞台：自己会跟着卷，地面也是它画的
+      if (map) drawLayers(ctx, map, local, frame, false);
+      return;
     } else {
-      this.setStage(theme);
       const off = -(scroll % VIEW_W);
       for (const k of [0, 1]) {
         ctx.save();

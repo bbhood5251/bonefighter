@@ -21,12 +21,12 @@ export const EN_KITS: Record<string, En> = {
   },
   bulwark: {
     name: 'Bulwark',
-    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Suplex, Crush, Deflect, Parry, Regen, Iron Shoulder, Flying Dropkick',
+    blurb: 'Shield Guard, Iron Wall, Shield Charge, Charge Slide, Shield Leap, Suplex, Crush, Deflect, Parry, Auto Heal, Iron Shoulder, Flying Dropkick',
     tagline: 'An iron guard with a tower shield on his back: blocks with it, charges behind it, the hardest kit to break through',
   },
   power: {
     name: 'Steelsworn Power Armor',
-    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Flying Dropkick, Suplex, Iron Shoulder, Pendulum, Super Armor, Regen, Deflect',
+    blurb: 'Jet Jump, Shoulder Cannon, Wrist Cannon, Overload, Flying Dropkick, Suplex, Iron Shoulder, Pendulum, Super Armor, Auto Heal, Deflect',
     tagline: 'Heavy armor with a jump pack: a tank that flies',
   },
   waltz: {

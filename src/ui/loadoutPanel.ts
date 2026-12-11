@@ -17,6 +17,7 @@ import type { SkillPrefs } from '../logic/skills';
 import { STANCES } from '../render/stances';
 import { COLOR_KEYS, cleanColors, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { STAGES, loadStagePref, saveStagePref } from '../render/stage';
+import { loadFinishPref, saveFinishPref } from '../render/finish';
 import { VICTORIES, victoryById } from '../render/victory';
 import { BODIES, FRAME_RANGE, bodyById, bodySpec } from '../data/bodies';
 import { formatCheck, ruleHow, tagName } from './skillText';
@@ -119,6 +120,7 @@ export class LoadoutPanel {
         <label class="lp-stage" title="${tr('对战的舞台，只是好看，换了立刻生效。自动 = 按双方的配装挑一个（联机时双方一致）', "The fight's Stage, purely cosmetic, applies instantly. Auto = picked from both Loadouts (same for both players online)")}">${tr('舞台', 'Stage')} <select data-stage>
           <option value="auto">${tr('自动', 'Auto')}</option>${STAGES.map((s) => `<option value="${s.id}"${s.id === loadStagePref() ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
         </select></label>
+        <label class="lp-stage" title="${tr('重的一击打倒对手时：定格特写，打中那一段的装备整件崩飞（超必杀崩飞全身的）。只是演出，不影响对局；只管自己这边的画面，联机时双方各选各的', 'When a heavy blow KOs the opponent: a freeze-frame close-up, and the gear on the part that was hit flies off (all of it for a Super). Purely cosmetic and local: online, each player chooses for themselves')}"><input type="checkbox" data-finish${loadFinishPref() ? ' checked' : ''} /> ${tr('超级破坏', 'Super Break')}</label>
       </div>`;
     // 装备卡片：鼠标停在某个部位上（或者键盘选到它），旁边浮出这件装备的图、属性、标签和它带来的招式
     const card = document.createElement('div');
@@ -151,6 +153,7 @@ export class LoadoutPanel {
       saveStagePref(id);
       this.handlers.onStage?.(id);
     });
+    this.root.querySelector<HTMLInputElement>('input[data-finish]')?.addEventListener('change', (e) => saveFinishPref((e.target as HTMLInputElement).checked));
 
     this.root.querySelectorAll<HTMLSelectElement>('select[data-p]').forEach((sel) => {
       sel.addEventListener('change', () => {

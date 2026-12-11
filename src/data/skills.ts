@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'regen' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'auto_missile' | 'auto_shield' | 'auto_repair' | 'auto_heal' | 'radar_boost' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -654,9 +654,31 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { blood: 2 } },
   },
   {
-    id: 'regen', name: '再生', kind: 'passive', grants: 'regen',
-    desc: '3 秒没受伤后开始缓慢回血（每秒 12 点）',
+    // ---------------- 周期类自动技能：不用按键，每个雷达周期自己放一次（sim.ts 的 AUTO）。
+    // 周期默认 20 秒，每点科技 -0.5 秒，最短 8 秒；头部装备被打坏或没戴 = 没有雷达，固定 60 秒
+    id: 'auto_heal', name: '自动回血', kind: 'passive', grants: 'auto_heal', notation: '自动',
+    desc: '周期技能：每个雷达周期回 70 点体力（满血时留着，掉血了马上回）。周期默认 20 秒，每点科技 -0.5 秒；头部装备被打坏或没戴头部装备就拉长到 60 秒',
     requires: { stats: { end: 34 } },
+  },
+  {
+    id: 'auto_missile', name: '自动飞弹', kind: 'passive', grants: 'auto_missile', notation: '自动',
+    desc: '周期技能：每个雷达周期肩上的发射架自己朝面前射一枚小导弹，不占出招动作，也不占「场上只能有一发」的名额（挨打、倒地时顺延）。绑在手臂上',
+    requires: { slotTags: { arms: ['gun'] } },
+  },
+  {
+    id: 'auto_shield', name: '自动护盾', kind: 'passive', grants: 'auto_shield', notation: '自动',
+    desc: '周期技能：每个雷达周期自己套上 3 秒护盾，期间挨的第一下打击只掉四分之一的血、不进硬直（投技和超必杀不管）',
+    requires: { stats: { tech: 4 } },
+  },
+  {
+    id: 'auto_repair', name: '自动修复', kind: 'passive', grants: 'auto_repair', notation: '自动',
+    desc: '周期技能：每个雷达周期各部位装备回复 8% 耐久，打坏的也修得回来（丢的技能跟着回来，头修好了雷达周期也恢复）',
+    requires: { tags: { metal: 3 }, stats: { tech: 3 } },
+  },
+  {
+    id: 'radar_boost', name: '雷达增幅', kind: 'passive', grants: 'radar_boost',
+    desc: '头上戴着科技装备：周期技能的雷达周期再短 4 秒（最短 8 秒）。绑在头上，头被打坏就没了',
+    requires: { slotTags: { head: ['tech'] } },
   },
   // ---------------- 一键技能槽：每条 +1 个（最多 4 个）。技能键 / → / ↓ / ← + 技能键，各放一招
   {

@@ -68,7 +68,7 @@ export const packMoveId = (packId, key) => `cm_${packId}_${key}`;
 /** 这一套装备共有的标签：包里的招式靠「穿了几件带这个标签的」解锁 */
 export const packSetTag = (packId) => `set_${packId}`.slice(0, 24);
 export const VICTORY_IDS = ['fist', 'cross', 'bow', 'flex', 'spin'];
-export const STAGE_IDS = ['wasteland', 'neon', 'snow', 'forge', 'dawn'];
+export const STAGE_IDS = ['wasteland', 'neon', 'snow', 'forge', 'dawn', 'px_city', 'px_dusk', 'px_forest', 'px_factory', 'px_deep', 'gl_grid', 'gl_hall', 'gl_orbit'];
 export const COLOR_IDS = ['hair', 'skin', 'gi', 'pants', 'neon'];
 /** 搓招指令（小键盘记法，面朝右） */
 export const MOTION_INPUTS = ['236236', '214214', '41236', '63214', '623', '421', '236', '214'];

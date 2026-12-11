@@ -663,6 +663,8 @@ export function step(w: World, raw: number): void {
     depthMove(a, dz.get(a) ?? 0);
     const t = viewOf(w, a, null);
     sp.regenerate(t);
+    // 周期类自动技能放的飞弹
+    syncShots(w, t, a);
     absorb(w, t, a, null);
   }
 

@@ -57,7 +57,7 @@ describe('战力分怎么算', () => {
     // 超必杀按耗几格能量算
     expect(powerOf({ ...b, specials: ['su_burst'] }).parts[3].score - base).toBe(W.super);
     expect(powerOf({ ...b, specials: ['su_ultimate'] }).parts[3].score - base).toBe(W.super * 2);
-    expect(powerOf({ ...b, passives: ['armor', 'regen'] }).parts[3].score - base).toBe(W.passive * 2);
+    expect(powerOf({ ...b, passives: ['armor', 'auto_heal'] }).parts[3].score - base).toBe(W.passive * 2);
     expect(powerOf({ ...b, quickSlots: 2 }).parts[3].score - base).toBe(W.quick * 2);
     expect(powerOf({ ...b, normals: { ...b.normals, stand: { ...b.normals.stand, HP: 's_hp_sword' } } }).parts[3].score - base).toBe(W.normal);
     expect(W.super).toBeGreaterThan(W.special);

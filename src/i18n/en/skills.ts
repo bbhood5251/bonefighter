@@ -495,9 +495,29 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Lifesteal',
     desc: 'Recover 20% of the damage you deal on hit',
   },
-  regen: {
-    name: 'Regen',
-    desc: 'After 3 seconds without taking damage, slowly regain HP (12 per second)',
+  auto_heal: {
+    name: 'Auto Heal',
+    notation: 'Automatic',
+    desc: 'Cycle skill: every radar cycle you regain 70 HP (held while at full health, used as soon as you are hurt). The cycle is 20 seconds, 0.5 seconds shorter per point of Tech; with your headgear broken or missing it stretches to 60 seconds',
+  },
+  auto_missile: {
+    name: 'Auto Missile',
+    notation: 'Automatic',
+    desc: 'Cycle skill: every radar cycle the shoulder rack fires one small missile ahead on its own. It takes no action and does not use your one-projectile limit (delayed while you are being hit or knocked down). Bound to the arms',
+  },
+  auto_shield: {
+    name: 'Auto Shield',
+    notation: 'Automatic',
+    desc: 'Cycle skill: every radar cycle you get a 3-second shield; the first hit during it deals a quarter of the damage and causes no hitstun (throws and Supers ignore it)',
+  },
+  auto_repair: {
+    name: 'Auto Repair',
+    notation: 'Automatic',
+    desc: 'Cycle skill: every radar cycle each piece of gear regains 8% durability, broken pieces included (their skills come back, and a repaired head restores the radar cycle)',
+  },
+  radar_boost: {
+    name: 'Radar Boost',
+    desc: 'Tech headgear: the radar cycle of your cycle skills is 4 seconds shorter (minimum 8). Bound to the head, lost if the head is broken',
   },
   quick_base: {
     name: 'Quick Skill',

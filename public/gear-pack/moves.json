@@ -1594,6 +1594,19 @@
    "projectile"
   ]
  },
+ "fx_auto_missile": {
+  "name": "自动飞弹",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 1,
+  "active": 1,
+  "recovery": 1,
+  "damage": 45,
+  "level": "mid",
+  "flags": [
+   "projectile"
+  ]
+ },
  "sp_shoulder_cannon": {
   "name": "肩炮",
   "stance": "stand",

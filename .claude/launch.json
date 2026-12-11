@@ -18,6 +18,17 @@
         "server"
       ],
       "port": 8787
+    },
+    {
+      "name": "dev-stages",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
+      "port": 5183
     }
   ]
 }
