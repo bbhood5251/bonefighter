@@ -50,8 +50,8 @@ export interface MoveData {
   hurtExtend?: Box;
   damage: number;
   hitstun: number;
-  /** 同一连段里这一招第二次打中时改用这个硬直：长硬直一轮连段只给一次，避免自己接自己的无限连（四鞭） */
-  comboHitstun?: number;
+  /** 同一连段里这一招第二次打中改成击倒：长硬直一轮连段只给一次，避免自己接自己的无限连（四鞭） */
+  repeatKnockdown?: boolean;
   blockstun: number;
   hitstop: number;
   /** 击退初速度（子像素/帧） */
@@ -1773,10 +1773,10 @@ const list: MoveData[] = [
     motion: { input: '236', button: 'P', window: 12 },
     startup: 15, active: 4, recovery: 14,
     charge: { at: 8, full: 30, damage: 60 },
-    advance: { from: 9, to: 14, vx: 1400 },
+    advance: { from: 9, to: 14, vx: 1400 }, repeatKnockdown: true,
     hitboxes: [{ x: 40, y: 80, w: 70, h: 50 }],
-    // 打中 45 帧长硬直（够取消接五鞭、也够接普通技）；同一连段里第二次打中只给 18 帧（+1），什么都接不上，所以没有无限连
-    damage: 120, hitstun: 45, comboHitstun: 18, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
+    // 打中 45 帧长硬直（够取消接五鞭、也够接普通技）；同一连段里第二次打中直接击倒，所以没有无限连
+    damage: 120, hitstun: 45, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {

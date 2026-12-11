@@ -2282,11 +2282,14 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
 
   const wasCrouching = hurtStance(d, s.builds[di]) === 'crouch';
   const airborne = d.y > 0;
+  // repeatKnockdown（四鞭）：长硬直一轮连段只给一次，同一连段再中这一招就击倒
+  const again = !!m.repeatKnockdown && !!d.longStun?.includes(m.id);
   // 硬吃（骨头踢）：飞着挨打不倒地，只吃一记轻拳的硬直，照常落下来
   const tm = d.move ? moveOf(s.builds[di], d.move.id) : null;
   const tough = tm?.tough && !m.grab && d.move!.frame >= tm.tough.frames[0] && d.move!.frame <= tm.tough.frames[1] ? tm.tough : null;
   d.combo++;
   if (d.combo === 1) d.longStun = undefined;
+  if (m.repeatKnockdown && !again) d.longStun = [...(d.longStun ?? []), m.id];
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
   let scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
   // 多段招式整招只按第一段打中时的修正算，不然段数越多越亏
@@ -2331,7 +2334,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
       d.stun = Math.max(m.hitstun, m.multi!.gap + 8);
       d.slide = 0;
     }
-  } else if (airborne || m.knockdown || m.launch) {
+  } else if (airborne || m.knockdown || m.launch || again) {
     // 风舞的空中连段：空中普通技 / 空中必杀技打中空中的对手，不把人往上打飞，而是让对手跟着自己一起飘（竖直速度和自己一样，
     // 自己照常下落、不会被托高），推得近，自己跟着往前一点，好接下一招，落地后还能追打
     const dance = airborne && !projectile && a.state === 'air' && !m.knockdown && !m.launch && m.launchVy === undefined && s.builds[ai].passives.includes('air_dance');
@@ -2344,12 +2347,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   } else {
     enter(d, 'hitstun');
     d.crouching = wasCrouching;
-    // comboHitstun：长硬直一轮连段只给一次，同一连段再中这一招用短硬直
     d.stun = m.hitstun;
-    if (m.comboHitstun !== undefined) {
-      if (d.longStun?.includes(m.id)) d.stun = m.comboHitstun;
-      else d.longStun = [...(d.longStun ?? []), m.id];
-    }
     applyPush(s, ai, h, projectile);
   }
   // 打背后：回身踢打中就转过来、对手背对自己；穿身招先穿过去，到了对手身后再转（slipStep）

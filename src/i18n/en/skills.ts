@@ -71,7 +71,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   sibian: {
     name: 'Four Whips',
-    desc: 'Sink and charge, then take a big step and strike with a single whip that reaches three body lengths. Hold the button to charge up to half a second; fully charged it cannot be blocked and hits harder. On hit the opponent staggers for a long time, easy to follow up; on hit it cancels straight into Five Whips (the one-button combo does this too)',
+    desc: 'Sink and charge, then take a big step and strike with a single whip that reaches three body lengths. Hold the button to charge up to half a second; fully charged it cannot be blocked and hits harder. On hit the opponent staggers for a long time, easy to follow up (a second hit in the same combo knocks down); on hit it cancels straight into Five Whips (the one-button combo does this too)',
   },
   sanbian: {
     name: 'Three Whips',

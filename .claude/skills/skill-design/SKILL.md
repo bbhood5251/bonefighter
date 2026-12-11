@@ -100,7 +100,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - 替身 / 分身：`decoy: { kind: 'sub' | 'clone', frame }`，放出来的东西在 `GameState.decoys`，模拟在 `sim.ts` 的 `updateDecoys`，画在 `renderer.ts` 的 `drawDecoy`（照主人的样子画）。替身被打中炸开用 `fx_sub_blast`，分身的拳用 `fx_clone_punch`（`fx_` 开头的招不是能出的招，编辑器里不列）。`freeFrom: N`：第 N 帧起可以取消出任何招。
 - 停用一条内置规则：`disabled: true`（留着规则和招式，管理员在编辑器里能重新启用，`RulePatch.disabled`）。
 - 反射：`reflect: [from, to]`，这几帧对手的飞行道具碰到身体或这一招的判定框就调头飞回去、归自己所有（`Projectile.src` 记原主人，读招式数据一律用 `projMove(s, p)`）。参考刃反 `sp_blade_reflect`。
-- 长硬直一轮只给一次：`comboHitstun: 18`，同一连段里这一招第二次打中改用这个硬直（`Fighter.longStun` 记着，连段从头算时清掉）。硬直长到能接自己的招（四鞭 45 帧，收招只要 17 帧）用它防无限连，又不影响第一下取消接别的必杀技。
+- 长硬直一轮只给一次：`repeatKnockdown: true`，同一连段里这一招第二次打中改成击倒（`Fighter.longStun` 记着，连段从头算时清掉）。硬直长到能接自己的招（四鞭 45 帧，收招只要 17 帧）用它防无限连，又不影响第一下取消接别的必杀技。
 - 吸收：`absorb: { frames, max, bonus, release? }`，这几帧打击和飞行道具被吸掉（打的一方算打空），最多 `max` 下；写了 `release` 吸到一下就跳到那一帧马上出手，没写就吸满才跳到 `frames[1]`；这一招放出的飞行道具每吸一下伤害 +`bonus`%（`Projectile.boost`）。参考回受 `sp_mawashi`。没有飞行道具的吸收招，加成加在这一招自己的打击上（五鞭 `sp_wubian`）；`walk: true` = 吸收帧内按前 / 后能照走路的速度挪步（接化发 `sp_jiehuafa`）；`keep: true` = 吸到了也不跳帧、招式照常走完（五鞭边转边往前）。`projectile.always` = 不看「只能一发」的名额；`projectile.unstoppable` = 不会被别的飞行道具抵消。
 - 硬吃：`tough: { frames, stun }`，这几帧挨打不倒地不被打飞，只吃 `stun` 帧站立硬直，空中照常落下（受击硬直在空中会受重力）。参考骨头踢 `sp_bonekick`。
 - 附加飞行道具：`extraShot: { move, frame? }`，在第 `frame` 帧（默认发生帧后 2 帧）从这一招判定框前端放出 `move`（一般是 `fx_` 开头的招）的飞行道具，伤害 / 硬直 / 样子都看那一招。修正规则也能挂：`modify: { targets, extraShot }`（`MoveMod.extraShot`）。腕炮 `wrist_cannon` 是普通技替换：站重拳换成自带 `extraShot: fx_wrist_blast` 的 `s_hp_wrist`（拳击后手直拳的帧数据，片段 `s_hp_wrist` 整身取值、不受站姿影响），拳风从判定框中间往前放，贴身打中被推开后也接得上。那一招的飞行道具写 `free: true`：不占「只能一发」的名额、不和别的飞行道具相撞，打中后接着飞完（画得出来）但不再打第二下。
