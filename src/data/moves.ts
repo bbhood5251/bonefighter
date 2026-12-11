@@ -50,6 +50,8 @@ export interface MoveData {
   hurtExtend?: Box;
   damage: number;
   hitstun: number;
+  /** 同一连段里这一招第二次打中时改用这个硬直：长硬直一轮连段只给一次，避免自己接自己的无限连（四鞭） */
+  comboHitstun?: number;
   blockstun: number;
   hitstop: number;
   /** 击退初速度（子像素/帧） */
@@ -1739,12 +1741,12 @@ const list: MoveData[] = [
   // 连段：普通技 → 连鞭（站重拳）→ 三鞭（→ + 轻拳，连携小技，拉近）→ 四鞭（236P）
   {
     // 接化发（敏 100）：站姿伸出去的那只手在身前慢慢画圈一秒（第 1~60 帧），期间打过来的打击和飞行道具被吸收（最多两下），
-    // 画圈时按着前 / 后可以照走路的速度挪步。吸满两下提前出手，否则画满一秒；双掌推出一团白色气浪，飞一个半身位多就散。
-    // 每吸一下伤害 +50%。架势会被投，打空收招长
+    // 画圈时按着前 / 后可以照走路的速度挪步。吸到一下就马上收手推掌（跳到第 61 帧，4 帧后气浪出手）；什么都没吸到要画满一秒。
+    // 双掌推出一团白色气浪，飞一个半身位多就散；吸到的那一下让气浪伤害 +50%。架势会被投，打空收招长
     id: 'sp_jiehuafa', name: '接化发', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '214', button: 'P', window: 12 },
     startup: 66, active: 1, recovery: 30,
-    absorb: { frames: [1, 60], max: 2, bonus: 50, walk: true },
+    absorb: { frames: [1, 60], max: 1, bonus: 50, walk: true, release: 61 },
     hitboxes: [],
     projectile: { frame: 65, x: 60, y: 50, w: 80, h: 90, vx: 1000, life: 24, pierce: true, always: true, look: 'qi' },
     damage: 90, hitstun: 26, blockstun: 16, level: 'mid', hitstop: 11, push: 900,
@@ -1773,7 +1775,8 @@ const list: MoveData[] = [
     charge: { at: 8, full: 30, damage: 60 },
     advance: { from: 9, to: 14, vx: 1400 },
     hitboxes: [{ x: 40, y: 80, w: 70, h: 50 }],
-    damage: 120, hitstun: 45, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
+    // 打中 45 帧长硬直（够取消接五鞭、也够接普通技）；同一连段里第二次打中只给 18 帧（+1），什么都接不上，所以没有无限连
+    damage: 120, hitstun: 45, comboHitstun: 18, blockstun: 18, level: 'mid', hitstop: 12, push: 700,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {

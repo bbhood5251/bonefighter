@@ -7,7 +7,7 @@ import { createGame, step } from '../src/logic/sim';
 import type { FighterBuild } from '../src/logic/build';
 
 // BOSS 大师马的五鞭系列（太极）：风格照最老版的回受——延迟出手，出手前吸收打过来的攻击、吸到就加伤害。
-// 接化发 214P（敏 100）：画圈一秒吸收（最多两下、每下 +50%），画圈时能走，推出白色气浪
+// 接化发 214P（敏 100）：画圈一秒吸收，吸到一下马上推出白色气浪（+50%），画圈时能走
 // 五鞭 63214P（力敏 100）：旋身前进两个身位，半秒后出手；转的时候吸收三下、每下 +30%（近身打击也加）
 // 四鞭 236P（力敏 90）：蓄力最多半秒，蓄满破防；跨一大步够到三个身位；打中长踉跄
 // 三鞭 6LP（敏 100 力 80）：连携小技，往前小跳单手下劈（中段），打中把对手拉近
@@ -69,16 +69,18 @@ describe('大师马的五鞭系列', () => {
     expect(firstHit(run(fight(bossBuild(), dummy(), 450), 120, seq(JIEHUAFA)))).toBeUndefined();
   });
 
-  it('接化发：吸到一下不提前出手（最老版回受的样子），自己不掉血，气浪伤害 +50%', () => {
+  it('接化发：吸到一下马上反击，自己不掉血，气浪伤害 +50%', () => {
     const base = firstHit(run(fight(bossBuild(), dummy(), 160), 120, seq(JIEHUAFA)))!.damage;
     const s = fight(bossBuild(), dummy(), 70);
     const hp0 = s.fighters[0].hp;
     const evs = run(s, 120, seq(JIEHUAFA), (f) => (f === 6 ? IN.LP : 0));
-    expect(evs.filter((e) => e.kind === 'parry' && e.attacker === 1)).toHaveLength(1);
+    const parry = evs.filter((e) => e.kind === 'parry' && e.attacker === 1);
+    expect(parry).toHaveLength(1);
     expect(s.fighters[0].hp).toBe(hp0);
     const hit = firstHit(evs)!;
     expect(hit.move).toBe('sp_jiehuafa');
-    expect(hit.frame).toBeGreaterThanOrEqual(60);
+    // 吸到后几帧（加上顿帧）就推出气浪，不用等画满一秒
+    expect(hit.frame - parry[0].frame).toBeLessThanOrEqual(20);
     expect(Math.abs(hit.damage - Math.trunc((base * 3) / 2))).toBeLessThanOrEqual(1);
   });
 
@@ -156,6 +158,22 @@ describe('大师马的五鞭系列', () => {
     expect(hits.map((h) => h.move)).toEqual(['sp_sibian', 'sp_wubian']);
     expect(hits[1].combo).toBe(2);
     expect(s.fighters[1].state).toBe('knockdown');
+  });
+
+  it('四鞭不能无限连：同一连段里第二次打中只给短硬直，第三下被防住', () => {
+    // 一直搓 236P；对手第一下挨打之后一直按着蹲防
+    const mash = (f: number) => (f % 6 < 3 ? SIBIAN[f % 6] : 0);
+    const guard = (f: number) => (f >= 20 ? D | R : 0);
+    const evs = run(fight(bossBuild(), dummy(), 120), 240, mash, guard);
+    const hits = evs.filter((e) => e.kind === 'hit' && e.attacker === 0);
+    expect(hits.map((h) => h.move)).toEqual(['sp_sibian', 'sp_sibian']);
+    expect(evs.some((e) => e.kind === 'block' && e.attacker === 0)).toBe(true);
+    // 第二下打中后 35 帧（顿帧 12 + 硬直 18）对手已经缓过来；第一下的话 40 帧还在踉跄
+    const s = fight(bossBuild(), dummy(), 120);
+    run(s, hits[1].frame + 1, mash, guard);
+    expect(s.fighters[1].longStun).toEqual(['sp_sibian']);
+    run(s, 35, () => 0, () => D | R);
+    expect(s.fighters[1].state).not.toBe('hitstun');
   });
 
   it('四鞭没打中不能取消接五鞭', () => {

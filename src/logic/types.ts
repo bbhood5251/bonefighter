@@ -99,6 +99,8 @@ export interface Fighter {
   hitstop: number;
   /** 作为受击方的当前连击数 */
   combo: number;
+  /** 这一轮连段里已经吃过长硬直的招（MoveData.comboHitstun，四鞭）：同一连段再中就只给短硬直 */
+  longStun?: string[];
   /** 最近的输入，下标 0 为本帧 */
   inputs: number[];
   /** 最后一次被消耗的按键所在的全局帧号，防止缓冲重复触发 */

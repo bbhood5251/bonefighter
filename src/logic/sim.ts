@@ -2286,6 +2286,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   const tm = d.move ? moveOf(s.builds[di], d.move.id) : null;
   const tough = tm?.tough && !m.grab && d.move!.frame >= tm.tough.frames[0] && d.move!.frame <= tm.tough.frames[1] ? tm.tough : null;
   d.combo++;
+  if (d.combo === 1) d.longStun = undefined;
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
   let scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
   // 多段招式整招只按第一段打中时的修正算，不然段数越多越亏
@@ -2343,7 +2344,12 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   } else {
     enter(d, 'hitstun');
     d.crouching = wasCrouching;
+    // comboHitstun：长硬直一轮连段只给一次，同一连段再中这一招用短硬直
     d.stun = m.hitstun;
+    if (m.comboHitstun !== undefined) {
+      if (d.longStun?.includes(m.id)) d.stun = m.comboHitstun;
+      else d.longStun = [...(d.longStun ?? []), m.id];
+    }
     applyPush(s, ai, h, projectile);
   }
   // 打背后：回身踢打中就转过来、对手背对自己；穿身招先穿过去，到了对手身后再转（slipStep）

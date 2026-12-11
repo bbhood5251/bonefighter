@@ -63,7 +63,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   jiehuafa: {
     name: 'Receive, Transform, Release',
-    desc: 'Sink into a half squat while the outstretched hand slowly circles in front for one second, absorbing strikes and projectiles (up to two), and you can step forward or back while circling. Two absorbs release early; otherwise after the full second both palms push out a white qi wave (about one and a half body lengths). +50% damage per absorbed hit. Can be thrown while circling',
+    desc: 'Sink into a half squat while the outstretched hand slowly circles in front for one second, absorbing one strike or projectile, and you can step forward or back while circling. The moment it absorbs a hit, both palms push out a white qi wave in return (+50% damage); with nothing absorbed it pushes after the full second (about one and a half body lengths). Can be thrown while circling',
   },
   wubian: {
     name: 'Five Whips',
