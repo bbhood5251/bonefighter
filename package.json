@@ -6,11 +6,11 @@
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bbhood/bonefighter.git"
+    "url": "git+https://github.com/bbhood5251/bonefighter.git"
   },
-  "homepage": "https://github.com/bbhood/bonefighter#readme",
+  "homepage": "https://github.com/bbhood5251/bonefighter#readme",
   "bugs": {
-    "url": "https://github.com/bbhood/bonefighter/issues"
+    "url": "https://github.com/bbhood5251/bonefighter/issues"
   },
   "keywords": [
     "fighting-game",

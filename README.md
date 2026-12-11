@@ -1,6 +1,6 @@
 # Bone Fighter · 骨斗
 
-[![CI](https://github.com/bbhood/bonefighter/actions/workflows/ci.yml/badge.svg)](https://github.com/bbhood/bonefighter/actions/workflows/ci.yml)
+[![CI](https://github.com/bbhood5251/bonefighter/actions/workflows/ci.yml/badge.svg)](https://github.com/bbhood5251/bonefighter/actions/workflows/ci.yml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 **English** · [中文](#中文介绍)

@@ -1,10 +1,10 @@
 # Security / 安全
 
-The game server (`server/`) handles accounts, shared content, uploaded art and an LLM request proxy. If you find a security problem in it, or in how the client handles imported data (share codes, gear packs, script skills), please **report it privately** through GitHub: [Report a vulnerability](https://github.com/bbhood/bonefighter/security/advisories/new). Do not open a public issue.
+The game server (`server/`) handles accounts, shared content, uploaded art and an LLM request proxy. If you find a security problem in it, or in how the client handles imported data (share codes, gear packs, script skills), please **report it privately** through GitHub: [Report a vulnerability](https://github.com/bbhood5251/bonefighter/security/advisories/new). Do not open a public issue.
 
 Please include what is affected, how to reproduce it, and what an attacker could do. You will get a reply as soon as possible, and a fix will be credited to you unless you prefer otherwise.
 
-游戏服务器（`server/`）负责账户、分享、上传的素材和大模型接口转发。发现它或者客户端处理导入数据（分享码、装备方案包、脚本技能）的安全问题，请通过 GitHub [私下报告](https://github.com/bbhood/bonefighter/security/advisories/new)，不要公开发 issue。写清楚影响什么、怎么复现、攻击者能做到什么。
+游戏服务器（`server/`）负责账户、分享、上传的素材和大模型接口转发。发现它或者客户端处理导入数据（分享码、装备方案包、脚本技能）的安全问题，请通过 GitHub [私下报告](https://github.com/bbhood5251/bonefighter/security/advisories/new)，不要公开发 issue。写清楚影响什么、怎么复现、攻击者能做到什么。
 
 ## Supported versions / 支持的版本
 
