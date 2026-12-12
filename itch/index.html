@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  itch.io 用的外壳页：游戏本体在我们自己的服务器上（GAME_URL），这里只是整页嵌进来。
+  账户、分享、在线素材、联机都照常走我们的服务器，不用跨域。打包：npm run itch → dist-itch/bone-fighter-itch.zip
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Bone Fighter</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d0e14; overflow: hidden; }
+      iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+      /* 服务器连不上时 iframe 是空白的：底下这段字会露出来 */
+      .fallback {
+        position: fixed; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center;
+        color: #9aa0b4; font: 15px/1.6 system-ui, "Microsoft YaHei", sans-serif; padding: 16px;
+      }
+      .fallback b { color: #fff; font-size: 22px; letter-spacing: 2px; }
+      a { color: #ffd166; }
+    </style>
+  </head>
+  <body>
+    <div class="fallback">
+      <b>BONE FIGHTER</b>
+      <span>Loading… If the game doesn't appear, <a id="alt" href="#" target="_blank" rel="noopener">open it in a new tab</a>.</span>
+      <span>加载中……一直没出来的话，<a id="alt-zh" href="#" target="_blank" rel="noopener">在新标签页打开</a>。</span>
+    </div>
+    <iframe id="game" title="Bone Fighter" allow="fullscreen; gamepad; autoplay; clipboard-write" allowfullscreen></iframe>
+    <script>
+      // 游戏地址：换服务器时改这里，重新 npm run itch 再上传
+      var GAME_URL = 'https://demo.oldai.vip/';
+      document.getElementById('game').src = GAME_URL;
+      ['alt', 'alt-zh'].forEach(function (id) {
+        document.getElementById(id).href = GAME_URL;
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+// Bone Fighter 服务器：一个端口上同时提供
+//   - 账户与分享 API（/api/…，见 api.mjs，数据存 server/data/db.json）
+//   - 联机中继（WebSocket，见 relay.mjs）
+//   - 小模型接口的转发（/api/llm，见 llmProxy.mjs）
+//   - 打包后的游戏页面（dist/，先 npm run build；开发时用 vite，它会把 /api 转发过来）
+//
+// 用法：npm run server   （默认端口 8787，环境变量 PORT / DATA_FILE / ADMINS / LLM_HOSTS 可改）
+
+import { setDefaultResultOrder } from 'node:dns';
+import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { createApi } from './api.mjs';
+import { reservedNames } from './assets.mjs';
+import { DEFAULT_LLM_HOSTS, createLlmProxy } from './llmProxy.mjs';
+import { MAX_MESSAGE, attachRelay } from './relay.mjs';
+import { createStatic } from './static.mjs';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const port = Number(process.env.PORT || 8787);
+const dataFile = process.env.DATA_FILE || join(here, 'data', 'db.json');
+const dist = resolve(here, '..', 'dist');
+
+
+// 管理员：能上传和内置图同名的素材（= 替换内置装备的图）、能删别人的素材、能全服修改内置招式和技能规则。
+// 名单只在环境变量 ADMINS（逗号分隔；发布时来自 deploy.config.json 的 admins），不放进仓库。
+// 客户端从登录结果和 /api/me 的 admin 字段知道自己是不是管理员
+const admins = [...new Set((process.env.ADMINS || '').split(',').map((s) => s.trim()).filter(Boolean))];
+const api = createApi({ file: dataFile, admins, reserved: reservedNames(resolve(here, '..')) });
+
+// 静态文件：缓存头、304 和预压缩见 static.mjs
+const serveStatic = createStatic(dist);
+
+// 域名同时有 IPv4 和 IPv6 地址时先用 IPv4：不少云服务器没有 IPv6 出口，Node 默认按解析顺序连，
+// 先拿到 IPv6 就直接连不上（curl 会自己换 IPv4 所以是通的）
+setDefaultResultOrder('ipv4first');
+
+// 小模型接口的转发（观战模式，见 llmProxy.mjs）：只转到名单里的主机，环境变量 LLM_HOSTS 可以再加
+const llmHosts = [...DEFAULT_LLM_HOSTS, ...(process.env.LLM_HOSTS || '').split(',').map((s) => s.trim()).filter(Boolean)];
+const llmProxy = createLlmProxy({ hosts: llmHosts });
+
+const server = createServer(async (req, res) => {
+  if (await llmProxy(req, res)) return;
+  if (await api.handle(req, res)) return;
+  if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
+  res.writeHead(405).end();
+});
+
+attachRelay(new WebSocketServer({ server, maxPayload: MAX_MESSAGE }));
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    api.flush();
+    process.exit(0);
+  });
+}
+
+server.listen(port, () => {
+  console.log(`Bone Fighter 服务器已启动：http://0.0.0.0:${port}`);
+  console.log(`  账户数据：${dataFile}`);
+  console.log(`  管理员：${admins.join('、') || '（没有设置 ADMINS：在线素材不能替换内置装备的图）'}`);
+  console.log(`  联机中继：ws://<本机 IP>:${port}`);
+});

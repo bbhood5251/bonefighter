@@ -1,0 +1,210 @@
+import type { SoundCue } from '../audio/presets';
+import type { Stats } from '../logic/build';
+import { tr } from '../i18n/lang';
+
+/**
+ * 装备部位（玩家视角）。一个部位的装备可以贴到多个骨骼插槽上，例如「手」→ hand_L + hand_R。
+ * 最后三个是「外观」部位，只改样子、不带属性和标签（见 COSMETIC_SLOTS）：
+ * - face 脸：头本身的图（带表情图），代替用代码画的头。男女老少的差别主要在这里，和躯体、体型随便搭
+ * - hair 发型：贴在头上的头发，代替角色自带的头发；戴了罩住整个头的头盔就不画
+ * - skin 躯体：脖子以下的身体的图，部件用图层 'body'，代替那一段用代码画的身体（没给图的部位照旧用代码画）。
+ *   和装备一样跟着体型收细、跟着体格变宽，所以同一套躯体配哪种体型都行
+ */
+export type EquipSlot = 'head' | 'torso' | 'back' | 'arms' | 'hands' | 'legs' | 'feet' | 'face' | 'hair' | 'skin';
+
+export const EQUIP_SLOTS: readonly { id: EquipSlot; name: string }[] = [
+  { id: 'head', name: tr('头', 'Head') },
+  { id: 'torso', name: tr('身体', 'Body') },
+  { id: 'back', name: tr('后背', 'Back') },
+  { id: 'arms', name: tr('手臂', 'Arms') },
+  { id: 'hands', name: tr('手', 'Hands') },
+  { id: 'legs', name: tr('腿', 'Legs') },
+  { id: 'feet', name: tr('足', 'Feet') },
+  { id: 'face', name: tr('脸', 'Face') },
+  { id: 'hair', name: tr('发型', 'Hair') },
+  { id: 'skin', name: tr('躯体', 'Physique') },
+];
+
+/** 外观部位：只改样子。属性一律是 0、没有标签（sanitizeItem 强制），不进爬塔掉落 */
+export const COSMETIC_SLOTS: ReadonlySet<string> = new Set<EquipSlot>(['face', 'hair', 'skin']);
+/**
+ * BOSS 装备的标签：只给 BOSS 角色（data/kits.ts 的 BOSS_KITS）穿的内置装备，数值远高于爬塔的极品。
+ * 玩家选不到——配装面板、外观面板、爬塔掉落、装备编辑器都不列；存档、分享、自定义装备、联机对方发来的装备
+ * 里带这个标签的一律去掉（sanitizeItem），所以只有内置的才算
+ */
+export const BOSS_TAG = 'boss';
+export const isBossItem = (it: { tags: readonly string[] }): boolean => it.tags.includes(BOSS_TAG);
+
+/** 带属性和标签的 7 个装备部位 */
+export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id));
+
+/**
+ * 表情：角色当前在干什么。部件写了 faces 的，这时候换成对应的图（没写的表情用平时的图）
+ * attack 出招中 / hurt 挨打、被抓 / down 倒地、被打败 / win 赢了摆胜利动作
+ */
+export type Mood = 'attack' | 'hurt' | 'down' | 'win';
+export const MOODS: readonly { id: Mood; name: string }[] = [
+  { id: 'attack', name: tr('出招', 'Attacking') },
+  { id: 'hurt', name: tr('挨打', 'Hurt') },
+  { id: 'down', name: tr('倒地', 'Down') },
+  { id: 'win', name: tr('胜利', 'Victory') },
+];
+
+/** 骨骼插槽的中文名（编辑器用） */
+export const SKELETON_SLOT_NAMES: Record<string, string> = {
+  head: tr('头', 'Head'),
+  neck: tr('脖子', 'Neck'),
+  torso: tr('躯干', 'Torso'),
+  pelvis: tr('腰', 'Waist'),
+  back: tr('后背', 'Back'),
+  upper_arm_R: tr('上臂（前）', 'Upper arm (front)'),
+  forearm_R: tr('前臂（前）', 'Forearm (front)'),
+  hand_R: tr('手（前）', 'Hand (front)'),
+  upper_arm_L: tr('上臂（后）', 'Upper arm (rear)'),
+  forearm_L: tr('前臂（后）', 'Forearm (rear)'),
+  hand_L: tr('手（后）', 'Hand (rear)'),
+  thigh_R: tr('大腿（前）', 'Thigh (front)'),
+  shin_R: tr('小腿（前）', 'Shin (front)'),
+  foot_R: tr('脚（前）', 'Foot (front)'),
+  thigh_L: tr('大腿（后）', 'Thigh (rear)'),
+  shin_L: tr('小腿（后）', 'Shin (rear)'),
+  foot_L: tr('脚（后）', 'Foot (rear)'),
+};
+
+/**
+ * 贴在骨骼插槽上的一张图片。坐标系是骨骼局部空间：
+ * +x 沿骨骼方向（关节 → 子关节），单位为世界像素。
+ * 图片先以 pivot（图片像素）为原点，旋转 rotation 度、缩放 scale，再平移 offset。
+ */
+export interface EquipPart {
+  slot: string;
+  image: string;
+  pivot: [number, number];
+  offset: [number, number];
+  rotation: number;
+  scale: number;
+  layer: EquipLayer;
+  /**
+   * 45 度图（可选）：角色转身、斜对着镜头时用它代替 image。画的是这件装备从斜前方看的样子，
+   * 朝向和尺寸约定与 image 相同。不写就一直用 image
+   */
+  image45?: string;
+  /** 45 度图的挂点，不写 = 和 pivot 相同 */
+  pivot45?: [number, number];
+  /** 同时贴到另一侧的对称插槽（_R ↔ _L） */
+  symmetric?: boolean;
+  /** 头部装备：整个罩住头（头盔、头巾），不画角色的莫西干，免得头发从头盔里戳出来 */
+  hidesHair?: boolean;
+  /** 推进器喷口（图片像素坐标）：喷射跳时从这些点往图片下方喷火 */
+  thrusters?: [number, number][];
+  /** 火焰方向：从图片 +y（往下）转多少度（顺时针为正）。不写 = 0，背包往下喷；腿上的喷口朝脚踝偏后写 -60 */
+  thrustDir?: number;
+  /**
+   * 飘动（0~1，不写 = 不飘）：披风、长发、尾巴、飘带这类软的东西。角色移动、起跳、落下时，
+   * 这张图从挂点往外逐段弯向「风」吹的方向，停下来晃两下回正。纯表现，不进模拟。1 = 最软
+   */
+  sway?: number;
+  /**
+   * 扇动（0~1，不写 = 不动）：翅膀这类会扇的部件。出招时渲染器给一个扇动角度（扑袭蓄力时往后扇），
+   * 这张图绕挂点转这么多（乘这个系数）。纯表现，不进模拟
+   */
+  flap?: number;
+  /**
+   * 动图：接在 image 后面循环播放的几帧（画布、挂点和 image 一样）。火苗、灯、转动的齿轮、飘的符纸这类小零件用。
+   * 只在侧面播；斜对镜头时有 45 度图就停在 45 度图上。纯表现，不进模拟
+   */
+  frames?: string[];
+  /** 动图每秒几帧（1~30，不写 = 8） */
+  fps?: number;
+  /**
+   * 状态图：角色处在这个状态（出招 / 挨打 / 倒地 / 胜利）时用它代替 image / image45（画布、挂点和 image 一样）。
+   * 头上的就是表情；别的部件也能用（出招时张开的爪、亮起来的核心、挨打时合上的翅膀）
+   */
+  faces?: Partial<Record<Mood, string>>;
+  /** 这是发型部位的部件（整理绘制数据时标上，不用自己写）：戴了罩住整个头的头盔就不画 */
+  hair?: boolean;
+  /** 属性色描边的颜色（整理绘制数据时按装备的主属性标上，不用自己写，见 equipment/rim.ts） */
+  rim?: string;
+  /** 这个部件属于哪个部位的装备（整理绘制数据时标上，不用自己写；外观没有）：部位破坏按它找该换哪张图 */
+  gear?: EquipSlot;
+  /**
+   * 破损图 / 崩坏图（可选，画布、挂点和 image 一样）：这个部位挨打多了以后用它代替 image。
+   * 不写就由游戏自己在原图上啃出裂纹和缺口。纯表现，见 render/wear.ts
+   */
+  damaged?: string;
+  broken?: string;
+}
+
+export interface ItemBio {
+  /** 角色叫什么 */
+  name: string;
+  /** 一句话的定位 */
+  tagline?: string;
+  /** 简介 */
+  blurb?: string;
+}
+
+export interface EquipItem {
+  id: string;
+  name: string;
+  slot: EquipSlot;
+  stats: Stats;
+  /** M3 技能规则引擎按标签组合解锁技能；也决定默认的材质声音 */
+  tags: string[];
+  /** 指定声音（时机 → 音效 id），优先于标签材质和招式自带的声音 */
+  sounds?: Partial<Record<SoundCue, string>>;
+  parts: EquipPart[];
+  /**
+   * 手持形态：招式带 wield 标记（例如「大剑」修正后的站重拳）时，用这些部件代替 parts。
+   * slot 写 'hand' 表示「出招的那只手」，绘制时换成 hand_R 或 hand_L。
+   */
+  wield?: EquipPart[];
+  /**
+   * 助力（%）：穿着它时，全身**其他**装备的重量合计减这么多（向零取整，只减正的重量）。
+   * 动力背包靠它：本身很重，背在一身重甲上反而更轻，背在轻装上只会更重。多件带助力时取最大的一件
+   */
+  carry?: number;
+  /** 玩家在编辑器里创建的装备 */
+  custom?: boolean;
+  /**
+   * 角色简介（方案包带来的）：穿着这件时，选人界面上「我的配装」显示这个名字、定位和简介。
+   * 和立绘一样只挂在一件上（脸 / 躯体 / 身体）
+   */
+  bio?: ItemBio;
+  /**
+   * 立绘：这一套角色的高清全身 / 半身图（3:4 竖图），选人界面和胜利画面上代替游戏里画出来的头像。
+   * 只是一张展示用的图，和骨骼无关。全身哪件装备带了就用哪件的（先看外观，再看身体，然后按部位顺序）
+   */
+  art?: string;
+}
+
+export type Loadout = Partial<Record<EquipSlot, string>>;
+
+/**
+ * 图层：
+ * - behind：整个角色的最底层（例如披风盖住背后、在所有肢体后面）
+ * - under：只在本插槽的身体部件下面
+ * - body：代替本插槽的身体部件（「外观」部位用：这一段身体不再用代码画，画这张图）
+ * - over：只盖在本插槽的身体部件上（仍可能被之后绘制的肢体挡住）
+ * - front：整个角色的最上层（例如披风搭在身前、盖住手臂）
+ */
+export type EquipLayer = 'behind' | 'under' | 'body' | 'over' | 'front';
+
+export const EQUIP_LAYERS: readonly { id: EquipLayer; name: string }[] = [
+  { id: 'behind', name: tr('最底层（整个角色后面）', 'Bottom (behind the whole fighter)') },
+  { id: 'under', name: tr('本部位身体下面', 'Under this body part') },
+  { id: 'body', name: tr('代替本部位的身体（外观用）', 'Replaces this body part (cosmetics)') },
+  { id: 'over', name: tr('盖在本部位身体上', 'Over this body part') },
+  { id: 'front', name: tr('最上层（整个角色前面）', 'Top (in front of the whole fighter)') },
+];
+
+/** 按骨骼插槽整理好的绘制数据 */
+export type EquipView = Record<string, Record<EquipLayer, EquipPart[]>>;
+
+export type WieldHand = 'hand_R' | 'hand_L';
+
+/** 一个角色的全部外观：平时 + 两只手分别持武器时 */
+export interface EquipViews {
+  equip: EquipView;
+  wield: Record<WieldHand, EquipView>;
+}

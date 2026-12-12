@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 50 50">
+<!-- 头（head）模板：画布 50×50 游戏像素，按 8 倍导出 = 400×400。竖着画，脸朝右。头骨是圆心 (25, 26)、半径约 15 的圆；挂点是后脑勺下面的颈关节。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="50" height="50" fill="#f4f4f6"/>
+<path d="M0 0V50M2 0V50M4 0V50M6 0V50M8 0V50M10 0V50M12 0V50M14 0V50M16 0V50M18 0V50M20 0V50M22 0V50M24 0V50M26 0V50M28 0V50M30 0V50M32 0V50M34 0V50M36 0V50M38 0V50M40 0V50M42 0V50M44 0V50M46 0V50M48 0V50M50 0V50M0 0H50M0 2H50M0 4H50M0 6H50M0 8H50M0 10H50M0 12H50M0 14H50M0 16H50M0 18H50M0 20H50M0 22H50M0 24H50M0 26H50M0 28H50M0 30H50M0 32H50M0 34H50M0 36H50M0 38H50M0 40H50M0 42H50M0 44H50M0 46H50M0 48H50M0 50H50" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><circle cx="25" cy="26" r="15"/></g>
+<rect x="0.1" y="0.1" width="49.8" height="49.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M22 38H28M25 35V41"/><circle cx="25" cy="38" r="1.4"/></g>
+<text x="0.8" y="49.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">头 50×50 · 挂点 (25, 38) · 脸 / 胸口朝右 →</text>
+</svg>

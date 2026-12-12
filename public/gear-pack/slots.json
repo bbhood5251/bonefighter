@@ -1,0 +1,152 @@
+{
+  "head": {
+    "name": "头",
+    "canvas": [
+      50,
+      50
+    ],
+    "pivot": [
+      25,
+      38
+    ],
+    "rotation": 90,
+    "layer": "over",
+    "symmetric": false,
+    "note": "竖着画，脸朝右。头骨是圆心 (25, 26)、半径约 15 的圆；挂点是后脑勺下面的颈关节"
+  },
+  "torso": {
+    "name": "躯干",
+    "canvas": [
+      52,
+      68
+    ],
+    "pivot": [
+      26,
+      56
+    ],
+    "rotation": 90,
+    "layer": "over",
+    "symmetric": false,
+    "note": "竖着画，胸口朝右。肩线 y≈10，腰在挂点那一行，再往下是下摆"
+  },
+  "pelvis": {
+    "name": "胯",
+    "canvas": [
+      40,
+      26
+    ],
+    "pivot": [
+      20,
+      13
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": false,
+    "note": "横着画，前面朝右。盖住身体的裤腰（34×18），下摆 / 腰带画在这里"
+  },
+  "back": {
+    "name": "后背",
+    "canvas": [
+      54,
+      84
+    ],
+    "pivot": [
+      40,
+      22
+    ],
+    "rotation": -90,
+    "layer": "behind",
+    "symmetric": false,
+    "note": "挂点在右上（贴着后颈），披风 / 背包往左下垂。画在整个角色后面"
+  },
+  "upper_arm_R": {
+    "name": "上臂",
+    "canvas": [
+      38,
+      32
+    ],
+    "pivot": [
+      9,
+      16
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "横着画，左端是肩，右端是肘"
+  },
+  "forearm_R": {
+    "name": "前臂",
+    "canvas": [
+      28,
+      18
+    ],
+    "pivot": [
+      1,
+      9
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "横着画，左端是肘，右端是手腕"
+  },
+  "hand_R": {
+    "name": "手",
+    "canvas": [
+      24,
+      20
+    ],
+    "pivot": [
+      4,
+      10
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "横着画，左端是手腕，右端是指节"
+  },
+  "thigh_R": {
+    "name": "大腿",
+    "canvas": [
+      40,
+      22
+    ],
+    "pivot": [
+      3,
+      11
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "横着画，左端是胯，右端是膝"
+  },
+  "shin_R": {
+    "name": "小腿",
+    "canvas": [
+      44,
+      20
+    ],
+    "pivot": [
+      4,
+      10
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "横着画，左端是膝，右端是脚踝"
+  },
+  "foot_R": {
+    "name": "脚",
+    "canvas": [
+      30,
+      22
+    ],
+    "pivot": [
+      8,
+      15
+    ],
+    "rotation": 0,
+    "layer": "over",
+    "symmetric": true,
+    "note": "脚踝在左上，鞋头朝右，鞋底在最下面 4 像素"
+  }
+}

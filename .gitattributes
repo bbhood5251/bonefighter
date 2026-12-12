@@ -1,0 +1,6 @@
+# Node scripts start with "#!/usr/bin/env node"; with core.autocrlf=true a fresh checkout
+# would give them CRLF, and Vite/Vitest cannot parse the shebang line ending in \r.
+# Shell scripts run on the Linux server. Keep both LF on every platform.
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.sh text eol=lf

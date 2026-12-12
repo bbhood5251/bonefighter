@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title data-en="Bone Fighter · Battle">Bone Fighter · 对战</title>
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0;
+        background: #0d0e14;
+        color: #d8d8e0;
+        font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .stage { position: relative; margin-top: 8px; }
+      /* 观战：两边的小模型各在想什么 */
+      #thoughts { margin-top: 6px; font-size: 12px; line-height: 1.5; color: #9aa0b8; white-space: pre-line; font-variant-numeric: tabular-nums; }
+      body.touch #thoughts { position: fixed; left: 8px; bottom: 4px; margin: 0; font-size: 10px; pointer-events: none; z-index: 3; text-shadow: 0 1px 2px #000; }
+      #game {
+        width: min(100vw, calc((100vh - 130px) * 16 / 9), 1280px);
+        aspect-ratio: 16 / 9;
+        display: block;
+        border-radius: 6px;
+        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6);
+      }
+      .help {
+        display: flex;
+        gap: 6px 28px;
+        flex-wrap: wrap;
+        justify-content: center;
+        font-size: 13px;
+        line-height: 1.7;
+        padding: 10px 16px;
+      }
+      .help b { color: #ffd166; font-weight: 600; }
+      kbd {
+        background: #23252f;
+        border: 1px solid #3a3d4a;
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        padding: 0 5px;
+        font-family: Consolas, monospace;
+        font-size: 12px;
+      }
+      button {
+        font: inherit;
+        color: #e8e8f0;
+        background: #2a2d3a;
+        border: 1px solid #454a5c;
+        border-radius: 5px;
+        padding: 4px 12px;
+        cursor: pointer;
+      }
+      button:hover { background: #343848; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.primary:hover { background: #d8633c; }
+
+      /* 配装面板：覆盖在画面上半部分（血条以下），下方仍能看到角色外观预览 */
+      #loadout, #netpanel, #cpupanel, #watchpanel {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 11%;
+        background: rgba(14, 15, 22, 0.94);
+        border: 1px solid #3a3d4a;
+        border-radius: 8px;
+        padding: 10px 14px 12px;
+        font-size: 13px;
+        max-height: 52%;
+        overflow: hidden auto;
+      }
+      .lp-head { display: flex; align-items: baseline; gap: 14px; }
+      .lp-head h2 { margin: 0; font-size: 17px; color: #ffd166; }
+      .lp-hint { color: #8b8fa3; font-size: 12px; }
+      .lp-link { margin-left: auto; color: #7cc8ff; }
+      .lp-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 8px; }
+      .lp-col { min-width: 0; }
+      .lp-col h3 { margin: 0 0 6px; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+      .lp-share { font-size: 12px; padding: 1px 10px; }
+      .lp-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+      .lp-slots label { display: flex; gap: 6px; align-items: center; min-width: 0; }
+      .lp-slots span { width: 32px; color: #9aa0b4; }
+      .lp-card { position: fixed; z-index: 50; width: 260px; padding: 8px 10px; background: #12131c; border: 1px solid #3a3f55; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.55); font-size: 12px; color: #c9cde0; pointer-events: none; }
+      .lp-card[hidden] { display: none; }
+      .lp-card b { display: block; font-size: 14px; color: #ffd166; }
+      .lp-card small { color: #8b8fa3; }
+      .lp-card p { margin: 5px 0; }
+      .lp-card-art { display: flex; gap: 6px; align-items: center; min-height: 56px; margin-bottom: 4px; padding: 4px; background: #1b1d2a; border-radius: 6px; }
+      .lp-card-art img { max-width: 56px; max-height: 56px; object-fit: contain; }
+      .lp-card-skills { color: #9fd6a8; }
+      .result-art { display: block; width: 150px; height: 200px; object-fit: cover; object-position: top; margin: 0 auto 10px; border-radius: 8px; border: 1px solid #3a3f55; }
+      .lp-stage { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: #9aa0b4; }
+      .lp-colors { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: #c9cde0; }
+      .lp-colors > span { width: 32px; color: #9aa0b4; }
+      .lp-colors label { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; }
+      .lp-colors input[type='color'] { width: 22px; height: 20px; padding: 0; border: 1px solid #3a3f55; border-radius: 4px; background: none; cursor: pointer; }
+      .lp-colors button { font-size: 11px; padding: 1px 8px; }
+      .lp-slots select {
+        flex: 1;
+        min-width: 0;
+        background: #1c1e28;
+        color: #e8e8f0;
+        border: 1px solid #3a3d4a;
+        border-radius: 4px;
+        padding: 2px 4px;
+      }
+      .lp-stats, .lp-derived { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+      .lp-derived { color: #9aa0b4; font-size: 12px; }
+      .lp-stats b, .lp-derived b { color: #fff; }
+      .lp-stats i { font-style: normal; font-weight: 700; }
+      .lp-gear { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; color: #9aa0b4; font-size: 12px; }
+      .lp-gear b { color: #fff; }
+      .lp-gear .bound { color: #ffc21a; }
+      .lp-power { margin-top: 8px; color: #ffc21a; font-weight: 700; letter-spacing: 1px; }
+      .lp-power b { color: #fff; font-size: 18px; margin: 0 8px 0 4px; }
+      .lp-power small { color: #9aa0b4; font-weight: 400; letter-spacing: 0; }
+      .cs-power { margin: 0 0 6px; color: #ffc21a; font-size: 12px; font-weight: 700; }
+      .cs-power b { color: #fff; font-size: 15px; margin-left: 4px; }
+      b.up { color: #7ee2a0 !important; }
+      b.down { color: #ff8a8a !important; }
+      .lp-tags { margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap; }
+      .lp-quick { margin-top: 8px; padding: 6px 8px; border: 1px solid #3a3352; border-radius: 6px; background: rgba(120, 90, 220, 0.08); }
+      .lp-quick-head { margin-bottom: 4px; font-size: 13px; }
+      .lp-quick-head span { color: #b9a6ff; font-weight: bold; margin: 0 4px; }
+      .lp-quick-head em, .lp-quick > em { color: #8b8fa3; font-size: 12px; font-style: normal; }
+      .lp-quick-slots span { width: 76px; font-size: 12px; }
+      .lp-tags i { font-style: normal; font-size: 11px; background: #2a2d3a; border-radius: 10px; padding: 0 8px; }
+      .lp-tags em { color: #6b6f80; font-size: 12px; }
+      .lp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+      .lp-skills { margin-top: 8px; display: grid; gap: 3px; }
+      .lp-skill { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 12px; padding: 2px 6px; border-radius: 4px; }
+      .lp-skill.on { background: rgba(126, 226, 160, 0.1); }
+      .lp-skill.on b { color: #7ee2a0; }
+      .lp-skill.off b { color: #7a7e90; font-weight: 400; }
+      .lp-skill b { min-width: 64px; }
+      .lp-need { display: flex; flex-wrap: wrap; gap: 0 8px; color: #8b8fa3; }
+      .lp-need .ok { color: #6fbf8a; }
+      .lp-need .miss { color: #e08a8a; }
+      #movelist .none { color: #6b6f80; }
+      .np-grid { display: grid; grid-template-columns: 72px 1fr; gap: 8px 10px; align-items: center; margin-top: 10px; }
+      .np-grid > span { color: #9aa0b4; }
+      .np-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+      .np-row input:not([type="radio"]), .np-row select {
+        background: #1c1e28; color: #e8e8f0; border: 1px solid #3a3d4a; border-radius: 4px; padding: 2px 6px; font: inherit;
+      }
+      .np-url { width: 220px; }
+      .np-status { margin-right: auto; color: #9ecbff; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      #movelist .sk { margin-right: 10px; white-space: nowrap; }
+      #movelist > div + div { margin-top: 2px; }
+      /* 下方信息栏：按 P1 / P2 隐藏（src/ui/infoToggles.ts 往 .help 上写 data-hide） */
+      .info-toggles { flex-basis: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; align-items: center; margin-bottom: 2px; font-size: 12px; }
+      .info-toggles .it-label { color: #8b8fa3; }
+      .info-toggles .it-group { display: inline-flex; gap: 4px; align-items: center; }
+      .info-toggles .it-group b { color: #9aa0b4; margin-right: 2px; }
+      .info-toggles button {
+        font: inherit; font-size: 12px; padding: 0 8px; border-radius: 10px; cursor: pointer;
+        background: rgba(124, 200, 255, 0.14); color: #cfe9ff; border: 1px solid rgba(124, 200, 255, 0.45);
+      }
+      .info-toggles button.off { background: transparent; color: #6b6f80; border-color: #3a3d4a; text-decoration: line-through; }
+      .help[data-hide~="keys-1"] [data-info="keys"][data-p="1"],
+      .help[data-hide~="keys-2"] [data-info="keys"][data-p="2"],
+      .help[data-hide~="skills-1"] [data-info="skills"][data-p="1"],
+      .help[data-hide~="skills-2"] [data-info="skills"][data-p="2"],
+      .help[data-hide~="quick-1"] [data-info="quick"][data-p="1"],
+      .help[data-hide~="quick-2"] [data-info="quick"][data-p="2"],
+      .help[data-hide~="tips"] [data-info="tips"],
+      .help[data-hide~="cat-special"] [data-cat="special"],
+      .help[data-hide~="cat-super"] [data-cat="super"],
+      .help[data-hide~="cat-command"] [data-cat="command"],
+      .help[data-hide~="cat-passive"] [data-cat="passive"] { display: none !important; }
+      /* 出招表的技能分类：小标签 + 该类技能 */
+      /* P1 / P2 各一栏并排，窄屏上下排；每栏里每类技能一行：左边分类标签，右边技能 */
+      #movelist { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 4px 28px; text-align: left; }
+      #movelist > [data-info="tips"] { grid-column: 1 / -1; text-align: center; }
+      /* 一栏是两列网格：分类标签列宽度按最长的标签（英文 Command Normals 也放得下），技能行用 display: contents 直接排进网格 */
+      #movelist .ml-player { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 8px; align-content: start; padding: 4px 10px; border-left: 2px solid #2a2d3a; }
+      #movelist .ml-player > [data-info="skills"], #movelist .sk-cat { display: contents; }
+      #movelist .ml-player b { grid-column: 1 / -1; }
+      #movelist .ml-player { grid-template-columns: auto minmax(0, 1fr); min-width: 0; }
+      #movelist .sk-cat > span { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; }
+      #movelist .sk-cat > span > .sk { margin-right: 0; white-space: normal; max-width: 100%; }
+      #movelist .sk-cat > i {
+        justify-self: start; font-style: normal; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 8px;
+        border: 1px solid currentColor; white-space: nowrap; color: #9aa0b4;
+      }
+      #movelist [data-cat="special"] > i { color: #7cc8ff; }
+      #movelist [data-cat="super"] > i { color: #ffb36b; }
+      #movelist [data-cat="command"] > i { color: #9be29b; }
+      #movelist [data-cat="passive"] > i { color: #b8a6ff; }
+      .cp-profile { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #2a2d3a; }
+      .cp-title { font-size: 15px; color: #ffd166; font-weight: bold; }
+      .cp-tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+      .cp-tags i { font-style: normal; font-size: 12px; background: #262938; border: 1px solid #3a3d4a; border-radius: 10px; padding: 0 8px; }
+      .cp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin-bottom: 6px; }
+      .cp-cols b { display: block; color: #9aa0b4; font-weight: normal; margin-bottom: 2px; }
+      .cp-bar { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 6px; font-size: 12px; height: 16px; }
+      .cp-bar i { display: block; height: 8px; border-radius: 4px; min-width: 2px; }
+      .cp-bar i.st { background: #6b86c4; }
+      .cp-bar i.sk { background: #7ee2a0; }
+
+      /* 模式：训练场显示全部调试功能，其他模式只留对战需要的 */
+      body:not([data-mode="training"]) .only-training { display: none; }
+      body[data-mode="training"] .not-training { display: none; }
+      .topbar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
+      .topbar a { color: #7cc8ff; text-decoration: none; }
+      .topbar .mode { color: #ffd166; font-weight: bold; }
+      .topbar [data-lang-picker] { margin-left: auto; }
+      .lang-picker {
+        font: inherit; font-size: 12px; color: #d8d8e0; cursor: pointer;
+        background: rgba(30, 32, 44, 0.86); border: 1px solid #454a5c; border-radius: 6px; padding: 2px 6px;
+      }
+      #pausemenu, #result {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        background: rgba(8, 9, 14, 0.62); border-radius: 6px;
+      }
+      #pausemenu[hidden], #result[hidden] { display: none; }
+      /* 选人界面（src/ui/charSelect.ts） */
+      #charselect {
+        position: absolute; inset: 0; z-index: 6; display: flex;
+        background: radial-gradient(ellipse at 50% 30%, rgba(40, 26, 60, 0.97), rgba(8, 9, 14, 0.98)); border-radius: 6px; overflow: auto;
+      }
+      #charselect[hidden] { display: none; }
+      /* margin:auto 居中：内容比画面高时从顶上开始、能滚动，不会像 align-items:center 那样把标题挤出上边 */
+      .cs-wrap { width: 100%; max-width: 1180px; padding: 10px 14px; box-sizing: border-box; position: relative; margin: auto; }
+      .cs-title { margin: 0 0 8px; text-align: center; color: #ffd166; font-size: 22px; letter-spacing: 4px; }
+      .cs-body { display: grid; grid-template-columns: 220px 1fr 220px; gap: 14px; align-items: start; }
+      .cs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-content: start; }
+      .cs-card {
+        position: relative; padding: 0; border: 2px solid #2e3040; border-radius: 8px; background: #0f1016; cursor: pointer;
+        display: flex; flex-direction: column; overflow: hidden; font: inherit; color: #e8e8f0;
+      }
+      .cs-card canvas { width: 100%; height: auto; display: block; }
+      .cs-card span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 13px; font-weight: bold; text-shadow: 0 1px 3px #000; }
+      .cs-card i { position: absolute; top: 3px; font-style: normal; font-size: 11px; font-weight: bold; padding: 0 5px; border-radius: 4px; display: none; }
+      .cs-card .cs-tag1 { left: 3px; background: #ff9a1f; color: #1a0f00; }
+      .cs-card .cs-tag2 { right: 3px; background: #1fe4ff; color: #001a1f; }
+      .cs-card.p1 { border-color: #ff9a1f; box-shadow: 0 0 0 1px #ff9a1f, 0 0 14px rgba(255, 154, 31, 0.45); }
+      .cs-card.p2 { border-color: #1fe4ff; box-shadow: 0 0 0 1px #1fe4ff, 0 0 14px rgba(31, 228, 255, 0.45); }
+      .cs-card.p1.p2 { border-color: #fff; }
+      .cs-card.p1 .cs-tag1, .cs-card.p2 .cs-tag2 { display: block; }
+      .cs-card.p1-done .cs-tag1::after, .cs-card.p2-done .cs-tag2::after { content: ' ✓'; }
+      .cs-side { background: rgba(18, 19, 28, 0.9); border: 1px solid #2e3040; border-radius: 10px; padding: 10px; text-align: center; min-height: 380px; }
+      .cs-p1 { border-color: rgba(255, 154, 31, 0.55); }
+      .cs-p2 { border-color: rgba(31, 228, 255, 0.55); }
+      .cs-side canvas { width: 100%; max-width: 200px; height: auto; border-radius: 8px; display: block; margin: 4px auto 6px; }
+      .cs-who { display: flex; justify-content: space-between; font-size: 13px; }
+      .cs-p1 .cs-who b { color: #ff9a1f; }
+      .cs-p2 .cs-who b { color: #1fe4ff; }
+      .cs-who em { font-style: normal; color: #8b8fa3; }
+      .cs-who em.ok { color: #7ee2a0; }
+      /* 每一行固定高度：换角色时介绍长短不同，面板不能跟着变高（不然整页会上下跳） */
+      .cs-side h3 { margin: 0; color: #fff; font-size: 18px; line-height: 24px; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .cs-tagline { margin: 2px 0 6px; color: #b9bdcc; font-size: 12px; line-height: 16px; height: 32px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+      .cs-side dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 8px; margin: 0 auto 6px; font-size: 12px; line-height: 16px; text-align: left; max-width: 170px; height: 66px; align-content: start; }
+      .cs-side dt { color: #8b8fa3; }
+      .cs-side dd { margin: 0; color: #e8e8f0; }
+      .cs-blurb { margin: 0 0 8px; color: #9aa0b4; font-size: 11px; line-height: 16px; height: 64px; overflow-y: auto; }
+      .cs-side button { padding: 5px 16px; font-size: 14px; }
+      .cs-side .cs-boss { display: block; margin: 6px auto 0; padding: 4px 10px; font-size: 12px; color: #ffd166; border-color: rgba(255, 209, 102, 0.55); }
+      .cs-side .cs-boss.on { background: rgba(255, 209, 102, 0.18); }
+      .cs-empty { color: #8b8fa3; padding-top: 140px; }
+      .cs-hint { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; margin-top: 10px; font-size: 12px; color: #9aa0b4; }
+      .cs-hint b { color: #ffd166; }
+      .cs-vs {
+        position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+        font-size: 120px; font-weight: 900; font-style: italic; color: #fff; letter-spacing: 8px;
+        text-shadow: 0 0 24px #ff3c8a, 0 0 6px #ff9a1f; background: rgba(8, 9, 14, 0.55); animation: cs-vs 0.7s ease-out;
+      }
+      .cs-vs[hidden] { display: none; }
+      @keyframes cs-vs { from { transform: scale(2.4); opacity: 0; } 40% { transform: scale(1); opacity: 1; } }
+      @media (max-width: 900px) {
+        .cs-body { grid-template-columns: 1fr 1fr; }
+        .cs-grid { grid-column: 1 / -1; order: 3; grid-template-columns: repeat(5, 1fr); }
+        .cs-side { min-height: 0; }
+        .cs-side canvas { max-width: 120px; }
+        .cs-blurb { display: none; }
+      }
+      .menu-box {
+        min-width: 260px; background: rgba(18, 19, 28, 0.96); border: 1px solid #3a3d4a; border-radius: 10px;
+        padding: 18px 22px; display: flex; flex-direction: column; gap: 8px; text-align: center;
+      }
+      .menu-box h2 { margin: 0 0 6px; color: #ffd166; font-size: 22px; }
+      .menu-box p { margin: 0 0 6px; color: #9aa0b4; font-size: 13px; }
+      .menu-box button { padding: 7px 14px; font-size: 15px; }
+      .menu-quick { display: flex; flex-direction: column; gap: 5px; margin: 2px 0 8px; padding: 8px 10px; text-align: left; font-size: 13px; background: rgba(255, 255, 255, 0.04); border-radius: 6px; }
+      .menu-quick-head { color: #ffd166; font-weight: bold; }
+      .menu-quick label { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #c8ccda; }
+      .menu-quick select { min-width: 150px; padding: 3px 6px; }
+      .menu-quick em { color: #9aa0b4; }
+
+      /* ---------------- 触屏（手机/平板） ---------------- */
+      body.touch {
+        min-height: 100svh;
+        justify-content: center;
+        overscroll-behavior: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        touch-action: manipulation;
+      }
+      body.touch .help, body.touch .topbar { display: none; }
+      body.touch .stage { margin: 0; }
+      body.touch #game {
+        width: min(100vw, 100svh * 16 / 9);
+        border-radius: 0;
+        box-shadow: none;
+      }
+      @media (orientation: portrait) {
+        /* 竖屏：画面放在上方，下面留给摇杆和按键 */
+        body.touch { justify-content: flex-start; padding-top: max(env(safe-area-inset-top), 24px); }
+        body.touch .rotate-hint { display: block; }
+      }
+      .rotate-hint { display: none; color: #8b8fa3; font-size: 13px; line-height: 1.6; text-align: center; margin-top: 12px; padding: 0 16px; max-width: 100%; box-sizing: border-box; }
+      .touch-ui[hidden], .touch-top[hidden] { display: none; }
+      .touch-stick-zone {
+        position: fixed; left: 0; bottom: 0; width: 46vw; height: 62svh; z-index: 5;
+        touch-action: none;
+      }
+      .touch-stick-base {
+        position: absolute; left: 22%; top: 62%; width: 104px; height: 104px; margin: -52px 0 0 -52px;
+        border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.18); background: rgba(10, 12, 20, 0.28);
+        transition: opacity 0.15s; opacity: 0.55; pointer-events: none;
+      }
+      .touch-stick-base.on { opacity: 1; transition: none; }
+      .touch-stick-knob {
+        position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.5), rgba(255, 154, 31, 0.35) 60%, rgba(255, 154, 31, 0.15));
+        border: 2px solid rgba(255, 178, 80, 0.75); box-shadow: 0 0 14px rgba(255, 154, 31, 0.45);
+      }
+      .touch-pad {
+        position: fixed; z-index: 5; touch-action: none;
+        right: max(env(safe-area-inset-right), 14px); bottom: max(env(safe-area-inset-bottom), 14px);
+        display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(2, 62px); gap: 10px;
+        grid-template-areas: "th lp hp" "sp lk hk";
+      }
+      .touch-btn {
+        display: flex; align-items: center; justify-content: center; border-radius: 50%;
+        font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000;
+        background: rgba(14, 16, 26, 0.45); border: 2px solid var(--c); box-shadow: 0 0 10px var(--c) inset;
+        opacity: 0.85;
+      }
+      .touch-btn.on { background: var(--c); opacity: 1; transform: scale(0.94); }
+      .touch-btn.lp { grid-area: lp; --c: rgba(31, 228, 255, 0.7); }
+      .touch-btn.hp { grid-area: hp; --c: rgba(255, 60, 170, 0.75); }
+      .touch-btn.lk { grid-area: lk; --c: rgba(40, 240, 180, 0.7); }
+      .touch-btn.hk { grid-area: hk; --c: rgba(255, 154, 31, 0.8); }
+      .touch-btn.sp { grid-area: sp; --c: rgba(160, 120, 255, 0.75); width: 52px; height: 52px; align-self: center; justify-self: end; font-size: 13px; }
+      .touch-btn.th { grid-area: th; --c: rgba(200, 200, 220, 0.6); width: 48px; height: 48px; align-self: end; justify-self: end; font-size: 13px; }
+      .touch-top {
+        position: absolute; left: 50%; top: 17%; transform: translateX(-50%); z-index: 4;
+        display: flex; gap: 8px;
+      }
+      .touch-menu {
+        width: 34px; height: 34px; padding: 0; border-radius: 8px; font-size: 17px; line-height: 1;
+        background: rgba(14, 16, 26, 0.55); border-color: rgba(255, 255, 255, 0.25);
+      }
+      @media (orientation: portrait) {
+        .touch-pad { grid-template-columns: repeat(3, 66px); grid-template-rows: repeat(2, 66px); gap: 10px; bottom: max(env(safe-area-inset-bottom), 40px); }
+        .touch-stick-zone { height: 55svh; width: 50vw; }
+        .touch-stick-base { top: 60%; left: 40%; }
+      }
+      /* 观战只要菜单键；有面板/菜单打开时收起摇杆和按键，免得挡住点击 */
+      body.touch-watch .touch-stick-zone, body.touch-watch .touch-pad { display: none; }
+      body:has(#pausemenu:not([hidden]), #result:not([hidden]), #loadout:not([hidden]), #netpanel:not([hidden]), #cpupanel:not([hidden]), #watchpanel:not([hidden]), #charselect:not([hidden])) :is(.touch-stick-zone, .touch-pad, .touch-top) {
+        display: none;
+      }
+      body.touch #loadout, body.touch #netpanel, body.touch #cpupanel, body.touch #watchpanel { top: 3%; max-height: 94%; left: 6px; right: 6px; padding: 8px 10px; }
+      body.touch .menu-box { padding: 12px 18px; gap: 6px; max-height: 92%; overflow-y: auto; }
+      body.touch .menu-box button { padding: 9px 14px; }
+      @media (max-width: 720px) { .lp-cols { grid-template-columns: minmax(0, 1fr); } }
+      .rotate-hint button { display: block; margin: 10px auto 0; padding: 9px 18px; font-size: 14px; }
+      /* 配装面板很长：操作按钮一直贴在底边，不用滚到最下面 */
+      body.touch .lp-actions { position: sticky; bottom: -12px; margin: 10px -10px -12px; padding: 8px 10px; background: rgba(14, 15, 22, 0.97); border-top: 1px solid #2a2d3a; }
+      body.touch .lp-slots select, body.touch .menu-quick select, body.touch .np-row select, body.touch .np-row input:not([type="radio"]) { min-height: 30px; }
+
+      /* ---------------- 横屏手机（画面很矮）：所有界面压进一屏 ---------------- */
+      @media (orientation: landscape) and (max-height: 520px) {
+        /* 刘海 / 圆角：摇杆和按键让开安全区 */
+        .touch-stick-zone { left: env(safe-area-inset-left); height: 72svh; }
+        .touch-pad { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 58px); gap: 8px; }
+        .touch-top { top: 15%; }
+        /* 选人：左右两栏是双方，中间是角色格子（各自能滚），不用整页往下翻 */
+        #charselect { overflow: hidden; }
+        .cs-wrap { height: 100%; margin: 0 auto; padding: 6px 10px 8px; display: flex; flex-direction: column; }
+        .cs-title { margin: 0 0 4px; font-size: 16px; letter-spacing: 3px; }
+        .cs-body { flex: 1; min-height: 0; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 8px; align-items: stretch; }
+        .cs-grid { grid-column: auto; order: 0; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-y: auto; }
+        .cs-card span { font-size: 11px; bottom: 2px; }
+        .cs-side { min-height: 0; padding: 6px 8px; overflow-y: auto; }
+        .cs-side canvas { max-width: 84px; margin: 2px auto 4px; }
+        .cs-side h3 { font-size: 15px; line-height: 20px; height: 20px; }
+        .cs-side dl { height: auto; margin-bottom: 6px; }
+        .cs-side button { padding: 7px 18px; }
+        .cs-power { margin-bottom: 4px; }
+        .cs-tagline, .cs-blurb, .cs-hint { display: none; }
+        .cs-empty { padding-top: 40px; }
+        .cs-vs { font-size: 72px; }
+        /* 暂停 / 结算：按钮排两列 */
+        .menu-box { display: grid; grid-template-columns: 1fr 1fr; width: min(92%, 560px); box-sizing: border-box; padding: 10px 14px; gap: 6px 8px; max-height: 96%; overflow-y: auto; }
+        .menu-box > :not(button) { grid-column: 1 / -1; }
+        .menu-box h2 { margin: 0; font-size: 18px; }
+        .menu-box p { margin: 0; }
+        .menu-quick { margin: 0; padding: 6px 10px; }
+        .result-art { width: 84px; height: 112px; margin-bottom: 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <a href="./index.html" data-en="← Main menu">← 主菜单</a>
+      <span class="mode" id="mode-name"></span>
+      <span class="not-training" style="color:#8b8fa3" data-en-html="&lt;kbd&gt;Esc&lt;/kbd&gt; Pause menu"><kbd>Esc</kbd> 暂停菜单</span>
+      <span data-lang-picker></span>
+    </div>
+    <div class="stage">
+      <canvas id="game"></canvas>
+      <div id="loadout" hidden></div>
+      <div id="netpanel" class="overlay" hidden></div>
+      <div id="cpupanel" class="overlay" hidden></div>
+      <div id="watchpanel" class="overlay" hidden></div>
+      <div id="pausemenu" hidden></div>
+      <div id="result" hidden></div>
+      <div id="charselect" hidden></div>
+    </div>
+    <div class="rotate-hint" data-en="Turn your phone sideways for a better fight · drag on the left for the stick, attack buttons on the right">横过手机屏幕玩起来更舒服 · 左侧拇指拖动是摇杆，右侧是攻击键</div>
+    <div class="help">
+      <div data-info="keys" data-p="1" data-en-html="&lt;b&gt;P1&lt;/b&gt;　Move &lt;kbd&gt;W&lt;/kbd&gt;&lt;kbd&gt;A&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt;&lt;kbd&gt;D&lt;/kbd&gt;　LP &lt;kbd&gt;U&lt;/kbd&gt; HP &lt;kbd&gt;I&lt;/kbd&gt; LK &lt;kbd&gt;J&lt;/kbd&gt; HK &lt;kbd&gt;K&lt;/kbd&gt; Throw &lt;kbd&gt;L&lt;/kbd&gt; Skill &lt;kbd&gt;O&lt;/kbd&gt;"><b>P1</b>　移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>　轻拳 <kbd>U</kbd> 重拳 <kbd>I</kbd> 轻脚 <kbd>J</kbd> 重脚 <kbd>K</kbd> 投 <kbd>L</kbd> 技能 <kbd>O</kbd></div>
+      <div data-info="keys" data-p="2" data-en-html="&lt;b&gt;P2&lt;/b&gt;　Move &lt;kbd&gt;↑&lt;/kbd&gt;&lt;kbd&gt;←&lt;/kbd&gt;&lt;kbd&gt;↓&lt;/kbd&gt;&lt;kbd&gt;→&lt;/kbd&gt;　LP &lt;kbd&gt;Num4&lt;/kbd&gt; HP &lt;kbd&gt;Num5&lt;/kbd&gt; LK &lt;kbd&gt;Num1&lt;/kbd&gt; HK &lt;kbd&gt;Num2&lt;/kbd&gt; Throw &lt;kbd&gt;Num3&lt;/kbd&gt; Skill &lt;kbd&gt;Num6&lt;/kbd&gt;"><b>P2</b>　移动 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd>　轻拳 <kbd>Num4</kbd> 重拳 <kbd>Num5</kbd> 轻脚 <kbd>Num1</kbd> 重脚 <kbd>Num2</kbd> 投 <kbd>Num3</kbd> 技能 <kbd>Num6</kbd></div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Auto Combo&lt;/b&gt;　Mash &lt;kbd&gt;HP&lt;/kbd&gt;: standing HP → elbow → finisher. The finisher is a Super if you have Meter, otherwise a Special Move (finisher damage ×80%)"><b>一键连招</b>　连按 <kbd>重拳</kbd>：站重拳 → 顶肘 → 收尾。收尾有能量放超必杀，没有就放必杀技（收尾伤害 ×80%）</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Quick Skills&lt;/b&gt;　&lt;kbd&gt;Skill&lt;/kbd&gt; / &lt;kbd&gt;→&lt;/kbd&gt;+Skill / &lt;kbd&gt;↓&lt;/kbd&gt;+Skill / &lt;kbd&gt;←&lt;/kbd&gt;+Skill: fire the slotted Skill instantly (damage ×80%). Slot count depends on Gear and Stats; choose what goes in each slot in the Loadout"><b>一键技能</b>　<kbd>技能键</kbd> / <kbd>→</kbd>+技能键 / <kbd>↓</kbd>+技能键 / <kbd>←</kbd>+技能键：直接使出配好的技能（伤害 ×80%）。槽数看装备和属性，在配装里选放哪招</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Movement&lt;/b&gt;　Forward ×2 Run (hold to keep running; jumps from a run go farther)　Back ×2 Backdash (Invincible at start)　Tap up: short hop (hold up for a full jump)"><b>移动</b>　前前 奔跑（按住继续跑，跑动中起跳更远）　后后 后跳（起手无敌）　轻点上 小跳（按住上是普通跳）</div>
+      <div data-info="tips" data-en-html="&lt;b&gt;Throws&lt;/b&gt;　Up close LP + LK (or the Throw key); hold back for a back throw. Blocking can't stop Throws; press Throw right after being grabbed to Throw Tech"><b>投技</b>　贴身 轻拳 + 轻脚（或投键），按住后为后投；防御挡不住投技，被抓后马上按投技可以拆投</div>
+      <div id="movelist"></div>
+      <div class="not-training" data-en-html="&lt;b&gt;Other&lt;/b&gt;　&lt;kbd&gt;Esc&lt;/kbd&gt; Pause (resume / restart / Loadout / main menu)　&lt;kbd&gt;9&lt;/kbd&gt; Sound &lt;button id=&quot;toggle-sound-2&quot; class=&quot;sound-btn&quot;&gt;🔊 Sound on&lt;/button&gt;"><b>其他</b>　<kbd>Esc</kbd> 暂停（继续 / 重开 / 配装 / 返回主菜单）　<kbd>9</kbd> 音效 <button id="toggle-sound-2" class="sound-btn">🔊 音效开</button></div>
+      <div class="only-training" data-en-html="&lt;b&gt;Training&lt;/b&gt;　&lt;kbd&gt;1&lt;/kbd&gt; Hitboxes &lt;kbd&gt;2&lt;/kbd&gt; P2 mode &lt;kbd&gt;3&lt;/kbd&gt; Pause &lt;kbd&gt;4&lt;/kbd&gt; Step &lt;kbd&gt;5&lt;/kbd&gt; Restart &lt;kbd&gt;6&lt;/kbd&gt; Loadout &lt;kbd&gt;7&lt;/kbd&gt; Online &lt;kbd&gt;8&lt;/kbd&gt; CPU &lt;kbd&gt;9&lt;/kbd&gt; Sound &lt;kbd&gt;0&lt;/kbd&gt; Full Meter　&lt;button id=&quot;open-loadout&quot;&gt;Loadout&lt;/button&gt; &lt;button id=&quot;open-net&quot;&gt;Online&lt;/button&gt; &lt;button id=&quot;open-cpu&quot;&gt;CPU opponent&lt;/button&gt; &lt;button id=&quot;toggle-sound&quot;&gt;🔊 Sound on&lt;/button&gt;　&lt;a href=&quot;./editor.html&quot; target=&quot;_blank&quot; style=&quot;color:#7cc8ff&quot;&gt;Gear Editor ↗&lt;/a&gt; &lt;a href=&quot;./moves.html&quot; target=&quot;_blank&quot; style=&quot;color:#7cc8ff&quot;&gt;Move Editor ↗&lt;/a&gt;"><b>训练</b>　<kbd>1</kbd> 判定框 <kbd>2</kbd> P2 模式 <kbd>3</kbd> 暂停 <kbd>4</kbd> 单步 <kbd>5</kbd> 重开 <kbd>6</kbd> 配装 <kbd>7</kbd> 联机 <kbd>8</kbd> 电脑 <kbd>9</kbd> 音效 <kbd>0</kbd> 满能量　<button id="open-loadout">配装</button> <button id="open-net">联机</button> <button id="open-cpu">电脑对手</button> <button id="toggle-sound">🔊 音效开</button>　<a href="./editor.html" target="_blank" style="color:#7cc8ff">装备编辑器 ↗</a> <a href="./moves.html" target="_blank" style="color:#7cc8ff">招式编辑器 ↗</a></div>
+    </div>
+    <script type="module" src="/src/entries/play.ts"></script>
+  </body>
+</html>

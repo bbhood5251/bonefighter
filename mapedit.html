@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-en="Map Editor · Bone Fighter">地图编辑器 · Bone Fighter</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #0d0e14; color: #d8d8e0; font: 13px/1.5 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+      header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; border-bottom: 1px solid #2a2d3a; background: #12131b; }
+      header h1 { font-size: 16px; margin: 0 12px 0 0; color: #ffd166; }
+      header .spacer { flex: 1; }
+      main { display: grid; grid-template-columns: minmax(480px, 1fr) minmax(340px, 430px); gap: 16px; padding: 16px; max-width: 1500px; margin: 0 auto; }
+      @media (max-width: 1050px) { main { grid-template-columns: 1fr; } }
+      .panel { background: #14151e; border: 1px solid #2a2d3a; border-radius: 8px; padding: 12px; min-width: 0; }
+      .panel h2 { font-size: 14px; margin: 0 0 8px; color: #ffd166; }
+      .panel h3 { font-size: 13px; margin: 12px 0 6px; color: #c9cde0; }
+      #view { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: 6px; background: #1b1d2a; cursor: grab; touch-action: none; }
+      #view.drag { cursor: grabbing; }
+      #timeline { width: 100%; height: 44px; display: block; margin-top: 8px; border-radius: 4px; background: #1b1d2a; cursor: pointer; touch-action: none; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+      .row > label { display: flex; gap: 4px; align-items: center; }
+      .row .spacer { flex: 1; }
+      .hint { color: #8b8fa3; font-size: 12px; margin: 4px 0; }
+      input, select { font: inherit; color: #e8e8f0; background: #1c1e28; border: 1px solid #3a3d4a; border-radius: 4px; padding: 2px 6px; }
+      input[type="number"] { width: 72px; }
+      input[type="range"] { flex: 1; min-width: 80px; padding: 0; }
+      input.wide { flex: 1; min-width: 120px; }
+      button { font: inherit; color: #e8e8f0; background: #2a2d3a; border: 1px solid #454a5c; border-radius: 5px; padding: 3px 10px; cursor: pointer; }
+      button:hover { background: #343848; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button.primary { background: #c8532e; border-color: #e0703f; color: #fff; }
+      button.danger { color: #ff9a9a; }
+      button.on { background: #3b4a6b; border-color: #6b86c4; }
+      button.mini { padding: 0 6px; }
+      a { color: #7cc8ff; }
+      .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+      .tabs button { flex: 1; }
+      .fields { display: grid; grid-template-columns: 76px 1fr; gap: 6px 8px; align-items: center; }
+      .fields > span { color: #9aa0b4; }
+      .fields > div { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+      .fields output { color: #9aa0b4; min-width: 34px; text-align: right; }
+      .list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; max-height: 240px; overflow: auto; }
+      .item { display: flex; gap: 6px; align-items: center; padding: 4px 6px; border: 1px solid #2a2d3a; border-radius: 6px; background: #191b26; cursor: pointer; }
+      .item.sel { border-color: #ffd166; background: #23232d; }
+      .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .item .tag { color: #8b8fa3; font-size: 12px; white-space: nowrap; }
+      .thumb { width: 44px; height: 30px; object-fit: contain; border-radius: 3px; flex: none;
+        background: repeating-conic-gradient(#262838 0% 25%, #1c1e28 0% 50%) 50% / 10px 10px; }
+      .frames { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+      .frames .fr { position: relative; }
+      .frames .fr button { position: absolute; top: -4px; right: -4px; padding: 0 4px; font-size: 10px; line-height: 14px; border-radius: 8px; }
+      .part { border: 1px solid #2a2d3a; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: #171923; }
+      .wave { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+      #status { color: #8b8fa3; font-size: 12px; }
+      #toast { position: fixed; right: 16px; bottom: 16px; background: #2f8f6f; color: #fff; padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+      #toast.show { opacity: 1; }
+      #toast.err { background: #b8322a; }
+      .lang-picker { font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 data-en="Map Editor">地图编辑器</h1>
+      <label><span data-en="Map">地图</span> <select id="load"></select></label>
+      <button id="new" data-en="New">新建</button>
+      <button id="copy" data-en="Duplicate">复制一份</button>
+      <button id="delete" class="danger" data-en="Delete">删除</button>
+      <button id="export" data-en="Export file">导出文件</button>
+      <button id="import" data-en="Import file">导入文件</button>
+      <input id="import-file" type="file" accept=".json,application/json" hidden />
+      <button id="play" class="primary" data-en="Playtest">试玩</button>
+      <span id="status"></span>
+      <span class="spacer"></span>
+      <a href="./brawl.html" data-en="Brawl">横板过关</a>
+      <a href="./index.html" data-en="Main Menu">主菜单</a>
+      <span data-lang-picker></span>
+    </header>
+    <main>
+      <section class="panel">
+        <h2 data-en="Preview">预览</h2>
+        <canvas id="view"></canvas>
+        <canvas id="timeline"></canvas>
+        <div class="row">
+          <label><span data-en="Position">位置</span></label>
+          <input id="scroll" type="range" min="0" max="1000" value="0" />
+          <span id="scroll-label" class="hint">0</span>
+          <button id="anim" class="on" data-en="Animate">动图播放</button>
+          <button id="guides" class="on" data-en="Guides">辅助线</button>
+        </div>
+        <p class="hint" data-en="Drag an obstacle to move it (up / down = depth). With a background layer selected, drag empty space to move that layer; otherwise dragging pans the view. The strip under the preview is the whole map: red lines are where the screen locks for a wave.">拖障碍可以挪位置（上下 = 纵深）。选中了背景层时，拖空白处是挪这一层；否则拖动是移动镜头。预览下面那一条是整张地图：红线是每一波锁屏开打的位置。</p>
+      </section>
+      <section class="panel">
+        <div class="tabs" id="tabs"></div>
+        <div id="side"></div>
+      </section>
+    </main>
+    <input id="pick-file" type="file" accept="image/*" multiple hidden />
+    <div id="toast"></div>
+    <script type="module" src="/src/entries/mapedit.ts"></script>
+  </body>
+</html>

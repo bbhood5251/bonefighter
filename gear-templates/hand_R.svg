@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 24 20">
+<!-- 手（hand_R）模板：画布 24×20 游戏像素，按 8 倍导出 = 192×160。横着画，左端是手腕，右端是指节。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="24" height="20" fill="#f4f4f6"/>
+<path d="M0 0V20M2 0V20M4 0V20M6 0V20M8 0V20M10 0V20M12 0V20M14 0V20M16 0V20M18 0V20M20 0V20M22 0V20M24 0V20M0 0H24M0 2H24M0 4H24M0 6H24M0 8H24M0 10H24M0 12H24M0 14H24M0 16H24M0 18H24M0 20H24" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><circle cx="9" cy="10" r="7"/></g>
+<rect x="0.1" y="0.1" width="23.8" height="19.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M1 10H7M4 7V13"/><circle cx="4" cy="10" r="1.4"/></g>
+<text x="0.8" y="19.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">手 24×20 · 挂点 (4, 10) · → 远离身体的一端</text>
+</svg>

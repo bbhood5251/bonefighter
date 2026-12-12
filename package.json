@@ -1,0 +1,47 @@
+{
+  "name": "bone-fighter",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A skeletal-animation 2D fighting game where gear builds the fighter: equipment stats and tags unlock moves, with rollback netcode, editors and AI opponents.",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bbhood5251/bonefighter.git"
+  },
+  "homepage": "https://github.com/bbhood5251/bonefighter#readme",
+  "bugs": {
+    "url": "https://github.com/bbhood5251/bonefighter/issues"
+  },
+  "keywords": [
+    "fighting-game",
+    "game",
+    "typescript",
+    "canvas",
+    "rollback-netcode",
+    "skeletal-animation",
+    "vite"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:lan": "vite --host",
+    "server": "node server/server.mjs",
+    "relay": "node server/server.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/compress-dist.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "node scripts/deploy.mjs",
+    "assets": "node scripts/gear-assets.mjs",
+    "pack": "node scripts/gear-pack.mjs",
+    "itch": "node scripts/itch-zip.mjs"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8",
+    "ws": "^8.18.0"
+  }
+}

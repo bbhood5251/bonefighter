@@ -1,0 +1,6 @@
+node_modules
+dist
+server/data
+deploy.config.json
+VERSION.json
+dist-itch

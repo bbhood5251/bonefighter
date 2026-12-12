@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="800" viewBox="0 0 22 100">
+<!-- 武器（weapon）模板：画布 22×100 游戏像素，按 8 倍导出 = 176×800。握在手上的武器（招式里拿出来的那张图）。竖着画，握把在上面的挂点，刃朝下。大小不合适就在 asset.json 里写 size 和 pivot。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="22" height="100" fill="#f4f4f6"/>
+<path d="M0 0V100M2 0V100M4 0V100M6 0V100M8 0V100M10 0V100M12 0V100M14 0V100M16 0V100M18 0V100M20 0V100M22 0V100M0 0H22M0 2H22M0 4H22M0 6H22M0 8H22M0 10H22M0 12H22M0 14H22M0 16H22M0 18H22M0 20H22M0 22H22M0 24H22M0 26H22M0 28H22M0 30H22M0 32H22M0 34H22M0 36H22M0 38H22M0 40H22M0 42H22M0 44H22M0 46H22M0 48H22M0 50H22M0 52H22M0 54H22M0 56H22M0 58H22M0 60H22M0 62H22M0 64H22M0 66H22M0 68H22M0 70H22M0 72H22M0 74H22M0 76H22M0 78H22M0 80H22M0 82H22M0 84H22M0 86H22M0 88H22M0 90H22M0 92H22M0 94H22M0 96H22M0 98H22M0 100H22" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><circle cx="11" cy="12" r="6"/></g>
+<rect x="0.1" y="0.1" width="21.8" height="99.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M8 12H14M11 9V15"/><circle cx="11" cy="12" r="1.4"/></g>
+<text x="0.8" y="99.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">武器 22×100 · 挂点 (11, 12) · ↓ 刃 / 头朝下</text>
+</svg>

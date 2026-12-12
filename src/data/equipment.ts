@@ -1,0 +1,260 @@
+import { assetPart, boneKey, libraryAsset } from '../equipment/assets';
+import type { EquipItem, EquipPart } from '../equipment/types';
+import { localize, tr } from '../i18n/lang';
+import { EN_EQUIPMENT } from '../i18n/en/equipment';
+
+// 内置装备。图片在 public/equipment/，尺寸以世界像素为单位绘制。
+// 绘制约定：肢体类图片横向（左端 = 关节）；头/身体/后背类图片竖直、面朝右，
+// 因骨骼方向不同，头和身体用 rotation 90，后背用 -90。
+
+const img = (name: string) => `/equipment/${name}.svg`;
+
+// 每张图都有对应的 45 度图 public/equipment/<名字>_q.svg（scripts/gen-gear.cjs 末尾），角色斜对镜头时用
+// 素材库（public/gear-assets/）里有同名素材时用素材库的：图、挂点、缩放都跟素材走，这里写的 pivot 只对原版图有效。
+// 换一件装备的图 = 往素材库放一份同名素材，这个文件不用改
+function part(slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}): EquipPart {
+  const asset = libraryAsset(name);
+  // 握在手上的武器（slot 'hand'）用哪个部位的素材都行：背上背的和手里拿的常常是同一张图
+  if (asset && (asset.bone === boneKey(slot) || slot === 'hand')) {
+    // 喷口位置是照原版图标的，换了图就用素材自己的（asset.json 的 thrusters）
+    const { thrusters: _old, scale = 1, ...rest } = extra;
+    const base = assetPart(asset);
+    // 这里写的 scale 是「在原大小上再放大 / 缩小多少」，和高清图缩回去的倍数相乘
+    return { ...base, slot, ...rest, scale: base.scale * scale };
+  }
+  return { slot, image: img(name), image45: img(`${name}_q`), pivot, offset: [0, 0], rotation: 0, scale: 1, layer: 'over', ...extra };
+}
+
+// helmet = 整个罩住头（不画头发）
+const head = (name: string, pivot: [number, number], helmet = false) =>
+  part('head', name, pivot, { rotation: 90, ...(helmet ? { hidesHair: true } : {}) });
+const torso = (name: string, pivot: [number, number]) => part('torso', name, pivot, { rotation: 90 });
+// back 骨骼局部 +y 指向身体后方，offset 的 y 分量可把装备挪离脊柱
+const back = (name: string, pivot: [number, number], rotation = -90, offset: [number, number] = [0, 0]) =>
+  part('back', name, pivot, { rotation, offset, layer: 'behind' });
+/** 披风：背在身后的布，会跟着动作飘 */
+const cape = (name: string, pivot: [number, number]): EquipPart => ({ ...back(name, pivot), sway: 1 });
+const pair = (slot: string, name: string, pivot: [number, number]) => part(slot, name, pivot, { symmetric: true });
+
+/** 外观的一段身体：代替这一段用代码画的身体（图层 body） */
+const skin = (slot: string, name: string, pivot: [number, number], extra: Partial<EquipPart> = {}) =>
+  part(slot, name, pivot, { layer: 'body', ...(slot.endsWith('_R') ? { symmetric: true } : {}), ...extra });
+const NO_STATS = { str: 0, agi: 0, end: 0, wgt: 0 };
+
+/** 一套躯体：脖子以下的八段身体都是图。图由 gear-packs/bodies.cjs 生成，名字是「前缀_部位」，按标准身材画（游戏里跟着体型收细） */
+function bodySkin(k: string, name: string): EquipItem {
+  return {
+    id: `${k}_body`, name, slot: 'skin', stats: NO_STATS, tags: [],
+    parts: [
+      skin('torso', `${k}_torso`, [26, 56], { rotation: 90 }),
+      skin('pelvis', `${k}_pelvis`, [20, 13]),
+      skin('upper_arm_R', `${k}_upper_arm`, [9, 16]),
+      skin('forearm_R', `${k}_forearm`, [1, 9]),
+      skin('hand_R', `${k}_hand`, [4, 10]),
+      skin('thigh_R', `${k}_thigh`, [6, 12]),
+      skin('shin_R', `${k}_shin`, [5, 10]),
+      skin('foot_R', `${k}_foot`, [8, 15]),
+    ],
+  };
+}
+/** 一张脸：头本身的图，带四张表情图，挂着这个角色的立绘 */
+function faceOf(k: string, name: string): EquipItem {
+  return {
+    id: `${k}_face`, name, slot: 'face', stats: NO_STATS, tags: [], art: img(`${k}_art`),
+    parts: [
+      skin('head', `${k}_head`, [25, 38], {
+        rotation: 90,
+        faces: { attack: img(`${k}_head_attack`), hurt: img(`${k}_head_hurt`), down: img(`${k}_head_down`), win: img(`${k}_head_win`) },
+      }),
+    ],
+  };
+}
+/** 一个发型：挂点是脖子根，sway > 0 的会飘 */
+function hairStyle(k: string, name: string, pivot: [number, number], sway = 0): EquipItem {
+  return { id: `${k}_hair`, name, slot: 'hair', stats: NO_STATS, tags: [], parts: [part('head', `${k}_hair`, pivot, { rotation: 90, ...(sway ? { sway } : {}) })] };
+}
+
+/**
+ * 外观部位（只改样子，不带属性和标签）：九套套装各有自己的躯体和脸，有的还有发型
+ * （驱魔士、法师的头发是她们的头部装备；动力甲的驾驶员剃了光头）
+ */
+const COSMETICS: EquipItem[] = [
+  bodySkin('fl', '炎拳·武者之躯'),
+  faceOf('fl', '炎拳·火纹脸'),
+  hairStyle('fl', '炎拳·烈焰发', [32, 52], 0.3),
+  bodySkin('nj', '忍者·夜行衣'),
+  faceOf('nj', '忍者·蒙面'),
+  hairStyle('nj', '忍者·短刺头', [32, 52], 0.15),
+  bodySkin('jg', '重装·壮汉'),
+  faceOf('jg', '重装·络腮胡'),
+  hairStyle('jg', '重装·寸头', [32, 52]),
+  bodySkin('bw', '盾卫·老兵'),
+  faceOf('bw', '盾卫·白胡子'),
+  hairStyle('bw', '盾卫·花白短发', [32, 52]),
+  bodySkin('pa', '动力甲·驾驶员'),
+  faceOf('pa', '动力甲·条码纹'),
+  bodySkin('mb', '铁舞·竞速服'),
+  faceOf('mb', '铁舞·少女'),
+  hairStyle('mb', '铁舞·品红短发', [32, 52], 0.25),
+  bodySkin('bl', '血爪·苍白之躯'),
+  faceOf('bl', '血爪·血痕'),
+  hairStyle('bl', '血爪·白色长发', [44, 36], 0.5),
+  bodySkin('ex', '驱魔士·内衬'),
+  faceOf('ex', '驱魔士·蓝瞳'),
+  bodySkin('cm', '法师·贴身短衣'),
+  faceOf('cm', '法师·琥珀瞳'),
+];
+
+/**
+ * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
+ * 数值远高于爬塔极品（极品 = 原件主属性 +6、副属性 +2），一件顶玩家两三件。
+ * 大师马（太极）一套：身体、手臂、腿、足是太极练功服（每件力 30、敏 30），头、背、手还没有图（parts 空着）。
+ * 全套力 135、敏 131、耐 16、重 7、魔 4
+ */
+const BOSS_GEAR: EquipItem[] = [
+  // 太极练功服（tc_*）：照参考图画的白色丝绸练功服，图在 gear-packs/taichi.cjs。每件力 30、敏 30
+  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
+  {
+    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    parts: [pair('upper_arm_R', 'tc_sleeve', [9, 16]), pair('forearm_R', 'tc_cuff', [1, 13])],
+  },
+  {
+    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
+  },
+  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
+  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 8, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 6, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
+  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
+];
+
+const ITEMS: EquipItem[] = [
+  ...COSMETICS,
+  { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [26, 38], true)] },
+  { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
+  { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
+  { id: 'tac_visor', name: '战术目镜', slot: 'head', stats: { str: 0, agi: 2, end: 1, wgt: 1 }, tags: ['tech'], parts: [head('tac_visor', [20, 36])] },
+  { id: 'crown_flame', name: '炎冠', slot: 'head', stats: { str: 3, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['fire'], parts: [{ ...head('crown_flame', [22, 40]), frames: ['/equipment/crown_flame_a1.svg', '/equipment/crown_flame_a2.svg'], fps: 9 }] },
+
+  { id: 'chest_iron', name: '铁胸甲', slot: 'torso', stats: { str: 0, agi: -2, end: 10, wgt: 12 }, tags: ['metal', 'heavy'], parts: [torso('chest_iron', [24, 56])] },
+  { id: 'vest_leather', name: '皮甲', slot: 'torso', stats: { str: 1, agi: 1, end: 4, wgt: 4 }, tags: ['leather'], parts: [torso('vest_leather', [24, 56])] },
+  { id: 'robe_blood', name: '血纹战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 3, wgt: 3 }, tags: ['blood', 'cloth'], parts: [torso('robe_blood', [26, 56])] },
+  { id: 'robe_flame', name: '火纹战袍', slot: 'torso', stats: { str: 3, agi: 1, end: 2, wgt: 3, mag: 1 }, tags: ['fire', 'cloth'], parts: [torso('robe_flame', [26, 56])] },
+
+  { id: 'cape_wind', name: '疾风披风', slot: 'back', stats: { str: 0, agi: 3, end: 1, wgt: 2 }, tags: ['wind', 'cloth'], parts: [cape('cape_wind', [40, 22])] },
+  { id: 'wings', name: '羽翼', slot: 'back', stats: { str: 0, agi: 5, end: 0, wgt: 3 }, tags: ['wind', 'wings'], parts: [{ ...back('wings', [62, 44]), flap: 1 }] },
+  {
+    // 盾卫的塔盾：平时背在背上；防御（被动「格挡」）和用盾的招（铁壁、防反、盾牌冲锋）时挂到前面那只手的小臂上
+    id: 'shield_back', name: '背负塔盾', slot: 'back', stats: { str: 0, agi: -1, end: 7, wgt: 8 }, tags: ['metal', 'heavy', 'shield'],
+    parts: [back('shield_tower', [23, 40], -90, [0, 14])],
+    wield: [part('forearm_R', 'shield_tower', [23, 40], { rotation: 90, offset: [6, 6], scale: 0.9, layer: 'front' })],
+  },
+  {
+    id: 'sword_back', name: '背负大剑', slot: 'back', stats: { str: 6, agi: -2, end: 0, wgt: 10 }, tags: ['metal', 'heavy', 'blade'],
+    parts: [back('sword_back', [11, 50], -118, [-4, 16])],
+    // 「大剑」修正的站重拳拔剑横斩：握柄在拳心，剑身沿手的方向伸出
+    wield: [part('hand', 'sword_back', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+  },
+
+  { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
+  { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
+  { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2, mag: 1 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
+
+  { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },
+  { id: 'claws', name: '钢爪', slot: 'hands', stats: { str: 3, agi: 3, end: 0, wgt: 2 }, tags: ['blade', 'claw', 'blood'], parts: [pair('hand_R', 'claws', [5, 11])] },
+  { id: 'gloves_wind', name: '疾风手甲', slot: 'hands', stats: { str: 2, agi: 3, end: 0, wgt: 1 }, tags: ['wind', 'fist'], parts: [pair('hand_R', 'gloves_wind', [4, 10])] },
+  { id: 'gauntlet_flame', name: '炎拳套', slot: 'hands', stats: { str: 4, agi: 0, end: 0, wgt: 3, mag: 1 }, tags: ['fire', 'fist'], parts: [pair('hand_R', 'gauntlet_flame', [6, 15])] },
+
+  { id: 'greaves_iron', name: '铁护胫', slot: 'legs', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [pair('shin_R', 'greaves_iron', [4, 10])] },
+  { id: 'wraps_wind', name: '疾风绑腿', slot: 'legs', stats: { str: 0, agi: 4, end: 1, wgt: 1 }, tags: ['wind', 'cloth'], parts: [pair('shin_R', 'wraps_wind', [2, 9])] },
+
+  { id: 'boots_iron', name: '铁靴', slot: 'feet', stats: { str: 3, agi: -1, end: 2, wgt: 6 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'boots_iron', [5, 11])] },
+  { id: 'boots_wind', name: '疾风靴', slot: 'feet', stats: { str: 0, agi: 5, end: 0, wgt: 1 }, tags: ['wind', 'kick'], parts: [pair('foot_R', 'boots_wind', [8, 15])] },
+  // ---------------- 钢誓动力甲：一整套重甲。背包带 jet 标签（喷射跳）和助力 30%：其余六件重 45，减 13，
+  // 加背包 8、本身 10 正好到超重线 50；不背背包是 55（超重）。轻装背它只会更重（其他装备重量约 27 以上才划算）
+  { id: 'pa_helm', name: '动力甲·头盔', slot: 'head', stats: { str: 0, agi: 0, end: 5, wgt: 6, tech: 1 }, tags: ['metal', 'heavy'], parts: [head('pa_helm', [20, 39], true)] },
+  { id: 'pa_chest', name: '动力甲·胸甲', slot: 'torso', stats: { str: 1, agi: -1, end: 10, wgt: 12, tech: 2 }, tags: ['metal', 'heavy'], parts: [torso('pa_chest', [27, 58])] },
+  {
+    id: 'pa_pauldron', name: '动力甲·肩甲', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 7, tech: 1 }, tags: ['metal', 'heavy', 'tech', 'gun'],
+    parts: [pair('upper_arm_R', 'pa_pauldron', [9, 16]), pair('forearm_R', 'pa_vambrace', [1, 10])],
+  },
+  { id: 'pa_gauntlet', name: '动力拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 6, tech: 1 }, tags: ['metal', 'fist', 'tech', 'gun'], parts: [pair('hand_R', 'pa_gauntlet', [5, 14])] },
+  {
+    id: 'pa_greaves', name: '动力甲·腿甲', slot: 'legs', stats: { str: 0, agi: 0, end: 5, wgt: 7, tech: 1 }, tags: ['metal', 'heavy'],
+    parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), pair('shin_R', 'pa_greaves', [5, 11])],
+  },
+  {
+    // 喷气腿甲：小腿后面带推进舱，也能喷射跳。和动力背包一起穿，一跳能喷两次（喷射的次数 = 带喷气的部位数）
+    id: 'pa_jetgreaves', name: '喷气腿甲', slot: 'legs', stats: { str: 0, agi: 1, end: 4, wgt: 9, tech: 2 }, tags: ['metal', 'heavy', 'jet'],
+    parts: [pair('thigh_R', 'pa_cuisse', [3, 11]), { ...pair('shin_R', 'pa_jetgreaves', [5, 11]), thrusters: [[41, 23]], thrustDir: -60 }],
+  },
+  { id: 'pa_boots', name: '动力甲·战靴', slot: 'feet', stats: { str: 2, agi: 0, end: 2, wgt: 7, tech: 1 }, tags: ['metal', 'kick', 'tech'], parts: [pair('foot_R', 'pa_boots', [6, 12])] },
+  {
+    id: 'pa_jumppack', name: '动力背包', slot: 'back', stats: { str: 1, agi: 1, end: 1, wgt: 8, tech: 3 }, tags: ['metal', 'jet'], carry: 30,
+    parts: [{ ...back('pa_jumppack', [38, 18]), thrusters: [[10, 57], [26, 57]] }],
+  },
+  // ---------------- 铁舞竞速义体：高速轮滑格斗用的轻型义体（义体 ×6，敏捷很高）。配合「铁舞术」系列技能
+  { id: 'mb_visor', name: '竞速护目盔', slot: 'head', stats: { str: 0, agi: 3, end: 1, wgt: 1 }, tags: ['cyborg'], parts: [head('mb_visor', [20, 36], true)] },
+  { id: 'mb_suit', name: '竞速义体', slot: 'torso', stats: { str: 1, agi: 3, end: 3, wgt: 3 }, tags: ['cyborg'], parts: [torso('mb_suit', [25, 58])] },
+  { id: 'mb_blades', name: '腕刃', slot: 'arms', stats: { str: 2, agi: 2, end: 0, wgt: 2 }, tags: ['cyborg', 'blade'], parts: [pair('forearm_R', 'mb_blades', [1, 11])] },
+  { id: 'mb_knuckles', name: '铁舞掌甲', slot: 'hands', stats: { str: 3, agi: 2, end: 0, wgt: 1 }, tags: ['cyborg', 'palm'], parts: [pair('hand_R', 'mb_knuckles', [4, 10])] },
+  { id: 'mb_greaves', name: '轮滑护胫', slot: 'legs', stats: { str: 0, agi: 3, end: 2, wgt: 2 }, tags: ['cyborg'], parts: [pair('shin_R', 'mb_greaves', [4, 10])] },
+  {
+    id: 'mb_skates', name: '高速轮刃靴', slot: 'feet', stats: { str: 1, agi: 5, end: 0, wgt: 2 }, tags: ['cyborg', 'wheel', 'kick'],
+    parts: [pair('foot_R', 'mb_skates', [6, 12])],
+  },
+  // ---------------- 绯红法师：火系远程法师（火 ×5、布 ×3）。全套力 8、敏 11、耐 18、重 23、魔 30。
+  // 高魔高火、低力低敏：魔法招式（波动、炎柱、地雷、炎缚、炎弹、炎龙波）的伤害看魔，拳脚很软、跑得也不快。
+  // 和炎拳（魔 14、力 23）的区别就在这：炎拳凑得齐火的件数但魔不够，拿不到炎柱、地雷、护盾、瞬身、炎缚
+  { id: 'cm_hair', name: '绯红法师·炎发', slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1, mag: 4 }, tags: ['fire'], parts: [head('cm_hair', [25, 38], true)] },
+  {
+    id: 'cm_tunic', name: '绯红法师·短衣', slot: 'torso', stats: { str: -1, agi: 0, end: 3, wgt: 3, mag: 3 }, tags: ['fire', 'cloth'],
+    // 下摆单独一张贴在胯上，盖住默认的裤腰
+    parts: [torso('cm_tunic', [26, 56]), part('pelvis', 'cm_hips', [20, 13])],
+  },
+  { id: 'cm_cape', name: '绯红法师·夜幕披风', slot: 'back', stats: { str: 0, agi: 1, end: 2, wgt: 2, mag: 3 }, tags: ['fire', 'cloth'], parts: [cape('cm_cape', [40, 22])] },
+  { id: 'cm_pauldron', name: '绯红法师·黑曜肩甲', slot: 'arms', stats: { str: 0, agi: -1, end: 2, wgt: 3, mag: 2 }, tags: ['fire'], parts: [pair('upper_arm_R', 'cm_pauldron', [9, 16])] },
+  { id: 'cm_gloves', name: '绯红法师·咒文手套', slot: 'hands', stats: { str: -1, agi: 0, end: 0, wgt: 1, mag: 5 }, tags: ['fire', 'palm'], parts: [pair('hand_R', 'cm_gloves', [4, 10])] },
+  {
+    id: 'cm_legs', name: '绯红法师·长靴筒', slot: 'legs', stats: { str: 0, agi: 1, end: 1, wgt: 1, mag: 2 }, tags: ['cloth'],
+    parts: [pair('thigh_R', 'cm_thigh', [3, 11]), pair('shin_R', 'cm_boottop', [4, 10])],
+  },
+  { id: 'cm_boots', name: '绯红法师·白靴', slot: 'feet', stats: { str: 0, agi: 0, end: 0, wgt: 2, mag: 1 }, tags: ['kick'], parts: [pair('foot_R', 'cm_boots', [8, 15])] },
+  // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22、魔 7（每件都刻着圣印）。
+  // 躯干、肩甲、大剑带「重型」，拿得到重装那一套（霸体、抱摔、铁山靠、铁山崩、碎岳投），但每件都轻，敏捷不掉。
+  // 手不是拳套：623P 是大剑的升龙斩。图在 gear-packs/silver-exorcist.cjs
+  { id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] },
+  {
+    id: 'ex_suit', name: '驱魔士·白战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 5, wgt: 5, mag: 1 }, tags: ['metal', 'heavy'],
+    // 叶片裙甲单独一张贴在胯上
+    parts: [torso('ex_suit', [26, 56]), part('pelvis', 'ex_tasset', [20, 13])],
+  },
+  {
+    id: 'ex_sword', name: '驱魔大剑', slot: 'back', stats: { str: 5, agi: 0, end: 0, wgt: 7, mag: 1 }, tags: ['metal', 'heavy', 'blade'],
+    // 白披风和大剑都挂在背上；剑的挂点和背负大剑一样
+    parts: [cape('ex_cape', [40, 22]), back('ex_sword', [11, 50], -118, [-4, 16])],
+    // 拔剑的招式：剑到手上，披风留在背上
+    wield: [cape('ex_cape', [40, 22]), part('hand', 'ex_sword', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+  },
+  { id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4, mag: 1 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] },
+  { id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] },
+  {
+    id: 'ex_legs', name: '驱魔士·银靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 2, mag: 1 }, tags: ['metal'],
+    parts: [pair('thigh_R', 'ex_thigh', [3, 11]), pair('shin_R', 'ex_greave', [4, 10])],
+  },
+  { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
+  ...BOSS_GEAR,
+];
+
+/**
+ * 剑客低架背上什么都没穿时背着的剑：没有属性、没有标签（解锁不了任何技能），纯外观，不进构成。
+ * 拔剑的招（wield）照样拿得出来，居合斩之类的动作才不是空着手比划。见 equipment/registry.ts 的 stanceLook
+ */
+export const PLAIN_SWORD: EquipItem = {
+  id: 'sword_plain', name: tr('无名剑', 'Plain Sword'), slot: 'back', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [],
+  parts: [back('sword_back', [11, 50], -118, [-4, 16])],
+  wield: [part('hand', 'sword_back', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+};
+
+/** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */
+export const BUILTIN_ITEMS: EquipItem[] = localize(ITEMS, EN_EQUIPMENT);

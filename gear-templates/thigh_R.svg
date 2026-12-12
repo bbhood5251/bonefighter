@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="176" viewBox="0 0 40 22">
+<!-- 大腿（thigh_R）模板：画布 40×22 游戏像素，按 8 倍导出 = 320×176。横着画，左端是胯，右端是膝。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="40" height="22" fill="#f4f4f6"/>
+<path d="M0 0V22M2 0V22M4 0V22M6 0V22M8 0V22M10 0V22M12 0V22M14 0V22M16 0V22M18 0V22M20 0V22M22 0V22M24 0V22M26 0V22M28 0V22M30 0V22M32 0V22M34 0V22M36 0V22M38 0V22M40 0V22M0 0H40M0 2H40M0 4H40M0 6H40M0 8H40M0 10H40M0 12H40M0 14H40M0 16H40M0 18H40M0 20H40M0 22H40" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><rect x="3" y="2.5" width="40" height="17" rx="8.5"/></g>
+<rect x="0.1" y="0.1" width="39.8" height="21.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M0 11H6M3 8V14"/><circle cx="3" cy="11" r="1.4"/></g>
+<text x="0.8" y="21.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">大腿 40×22 · 挂点 (3, 11) · → 远离身体的一端</text>
+</svg>

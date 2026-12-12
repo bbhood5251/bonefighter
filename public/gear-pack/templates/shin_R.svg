@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="160" viewBox="0 0 44 20">
+<!-- 小腿（shin_R）模板：画布 44×20 游戏像素，按 8 倍导出 = 352×160。横着画，左端是膝，右端是脚踝。
+     在这张图上面新建图层画装备；导出时把模板图层隐藏，背景透明，不要裁边。 -->
+<rect width="44" height="20" fill="#f4f4f6"/>
+<path d="M0 0V20M2 0V20M4 0V20M6 0V20M8 0V20M10 0V20M12 0V20M14 0V20M16 0V20M18 0V20M20 0V20M22 0V20M24 0V20M26 0V20M28 0V20M30 0V20M32 0V20M34 0V20M36 0V20M38 0V20M40 0V20M42 0V20M44 0V20M0 0H44M0 2H44M0 4H44M0 6H44M0 8H44M0 10H44M0 12H44M0 14H44M0 16H44M0 18H44M0 20H44" stroke="#d9dbe3" stroke-width="0.06" fill="none"/>
+<g fill="#b9c4d6" fill-opacity="0.75" stroke="#6b7a94" stroke-width="0.25"><rect x="4" y="3" width="40" height="14" rx="7"/></g>
+<rect x="0.1" y="0.1" width="43.8" height="19.8" fill="none" stroke="#e0457b" stroke-width="0.2" stroke-dasharray="1 0.6"/>
+<g stroke="#00a8c8" stroke-width="0.25" fill="none"><path d="M1 10H7M4 7V13"/><circle cx="4" cy="10" r="1.4"/></g>
+<text x="0.8" y="19.2" font-size="1.9" font-family="sans-serif" fill="#3a4256">小腿 44×20 · 挂点 (4, 10) · → 远离身体的一端</text>
+</svg>
