@@ -22,7 +22,7 @@ import { preloadImages } from '../render/images';
 import type { BrawlMap } from './map';
 import { mapImages } from './mapDraw';
 import { listMaps, loadMap, type MapInfo } from './mapStore';
-import { STARTERS, createWorld, enemies, playerBuild, starterItem, step, viewOf, type BrawlConfig, type World } from './world';
+import { STARTERS, createWorld, enemies, playerBuild, quickAt, starterItem, step, viewOf, type BrawlConfig, type World } from './world';
 
 // 横板过关的页面：开局选站姿（自带一件绑定装备和技能） → 打三关 → 结算。逻辑在 brawl/world.ts，画面在 brawl/render.ts。
 
@@ -186,8 +186,11 @@ function renderSelect(): void {
   }
   c3.append(ul);
   const b = cur.b;
-  const quick = b.quick.filter(Boolean).map((id) => moveOf(b, id).name);
+  const names = (g: number) => [0, 1, 2, 3].map((k) => quickAt(b, k, g)).filter(Boolean).map((id) => moveOf(b, id).name);
+  const quick = names(0);
+  const kick = names(1);
   c3.append(h('p', 'bs-quick', quick.length ? tr(`技能键：${quick.join('、')}`, `Skill key: ${quick.join(', ')}`) : tr('技能键：暂时没有招可放，捡到装备会有', 'Skill key: nothing yet — pick up gear to unlock skills')));
+  if (kick.length) c3.append(h('p', 'bs-quick', tr(`脚键：${kick.join('、')}`, `Kick key: ${kick.join(', ')}`)));
   if (save.best) c3.append(h('p', 'bs-best', tr(`最高分 ${save.best}　通关 ${save.clears} 次`, `Best ${save.best} · Clears ${save.clears}`)));
   c3.append(mapPicker());
   const go = h('button', 'primary bs-go', tr('出发', 'Start'));
@@ -285,7 +288,7 @@ function tick(): void {
 }
 
 function uiState(): BrawlUi {
-  return { paused, victory: mine.victory, keys: touching ? { punch: tr('拳', 'Punch'), skill: tr('技能', 'Skill') } : { punch: 'U', skill: 'O' } };
+  return { paused, victory: mine.victory, keys: touching ? { punch: tr('拳', 'Punch'), skill: tr('技能', 'Skill'), kick: tr('脚', 'Kick') } : { punch: 'U', skill: 'O', kick: 'J' } };
 }
 
 function menuBox(title: string, note: string, buttons: [string, () => void, boolean?][]): HTMLElement {

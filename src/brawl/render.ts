@@ -30,7 +30,7 @@ const FONT = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
 export interface BrawlUi {
   paused: boolean;
   /** 拳 / 脚 / 跳 / 技能键在这台设备上叫什么（提示用） */
-  keys: { punch: string; skill: string };
+  keys: { punch: string; skill: string; kick: string };
   /** 胜利动作 */
   victory?: string;
 }
@@ -400,19 +400,23 @@ export class BrawlRenderer extends Renderer {
     const dirs = ['', '→', '↓', '↑'];
     ctx.textAlign = 'left';
     ctx.font = `13px ${FONT}`;
-    let qx = X;
-    for (let k = 0; k < 4; k++) {
-      const id = quickAt(p.build, k);
-      if (!id) continue;
-      const m = moveOf(p.build, id);
-      const cost = (m.super ?? 0) * CHAR.meterBar + (m.cost ?? 0);
-      const text = `${dirs[k]}${ui.keys.skill} ${m.name}`;
-      const tw = ctx.measureText(text).width + 14;
-      ctx.fillStyle = 'rgba(8,6,12,0.7)';
-      ctx.fillRect(qx, 126, tw, 22);
-      ctx.fillStyle = cost > p.f.meter ? '#6d7286' : m.stance === 'air' ? '#9ee7ff' : '#d9c8ff';
-      ctx.fillText(text, qx + 7, 142);
-      qx += tw + 6;
+    // 两排：技能键那组，脚键那组（脚键上一招都没有就不画，脚键还是踢）
+    for (let g = 0; g < 2; g++) {
+      let qx = X;
+      const qy = 126 + g * 26;
+      for (let k = 0; k < 4; k++) {
+        const id = quickAt(p.build, k, g);
+        if (!id) continue;
+        const m = moveOf(p.build, id);
+        const cost = (m.super ?? 0) * CHAR.meterBar + (m.cost ?? 0);
+        const text = `${dirs[k]}${g ? ui.keys.kick : ui.keys.skill} ${m.name}`;
+        const tw = ctx.measureText(text).width + 14;
+        ctx.fillStyle = 'rgba(8,6,12,0.7)';
+        ctx.fillRect(qx, qy, tw, 22);
+        ctx.fillStyle = cost > p.f.meter ? '#6d7286' : m.stance === 'air' ? '#9ee7ff' : g ? '#ffd9a8' : '#d9c8ff';
+        ctx.fillText(text, qx + 7, qy + 16);
+        qx += tw + 6;
+      }
     }
 
     // 对手：头目一直显示，没有头目就显示刚打的那个

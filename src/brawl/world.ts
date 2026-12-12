@@ -326,12 +326,38 @@ export function playerBuild(items: readonly EquipItem[], stance: string, body: s
     if (r.rule.kind === 'normal' && r.rule.replaces) skills.normals[r.rule.replaces] = r.rule.grants;
     else if (r.rule.kind === 'passive') skills.passives.push(r.rule.grants);
   }
+  // 跑动攻击保底：一招「前 + 键」的攻击都没有（重装站姿、或者被放弃了），补一招——重装是铁山靠，别的是崩掌
+  const fwd = (id: string) => { const m = MOVES[id]; return m?.command?.dir === 6 && m.damage > 0 && !m.followUp && !isDefenseMove(m); };
+  if (!skills.moves.some(fwd)) skills.moves.push(starterKey(stance) === 'heavy' ? 'cmd_shoulder' : 'cmd_palm');
   const b = computeBuild(itemsStats(items, body), stripDefense(skills), undefined, { size, girth, stance });
   b.quickSlots = QUICK_MAX;
-  b.quick = resolveQuick(QUICK_MAX, quickCandidates(b));
+  // 两组技能槽：技能键一组、脚键一组，各四个方向。会的招按候选顺序一边一个轮着放（第 1、3、5… 招在技能键，第 2、4、6… 招在脚键），
+  // 会两招起脚键上就有技能，不用等技能键那组放满
+  const cands = quickCandidates(b).slice(0, QUICK_MAX * 2);
+  const groups: [string[], string[]] = [resolveQuick(QUICK_MAX, cands.filter((_, i) => i % 2 === 0)), resolveQuick(QUICK_MAX, cands.filter((_, i) => i % 2 === 1))];
+  (b as BrawlBuild).quickGroups = groups;
+  b.quick = groups[0];
   b.autoSuper = false;
   juggleMoves(b);
   return b;
+}
+
+/**
+ * 玩家的两组技能槽（[技能键那组, 脚键那组]）。模拟只认一组四个（build.quick）：按哪个键，就先把 build.quick 换成哪一组再把技能键交给模拟。
+ * 记在构成上，照抄一份的时候跟着走
+ */
+type BrawlBuild = FighterBuild & { quickGroups?: [string[], string[]] };
+const NO_QUICK: string[] = [];
+const quickGroup = (b: FighterBuild, g: number): string[] => (b as BrawlBuild).quickGroups?.[g] ?? (g === 0 ? b.quick : NO_QUICK);
+
+/**
+ * 跑起来按拳放的那一招：「前 + 键」的攻击。有前 + 轻拳的用它，没有就用前 + 脚的，再没有用前 + 重拳 / 重脚的。
+ * 玩家的构成里一定有一招（playerBuild 保底）
+ */
+export function runMove(b: FighterBuild): string {
+  const order = ['LP', 'LK', 'HK', 'HP'];
+  const list = b.commands.filter((id) => { const m = moveOf(b, id); return m.command!.dir === 6 && m.damage > 0; });
+  return list.sort((x, y) => order.indexOf(moveOf(b, x).command!.button) - order.indexOf(moveOf(b, y).command!.button))[0] ?? '';
 }
 
 /** 调过体力 / 伤害的构成带这个记号（照抄一份的时候记号跟着走，不会调两遍） */
@@ -507,13 +533,38 @@ function playerInput(w: World, raw: number): number {
   let bits = lr;
   if (held & IN.HK) bits |= IN.UP;
 
+  // 技能：技能键放第一组，脚键放第二组；按着的方向选槽（不按 / 左右 / 下 / 上）。地面只出地面招、空中只出空中招，选的那个槽放不了就换同组里能放的
+  const skill = (g: number): boolean => {
+    const q = quickGroup(b, g);
+    const air = f.state === 'air';
+    const usable = (k: number) => !!q[k] && (moveOf(b, q[k]).stance === 'air') === air;
+    const want = lr ? 1 : held & IN.DOWN ? 2 : held & IN.UP ? 3 : 0;
+    const k = usable(want) ? want : [0, 1, 2, 3].find(usable);
+    if (k === undefined) return false;
+    // 模拟只认 build.quick 这一组：换成这个键的那组（留着不换回去，缓冲里的这一下过几帧才出招也拿得到对的招）
+    b.quick = q;
+    bits = (bits & ~(IN.LEFT | IN.RIGHT | IN.DOWN)) | IN.SP;
+    if (k === 1) bits |= forwardBit(f.facing);
+    else if (k === 2) bits = (bits & ~IN.UP) | IN.DOWN;
+    else if (k === 3) bits |= backBit(f.facing);
+    return true;
+  };
+
   const both = IN.LP | IN.LK;
   if ((held & both) === both && press & both) {
     // 拳 + 脚一起按 = 投（被抓住时是拆投）
     bits |= both;
+  } else if (press & IN.LK && skill(1)) {
+    // 脚键上放着技能：出技能（一招都没放的时候脚键还是踢）
+    return bits;
   } else if (press & (IN.LP | IN.LK)) {
     const punch = !!(press & IN.LP);
     if (punch && tryPickup(w)) return bits;
+    if (punch && f.state === 'run') {
+      // 跑起来按拳 = 跑动攻击：前 + 轻拳的那招（崩掌这类），没有就是前 + 脚的（垫步踢、铁山靠）
+      const id = runMove(b);
+      return bits | forwardBit(f.facing) | (id ? IN[moveOf(b, id).command!.button] : IN.LP);
+    }
     const cur = f.move ? moveOf(b, f.move.id) : null;
     let btn: 'LP' | 'HP' | 'LK' | 'HK' = punch ? 'LP' : 'LK';
     if (f.state === 'air') {
@@ -525,27 +576,18 @@ function playerInput(w: World, raw: number): number {
       const more = cur.specialCancel || cur.chain || b.followUps.some((id) => moveOf(b, id).followUp!.after.includes(cur.id));
       btn = next ?? (more ? 'HP' : btn);
     }
+    // 走着 / 站着按轻拳：这一帧不带方向，不然「前 + 轻拳」的招会自己冒出来（那些招改成跑起来按拳）
+    if (btn === 'LP' && f.state !== 'air') bits &= ~(IN.LEFT | IN.RIGHT);
     bits |= IN[btn];
   }
 
-  if (press & (IN.SP | IN.HP)) {
-    const air = f.state === 'air';
-    const usable = (k: number) => !!b.quick[k] && (moveOf(b, b.quick[k]).stance === 'air') === air;
-    const want = lr ? 1 : held & IN.DOWN ? 2 : held & IN.UP ? 3 : 0;
-    const k = usable(want) ? want : [0, 1, 2, 3].find(usable);
-    if (k !== undefined) {
-      bits = (bits & ~(IN.LEFT | IN.RIGHT | IN.DOWN)) | IN.SP;
-      if (k === 1) bits |= forwardBit(f.facing);
-      else if (k === 2) bits = (bits & ~IN.UP) | IN.DOWN;
-      else if (k === 3) bits |= backBit(f.facing);
-    }
-  }
+  if (press & (IN.SP | IN.HP)) skill(0);
   return bits;
 }
 
-/** 技能键 + 这个方向（0 不按 / 1 前 / 2 下 / 3 上）现在放的是哪一招（画面上的提示用） */
-export function quickAt(b: FighterBuild, k: number): string {
-  return b.quick[k] ?? '';
+/** 第 g 组（0 技能键 / 1 脚键）+ 这个方向（0 不按 / 1 前 / 2 下 / 3 上）现在放的是哪一招（画面上的提示用） */
+export function quickAt(b: FighterBuild, k: number, g = 0): string {
+  return quickGroup(b, g)[k] ?? '';
 }
 
 /** 歇着的时候离玩家多远（像素） */
