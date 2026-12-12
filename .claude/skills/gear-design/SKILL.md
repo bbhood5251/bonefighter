@@ -155,7 +155,7 @@ node scripts/gen-gear.cjs public/equipment
    ```
    有些测试按装备组合断言解锁结果（`tests/m3.test.ts`、`skills2.test.ts`、`kits.test.ts`），失败时先判断是测试写死了旧列表还是装备真的破坏了某套配装。
 6. 浏览器里看外观：`editor.html` 逐帧、`play.html` 实战。
-7. README 的「装备」一节如有新机制要补充。
+7. docs/DEVELOPMENT.md 的「装备」一节如有新机制要补充。
 
 ## 45 度图（转身时用，内置装备必须有）
 

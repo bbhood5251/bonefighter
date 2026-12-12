@@ -8,7 +8,7 @@
 //   npm run deploy -- --status     看服务器上当前版本、进程和最近日志
 //   npm run deploy -- --rollback   切回上一个版本并重启
 //
-// 配置：项目根目录的 deploy.config.json（不进 git），模板见 deploy.config.example.json，说明见 README「发布」。
+// 配置：项目根目录的 deploy.config.json（不进 git），模板见 deploy.config.example.json，说明见 docs/DEVELOPMENT.md「发布」。
 // 只用 SSH 密钥登录（BatchMode），需要密码时会直接失败而不是卡住。
 
 import { spawnSync } from 'node:child_process';
@@ -44,7 +44,7 @@ function run(cmd, argv, opts = {}) {
 function loadConfig() {
   const file = join(root, 'deploy.config.json');
   if (!existsSync(file)) {
-    die('没有 deploy.config.json。复制 deploy.config.example.json 为 deploy.config.json，填上服务器信息（见 README「发布」）');
+    die('没有 deploy.config.json。复制 deploy.config.example.json 为 deploy.config.json，填上服务器信息（见 docs/DEVELOPMENT.md「发布」）');
   }
   let c;
   try {

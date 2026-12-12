@@ -40,8 +40,8 @@ Node.js 18 or newer. 需要 Node.js 18 以上。
 
 ## Adding content / 加内容
 
-- **Moves and skills** (frame data, unlock rules, animation, AI): see "加一个新技能" in the README and [.claude/skills/skill-design/SKILL.md](.claude/skills/skill-design/SKILL.md).
-  招式和技能：README 的「加一个新技能」和 skill-design 说明。
+- **Moves and skills** (frame data, unlock rules, animation, AI): see "加一个新技能" in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [.claude/skills/skill-design/SKILL.md](.claude/skills/skill-design/SKILL.md).
+  招式和技能：开发文档 docs/DEVELOPMENT.md 的「加一个新技能」和 skill-design 说明。
 - **Built-in gear** (stats, tags, SVG art, kits): [.claude/skills/gear-design/SKILL.md](.claude/skills/gear-design/SKILL.md).
   内置装备：gear-design 说明。
 - **Gear art without touching code**: gear packs and the asset studio, see [docs/gear-assets.md](docs/gear-assets.md) and [.claude/skills/gear-pack/SKILL.md](.claude/skills/gear-pack/SKILL.md).
