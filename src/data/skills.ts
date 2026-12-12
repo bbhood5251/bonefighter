@@ -8,7 +8,7 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'auto_missile' | 'auto_shield' | 'auto_repair' | 'auto_heal' | 'radar_boost' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'auto_missile' | 'auto_shield' | 'auto_repair' | 'auto_heal' | 'radar_boost' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech' | 'boss_aura';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -54,33 +54,56 @@ export interface SkillRule {
 }
 
 const RULES_ZH: SkillRule[] = [
-  // ---------------- BOSS 大师马（太极）的五鞭系列：门槛 80~100 的力 / 敏只有 BOSS 装备凑得到。
+  // ---------------- BOSS 大师马（太极）：穿满 4 件 boss 装备才解锁（玩家正常选不到 boss 装备）。
+  // BOSS 的强度来自被动「宗师气场」（体力 ×1.5、伤害 +30%，logic/build.ts 的 BOSS_HP_PCT / BOSS_DMG_BONUS），不靠堆装备数值。
   // 排在最前面：和波动（236P）、回受（214P）、崩掌（6LP）、太极的站重拳这些同指令 / 同位置的撞了，大师马出的是自己的。
   // 连段：普通技 → 连鞭（站重拳）→ 三鞭（→ + 轻拳）→ 四鞭（236P）
   {
+    id: 'boss_aura', name: '宗师气场', kind: 'passive', grants: 'boss_aura', notation: '被动',
+    desc: 'BOSS 专属：体力 ×1.5，伤害 +30%。穿满 4 件 BOSS 装备才有',
+    requires: { tags: { boss: 4 } },
+  },
+  {
     id: 'jiehuafa', name: '接化发', kind: 'move', grants: 'sp_jiehuafa', notation: '214P',
     desc: '沉成半蹲，伸出去的手在身前慢慢画圈一秒，期间吸收打过来的一下打击或飞行道具，画圈时还能前后挪步；吸到就马上双掌推出一团白色气浪反击（伤害 +50%），什么都没吸到要画满一秒才推（射程一个半身位多）。架势会被投',
-    requires: { stats: { agi: 100 } },
+    requires: { tags: { boss: 4 } },
   },
   {
     id: 'wubian', name: '五鞭', kind: 'move', grants: 'sp_wubian', notation: '63214P',
     desc: '张开双臂旋身往前转两个身位，转回正面打出单鞭，打中击倒（四鞭打中后可以直接取消接）。转的时候能吸收三下打击 / 飞行道具（不掉血、不打断），每吸一下伤害 +30%',
-    requires: { stats: { str: 100, agi: 100 } },
+    requires: { tags: { boss: 4 } },
   },
   {
     id: 'sibian', name: '四鞭', kind: 'move', grants: 'sp_sibian', notation: '236P',
     desc: '沉身蓄力，往前跨一大步打出单鞭，够到身前三个身位。按住出招的键能蓄最多半秒，蓄满不能防御、伤害更高。打中对手长时间踉跄，好追击（同一连段里第二次打中直接击倒）；打中后可以直接取消接五鞭（一键连招也会接）',
-    requires: { stats: { str: 90, agi: 90 } },
+    requires: { tags: { boss: 4 } },
   },
   {
     id: 'sanbian', name: '三鞭', kind: 'move', grants: 'sp_sanbian', notation: '6LP',
     desc: '连携小技（换掉崩掌）：往前小跳一步，单手从头顶劈下来（中段，必须站着防），打中把对手拉到身前。接在普通技后面，再接四鞭等必杀技',
-    requires: { stats: { agi: 100, str: 80 } },
+    requires: { tags: { boss: 4 } },
   },
   {
     id: 'lianbian', name: '连鞭', kind: 'normal', grants: 's_hp_lianbian', replaces: 'stand.HP',
     desc: '站重拳换成甩手两连击：先打上段（头的高度，蹲下躲得开），再往下甩打中段。甩手带月牙形的鞭风，比手多够到一截。碰到对手后可以接三鞭和必杀技',
-    requires: { stats: { agi: 90, str: 90 } },
+    requires: { tags: { boss: 4 } },
+  },
+  // ---------------- 混元太极（玩家版太极）：站姿太极 + 敏 24 + 耐 24。现有套装没有一套同时够得着这两个（耐力高的都很重、敏捷低）。
+  // 排在大师马的后面（大师马穿着 boss 装备时出自己的），排在波动 / 回受前面（太极站姿出这几招）
+  {
+    id: 'huajin', name: '化劲推手', kind: 'move', grants: 'sp_huajin', notation: '214P',
+    desc: '沉成半蹲在身前画圈（约 0.7 秒），吸收打过来的一下打击或飞行道具，吸到就马上双掌推出气浪反击（伤害 +30%）；什么都没吸到要画满才推。画圈时不能走，气浪飞一个身位多就散。架势会被投',
+    requires: { stance: ['taichi'], stats: { agi: 24, end: 24 } },
+  },
+  {
+    id: 'danbian', name: '单鞭', kind: 'move', grants: 'sp_danbian', notation: '236P',
+    desc: '转身往前跨一步打出单鞭，够到身前两个身位。打中对手踉跄，打中后可以直接取消接云手',
+    requires: { stance: ['taichi'], stats: { agi: 24, end: 24 } },
+  },
+  {
+    id: 'yunshou', name: '云手', kind: 'move', grants: 'sp_yunshou', notation: '63214P',
+    desc: '旋身往前转一个身位，转回正面推掌，打中击倒（单鞭打中后可以直接取消接）。转的时候能吸收一下打击 / 飞行道具（不掉血、不打断），伤害 +20%',
+    requires: { stance: ['taichi'], stats: { agi: 24, end: 24 } },
   },
   {
     // 扑袭绑在大师马的后背（阴阳图）上：后背被打坏就没了

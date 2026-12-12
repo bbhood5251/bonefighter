@@ -1812,6 +1812,45 @@
   "damage": 55,
   "level": "mid"
  },
+ "sp_huajin": {
+  "name": "化劲推手",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 46,
+  "active": 1,
+  "recovery": 28,
+  "damage": 80,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "sp_danbian": {
+  "name": "单鞭",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 13,
+  "active": 4,
+  "recovery": 16,
+  "damage": 90,
+  "level": "mid",
+  "input": "236P"
+ },
+ "sp_yunshou": {
+  "name": "云手",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 20,
+  "active": 5,
+  "recovery": 24,
+  "damage": 110,
+  "level": "mid",
+  "input": "63214P",
+  "flags": [
+   "knockdown"
+  ]
+ },
  "sp_bonekick": {
   "name": "骨头踢",
   "stance": "stand",

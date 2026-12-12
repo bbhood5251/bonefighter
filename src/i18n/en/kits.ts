@@ -49,6 +49,11 @@ export const EN_KITS: Record<string, En> = {
     blurb: 'Hadou Wave · Blaze Wave, Flame Pillar, Fire Mine, Magic Shield, Blink, Flame Bind, Flame Bullet, Flame Dragon Wave',
     tagline: 'A long-range mage who commands fire',
   },
+  hunyuan: {
+    name: 'Hunyuan Tai Chi',
+    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Yielding Push Hands, Single Whip, Cloud Hands',
+    tagline: 'A quick, hard-to-kill Tai Chi fighter: yield to the attack, then Single Whip into Cloud Hands',
+  },
   ma_dashuai: {
     name: 'Master Ma',
     blurb: 'Probing Palm, Chain Whip, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Three Whips, Four Whips, Five Whips, Receive Transform Release, Pounce Strike',

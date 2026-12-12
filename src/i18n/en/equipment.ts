@@ -29,6 +29,9 @@ export const EN_EQUIPMENT: Record<string, En> = {
   ex_face: { name: 'Exorcist · Blue Eyes' },
   cm_body: { name: 'Crimson Mage · Fitted Undershirt' },
   cm_face: { name: 'Crimson Mage · Amber Eyes' },
+  hy_body: { name: 'Hunyuan · Tai Chi Boxer' },
+  hy_face: { name: 'Hunyuan · Calm Brows' },
+  hy_hair: { name: 'Hunyuan · Topknot' },
 
   // 头
   helm_iron: { name: 'Iron Helm' },
@@ -104,4 +107,8 @@ export const EN_EQUIPMENT: Record<string, En> = {
   mds_hands: { name: 'Master Ma · Push Hands' },
   tc_pants: { name: 'Tai Chi · Lantern Trousers' },
   tc_shoes: { name: 'Tai Chi · Layered-Sole Cloth Shoes' },
+  hy_jacket: { name: 'Hunyuan · Training Jacket' },
+  hy_sleeves: { name: 'Hunyuan · Wide Sleeves' },
+  hy_pants: { name: 'Hunyuan · Lantern Trousers' },
+  hy_shoes: { name: 'Hunyuan · Cloth Shoes' },
 };

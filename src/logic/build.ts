@@ -26,6 +26,10 @@ export const QUICK_MAX = 4;
 /** 一键使出的技能伤害倍率 % */
 export const QUICK_DMG_PCT = 80;
 
+/** BOSS 被动「宗师气场」（boss_aura，穿满 4 件 boss 装备）：体力倍率 %、伤害加成（在属性算出来的伤害 % 上再加，不受 170 的上限管） */
+export const BOSS_HP_PCT = 150;
+export const BOSS_DMG_BONUS = 30;
+
 /** 角色本身（无装备）的属性 */
 export const BASE_STATS: Stats = { str: 10, agi: 10, end: 10, wgt: 10, mag: 10, tech: 0 };
 /** 总重量超过此值后额外减速 */
@@ -287,10 +291,13 @@ export function computeBuild(stats: Stats, skills: Skills = NO_SKILLS, quickAssi
   const commands = moves.filter((id) => base[id].command && !base[id].followUp && !base[id].guardCancel);
   const quickSlots = Math.min(QUICK_MAX, skills.passives.filter((p) => p === 'quick_slot').length);
   const quick = resolveQuick(quickSlots, quickCandidates({ specials, commands, moveData: base }), quickAssign);
+  const boss = skills.passives.includes('boss_aura');
+  const hp = Math.max(600, CHAR.maxHp + 10 * dE);
+  const dmg = clamp(100 + Math.trunc((dS * 3) / 2), 70, 170);
   return {
     stats: s,
-    maxHp: Math.max(600, CHAR.maxHp + 10 * dE),
-    dmgPct: clamp(100 + Math.trunc((dS * 3) / 2), 70, 170),
+    maxHp: boss ? Math.trunc((hp * BOSS_HP_PCT) / 100) : hp,
+    dmgPct: boss ? dmg + BOSS_DMG_BONUS : dmg,
     magPct: clamp(100 + 2 * dM, 70, 180),
     ...weightFields(s.agi, s.wgt),
     recoveryCut: clamp(Math.trunc(dA / 8), 0, 3),

@@ -61,6 +61,23 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
+  boss_aura: {
+    name: 'Grandmaster Aura',
+    notation: 'Passive',
+    desc: 'Boss only: health x1.5, damage +30%. Needs four pieces of boss gear',
+  },
+  huajin: {
+    name: 'Yielding Push Hands',
+    desc: 'Sink into a half squat and circle the hands (about 0.7 s), absorbing one strike or projectile; the moment it absorbs, both palms push out a qi wave in return (+30% damage). With nothing absorbed it pushes when the circle ends. You cannot step while circling, and the wave fades after a little over one body length. Can be thrown while circling',
+  },
+  danbian: {
+    name: 'Single Whip',
+    desc: 'Turn and step forward into a single whip that reaches two body lengths. On hit the opponent staggers, and you can cancel straight into Cloud Hands',
+  },
+  yunshou: {
+    name: 'Cloud Hands',
+    desc: 'Spin forward one body length and push out with the palm as you turn back; knocks down on hit (Single Whip cancels into it). While spinning it absorbs one strike or projectile (no damage, no interruption), +20% damage',
+  },
   jiehuafa: {
     name: 'Receive, Transform, Release',
     desc: 'Sink into a half squat while the outstretched hand slowly circles in front for one second, absorbing one strike or projectile, and you can step forward or back while circling. The moment it absorbs a hit, both palms push out a white qi wave in return (+50% damage); with nothing absorbed it pushes after the full second (about one and a half body lengths). Can be thrown while circling',

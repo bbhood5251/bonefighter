@@ -75,7 +75,7 @@ function hairStyle(k: string, name: string, pivot: [number, number], sway = 0): 
 }
 
 /**
- * 外观部位（只改样子，不带属性和标签）：九套套装各有自己的躯体和脸，有的还有发型
+ * 外观部位（只改样子，不带属性和标签）：十套玩家套装各有自己的躯体和脸，有的还有发型
  * （驱魔士、法师的头发是她们的头部装备；动力甲的驾驶员剃了光头）
  */
 const COSMETICS: EquipItem[] = [
@@ -103,29 +103,50 @@ const COSMETICS: EquipItem[] = [
   faceOf('ex', '驱魔士·蓝瞳'),
   bodySkin('cm', '法师·贴身短衣'),
   faceOf('cm', '法师·琥珀瞳'),
+  bodySkin('hy', '混元·太极拳手'),
+  faceOf('hy', '混元·清眉'),
+  hairStyle('hy', '混元·发髻', [32, 52]),
 ];
 
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
- * 数值远高于爬塔极品（极品 = 原件主属性 +6、副属性 +2），一件顶玩家两三件。
- * 大师马（太极）一套：身体、手臂、腿、足是太极练功服（每件力 30、敏 30），头、背、手还没有图（parts 空着）。
- * 全套力 135、敏 131、耐 16、重 7、魔 4
+ * 数值只比混元太极那套（hy_*）高一截；BOSS 的强度主要来自穿满 4 件 boss 装备给的被动「宗师气场」（体力 ×1.5、伤害 +30%，见 skills.ts）。
+ * 大师马（太极）一套：身体、手臂、腿、足是太极练功服（每件力 2、敏 6、耐 2），头、背、手还没有图（parts 空着）。
+ * 全套力 23、敏 35、耐 12、重 7、魔 4（加上角色本身的 10）
  */
 const BOSS_GEAR: EquipItem[] = [
-  // 太极练功服（tc_*）：照参考图画的白色丝绸练功服，图在 gear-packs/taichi.cjs。每件力 30、敏 30
-  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
+  // 太极练功服（tc_*）：照参考图画的白色丝绸练功服，图在 gear-packs/taichi.cjs。每件力 2、敏 6、耐 2
+  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
   {
-    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'],
     parts: [pair('upper_arm_R', 'tc_sleeve', [9, 16]), pair('forearm_R', 'tc_cuff', [1, 13])],
   },
   {
-    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'],
+    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'],
     parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
   },
-  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 30, agi: 30, end: 0, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
-  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 8, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 6, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
-  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
+  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 2, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
+  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 0, wgt: 1 }, tags: ['boss'], parts: [] },
+];
+
+/**
+ * 混元太极（玩家能选的太极套装）：和大师马的练功服同一套图，上衣、袖子、布鞋换成黑色（hy_*，gear-packs/taichi.cjs），裤子还是白的。
+ * 走「高敏 + 高耐、轻、力弱」的路子：每件力 1、敏 4、耐 5、重 1，全套加上角色本身是力 14、敏 26、耐 30、重 14。
+ * 现有套装里耐力高的都很重，这一套又快又耐打，但一下打不疼。标签 hunyuan：太极必杀技（化劲推手 / 单鞭 / 云手）看敏、耐门槛
+ */
+const HUNYUAN_GEAR: EquipItem[] = [
+  { id: 'hy_jacket', name: '混元·练功服', slot: 'torso', stats: { str: 1, agi: 4, end: 5, wgt: 1 }, tags: ['hunyuan', 'cloth'], parts: [torso('hy_jacket', [26, 56]), part('pelvis', 'hy_hem', [20, 3])] },
+  {
+    id: 'hy_sleeves', name: '混元·宽袖', slot: 'arms', stats: { str: 1, agi: 4, end: 5, wgt: 1 }, tags: ['hunyuan', 'cloth'],
+    parts: [pair('upper_arm_R', 'hy_sleeve', [9, 16]), pair('forearm_R', 'hy_cuff', [1, 13])],
+  },
+  {
+    id: 'hy_pants', name: '混元·灯笼裤', slot: 'legs', stats: { str: 1, agi: 4, end: 5, wgt: 1 }, tags: ['hunyuan', 'cloth'],
+    parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
+  },
+  { id: 'hy_shoes', name: '混元·布鞋', slot: 'feet', stats: { str: 1, agi: 4, end: 5, wgt: 1 }, tags: ['hunyuan', 'cloth'], parts: [pair('foot_R', 'hy_shoes', [8, 15])] },
 ];
 
 const ITEMS: EquipItem[] = [
@@ -243,6 +264,7 @@ const ITEMS: EquipItem[] = [
     parts: [pair('thigh_R', 'ex_thigh', [3, 11]), pair('shin_R', 'ex_greave', [4, 10])],
   },
   { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
+  ...HUNYUAN_GEAR,
   ...BOSS_GEAR,
 ];
 

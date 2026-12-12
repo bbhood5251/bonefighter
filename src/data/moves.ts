@@ -1815,6 +1815,39 @@ const list: MoveData[] = [
     damage: 55, hitstun: 22, blockstun: 14, level: 'mid', hitstop: 11, push: 800,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
+  // ---------------- 混元太极（玩家版太极，站姿太极 + 敏 24 + 耐 24）：大师马几招的弱化版，动作借大师马的片段（按三段帧数拉伸）
+  {
+    // 化劲推手（214P，参考接化发）：画圈时间短（第 1~40 帧），只吸一下，吸到马上推掌，气浪伤害 +30%；画圈时不能走，气浪飞得更近
+    id: 'sp_huajin', name: '化劲推手', stance: 'stand', ...HEAVY, special: true, anim: 'sp_jiehuafa',
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 46, active: 1, recovery: 28,
+    absorb: { frames: [1, 40], max: 1, bonus: 30, release: 41 },
+    hitboxes: [],
+    projectile: { frame: 45, x: 60, y: 50, w: 70, h: 80, vx: 1000, life: 16, pierce: true, always: true, look: 'qi' },
+    damage: 80, hitstun: 24, blockstun: 14, level: 'mid', hitstop: 10, push: 800,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy', projectile: 'projectile_wind' },
+  },
+  {
+    // 单鞭（236P，参考四鞭）：转身跨步打出单鞭，够到约两个身位；不能蓄力、不能破防；打中中等踉跄（+9），打中后可以取消接云手
+    id: 'sp_danbian', name: '单鞭', stance: 'stand', ...HEAVY, special: true, anim: 'sp_sibian', cancelTo: ['sp_yunshou'],
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 13, active: 4, recovery: 16,
+    advance: { from: 8, to: 12, vx: 1000 },
+    hitboxes: [{ x: 40, y: 80, w: 60, h: 50 }],
+    damage: 90, hitstun: 28, blockstun: 16, level: 'mid', hitstop: 11, push: 600,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 云手（63214P，参考五鞭）：旋身往前一个身位，转的时候吸一下打击 / 飞行道具（不掉血、不打断），伤害 +20%；打中击倒
+    id: 'sp_yunshou', name: '云手', stance: 'stand', ...HEAVY, special: true, anim: 'sp_wubian',
+    motion: { input: '63214', button: 'P', window: 18 },
+    startup: 20, active: 5, recovery: 24,
+    advance: { from: 0, to: 18, vx: 450 },
+    absorb: { frames: [1, 18], max: 1, bonus: 20, keep: true },
+    hitboxes: [{ x: 30, y: 80, w: 64, h: 50 }],
+    damage: 110, hitstun: 28, blockstun: 16, level: 'mid', hitstop: 12, push: 900, knockdown: true,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
   {
     // 骨头踢（空手道 + 力 22 + 敏 15）：往前上方跳起来、一条腿笔直蹬出去，整个飞行过程脚上一直有判定，
     // 打中把人高高踢上天、往前推得不远，自己落地快，正好追上去接对空。

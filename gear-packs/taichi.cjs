@@ -122,7 +122,20 @@ const shoeQ = svg(30, 22, lg('w', SILK),
   P('M3.5 16.5 L26.5 16.5 Q27.3 18.5 26.3 20.5 L3.5 20.5 Z', SOLE, 1.2) +
   line('M5.5 18.5 L25 18.5', '#b9a98c', 0.7, 'stroke-dasharray="1.2 1"'));
 
+// 混元太极（玩家版，hy_*）：同一套图换成黑色的上衣、袖子和布鞋，白色盘扣；裤子还是白的（tc_pants / tc_lantern），
+// 一眼能和大师马的一身白分开。一次替换所有颜色，免得前一个换出来的颜色又被后一个换掉
+const DARK = {
+  '#ffffff': '#4a4d57', '#e7eef9': '#33363e', '#a9c3e6': '#1c1e24', '#a3bfe4': '#1c1e24', '#dbe6f6': '#2e3139',
+  '#cddcf1': '#25282f', '#8fafda': '#5d6270', '#7f9ccc': '#6b7080', '#f4f7fc': '#3a3d46', '#8a7b67': '#e8e2d4',
+};
+const dark = (text) => text.replace(/#[0-9a-fA-F]{6}\b/g, (c) => DARK[c.toLowerCase()] ?? c);
+
 module.exports.art = {
+  hy_jacket: dark(jacket), hy_jacket_q: dark(jacketQ),
+  hy_hem: dark(hem), hy_hem_q: dark(hemQ),
+  hy_sleeve: dark(sleeve), hy_sleeve_q: dark(sleeveQ),
+  hy_cuff: dark(cuff), hy_cuff_q: dark(cuffQ),
+  hy_shoes: dark(shoe), hy_shoes_q: dark(shoeQ),
   tc_jacket: jacket, tc_jacket_q: jacketQ,
   tc_hem: hem, tc_hem_q: hemQ,
   tc_sleeve: sleeve, tc_sleeve_q: sleeveQ,

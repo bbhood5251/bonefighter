@@ -4,11 +4,12 @@ import { BOSS_KITS, KITS, kitLook, selectableKits } from '../src/data/kits';
 import { MOVES } from '../src/data/moves';
 import { findItem, loadoutBuild, loadoutItems, loadoutSkills, loadoutStats, sanitizeItem, slotItems, withoutBossGear } from '../src/equipment/registry';
 import { BOSS_TAG, COSMETIC_SLOTS, EQUIP_SLOTS, GEAR_SLOT_LIST, isBossItem } from '../src/equipment/types';
-import { moveOf } from '../src/logic/build';
+import { BOSS_DMG_BONUS, BOSS_HP_PCT, computeBuild, moveOf } from '../src/logic/build';
 import { nodeLoot } from '../src/tower/run';
 import { STANCES } from '../src/render/stances';
 
-// BOSS：带 boss 标签的高数值装备只给 BOSS 角色穿，玩家哪里都选不到；BOSS 大师马用太极站姿。
+// BOSS：带 boss 标签的装备只给 BOSS 角色穿，玩家哪里都选不到；BOSS 大师马用太极站姿。
+// BOSS 的强度来自穿满 4 件 boss 装备给的被动「宗师气场」（体力 ×1.5、伤害 +30%），装备数值只比玩家的高一截
 
 const boss = BOSS_KITS.find((k) => k.id === 'ma_dashuai')!;
 const bossGear = BUILTIN_ITEMS.filter(isBossItem);
@@ -22,26 +23,37 @@ describe('BOSS 装备', () => {
     for (const it of gear) expect(isBossItem(it), it.id).toBe(true);
   });
 
-  it('身体、手臂、腿、足穿太极练功服：每件力 30 敏 30，有图（侧面和 45 度），玩家选不到', () => {
+  it('身体、手臂、腿、足穿太极练功服：每件力 2 敏 6，有图（侧面和 45 度），玩家选不到', () => {
     const ids = { torso: 'tc_jacket', arms: 'tc_sleeves', legs: 'tc_pants', feet: 'tc_shoes' } as const;
     for (const [slot, id] of Object.entries(ids)) {
       expect(boss.loadout[slot as keyof typeof ids], slot).toBe(id);
       const it = findItem(id)!;
-      expect(it.stats.str, id).toBe(30);
-      expect(it.stats.agi, id).toBe(30);
+      expect(it.stats.str, id).toBe(2);
+      expect(it.stats.agi, id).toBe(6);
       expect(isBossItem(it), id).toBe(true);
       expect(it.parts.length, id).toBeGreaterThan(0);
       expect(slotItems(it.slot, false).some((x) => x.id === id), id).toBe(false);
     }
   });
 
-  it('数值远高于任何一套玩家套装', () => {
+  it('装备数值只比玩家套装高一截；强度来自宗师气场（体力 ×1.5、伤害 +30%）', () => {
     const total = (l: typeof boss.loadout) => {
       const s = loadoutStats(l);
       return s.str + s.agi + s.end;
     };
     const best = Math.max(...KITS.map((k) => total(k.loadout)));
-    expect(total(boss.loadout)).toBeGreaterThan(best * 1.5);
+    expect(total(boss.loadout)).toBeGreaterThan(best);
+    expect(total(boss.loadout)).toBeLessThan(best * 1.5);
+    const b = loadoutBuild(boss.loadout, undefined, 'taichi');
+    expect(b.passives).toContain('boss_aura');
+    const plain = computeBuild(b.stats);
+    expect(b.maxHp).toBe(Math.trunc((plain.maxHp * BOSS_HP_PCT) / 100));
+    expect(b.dmgPct).toBe(plain.dmgPct + BOSS_DMG_BONUS);
+    // 只穿三件 boss 装备不够
+    const three = loadoutBuild({ torso: 'tc_jacket', arms: 'tc_sleeves', legs: 'tc_pants' }, undefined, 'taichi');
+    expect(three.passives).not.toContain('boss_aura');
+    expect(three.specials).not.toContain('sp_sibian');
+    for (const k of KITS) expect(loadoutBuild(k.loadout, undefined, k.stance).passives, k.id).not.toContain('boss_aura');
   });
 
   it('玩家选不到：配装面板 / 外观面板的列表、玩家套装、随机对手都没有', () => {
