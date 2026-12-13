@@ -229,6 +229,30 @@
       /* margin:auto 居中：内容比画面高时从顶上开始、能滚动，不会像 align-items:center 那样把标题挤出上边 */
       .cs-wrap { width: 100%; max-width: 1180px; padding: 10px 14px; box-sizing: border-box; position: relative; margin: auto; }
       .cs-title { margin: 0 0 8px; text-align: center; color: #ffd166; font-size: 22px; letter-spacing: 4px; }
+      /* 解说员（src/ui/caster.ts）：头像 + 一段话。选人时在标题下面，对局里是血条下面的小气泡 */
+      .cs-caster, #caster {
+        display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 3px 16px 3px 4px; border-radius: 24px;
+        background: rgba(14, 15, 22, 0.78); border: 1px solid rgba(255, 209, 102, 0.45); text-align: left;
+      }
+      .caster-face { width: 36px; height: 36px; flex: none; }
+      .cs-caster p, #caster p { margin: 0; font-size: 13px; line-height: 18px; color: #e8e8f0; }
+      .caster-name { font-style: normal; font-size: 11px; color: #1a1408; background: #ffd166; border-radius: 8px; padding: 0 6px; margin-right: 6px; font-weight: bold; }
+      .cs-caster em, #caster em { font-style: normal; font-weight: bold; margin-right: 6px; }
+      .cs-caster em::after, #caster em::after { content: '：'; color: #8b8fa3; font-weight: normal; }
+      :root:lang(en) .cs-caster em::after, :root:lang(en) #caster em::after { content: ':'; }
+      .cs-caster em.p1, #caster em.p1 { color: #ff9a1f; }
+      .cs-caster em.p2, #caster em.p2 { color: #1fe4ff; }
+      #caster b { color: #ffd166; }
+      #caster kbd { font-size: 11px; white-space: nowrap; }
+      /* 选人：固定两行高，换角色时文案长短不同，下面的格子不跟着跳 */
+      .cs-caster { max-width: 760px; min-height: 44px; margin: 0 auto 10px; }
+      .cs-caster:empty { visibility: hidden; }
+      /* 对局：计时器正下方，不压血条、够不着人；不挡点击 */
+      #caster {
+        position: absolute; left: 50%; top: 15%; transform: translate(-50%, -6px); width: max-content; max-width: min(62%, 660px);
+        pointer-events: none; opacity: 0; transition: opacity 0.35s, transform 0.35s;
+      }
+      #caster.on { opacity: 1; transform: translate(-50%, 0); }
       .cs-body { display: grid; grid-template-columns: 220px 1fr 220px; gap: 14px; align-items: start; }
       .cs-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-content: start; }
       .cs-card {
@@ -370,6 +394,15 @@
       body:has(#pausemenu:not([hidden]), #result:not([hidden]), #loadout:not([hidden]), #netpanel:not([hidden]), #cpupanel:not([hidden]), #watchpanel:not([hidden]), #charselect:not([hidden])) :is(.touch-stick-zone, .touch-pad, .touch-top) {
         display: none;
       }
+      /* 触屏：菜单键在同一个位置，解说气泡挪到它下面，字小一号 */
+      body.touch #caster { top: calc(15% + 42px); max-width: 66%; padding: 2px 12px 2px 3px; }
+      body.touch #caster p { font-size: 11px; line-height: 15px; }
+      body.touch #caster .caster-face { width: 28px; height: 28px; }
+      body.touch #caster kbd { font-size: 10px; padding: 0 3px; }
+      @media (orientation: portrait) {
+        /* 竖屏画面太窄：气泡放到画面下面 */
+        body.touch #caster { top: calc(100% + 4px); left: 4px; right: 4px; width: auto; max-width: none; transform: none; background: rgba(14, 15, 22, 0.95); }
+      }
       body.touch #loadout, body.touch #netpanel, body.touch #cpupanel, body.touch #watchpanel { top: 3%; max-height: 94%; left: 6px; right: 6px; padding: 8px 10px; }
       body.touch .menu-box { padding: 12px 18px; gap: 6px; max-height: 92%; overflow-y: auto; }
       body.touch .menu-box button { padding: 9px 14px; }
@@ -388,7 +421,12 @@
         /* 选人：左右两栏是双方，中间是角色格子（各自能滚），不用整页往下翻 */
         #charselect { overflow: hidden; }
         .cs-wrap { height: 100%; margin: 0 auto; padding: 6px 10px 8px; display: flex; flex-direction: column; }
-        .cs-title { margin: 0 0 4px; font-size: 16px; letter-spacing: 3px; }
+        .cs-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+        .cs-title { margin: 0; font-size: 16px; letter-spacing: 3px; white-space: nowrap; }
+        :root:lang(en) .cs-title { letter-spacing: 1px; }
+        .cs-caster { flex: 1; min-width: 0; max-width: none; height: 34px; min-height: 0; overflow: hidden; margin: 0; padding: 1px 12px 1px 3px; }
+        .cs-caster .caster-face { width: 28px; height: 28px; }
+        .cs-caster p { font-size: 11px; line-height: 15px; }
         .cs-body { flex: 1; min-height: 0; grid-template-columns: 150px minmax(0, 1fr) 150px; gap: 8px; align-items: stretch; }
         .cs-grid { grid-column: auto; order: 0; grid-template-columns: repeat(4, 1fr); gap: 6px; overflow-y: auto; }
         .cs-card span { font-size: 11px; bottom: 2px; }
@@ -420,6 +458,7 @@
     </div>
     <div class="stage">
       <canvas id="game"></canvas>
+      <div id="caster"></div>
       <div id="loadout" hidden></div>
       <div id="netpanel" class="overlay" hidden></div>
       <div id="cpupanel" class="overlay" hidden></div>

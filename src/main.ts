@@ -47,6 +47,7 @@ import { DIFFICULTIES, DIFFICULTY_NAMES, randomSeed, type Difficulty } from './a
 import { Rng } from './ai/rng';
 import { BOSS_KITS, KITS, kitLook, type Kit, type KitLook } from './data/kits';
 import { CharSelect, type SelectSeat } from './ui/charSelect';
+import { Caster, type CasterSide } from './ui/caster';
 import { enemyOf, equippedItems, findNode, finishFight, generateMap, MAX_HEARTS } from './tower/run';
 import { loadTower, loadTowerLook, saveTower, towerLookItems } from './tower/store';
 import { tr } from './i18n/lang';
@@ -358,6 +359,25 @@ function renderMoveList(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[]
 renderMoveList(curItems());
 mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
 
+// ---------------------------------------------------------------- 解说员：对局里隔一阵念一条这名角色的关键连招（ui/caster.ts）
+
+const caster = new Caster(document.getElementById('caster')!);
+/**
+ * 这一局解说谁：人操作的那几边（对战电脑 / 爬塔 / 联机是自己，双人对战和观战两边轮着说）；训练场不解说。
+ * 每局开始、换配装之后调一次。连招只从这一边这一局真正解锁的技能里挑
+ */
+function castMatch(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[], CustomMove[]]): void {
+  const who: (0 | 1)[] = MODE === 'training' ? [] : net ? (net.local == null ? [] : [net.local]) : MODE === 'versus' || MODE === 'watch' ? [0, 1] : [0];
+  caster.setSides(
+    who.map((i): CasterSide => {
+      const kit = net ? null : pickedKit(i);
+      const unlocked = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i], undefined, shownPrefs[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.id);
+      return { side: i, label: kit ? `P${i + 1} ${kit.name}` : `P${i + 1}`, kitId: kit?.id ?? null, unlocked: new Set(unlocked) };
+    }),
+  );
+}
+castMatch(curItems());
+
 // ---------------------------------------------------------------- 配装面板
 
 const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, stances, quicks, {
@@ -389,6 +409,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     resetMatch(state, curBuilds());
     fx = new Fx();
     renderMoveList(curItems());
+    castMatch(curItems());
     closePanel();
   },
   onClose() {
@@ -598,6 +619,7 @@ function connect(opts: NetConnectOptions): void {
       shownColors = netColors;
       shownPrefs = netPrefs;
       renderMoveList(items, moves);
+      castMatch(items, moves);
       fx = new Fx();
       ui.paused = false;
       netPanel.close();
@@ -622,6 +644,7 @@ function backToLocal(msg: string): void {
   sound.reset();
   syncShown();
   renderMoveList(curItems());
+  castMatch(curItems());
   fx = new Fx();
   showNotice(msg, 4000);
 }
@@ -685,6 +708,7 @@ function tick(): void {
     }
     fx.update(state);
     sound.observe(state);
+    caster.tick(state.phase === 'fight');
     return;
   }
   if (cut && !cut.done) return cutTick();
@@ -701,6 +725,7 @@ function tick(): void {
   fx.step(state);
   sound.ingest(state.frame, state.events, state);
   sound.observe(state);
+  caster.tick(state.phase === 'fight');
 }
 
 function uiState(): UiState {
@@ -921,6 +946,7 @@ function newMatch(newOpponents: boolean): void {
   resetMatch(state, curBuilds());
   fx = new Fx();
   renderMoveList(items);
+  castMatch(items);
   pauseEl.hidden = true;
   resultEl.hidden = true;
   ui.paused = false;

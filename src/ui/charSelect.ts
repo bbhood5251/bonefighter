@@ -7,6 +7,8 @@ import { drawPortrait } from '../render/portrait';
 import { STANCES } from '../render/stances';
 import { VICTORIES } from '../render/victory';
 import { tr } from '../i18n/lang';
+import { traitOf } from '../data/commentary';
+import { casterBox } from './caster';
 
 // 选人界面：对战开始前按套装选角色。套装绑定了装备、站姿、胜利动作和体型（data/kits.ts）；
 // 第一张卡是「我的配装」——配装面板里自己配的那一套。选的结果只用于这一局，不改保存的配装。
@@ -46,6 +48,8 @@ export class CharSelect {
   private done: [boolean, boolean] = [false, false];
   private cpuKit: Kit | undefined;
   private finished = false;
+  /** 解说员正在说哪一边的角色：最后动过的那一边 */
+  private talk: 0 | 1 = 0;
   private readonly onKey = (e: KeyboardEvent) => this.key(e);
 
   constructor(
@@ -55,6 +59,7 @@ export class CharSelect {
     this.cpuKit = opts.cpuKit;
     // 电脑和联机的另一边不需要选
     for (const i of [0, 1] as const) if (opts.seats[i] !== 'human') this.done[i] = true;
+    this.talk = opts.seats[0] === 'human' ? 0 : 1;
     this.render();
     window.addEventListener('keydown', this.onKey, true);
     root.hidden = false;
@@ -72,7 +77,10 @@ export class CharSelect {
     const { seats } = this.opts;
     this.root.innerHTML = `
       <div class="cs-wrap">
-        <h2 class="cs-title">${tr('选择角色', 'Choose Your Fighter')}</h2>
+        <div class="cs-head">
+          <h2 class="cs-title">${tr('选择角色', 'Choose Your Fighter')}</h2>
+          <div class="cs-caster"></div>
+        </div>
         <div class="cs-body">
           <section class="cs-side cs-p1" data-side="0"></section>
           <div class="cs-grid">${this.cards
@@ -163,6 +171,20 @@ export class CharSelect {
       el.querySelector('.cs-cancel')?.addEventListener('click', () => this.cancel(side));
       el.querySelector('.cs-ok')?.addEventListener('click', () => this.confirm(side));
     }
+    this.updateCaster();
+  }
+
+  /** 解说员：说一句最后动过的那一边当前角色的特性（没有专门文案的角色说默认那句） */
+  private updateCaster(): void {
+    const side = this.talk;
+    const seat = this.opts.seats[side];
+    const box = this.root.querySelector<HTMLElement>('.cs-caster')!;
+    if (seat === 'none') return void (box.innerHTML = '');
+    const card: Card = seat === 'cpu' ? (this.cpuKit ?? null) : this.cards[this.cursor[side]];
+    const who = card ? card.name : itemsBio(loadoutItems(this.opts.mine[side].loadout))?.name ?? tr('我的配装', 'My Loadout');
+    const trait = traitOf(card?.id);
+    const tag = seat === 'cpu' ? tr('电脑', 'CPU') : `P${side + 1}`;
+    box.innerHTML = casterBox(`<em class="p${side + 1}">${tag} ${esc(who)}</em>${esc(tr(trait[0], trait[1]))}`);
   }
 
   private updateCursors(): void {
@@ -186,6 +208,7 @@ export class CharSelect {
   private move(side: 0 | 1, i: number): void {
     if (this.done[side] || this.finished) return;
     this.cursor[side] = Math.max(0, Math.min(this.cards.length - 1, i));
+    this.talk = side;
     this.updateSides();
     this.updateCursors();
   }
@@ -226,6 +249,7 @@ export class CharSelect {
   private reroll(): void {
     if (this.opts.seats[1] !== 'cpu' || !this.opts.onReroll || this.finished) return;
     this.cpuKit = this.opts.onReroll();
+    this.talk = 1;
     this.updateSides();
   }
 
@@ -233,6 +257,7 @@ export class CharSelect {
     const kit = BOSS_KITS.find((k) => k.id === id);
     if (this.opts.seats[1] !== 'cpu' || !this.opts.onBoss || !kit || this.finished) return;
     this.cpuKit = this.opts.onBoss(kit);
+    this.talk = 1;
     this.updateSides();
   }
 
