@@ -363,12 +363,18 @@ mountInfoToggles(document.querySelector<HTMLElement>('.help')!);
 
 const caster = new Caster(document.getElementById('caster')!);
 /**
- * 这一局解说谁：人操作的那几边（对战电脑 / 爬塔 / 联机是自己，双人对战和观战两边轮着说）；训练场不解说。
+ * 这一局解说谁：人操作的那几边（对战电脑 / 爬塔 / 联机是自己，双人对战和观战两边轮着说）；训练场不念连招，只喊场景解说（方便试）。
  * 每局开始、换配装之后调一次。连招只从这一边这一局真正解锁的技能里挑
  */
 function castMatch(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[], CustomMove[]]): void {
   const who: (0 | 1)[] = MODE === 'training' ? [] : net ? (net.local == null ? [] : [net.local]) : MODE === 'versus' || MODE === 'watch' ? [0, 1] : [0];
-  const kits = ([0, 1] as const).map((i) => (net ? null : pickedKit(i)?.id ?? null));
+  // 没经过选人（训练场的配装面板、联机）就按身上穿的认：七个部位和哪一套完全一样就算那一套
+  const worn = (list: EquipItem[]): string | null => {
+    const ids = new Set(list.map((it) => it.id));
+    const slots = ['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet'] as const;
+    return [...KITS, ...BOSS_KITS].find((k) => slots.every((sl) => !k.loadout[sl] || ids.has(k.loadout[sl]!)))?.id ?? null;
+  };
+  const kits = ([0, 1] as const).map((i) => (net ? null : pickedKit(i)?.id) ?? worn(items[i]));
   caster.setSides(
     who.map((i): CasterSide => {
       const kit = net ? null : pickedKit(i);
@@ -376,7 +382,7 @@ function castMatch(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[], Cus
       return { side: i, label: kit ? `P${i + 1} ${kit.name}` : `P${i + 1}`, kitId: kit?.id ?? null, unlocked: new Set(unlocked) };
     }),
     kits,
-    MODE !== 'training',
+    true,
   );
 }
 castMatch(curItems());

@@ -78,7 +78,7 @@ export class Caster {
   private showing = 0;
   /** 两边各用的哪一套（场景解说按这个认人；null = 自己配的），和 sides 无关：电脑那一边也算 */
   private kits: readonly (string | null)[] = [null, null];
-  /** 场景解说开不开（训练场不解说） */
+  /** 场景解说开不开（训练场不念连招，但场景解说照喊） */
   private scenes = false;
 
   constructor(readonly el: HTMLElement) {}
