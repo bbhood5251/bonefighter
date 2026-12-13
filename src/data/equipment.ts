@@ -112,23 +112,23 @@ const COSMETICS: EquipItem[] = [
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
  * 数值只比混元太极那套（hy_*）高一截；BOSS 的强度主要来自穿满 4 件 boss 装备给的被动「宗师气场」（体力 ×1.5、伤害 +30%，见 skills.ts）。
  * 大师马（太极）一套：身体、手臂、腿、足是太极练功服（每件力 2、敏 6、耐 2），头、背、手还没有图（parts 空着）。
- * 全套力 23、敏 35、耐 12、重 7、魔 4（加上角色本身的 10）
+ * 全套力 23、敏 35、耐 12、重 7、魔 4（加上角色本身的 10）。每件带 1 个雷标签（thunder），7 件凑够 5 个解锁超必杀「雷附」
  */
 const BOSS_GEAR: EquipItem[] = [
   // 太极练功服（tc_*）：照参考图画的白色丝绸练功服，图在 gear-packs/taichi.cjs。每件力 2、敏 6、耐 2
-  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
+  { id: 'tc_jacket', name: '太极·练功服', slot: 'torso', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth', 'thunder'], parts: [torso('tc_jacket', [26, 56]), part('pelvis', 'tc_hem', [20, 3])] },
   {
-    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'],
+    id: 'tc_sleeves', name: '太极·宽袖', slot: 'arms', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth', 'thunder'],
     parts: [pair('upper_arm_R', 'tc_sleeve', [9, 16]), pair('forearm_R', 'tc_cuff', [1, 13])],
   },
   {
-    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'],
+    id: 'tc_pants', name: '太极·灯笼裤', slot: 'legs', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth', 'thunder'],
     parts: [pair('thigh_R', 'tc_pants', [4, 14]), pair('shin_R', 'tc_lantern', [4, 13])],
   },
-  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
-  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 2, wgt: 1 }, tags: ['boss'], parts: [] },
-  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 2, wgt: 1, mag: 4 }, tags: ['boss'], parts: [] },
-  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 0, wgt: 1 }, tags: ['boss'], parts: [] },
+  { id: 'tc_shoes', name: '太极·千层底布鞋', slot: 'feet', stats: { str: 2, agi: 6, end: 2, wgt: 1 }, tags: ['boss', 'cloth', 'thunder'], parts: [pair('foot_R', 'tc_shoes', [8, 15])] },
+  { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 2, wgt: 1 }, tags: ['boss', 'thunder'], parts: [] },
+  { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 2, wgt: 1, mag: 4 }, tags: ['boss', 'thunder'], parts: [] },
+  { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 0, wgt: 1 }, tags: ['boss', 'thunder'], parts: [] },
 ];
 
 /**

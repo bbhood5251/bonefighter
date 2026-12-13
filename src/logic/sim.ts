@@ -318,6 +318,8 @@ function regenerate(s: GameState): void {
     if (f.awaken && --f.awaken === 0) {
       f.awakenCut = undefined;
       f.awakenMove = undefined;
+      f.haste = undefined;
+      f.zap = undefined;
     }
     if (f.overload && --f.overload === 0) {
       f.overloadPct = undefined;
@@ -449,7 +451,7 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       break;
     case 'backdash':
       // 前段后移，最后 backdashLand 帧落地缓冲；起手 backdashInvuln 帧无敌（见 hurtboxes）
-      if (f.stateFrame <= b.backdashFrames - CHAR.backdashLand) f.x -= b.backdashVx * f.facing;
+      if (f.stateFrame <= b.backdashFrames - CHAR.backdashLand) f.x -= spd(f, b.backdashVx) * f.facing;
       if (f.stateFrame >= b.backdashFrames) enter(f, 'idle');
       break;
     case 'attack': {
@@ -466,8 +468,8 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       if (m.advance && mv.frame >= m.advance.from && mv.frame < m.advance.to) f.x += m.advance.vx * f.facing;
       // 吸收架势里可以走（接化发）：按着前 / 后照走路的速度移动
       if (m.absorb?.walk && mv.frame >= m.absorb.frames[0] && mv.frame <= m.absorb.frames[1]) {
-        if (f.inputs[0] & forwardBit(f.facing)) f.x += b.walkFwd * f.facing;
-        else if (f.inputs[0] & backBit(f.facing)) f.x -= b.walkBack * f.facing;
+        if (f.inputs[0] & forwardBit(f.facing)) f.x += spd(f, b.walkFwd) * f.facing;
+        else if (f.inputs[0] & backBit(f.facing)) f.x -= spd(f, b.walkBack) * f.facing;
       }
       if (m.projectile) {
         const n = volleyIndex(m, mv.frame);
@@ -481,6 +483,8 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
         f.awaken = Math.max(1, m.awaken.life);
         f.awakenCut = m.awaken.cut;
         f.awakenMove = m.id;
+        f.haste = m.awaken.speedPct || undefined;
+        f.zap = m.awaken.dmgPct || undefined;
       }
       if (m.extraShot && mv.frame === extraShotFrame(m)) spawnExtraShot(s, i, m);
       if (m.decoy && mv.frame === m.decoy.frame) spawnDecoy(s, i, m.decoy.kind);
@@ -586,7 +590,7 @@ function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
   if (jet && f.stateFrame >= 2) {
     const d = doubleTap(f, 6) ? 1 : doubleTap(f, 4) ? -1 : 0;
     if (d) {
-      const speed = Math.trunc((b.runSpeed * CHAR.jetDashPct) / 100);
+      const speed = Math.trunc((spd(f, b.runSpeed) * CHAR.jetDashPct) / 100);
       f.vx = d * f.facing * (d > 0 ? speed : Math.trunc((speed * CHAR.jetBackPct) / 100));
       f.vy = 0;
       f.jetDash = CHAR.jetDashFrames;
@@ -602,7 +606,7 @@ function tryDoubleJump(f: Fighter, b: FighterBuild): boolean {
   const held = f.inputs[0];
   const dir = held & forwardBit(f.facing) ? 1 : held & backBit(f.facing) ? -1 : 0;
   f.vy = Math.trunc((b.jumpVy * (jet ? 95 : 85)) / 100);
-  f.vx = dir * b.jumpVx * f.facing;
+  f.vx = dir * spd(f, b.jumpVx) * f.facing;
   f.airJumped = true;
   if (jet) f.jetsUsed = (f.jetsUsed ?? 0) + 1;
   f.stateFrame = 0;
@@ -639,7 +643,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
     f.airJumped = false;
     f.jetsUsed = 0;
     // 跑动中起跳跳得更远
-    f.vx = (fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
+    f.vx = spd(f, fwd ? (running ? b.runJumpVx : b.jumpVx) : back ? -b.jumpVx : 0) * f.facing;
     return;
   }
   if (held & IN.DOWN) {
@@ -649,17 +653,17 @@ function groundControl(s: GameState, i: 0 | 1): void {
   if (fwd) {
     if (running || doubleTap(f, 6)) {
       if (!running) enter(f, 'run');
-      f.x += b.runSpeed * f.facing;
+      f.x += spd(f, b.runSpeed) * f.facing;
     } else {
       if (f.state !== 'walkF') enter(f, 'walkF');
-      f.x += b.walkFwd * f.facing;
+      f.x += spd(f, b.walkFwd) * f.facing;
     }
     return;
   }
   if (running) {
     // 松开前进：带着惯性滑行刹车，期间不能行动（越重刹得越久）
     enter(f, 'runStop');
-    f.slide = Math.trunc(b.runSpeed / 2) * f.facing;
+    f.slide = Math.trunc(spd(f, b.runSpeed) / 2) * f.facing;
     return;
   }
   if (back) {
@@ -668,7 +672,7 @@ function groundControl(s: GameState, i: 0 | 1): void {
       return;
     }
     if (f.state !== 'walkB') enter(f, 'walkB');
-    f.x -= b.walkBack * f.facing;
+    f.x -= spd(f, b.walkBack) * f.facing;
     return;
   }
   if (f.state !== 'idle') enter(f, 'idle');
@@ -719,8 +723,8 @@ function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   const m = moveOf(s.builds[i], id);
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
   if ((m.super || m.cost) && s.fighters[i].meter < meterCost(s.fighters[i], m)) return false;
-  // 变身中不能再变身
-  if (m.awaken && (s.fighters[i].awaken ?? 0) > 0) return false;
+  // 变身中不能再变身（写了 refresh 的可以：时间重新算满，雷附）
+  if (m.awaken && !m.awaken.refresh && (s.fighters[i].awaken ?? 0) > 0) return false;
   // 空中的招要离地够高才放得出来（扑袭）
   if (m.minHeight && s.fighters[i].y < m.minHeight * SUB) return false;
   // 自己的飞行道具还在场上时不能再发（陷阱不算：随时可以重新埋，旧的那个作废）
@@ -1489,6 +1493,16 @@ function spawnExtraShot(s: GameState, i: 0 | 1, host: MoveData): void {
   });
 }
 
+/** 雷电伤害：变身带 dmgPct 时（雷附）打中的伤害多这么多 %（打中才算，被防不算） */
+function zapDmg(a: Fighter, raw: number): number {
+  return a.zap ? Math.trunc((raw * (100 + a.zap)) / 100) : raw;
+}
+
+/** 移动速度（走、跑、后跳、跳跃的水平速度）：变身带 speedPct 时（雷附）按百分比加快 */
+function spd(f: Fighter, v: number): number {
+  return f.haste ? Math.trunc((v * (100 + f.haste)) / 100) : v;
+}
+
 /** 过载开始（MoveData.overload）：移动速度按 pct% 的重量重算，overload 帧后换回来 */
 function startOverload(s: GameState, i: 0 | 1, o: NonNullable<MoveData['overload']>): void {
   const f = s.fighters[i];
@@ -2076,7 +2090,7 @@ function grabBeat(s: GameState, ai: 0 | 1): void {
   if (!bt) return;
   const t = (m.grab!.hold ?? CHAR.throwTech) - d.stun;
   if (t <= 0 || t % bt.gap !== 0 || t / bt.gap > bt.count) return;
-  let raw = Math.trunc((bt.damage * ruleDmg(s, s.builds[ai].dmgPct)) / 100);
+  let raw = zapDmg(a, Math.trunc((bt.damage * ruleDmg(s, s.builds[ai].dmgPct)) / 100));
   if (a.move.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = Math.min(d.hp - 1, guardCut(s, di, Math.max(1, raw)));
   if (dmg <= 0) return;
@@ -2086,7 +2100,7 @@ function grabBeat(s: GameState, ai: 0 | 1): void {
   // 超必杀（血杀）不攒能量
   if (!m.super) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
   gainMeter(s, di, dmg / 2);
-  s.events.push({ kind: 'hit', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 96, heavy: false, combo: 0, damage: dmg, move: m.id });
+  s.events.push({ kind: 'hit', attacker: ai, x: Math.trunc((a.x + d.x) / 2 / SUB), y: 96, heavy: false, combo: 0, damage: dmg, move: m.id, ...(a.zap ? { zap: true } : {}) });
   if (hasScripts()) scriptEvents(s, s.events.length - 1);
 }
 
@@ -2357,7 +2371,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   if (m.otg && d.state === 'knockdown') {
     d.combo++;
     const scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
-    let raw = Math.trunc((base * pct) / 100);
+    let raw = zapDmg(a, Math.trunc((base * pct) / 100));
     if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
     const dmg = guardCut(s, di, Math.max(1, Math.trunc((raw * scale) / 100)));
     d.hp = Math.max(0, d.hp - dmg);
@@ -2369,7 +2383,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     drain(s, ai, dmg, m);
     gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
     gainMeter(s, di, dmg / 2);
-    s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
+    s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id, ...(a.zap ? { zap: true } : {}) });
     wearGear(s, ai, h, dmg, false, projectile);
     if (d.hp === 0) {
       enter(d, 'ko');
@@ -2396,7 +2410,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     scale = a.move.scale ?? scale;
     a.move.scale = scale;
   }
-  let raw = Math.trunc((base * pct) / 100);
+  let raw = zapDmg(a, Math.trunc((base * pct) / 100));
   if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
   const dmg = guardCut(s, di, Math.max(1, Math.trunc((raw * scale) / 100)));
   d.hp = Math.max(0, d.hp - dmg);
@@ -2460,7 +2474,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
       if (a.state === 'air') a.vx = 0;
     }
   }
-  s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id });
+  s.events.push({ kind: 'hit', attacker: ai, x: h.x, y: h.y, heavy, combo: d.combo, damage: dmg, move: m.id, ...(a.zap ? { zap: true } : {}) });
   wearGear(s, ai, h, dmg, false, projectile);
   if (d.hp === 0 && !more) finishBreak(s, ai, h, heavy);
   startAdv(s, ai, 'hit');

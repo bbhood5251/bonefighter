@@ -123,6 +123,10 @@ export interface Fighter {
   awaken?: number;
   awakenCut?: number;
   awakenMove?: string;
+  /** 变身带的移动速度加成 %（MoveData.awaken.speedPct，雷附） */
+  haste?: number;
+  /** 变身带的雷电伤害加成 %（MoveData.awaken.dmgPct，雷附）：打中时伤害多这么多，冒电火花 */
+  zap?: number;
   /** 起身无敌剩余帧（CHAR.wakeInvuln）：起身后这几帧打不到也投不到；期间出投技以外的招就没了 */
   wakeInv?: number;
   /** 受身（被动 air_tech）：被打飞、落地前按了键，落地时翻滚起身 */
@@ -178,6 +182,8 @@ export interface HitEvent {
   heavy: boolean;
   combo: number;
   damage: number;
+  /** kind = 'hit'：打的人身上带雷（雷附），伤害里含雷电加成，表现层冒电火花 */
+  zap?: boolean;
 }
 
 /** 训练用：测量一次命中/被防后的帧优势 */

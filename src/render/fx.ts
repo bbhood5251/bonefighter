@@ -19,9 +19,11 @@ interface Particle {
   color: string;
   /**
    * dot（默认）= 往上飘的亮点；dust = 贴地散开、越来越大越来越淡的尘土；flame = 往上窜的火苗；
-   * slash = 一道斩痕（ang 弧度、len 长度）；ring = 往外扩的圆环（size 是半径，grow 每帧扩多少）
+   * slash = 一道斩痕（ang 弧度、len 长度）；ring = 往外扩的圆环（size 是半径，grow 每帧扩多少）；
+   * bolt = 一道折线电光（从 x, y 往 ang 方向 len 长，seed 决定折的样子）
    */
-  kind?: 'dot' | 'dust' | 'flame' | 'slash' | 'ring';
+  kind?: 'dot' | 'dust' | 'flame' | 'slash' | 'ring' | 'bolt';
+  seed?: number;
   ang?: number;
   len?: number;
   grow?: number;
@@ -479,6 +481,16 @@ export class Fx {
     }
     if (e.kind === 'grab') {
       this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 9, max: 9, size: 6, grow: 5, color: '#ffffff' });
+    }
+    if (e.kind === 'hit' && e.zap) {
+      // 雷附：打中时冒几道电光、一圈蓝白的环
+      for (let i = 0; i < 5; i++) {
+        this.particles.push({
+          kind: 'bolt', x: e.x, y: e.y, vx: 0, vy: 0, life: 10, max: 10, size: 2.2,
+          ang: (i / 5) * Math.PI * 2 + Math.random() * 0.8, len: 26 + Math.random() * 22, seed: Math.floor(Math.random() * 1000), color: '#9fe0ff',
+        });
+      }
+      this.particles.push({ kind: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 9, max: 9, size: 8, grow: 6, color: '#bfeaff' });
     }
     if (e.kind === 'hit') {
       this.flair(e);

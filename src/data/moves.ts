@@ -128,7 +128,18 @@ export interface MoveData {
    * 变身（誓言觉醒）：第 frame 帧起 life 帧内，所有招式少花 cut 能量（超必杀、cost、防反都算，最少 0），
    * normals 里的普通技位置换成别的招（logic/sim.ts 的 normalsOf）。变身中不能再放变身招。不跨回合
    */
-  awaken?: { frame: number; life: number; cut: number; normals?: Partial<Record<NormalSlot, string>> };
+  awaken?: {
+    frame: number;
+    life: number;
+    cut: number;
+    normals?: Partial<Record<NormalSlot, string>>;
+    /** 移动速度 +%（走、跑、后跳、跳跃的水平速度） */
+    speedPct?: number;
+    /** 打中时伤害 +%（雷电），冒电火花 */
+    dmgPct?: number;
+    /** 变身中可以再放：时间重新算满（不叠加） */
+    refresh?: boolean;
+  };
   /** 喷气加成：一跳能喷射的次数（sim.ts jetCharges）每多一次，伤害 +jetBonus%（天地摔 20） */
   jetBonus?: number;
   /** 魔法招式：伤害看「魔」（FighterBuild.magPct），不看力 */
@@ -1814,6 +1825,18 @@ const list: MoveData[] = [
     boxSteps: [{ from: 13, boxes: [{ x: 36, y: 70, w: 62, h: 40 }] }],
     damage: 55, hitstun: 22, blockstun: 14, level: 'mid', hitstop: 11, push: 800,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 雷附（超必杀 1 格，214214P，全身雷标签 ≥ 5，大师马）：不打人。沉身把气收到胸前、双手往上一托，全身冒电光，
+    // 30 秒内移动速度 +10%，打中的攻击带雷、伤害 +10%（冒电火花）。起手无敌；变身中再放，时间重新算满（不叠加）
+    id: 'su_leifu', name: '雷附', stance: 'stand', hitstop: 0, push: 0, special: true, super: 1,
+    motion: { input: '214214', button: 'P', window: 28 },
+    startup: 14, active: 1, recovery: 18,
+    invuln: [0, 26],
+    hitboxes: [],
+    awaken: { frame: 13, life: 1800, cut: 0, speedPct: 10, dmgPct: 10, refresh: true },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+    sound: { swing: 'whoosh_heavy' },
   },
   // ---------------- 混元太极（玩家版太极，站姿太极 + 敏 24 + 耐 24）：大师马几招的弱化版，动作借大师马的片段（按三段帧数拉伸）
   {

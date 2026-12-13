@@ -1122,6 +1122,14 @@ export const CLIPS: Record<string, Clip> = {
     [28, { ...WHIP_PUSH, yaw: 360 }],
     [50, { ...tk(GUARD), yaw: 360 }],
   ]),
+  /** 雷附：沉成半蹲、双手收到胸前聚气（0~6），站起来双手往上一托（第 13 帧冒电光），托着停一下再收回架势 */
+  su_leifu: clip(32, false, [
+    [0, tk(GUARD)],
+    [6, tk({ ...GUARD, ...HALF_SQUAT, torso: -92, neck: 4, upper_arm_R: 150, forearm_R: -150, hand_R: -20, upper_arm_L: 155, forearm_L: -150, hand_L: -20 })],
+    [13, tk({ ...GUARD, torso: -86, neck: -10, head: -16, upper_arm_R: 245, forearm_R: -25, hand_R: -60, upper_arm_L: 240, forearm_L: -25, hand_L: -60, rootY: -2 })],
+    [21, tk({ ...GUARD, torso: -86, neck: -10, head: -16, upper_arm_R: 242, forearm_R: -30, hand_R: -60, upper_arm_L: 238, forearm_L: -30, hand_L: -60, rootY: -2 })],
+    [32, tk(GUARD)],
+  ]),
   /** 四鞭：转身蓄力——沉身拧腰，背朝对手（yaw 150），远侧的手裹到胸前、近侧的手举到身后（停在第 8 帧蓄，最多 30 帧）；
    *  松手时一边往前跨一大步一边转回来（150 → 360，背对镜头那一面转过去），转正的一刻甩出单鞭（判定 15~18），
    *  鞭打出去以后身子还往前多拧一点再回正，收招时手慢慢放下，不是一下子僵回架势 */
@@ -2417,6 +2425,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_jiehuafa: { ref: 'stand', override: WHOLE },
   sp_wubian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   sp_sibian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
+  su_leifu: { ref: 'stand', override: WHOLE },
   sp_sanbian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   s_hp_lianbian: { ref: 'stand', override: WHOLE, strike: 'arm_L', whipWind: true },
   walk_taichi: { ref: 'stand', override: [...LEG_R, ...LEG_L] },

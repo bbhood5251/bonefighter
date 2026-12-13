@@ -244,6 +244,7 @@ export class Renderer {
       if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup || awake, awake);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
       if ((f.overload ?? 0) > 0) this.drawOverload(s, f);
+      if ((f.awaken ?? 0) > 0 && f.zap) this.drawThunder(s, f);
     }
     for (const d of s.decoys ?? []) this.drawDecoy(s, d, looks[d.owner]);
     this.drawDebris(s);
@@ -371,16 +372,18 @@ export class Renderer {
       g.translate(px, -py);
       drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
       ctx.save();
-      ctx.shadowColor = '#ffc21a';
+      // 雷附（带雷的变身）：光是蓝白的
+      const zap = awake && !!f.zap;
+      ctx.shadowColor = zap ? '#5fc8ff' : '#ffc21a';
       ctx.shadowBlur = 14;
       if (awake) {
         // 变身：先贴两层大范围的金光（一层脉动），再照常贴一次，描边厚得多
-        ctx.shadowColor = '#ffd24a';
+        ctx.shadowColor = zap ? '#6fd0ff' : '#ffd24a';
         ctx.shadowBlur = 30 + Math.sin(s.frame * 0.25) * 6;
         ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
         ctx.shadowBlur = 20;
         ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
-        ctx.shadowColor = '#fff2b0';
+        ctx.shadowColor = zap ? '#e6f8ff' : '#fff2b0';
         ctx.shadowBlur = 10;
       }
       ctx.drawImage(g.canvas, x - GLOW_W / 2, y - (GLOW_H - GLOW_FOOT), GLOW_W, GLOW_H);
@@ -872,6 +875,38 @@ export class Renderer {
   }
 
   /** 过载：身上往上冒的热气 + 脚下一圈推进器的光；最后 2 秒一闪一闪 */
+  /** 雷附：身上几道电弧一闪一闪（每 3 帧换一次样子），最后 2 秒闪烁 */
+  private drawThunder(s: GameState, f: Fighter): void {
+    const left = f.awaken ?? 0;
+    if (left < 120 && s.frame % 8 < 4) return;
+    const ctx = this.ctx;
+    const x = f.x / SUB;
+    const size = s.builds[s.fighters.indexOf(f)]?.sizePct ?? 100;
+    const foot = GROUND_Y - f.y / SUB;
+    const tall = (150 * size) / 100;
+    const tick = Math.floor(s.frame / 3);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let k = 0; k < 3; k++) {
+      const seed = tick * 7 + k * 131 + (f.facing > 0 ? 0 : 57);
+      // 这一道没亮（约三分之一的时候）
+      if (hash(seed) % 3 === 0) continue;
+      const sx = x + ((hash(seed + 1) % 50) - 25);
+      const sy = foot - 20 - (hash(seed + 2) % Math.floor(tall - 30));
+      const ang = ((hash(seed + 3) % 628) / 100) - Math.PI;
+      const pts = boltPath(sx, sy, ang, 22 + (hash(seed + 4) % 24), seed);
+      for (const [w, c] of [[6, 'rgba(95,200,255,0.35)'], [2, 'rgba(235,250,255,0.95)']] as const) {
+        ctx.strokeStyle = c;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawOverload(s: GameState, f: Fighter): void {
     const left = f.overload ?? 0;
     if (left < 120 && s.frame % 8 < 4) return;
@@ -1351,6 +1386,20 @@ export class Renderer {
         }
         continue;
       }
+      if (p.kind === 'bolt') {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const pts = boltPath(p.x, y, p.ang ?? 0, p.len ?? 30, p.seed ?? 0);
+        for (const [w, a, c] of [[p.size * 3, 0.3 * k, p.color], [p.size, k, '#ffffff']] as const) {
+          ctx.globalAlpha = a;
+          ctx.strokeStyle = c;
+          ctx.lineWidth = w;
+          ctx.beginPath();
+          pts.forEach(([px, py], j) => (j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          ctx.stroke();
+        }
+        continue;
+      }
       if (p.kind === 'ring') {
         ctx.globalAlpha = Math.min(1, k * 1.2);
         ctx.strokeStyle = p.color;
@@ -1654,4 +1703,25 @@ function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
   if (f.state === 'blockstun' && b.passives.includes('shield_guard')) return look.wield.hand_R;
   if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
   return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
+}
+
+/** 整数哈希（画电光用：同一帧同一个种子画出来一样，不闪得乱七八糟） */
+function hash(n: number): number {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** 一道折线电光：从 (x, y) 往 ang 方向 len 长，分 5 段，每个折点往两边随机偏一点 */
+function boltPath(x: number, y: number, ang: number, len: number, seed: number): [number, number][] {
+  const pts: [number, number][] = [[x, y]];
+  const c = Math.cos(ang);
+  const sn = Math.sin(ang);
+  for (let j = 1; j <= 5; j++) {
+    const t = (len * j) / 5;
+    const off = j === 5 ? 0 : ((hash(seed * 11 + j) % 100) / 100 - 0.5) * len * 0.45;
+    pts.push([x + c * t - sn * off, y + sn * t + c * off]);
+  }
+  return pts;
 }

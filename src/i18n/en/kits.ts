@@ -56,7 +56,7 @@ export const EN_KITS: Record<string, En> = {
   },
   ma_dashuai: {
     name: 'Master Ma',
-    blurb: 'Probing Palm, Chain Whip, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Three Whips, Four Whips, Five Whips, Receive Transform Release, Pounce Strike',
+    blurb: 'Probing Palm, Chain Whip, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Three Whips, Four Whips, Five Whips, Receive Transform Release, Thunder Mantle, Pounce Strike',
     tagline: 'Tai Chi grandmaster: turns your force against you and pushes you off the stage',
   },
 };

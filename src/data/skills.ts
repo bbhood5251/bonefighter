@@ -64,6 +64,12 @@ const RULES_ZH: SkillRule[] = [
     requires: { tags: { boss: 4 } },
   },
   {
+    // 雷标签：大师马的 BOSS 装备每件带 1 个；凑够 5 个解锁（以后带雷标签的玩家装备凑够了也能用）。排在最前面：214214P 撞了风魔手里剑
+    id: 'leifu', name: '雷附', kind: 'move', grants: 'su_leifu', notation: '214214P',
+    desc: '超必杀（1 格能量）：沉身收气、双手往上一托，全身冒电光。30 秒内移动速度 +10%，打中的攻击带雷、伤害 +10%。起手无敌，不打人；效果期间再放，时间重新算满',
+    requires: { tags: { thunder: 5 } },
+  },
+  {
     id: 'jiehuafa', name: '接化发', kind: 'move', grants: 'sp_jiehuafa', notation: '214P',
     desc: '沉成半蹲，伸出去的手在身前慢慢画圈一秒，期间吸收打过来的一下打击或飞行道具，画圈时还能前后挪步；吸到就马上双掌推出一团白色气浪反击（伤害 +50%），什么都没吸到要画满一秒才推（射程一个半身位多）。架势会被投',
     requires: { tags: { boss: 4 } },
