@@ -205,6 +205,8 @@
       .cp-bar i.sk { background: #7ee2a0; }
 
       /* 模式：训练场显示全部调试功能，其他模式只留对战需要的 */
+      .top-stage { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: #9aa0b4; }
+      .top-stage select { background: #1c1e29; color: #e8eaf2; border: 1px solid #454a5c; border-radius: 6px; padding: 2px 6px; font: inherit; }
       body:not([data-mode="training"]) .only-training { display: none; }
       body[data-mode="training"] .not-training { display: none; }
       .topbar { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; }
@@ -457,6 +459,7 @@
     <div class="topbar">
       <a href="./index.html" data-en="← Main menu">← 主菜单</a>
       <span class="mode" id="mode-name"></span>
+      <label class="only-training top-stage" data-en-html="Stage &lt;select id=&quot;stage-pick&quot;&gt;&lt;/select&gt;">舞台 <select id="stage-pick"></select></label>
       <span class="not-training" style="color:#8b8fa3" data-en-html="&lt;kbd&gt;Esc&lt;/kbd&gt; Pause menu"><kbd>Esc</kbd> 暂停菜单</span>
       <span data-lang-picker></span>
     </div>

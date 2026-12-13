@@ -25,7 +25,7 @@ import { Fx } from './render/fx';
 import { Renderer, type UiState } from './render/renderer';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
 import { loadColors, paletteFor, saveColors } from './render/colors';
-import { autoStage, loadStagePref } from './render/stage';
+import { STAGES, autoStage, loadStagePref, saveStagePref } from './render/stage';
 import { loadVictories, saveVictories } from './render/victory';
 import { bodyById, loadBodies, saveBodies } from './data/bodies';
 import { loadPrefs } from './equipment/skillPrefs';
@@ -246,6 +246,23 @@ let shownVictories: [string, string] = [...victories];
 
 // 舞台（纯外观）：这台设备上选的，'auto' = 按双方的配装挑；联机时一律自动，两边看到的才一样
 let stagePref = loadStagePref();
+/** 训练场顶栏上的舞台选择：和配装面板里的那个是同一个设置，换了立刻生效 */
+function syncStagePick(): void {
+  const pick = document.querySelector<HTMLSelectElement>('#stage-pick');
+  if (!pick) return;
+  if (!pick.options.length) {
+    pick.append(new Option(tr('自动', 'Auto'), 'auto'), ...STAGES.map((s) => new Option(s.name, s.id)));
+    pick.addEventListener('change', () => {
+      stagePref = pick.value;
+      saveStagePref(stagePref);
+      const inPanel = document.querySelector<HTMLSelectElement>('#loadout select[data-stage]');
+      if (inPanel) inPanel.value = stagePref;
+      pick.blur();
+    });
+  }
+  pick.value = stagePref;
+}
+queueMicrotask(syncStagePick);
 
 // 配色（纯外观）：身体几种主要颜色，本地配置存浏览器，联机时用双方交换来的
 const COLORS_KEY = dataKey('bf.colors');
@@ -431,6 +448,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
   },
   onStage(id) {
     stagePref = id;
+    syncStagePick();
   },
   onColors(c) {
     colors = c;
