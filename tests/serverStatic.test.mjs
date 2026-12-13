@@ -16,6 +16,8 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'bf-static-'));
   mkdirSync(join(dir, 'assets'));
   writeFileSync(join(dir, 'index.html'), '<!doctype html><p>hi</p>');
+  mkdirSync(join(dir, 'equipment'));
+  writeFileSync(join(dir, 'equipment', 'helm.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   writeFileSync(join(dir, 'assets', 'main-abc123.js'), 'console.log(1);'.repeat(200));
   writeFileSync(join(dir, 'assets', 'main-abc123.js.gz'), gzipSync('console.log(1);'.repeat(200)));
   server = createServer(createStatic(dir));
@@ -71,6 +73,14 @@ describe('static files', () => {
     expect(plain.body.toString()).toBe('console.log(1);'.repeat(200));
     // 压缩版和原版的 ETag 不同，缓存不会拿错
     expect(plain.headers.etag).not.toBe(gz.headers.etag);
+  });
+
+  it('other fixed-name files (gear art, stages) are cached for an hour', async () => {
+    const r = await get('/equipment/helm.svg');
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toBe('public, max-age=3600');
+    // 页面仍然每次确认
+    expect((await get('/index.html')).headers['cache-control']).toBe('no-cache');
   });
 
   it('refuses paths outside the folder', async () => {
