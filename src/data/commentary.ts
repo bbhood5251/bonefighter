@@ -6,6 +6,8 @@
 //     {bonekick+}  → 技能名 + 出招指令
 //   名字和指令都从技能表里现取（跟着语言走），所以文案不会和招式对不上；
 //   一条连招引用的技能只要有一个这一局没解锁（配装没凑齐、被替换掉），这条就不念。
+// - 场景解说（SCENES）：对局里出了特定的事（某个角色打出 5 连击……）马上喊一句，会打断正在念的连招。
+//   加一条新的只要往 SCENES 里加一项；现有的条件不够用就给 SceneWhen 加字段、在 sceneMatches 里判断。
 // - 文案都是 [中文, English] 一对，两种语言挨着写。
 
 export type Line = readonly [zh: string, en: string];
@@ -73,6 +75,7 @@ export const COMMENTARY: Readonly<Record<string, KitCommentary>> = {
     ],
   },
   blood: {
+    trait: ['攻击不但恢复体力，空中的扑袭更让人防不胜防。', 'Attacks restore Health, and the aerial pounce is all but impossible to guard against.'],
     combos: [
       ['{clawrush+} 打中后按脚接 {claw_chase}，再按拳接 {claw_rend}，三段收尾。', 'Hit with {clawrush+}, press K for {claw_chase}, then P for {claw_rend}: a three-part finish.'],
       ['跳到高处 {pounce+}，打中会落到对手背后，正好接着打。', 'From a full jump, {pounce+} lands you behind them, ready to keep going.'],
@@ -116,6 +119,56 @@ export const COMMON_COMBOS: readonly Line[] = [
   ['贴身 轻拳 + 轻脚 是投技，防御挡不住；被抓的瞬间按投可以拆。', "Up close, LP + LK is a Throw that blocking can't stop; press Throw the moment you're grabbed to tech it."],
   ['前前 奔跑，后后 后跳——后跳起手无敌。', 'Forward ×2 to Run, back ×2 to Backdash: the Backdash starts Invincible.'],
 ];
+
+// ---------------------------------------------------------------- 场景解说
+
+/** 逻辑层的一个事件里，场景解说关心的那几样（logic/types.ts 的 HitEvent 的一部分） */
+export interface SceneEvent {
+  kind: string;
+  attacker: 0 | 1;
+  combo: number;
+  move?: string;
+}
+
+/** 什么时候喊：列出来的条件全都满足才算 */
+export interface SceneWhen {
+  /** 事件种类：'hit' 打中、'parry' 弹反、'break' 打坏装备、'super' 放超必杀……（HitEvent.kind） */
+  kind: string;
+  /** 做这件事的人（事件的 attacker）用的是哪一套；不写 = 谁都算 */
+  kit?: string;
+  /** 这一下正好是连击的第几下（只在连到这个数的那一下喊一次） */
+  combo?: number;
+  /** 造成事件的招式（data/moves.ts 的招式 id） */
+  move?: string;
+}
+
+export interface Scene {
+  id: string;
+  when: SceneWhen;
+  /** 有好几句就随机挑一句 */
+  lines: readonly Line[];
+}
+
+export const SCENES: readonly Scene[] = [
+  {
+    id: 'ma_five_whips',
+    when: { kind: 'hit', kit: 'ma_dashuai', combo: 5 },
+    lines: [['大师马打出了一套连五鞭！', "Master Ma lands a full Five-Whip Chain!"]],
+  },
+];
+
+export function sceneMatches(when: SceneWhen, ev: SceneEvent, kitId: string | null | undefined): boolean {
+  if (when.kind !== ev.kind) return false;
+  if (when.kit !== undefined && when.kit !== kitId) return false;
+  if (when.combo !== undefined && when.combo !== ev.combo) return false;
+  if (when.move !== undefined && when.move !== ev.move) return false;
+  return true;
+}
+
+/** 这个事件该喊哪一条场景解说（kits = 两边各用的哪一套，null = 自己配的）；没有就是 undefined */
+export function sceneFor(ev: SceneEvent, kits: readonly (string | null | undefined)[]): Scene | undefined {
+  return SCENES.find((sc) => sceneMatches(sc.when, ev, kits[ev.attacker]));
+}
 
 /** 选人时的特性说明：没有专门文案的（包括 null =「我的配装」）用默认那句 */
 export function traitOf(kitId: string | null | undefined): Line {

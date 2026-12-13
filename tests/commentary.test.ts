@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMENTARY, COMMON_COMBOS, DEFAULT_TRAIT, combosFor, lineSkills, traitOf } from '../src/data/commentary';
+import { COMMENTARY, COMMON_COMBOS, DEFAULT_TRAIT, SCENES, combosFor, lineSkills, sceneFor, traitOf } from '../src/data/commentary';
 import { BOSS_KITS, KITS, kitLook } from '../src/data/kits';
 import { SKILL_RULES } from '../src/data/skills';
 import { loadoutSkills } from '../src/equipment/registry';
@@ -37,8 +37,28 @@ describe('解说员', () => {
 
   it('没有专门文案的角色说默认那句', () => {
     expect(traitOf('flame')[0]).toBe('拳脚刚猛，骨头踢后进行追击。');
-    for (const id of ['hunyuan', 'blood', 'nobody', null, undefined]) expect(traitOf(id)).toBe(DEFAULT_TRAIT);
+    for (const id of ['hunyuan', 'ma_dashuai', 'nobody', null, undefined]) expect(traitOf(id)).toBe(DEFAULT_TRAIT);
     expect(DEFAULT_TRAIT[0]).toBe('这名选手目前还深藏不漏。');
+    expect(traitOf('blood')[0]).toBe('攻击不但恢复体力，空中的扑袭更让人防不胜防。');
+  });
+
+  it('场景解说：id 不重复、指的角色都存在、中英文都有', () => {
+    expect(new Set(SCENES.map((s) => s.id)).size).toBe(SCENES.length);
+    for (const sc of SCENES) {
+      if (sc.when.kit) expect(ALL.map((k) => k.id)).toContain(sc.when.kit);
+      expect(sc.lines.length).toBeGreaterThan(0);
+      for (const l of sc.lines) expect(l[0] && l[1]).toBeTruthy();
+    }
+  });
+
+  it('大师马连到第 5 下喊「连五鞭」，别人、别的段数不喊', () => {
+    const hit = (attacker: 0 | 1, combo: number, kind = 'hit') => ({ kind, attacker, combo, move: 'st_hp' });
+    expect(sceneFor(hit(1, 5), ['flame', 'ma_dashuai'])?.lines[0][0]).toBe('大师马打出了一套连五鞭！');
+    expect(sceneFor(hit(0, 5), ['ma_dashuai', null])?.id).toBe('ma_five_whips');
+    expect(sceneFor(hit(0, 5), ['flame', 'ma_dashuai'])).toBeUndefined();
+    expect(sceneFor(hit(1, 4), ['flame', 'ma_dashuai'])).toBeUndefined();
+    expect(sceneFor(hit(1, 6), ['flame', 'ma_dashuai'])).toBeUndefined();
+    expect(sceneFor(hit(1, 5, 'block'), ['flame', 'ma_dashuai'])).toBeUndefined();
   });
 
   it('自己配的装备：从所有连招里挑凑得齐的，一条都没有就说通用的', () => {

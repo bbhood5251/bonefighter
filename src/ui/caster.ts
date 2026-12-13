@@ -1,9 +1,10 @@
-import { COMMON_COMBOS, combosFor, type Line } from '../data/commentary';
+import { COMMON_COMBOS, combosFor, sceneFor, type Line, type SceneEvent } from '../data/commentary';
 import { SKILL_RULES } from '../data/skills';
 import { tr } from '../i18n/lang';
 import { ruleHow } from './skillText';
 
 // 解说员：选人时念当前角色的特性（ui/charSelect.ts 用 casterBox），对局里隔一阵念一条这名角色的关键连招（Caster）。
+// 对局里出了特定的事（场景解说，data/commentary.ts 的 SCENES）会马上喊一句。
 // 只出文字，没有语音。台词在 data/commentary.ts。
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -60,6 +61,9 @@ const FIRST_WAIT = 5 * 60;
 const SHOW_FRAMES = 7 * 60;
 const GAP_MIN = 22 * 60;
 const GAP_MAX = 34 * 60;
+/** 场景解说：一句显示多久、喊完多久之后才接着念连招 */
+const SCENE_FRAMES = 4 * 60;
+const SCENE_REST = 6 * 60;
 
 /**
  * 对局里的解说字幕：贴在血条下面的一个小气泡，只在回合进行中出现，隔二三十秒念一条。
@@ -72,12 +76,18 @@ export class Caster {
   private turn = 0;
   private wait = FIRST_WAIT;
   private showing = 0;
+  /** 两边各用的哪一套（场景解说按这个认人；null = 自己配的），和 sides 无关：电脑那一边也算 */
+  private kits: readonly (string | null)[] = [null, null];
+  /** 场景解说开不开（训练场不解说） */
+  private scenes = false;
 
   constructor(readonly el: HTMLElement) {}
 
   /** 新的一局：换上这一局要解说的几边（空 = 不解说），从头计时 */
-  setSides(sides: CasterSide[]): void {
+  setSides(sides: CasterSide[], kits: readonly (string | null)[] = [null, null], scenes = sides.length > 0): void {
     this.sides = sides;
+    this.kits = kits;
+    this.scenes = scenes;
     this.decks = sides.map(() => []);
     this.turn = Math.floor(Math.random() * Math.max(1, sides.length));
     this.wait = FIRST_WAIT;
@@ -86,7 +96,7 @@ export class Caster {
 
   /** 每个逻辑帧调一次；fighting = 回合正在进行（开场、回合结束、演出都不算） */
   tick(fighting: boolean): void {
-    if (!this.sides.length) return;
+    if (!this.sides.length && !this.showing) return;
     if (!fighting) {
       if (this.showing) this.hide();
       return;
@@ -95,8 +105,23 @@ export class Caster {
       if (--this.showing === 0) this.hide();
       return;
     }
-    if (--this.wait > 0) return;
+    if (!this.sides.length || --this.wait > 0) return;
     this.say();
+  }
+
+  /** 这一帧逻辑层出的事件：对上了哪条场景解说就马上喊（打断正在念的连招），只在回合进行中 */
+  react(events: readonly SceneEvent[], fighting: boolean): void {
+    if (!this.scenes || !fighting) return;
+    for (const ev of events) {
+      const sc = sceneFor(ev, this.kits);
+      if (!sc) continue;
+      const line = sc.lines[Math.floor(Math.random() * sc.lines.length)];
+      this.el.innerHTML = casterBox(`<strong class="p${ev.attacker + 1}">${lineHtml(line)}</strong>`);
+      this.el.classList.add('on', 'scene');
+      this.showing = SCENE_FRAMES;
+      this.wait = Math.max(this.wait, SCENE_REST);
+      return;
+    }
   }
 
   private say(): void {
@@ -106,6 +131,7 @@ export class Caster {
     if (!this.decks[i].length) this.decks[i] = shuffle(combosFor(s.kitId, s.unlocked));
     const line = this.decks[i].pop() ?? COMMON_COMBOS[0];
     this.el.innerHTML = casterBox(`<em class="p${s.side + 1}">${esc(s.label)}</em>${lineHtml(line)}`);
+    this.el.classList.remove('scene');
     this.el.classList.add('on');
     this.showing = SHOW_FRAMES;
     this.wait = GAP_MIN + Math.floor(Math.random() * (GAP_MAX - GAP_MIN));

@@ -368,12 +368,15 @@ const caster = new Caster(document.getElementById('caster')!);
  */
 function castMatch(items: [EquipItem[], EquipItem[]], moves?: [CustomMove[], CustomMove[]]): void {
   const who: (0 | 1)[] = MODE === 'training' ? [] : net ? (net.local == null ? [] : [net.local]) : MODE === 'versus' || MODE === 'watch' ? [0, 1] : [0];
+  const kits = ([0, 1] as const).map((i) => (net ? null : pickedKit(i)?.id ?? null));
   caster.setSides(
     who.map((i): CasterSide => {
       const kit = net ? null : pickedKit(i);
       const unlocked = itemsSkills(items[i], moves?.[i] ?? (tower ? [] : undefined), shownStances[i], shownBodies[i], undefined, shownPrefs[i]).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.id);
       return { side: i, label: kit ? `P${i + 1} ${kit.name}` : `P${i + 1}`, kitId: kit?.id ?? null, unlocked: new Set(unlocked) };
     }),
+    kits,
+    MODE !== 'training',
   );
 }
 castMatch(curItems());
@@ -705,6 +708,7 @@ function tick(): void {
     for (const fe of net.session.tick(devices.read()[0])) {
       fx.ingest(fe.frame, fe.events);
       sound.ingest(fe.frame, fe.events, state);
+      caster.react(fe.events, state.phase === 'fight');
     }
     fx.update(state);
     sound.observe(state);
@@ -725,6 +729,7 @@ function tick(): void {
   fx.step(state);
   sound.ingest(state.frame, state.events, state);
   sound.observe(state);
+  caster.react(state.events, state.phase === 'fight');
   caster.tick(state.phase === 'fight');
 }
 
