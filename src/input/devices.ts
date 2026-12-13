@@ -112,11 +112,16 @@ function isFormField(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
 }
 
-/** 标准手柄：十字键/左摇杆移动，X=轻拳 Y=重拳 A=轻脚 B=重脚，RB=技能键 */
+/**
+ * 标准手柄：十字键/左摇杆移动，X=轻拳 Y=重拳 A=轻脚 B=重脚，RB / RT=技能键，LB / LT=投（轻拳 + 轻脚）。
+ * 肩键和扳机都认：手机上接的手柄有的只有一排肩键，有的把肩键报在扳机的位置上。
+ * index = 第几个接着的手柄（跳过空槽：手机上第一个手柄不一定在 0 号槽）
+ */
 function readPad(index: number): number {
-  const pad = navigator.getGamepads?.()[index];
+  const pad = Array.from(navigator.getGamepads?.() ?? []).filter((p) => p && p.connected)[index];
   if (!pad) return 0;
-  const btn = (i: number) => pad.buttons[i]?.pressed ?? false;
+  // 扳机在有的手柄上是模拟量，pressed 不一定置位，按下一半以上就算
+  const btn = (i: number) => (pad.buttons[i]?.pressed ?? false) || (pad.buttons[i]?.value ?? 0) > 0.5;
   const ax = pad.axes[0] ?? 0;
   const ay = pad.axes[1] ?? 0;
   let bits = 0;
@@ -128,6 +133,7 @@ function readPad(index: number): number {
   if (btn(3)) bits |= IN.HP;
   if (btn(0)) bits |= IN.LK;
   if (btn(1)) bits |= IN.HK;
-  if (btn(5)) bits |= IN.SP;
+  if (btn(5) || btn(7)) bits |= IN.SP;
+  if (btn(4) || btn(6)) bits |= IN.LP | IN.LK;
   return bits;
 }
