@@ -29,7 +29,8 @@ import { SLOT_SHORT, hashText, seeded, slotHeight, wearFrom, wearRises, type Wea
 import { LIMB_CHAINS, limbTip } from './ik';
 import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
 import { PALETTES, gearFit, type Palette } from './rig';
-import { drawFighter } from './fighterView';
+import { drawFighter, prepareFighter } from './fighterView';
+import { installFighter3d } from './rig3d';
 import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
@@ -129,6 +130,8 @@ export class Renderer {
 
   /** camera=false：固定看整个舞台（招式编辑器按舞台坐标裁剪预览，需要这样） */
   constructor(canvas: HTMLCanvasElement, opts: { camera?: boolean } = {}) {
+    // 3D 人物画法：只登记一个占位，遇到整套都有模型的角色才去下载（render/rig3d）
+    installFighter3d();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = dpr;
     canvas.width = VIEW_W * dpr;
@@ -194,6 +197,10 @@ export class Renderer {
   private show: FinishShow | null = null;
 
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
+    if (this.lastLooks !== looks) {
+      // 换了人 / 换了装：提前告诉 3D 画法要用哪些模型（平时的一身，和武器拿在手上的那一身）
+      for (const l of looks) for (const v of [l.equip, l.wield.hand_R, l.wield.hand_L]) prepareFighter(v, { body: l.body });
+    }
     this.lastLooks = looks;
     // 超级破坏：定格和慢动作期间画的是存下来的、稍早一点的状态
     const show = fx.finish && !fx.finish.over ? fx.finish : null;

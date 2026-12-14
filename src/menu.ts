@@ -10,6 +10,7 @@ import { createGame } from './logic/sim';
 import { powerScore } from './logic/power';
 import { poseFighter } from './render/fighterPose';
 import { drawFighter } from './render/fighterView';
+import { installFighter3d } from './render/rig3d';
 import { RIM_REST } from './render/light';
 import { MENU_IDLES, menuIdleAt, nextMenuIdle } from './render/menuIdle';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
@@ -98,6 +99,8 @@ try {
 
 // ---------------------------------------------------------------- 角色展示
 
+// 3D 人物画法：只登记一个占位，遇到整套都有模型的角色才去下载（render/rig3d）
+installFighter3d();
 const canvas = document.getElementById('bg') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
