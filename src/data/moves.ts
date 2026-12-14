@@ -1099,14 +1099,14 @@ const list: MoveData[] = [
     sound: { hit: 'hit_slash' },
   },
   {
-    // 回旋掌：疾轮突没打中（打空或被防）时再按脚。借着踢出去的那条腿往地上一蹬跳起来，空中旋身一圈，
-    // 双掌朝前扑下去——效果和扑袭一样：跳攻（站着防得住、蹲着防不住），碰到站着的对手只有轻拳的伤害，
+    // 回旋掌：疾轮突没打中（打空或被防）时再按脚。借着踢出去的那条腿踩地蓄力，蹬地高高跳起，像忍者起跳那样翻一个筋斗，
+    // 翻完才展开双掌朝前扑下去（蓄力 + 翻滚 30 帧没有判定，看得见、能对空）——效果和扑袭一样：跳攻（站着防得住、蹲着防不住），碰到站着的对手只有轻拳的伤害，
     // 按住对手的头翻过去落在身后，对手往后一仰、背对着你（长硬直）。打空落地有硬直
     id: 'fu_spinpalm', name: '回旋掌', stance: 'stand', hitstop: 8, push: 0,
     followUp: { after: ['sp_wheelrush'], button: 'K', on: 'miss' },
-    startup: 10, active: 40, recovery: 6,
-    leap: { frame: 4, vx: 760, vy: 1150, landing: 14 },
-    passThrough: [4, 55],
+    startup: 31, active: 40, recovery: 6,
+    leap: { frame: 10, vx: 600, vy: 1350, landing: 20 },
+    passThrough: [10, 76],
     vault: { frames: 18, gap: 46 },
     hitboxes: [{ x: 18, y: -10, w: 58, h: 80 }],
     damage: 30, hitstun: 40, blockstun: 12, level: 'high',

@@ -611,7 +611,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   spinpalm: {
     name: 'Spinning Palm',
     notation: 'After Wheel Rush misses K',
-    desc: 'Follow-up: when Wheel Rush whiffs or is blocked, plant the kicking leg, spring up, spin once and dive palms first. Works like Pounce Strike: a jump-in (blockable standing, not crouching), only light-punch damage, but you vault over the head and land behind a staggered opponent. Landing recovery if it misses',
+    desc: 'Follow-up: when Wheel Rush whiffs or is blocked, plant the kicking leg, crouch, spring high, somersault and only then dive palms first (no hitbox during the windup and flip, so it can be anti-aired). Works like Pounce Strike: a jump-in (blockable standing, not crouching), only light-punch damage, but you vault over the head and land behind a staggered opponent. Landing recovery if it misses',
   },
   heeldrop: {
     name: 'Thunder Heel',

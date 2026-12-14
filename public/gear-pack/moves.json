@@ -953,7 +953,7 @@
   "name": "回旋掌",
   "stance": "stand",
   "kind": "followup",
-  "startup": 10,
+  "startup": 31,
   "active": 40,
   "recovery": 6,
   "damage": 30,
