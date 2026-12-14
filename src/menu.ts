@@ -9,7 +9,7 @@ import { PHOTO_FACE_ID, photoFaceItem } from './ui/facePhoto';
 import { createGame } from './logic/sim';
 import { powerScore } from './logic/power';
 import { poseFighter } from './render/fighterPose';
-import { drawRig } from './render/rig';
+import { drawFighter } from './render/fighterView';
 import { RIM_REST } from './render/light';
 import { MENU_IDLES, menuIdleAt, nextMenuIdle } from './render/menuIdle';
 import { DEFAULT_STANCE, stanceById } from './render/stances';
@@ -374,7 +374,7 @@ function drawPose(): void {
   ctx.translate(cx, ground);
   ctx.scale(s, s);
   ctx.translate(v.px, -v.py);
-  drawRig(ctx, v.sk, palette, poseMode.gear ? equip : null, { yaw: v.yaw, body, rim: RIM_REST, tick: 0, wind: [-0.22, 0] });
+  drawFighter(ctx, v.sk, palette, poseMode.gear ? equip : null, { yaw: v.yaw, body, rim: RIM_REST, tick: 0, wind: [-0.22, 0] });
   if (poseMode.joints) {
     for (const p of jointPoints(v.sk, v.yaw)) {
       const on = p.bone === poseMode.selected;
@@ -477,7 +477,7 @@ function draw(): void {
   ctx.translate(px, -py);
   // 一点微风，披风、头巾这些软的部件会飘
   const wind: [number, number] = [-0.22 - 0.1 * Math.sin(tick / 47), 0.05 * Math.sin(tick / 31)];
-  drawRig(ctx, sk, palette, equip, { yaw: yaw + turn, body, rim: RIM_REST + 0.15 * pulse, tick, wind, mood: mood ?? (preview?.win ? 'win' : undefined) });
+  drawFighter(ctx, sk, palette, equip, { yaw: yaw + turn, body, rim: RIM_REST + 0.15 * pulse, tick, wind, mood: mood ?? (preview?.win ? 'win' : undefined) });
   ctx.restore();
 }
 

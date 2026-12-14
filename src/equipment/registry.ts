@@ -11,7 +11,7 @@ import { bodyById, bodyStats } from '../data/bodies';
 import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
 import { rimColor } from './rim';
-import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, type ItemBio, type EquipItem, type EquipPart, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
+import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -51,6 +51,18 @@ function faces(raw: unknown): EquipPart['faces'] | undefined {
 export const MAX_FRAMES = 7;
 const frameList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((u): u is string => typeof u === 'string' && !!u).slice(0, MAX_FRAMES) : []);
 
+/** 部件的 3D 模型：只留认识的字段；没有地址就当没有 */
+export function cleanModel(m: unknown): PartModel | undefined {
+  if (!m || typeof m !== 'object') return undefined;
+  const r = m as Record<string, unknown>;
+  if (typeof r.url !== 'string' || !r.url) return undefined;
+  return {
+    url: r.url,
+    ...(typeof r.node === 'string' && r.node ? { node: r.node } : {}),
+    ...(r.mode === 'attach' ? { mode: 'attach' as const } : {}),
+  };
+}
+
 export function sanitizeItem(raw: EquipItem): EquipItem {
   const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
   const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -64,6 +76,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     layer: (['behind', 'under', 'body', 'front'] as const).find((l) => l === p.layer) ?? 'over',
     symmetric: !!p.symmetric,
     ...(typeof p.image45 === 'string' && p.image45 ? { image45: p.image45 } : {}),
+    ...(cleanModel(p.model) ? { model: cleanModel(p.model) } : {}),
     ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),

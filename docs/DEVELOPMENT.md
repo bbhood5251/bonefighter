@@ -11,6 +11,10 @@
 - **M3**：标签规则引擎——装备标签组合 + 属性门槛解锁必杀技与被动，配装面板实时显示解锁情况与出招表
 - **M4（当前）**：回滚联机——输入延迟 + 预测 + 回滚重算、时间同步、状态哈希校验；同浏览器两标签页 / 中继服务器两种连接方式
 
+## 人物画法：2D / 3D 并存（`src/render/fighterView.ts`）
+
+对战、主菜单、立绘画人都走 `drawFighter`，不直接调 `drawRig`。现在只有 2D 画法（`rig.ts`）；3D 画法实现 `FighterBackend` 后用 `registerFighterBackend` 登记，入口逐个角色挑：一身装备的部件全都带 3D 模型（`EquipPart.model`）才用 3D，缺一件、模型没加载完、画的时候出错、玩家选了「全部 2D」（`bf.fighterMode`）都退回 2D。三个装备 / 素材编辑器是做 2D 图用的，仍然直接调 `drawRig`。接口约定、骨骼和模型规格、验收清单见 [人物 3D 画法：接口与交接说明](fighter-3d-handoff.md)。
+
 ## 运行
 
 ```bash

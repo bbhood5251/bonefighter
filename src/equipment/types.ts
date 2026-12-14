@@ -76,9 +76,27 @@ export const SKELETON_SLOT_NAMES: Record<string, string> = {
  * +x 沿骨骼方向（关节 → 子关节），单位为世界像素。
  * 图片先以 pivot（图片像素）为原点，旋转 rotation 度、缩放 scale，再平移 offset。
  */
+/**
+ * 部件的 3D 模型（可选）。只有 3D 画法用（render/fighterView.ts，说明见 docs/fighter-3d-handoff.md）；
+ * 2D 画法不看它，照旧画 image。一身装备的部件全都带模型时，这个角色才会用 3D 画
+ */
+export interface PartModel {
+  /** 模型文件的地址（glTF 2.0 二进制 .glb；自制装备可以是 data: 地址） */
+  url: string;
+  /** 文件里用哪个节点（一个文件放一整套时用），不写 = 整个场景 */
+  node?: string;
+  /**
+   * replace = 代替这一段身体的模型（手套代替手、胸甲代替躯干）；attach = 加挂在骨骼上、身体照画（披风、翅膀、背着的剑、头饰）。
+   * 不写 = replace
+   */
+  mode?: 'replace' | 'attach';
+}
+
 export interface EquipPart {
   slot: string;
   image: string;
+  /** 3D 模型（可选，见 PartModel）。图片仍然要有：2D 画法、图标、编辑器都用图片 */
+  model?: PartModel;
   pivot: [number, number];
   offset: [number, number];
   rotation: number;

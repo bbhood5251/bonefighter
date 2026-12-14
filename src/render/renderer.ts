@@ -28,7 +28,8 @@ import { GEAR_SLOTS } from '../logic/gear';
 import { SLOT_SHORT, hashText, seeded, slotHeight, wearFrom, wearRises, type WearMap } from './wear';
 import { LIMB_CHAINS, limbTip } from './ik';
 import { STREAK_MIN_STEP, STREAK_POINTS, rimLevel, streakLive, type StreakPoint } from './light';
-import { PALETTES, drawRig, gearFit, type Palette } from './rig';
+import { PALETTES, gearFit, type Palette } from './rig';
+import { drawFighter } from './fighterView';
 import { Stage, stageById } from './stage';
 import type { Stance } from './stances';
 import { victoryClip } from './victory';
@@ -370,7 +371,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawRig(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
+      drawFighter(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
       ctx.save();
       // 雷附（带雷的变身）：光是蓝白的
       const zap = awake && !!f.zap;
@@ -403,7 +404,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawRig(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
+    drawFighter(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
     if (!carry) this.drawWhipWind(s, f, idx, look, { sk, px, py, x, y, size });
@@ -527,7 +528,7 @@ export class Renderer {
     ctx.translate(x, y);
     ctx.scale(d.facing * size, size);
     ctx.translate(px, -py);
-    drawRig(ctx, sk, look.palette ?? PALETTES[d.owner], equipFor(fake, b, look), { yaw, body: look.body, tick: s.frame });
+    drawFighter(ctx, sk, look.palette ?? PALETTES[d.owner], equipFor(fake, b, look), { yaw, body: look.body, tick: s.frame });
     ctx.restore();
   }
 
@@ -830,7 +831,7 @@ export class Renderer {
       ctx.translate(x - (f.facing * adv) / SUB, y);
       ctx.scale(f.facing * size, size);
       ctx.translate(g.px, -g.py);
-      drawRig(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body, wear: this.wears[idx]?.map });
+      drawFighter(ctx, g.sk, look.palette ?? PALETTES[idx], equip, { yaw: g.yaw, body: look.body, wear: this.wears[idx]?.map });
       ctx.restore();
     }
   }

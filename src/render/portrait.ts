@@ -6,7 +6,7 @@ import { createGame } from '../logic/sim';
 import { poseFighter } from './fighterPose';
 import { getImage, preloadImages } from './images';
 import { paletteFor } from './colors';
-import { drawRig } from './rig';
+import { drawFighter } from './fighterView';
 import { stanceById } from './stances';
 
 // 头像：用游戏本身的骨骼和装备画法，把角色的头和肩画大，给选人界面用。
@@ -94,7 +94,7 @@ function paintPortrait(canvas: HTMLCanvasElement, { loadout, stance, body, side,
   ctx.translate(W / 2, H * 0.46);
   ctx.scale(scale * f.facing, scale);
   ctx.translate(-hx, -hy);
-  drawRig(ctx, sk, pal, equip, { yaw, body: bodyById(body).shape, rim: RIM_REST });
+  drawFighter(ctx, sk, pal, equip, { yaw, body: bodyById(body).shape, rim: RIM_REST });
   ctx.restore();
 
   // 底部压暗，给名字留位置
