@@ -664,6 +664,8 @@ export class CpuController implements Controller {
       if (!fu.after.includes(mv.id) || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
       // 带时间窗的（冲锋的滑铲 / 跃击）不在这里接，见上面的时间窗层
       if (fu.window) continue;
+      // 没打中才能接的（回旋掌）要等判定结束，这里是刚碰到对手的时候，不接
+      if (fu.on === 'miss') continue;
       const bit = fu.button === 'P' ? IN.LP : fu.button === 'K' ? IN.LK : IN[fu.button];
       const d = fu.dir ?? (fu.dirs?.includes(2) ? 2 : fu.dirs?.includes(8) ? 8 : fu.dirs?.[0]) ?? 5;
       return [{ d, b: bit }, { d: 5, b: 0 }];

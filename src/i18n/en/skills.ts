@@ -608,6 +608,11 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'After Wheel Rush hits K',
     desc: 'Follow-up: after Wheel Rush hits, spin in place into a kick that launches the opponent',
   },
+  spinpalm: {
+    name: 'Spinning Palm',
+    notation: 'After Wheel Rush misses K',
+    desc: 'Follow-up: when Wheel Rush whiffs or is blocked, plant the kicking leg, spring up, spin once and dive palms first. Works like Pounce Strike: a jump-in (blockable standing, not crouching), only light-punch damage, but you vault over the head and land behind a staggered opponent. Landing recovery if it misses',
+  },
   heeldrop: {
     name: 'Thunder Heel',
     notation: 'Air 214K',

@@ -193,7 +193,7 @@ function chainOf(c: CustomMove): string[] | null {
 }
 
 /** 某个衍生技的按键与条件（内置的看招式数据，正在编辑的看出招方式） */
-function followOf(c: CustomMove, id: string): { button: string; on: 'hit' | 'contact' } | null {
+function followOf(c: CustomMove, id: string): { button: string; on: 'hit' | 'contact' | 'miss' } | null {
   if (id === c.id && c.bind.kind === 'followup') return { button: c.bind.button, on: c.bind.on };
   const fu = MOVES[id]?.followUp;
   return fu ? { button: fu.button, on: fu.on ?? 'hit' } : null;
@@ -257,7 +257,15 @@ function simulate(restart = false): void {
     // 衍生技：串里的前一招碰到（或打中）对手后，按下一段的键（隔帧按，保证是新按下）
     const at = f0.move ? chain.indexOf(f0.move.id) : -1;
     const next = at >= 0 && at < chain.length - 1 ? followOf(c, chain[at + 1]) : null;
-    if (next && f0.move!.contact && (next.on === 'contact' || f0.move!.hit) && t % 2 === 0) input |= followBit(next.button);
+    if (next && t % 2 === 0) {
+      const pm = f0.move!;
+      const pd = MOVES[pm.id] ?? (pm.id === c.id ? c.move : undefined);
+      // 没打中才能接的：前一招判定结束、确实没打中时按
+      const ok = next.on === 'miss'
+        ? !pm.hit && !!pd && pm.frame >= pd.startup - 1 + pd.active
+        : pm.contact && (next.on === 'contact' || pm.hit);
+      if (ok) input |= followBit(next.button);
+    }
     step(s, [input, p2]);
     const f = s.fighters[0];
     if (!started && f.move && (f.move.id === c.id || chain.includes(f.move.id))) started = true;
@@ -648,7 +656,7 @@ function bindFields(b: MoveBind): string {
         FOLLOW_BUTTONS.map((x) => [x, x === 'P' ? tr('任意拳', 'Any P') : x === 'K' ? tr('任意脚', 'Any K') : BUTTON_NAMES[x]]),
         b.button,
       )}</select></label>
-      <label>${tr('条件', 'Condition')} <select data-path="bind.on" data-struct>${options([['hit', tr('前一招打中', 'Previous move hits')], ['contact', tr('打中或被防', 'Hits or is blocked')]], b.on)}</select></label>`;
+      <label>${tr('条件', 'Condition')} <select data-path="bind.on" data-struct>${options([['hit', tr('前一招打中', 'Previous move hits')], ['contact', tr('打中或被防', 'Hits or is blocked')], ['miss', tr('前一招没打中', 'Previous move misses')]], b.on)}</select></label>`;
   }
   return `${guardField()}<label>${tr('方向', 'Direction')} <select data-path="bind.dir" data-num data-struct>${options(COMMAND_DIRS.map((d) => [d, String(d)]), b.dir)}</select></label>
     <label>${tr('按键', 'Button')} <select data-path="bind.button" data-struct>${options(BUTTONS.map((x) => [x, BUTTON_NAMES[x]]), b.button)}</select></label>`;

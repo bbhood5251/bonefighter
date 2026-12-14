@@ -513,6 +513,15 @@ const risePalm = (up: number): Pose => ({
 const TWINKICK_R: Pose = { ...JUMP, torso: -90, thigh_R: 34, shin_R: 0, foot_R: -10, thigh_L: 30, shin_L: 115, foot_L: -140 };
 const TWINKICK_L: Pose = { ...JUMP, torso: -90, thigh_L: 34, shin_L: 0, foot_L: -10, thigh_R: 30, shin_R: 115, foot_R: -140 };
 
+/** 扑袭打中后撑头翻越的关键帧（扑袭、回旋掌共用） */
+const POUNCE_VAULT: [number, Pose][] = [
+    [0, { ...POUNCE, pelvis: 0, torso: -26, ...legs(-20, 125, 150, 75) }],
+    [5, { ...JUMP, pelvis: 70, torso: -90, neck: -10, head: -10, upper_arm_R: 4, forearm_R: 0, hand_R: 20, upper_arm_L: -4, forearm_L: 0, hand_L: 20, ...legs(40, 70, 70, 80) }],
+    [9, { ...JUMP, pelvis: 180, torso: -90, neck: -20, head: -10, upper_arm_R: 6, forearm_R: 0, hand_R: 30, upper_arm_L: -6, forearm_L: 0, hand_L: 30, ...legs(80, 6, 100, 10) }],
+    [13, { ...JUMP, pelvis: 270, torso: -90, neck: 0, upper_arm_R: 20, forearm_R: -10, upper_arm_L: 10, forearm_L: -10, ...legs(30, 100, 50, 110) }],
+    [18, { ...JUMP, pelvis: 360 }],
+];
+
 export const CLIPS: Record<string, Clip> = {
   idle: clip(48, true, [
     [0, GUARD],
@@ -2132,12 +2141,26 @@ export const CLIPS: Record<string, Clip> = {
    * 先探手按住头（转到 90°，身子横着），翻到倒立（180°，双臂笔直朝下撑在对手头顶，两腿朝天），
    * 再翻过去收腿（270°），转回来准备落地（360°）。手臂角度是相对躯干的，0 = 顺着躯干伸过头顶
    */
-  sp_pounce_vault: clip(18, false, [
-    [0, { ...POUNCE, pelvis: 0, torso: -26, ...legs(-20, 125, 150, 75) }],
-    [5, { ...JUMP, pelvis: 70, torso: -90, neck: -10, head: -10, upper_arm_R: 4, forearm_R: 0, hand_R: 20, upper_arm_L: -4, forearm_L: 0, hand_L: 20, ...legs(40, 70, 70, 80) }],
-    [9, { ...JUMP, pelvis: 180, torso: -90, neck: -20, head: -10, upper_arm_R: 6, forearm_R: 0, hand_R: 30, upper_arm_L: -6, forearm_L: 0, hand_L: 30, ...legs(80, 6, 100, 10) }],
-    [13, { ...JUMP, pelvis: 270, torso: -90, neck: 0, upper_arm_R: 20, forearm_R: -10, upper_arm_L: 10, forearm_L: -10, ...legs(30, 100, 50, 110) }],
-    [18, { ...JUMP, pelvis: 360 }],
+  sp_pounce_vault: clip(18, false, POUNCE_VAULT),
+  fu_spinpalm_vault: clip(18, false, POUNCE_VAULT),
+  /**
+   * 回旋掌（疾轮突没打中后再按脚）：踢出去的右腿收回来往地上一踩、身子压上去（f0~3），蹬直跳起（f4 离地），
+   * 空中旋身一整圈（yaw 0 → 360，f4~9），转回来双掌朝前扑下去，掌根立起来（f9 起有判定），一直扑到落地
+   */
+  fu_spinpalm: clip(55, false, [
+    [0, SIDEKICK],
+    [3, {
+      ...GUARD, torso: -58, neck: -24, upper_arm_R: 205, forearm_R: -40, upper_arm_L: 220, forearm_L: -30,
+      thigh_R: 30, shin_R: 85, foot_R: -115, thigh_L: 150, shin_L: 30, foot_L: -170, rootX: 10, yaw: 0,
+    }],
+    [5, {
+      ...JUMP, torso: -86, neck: -6, upper_arm_R: 250, forearm_R: -10, upper_arm_L: 265, forearm_L: -10,
+      thigh_R: 100, shin_R: 0, foot_R: -10, thigh_L: 40, shin_L: 110, foot_L: -140, yaw: 90,
+    }],
+    [7, { ...TUCK, torso: -70, upper_arm_R: 220, forearm_R: -40, upper_arm_L: 235, forearm_L: -40, yaw: 250 }],
+    [9, { ...POUNCE, torso: -6, neck: -60, upper_arm_R: 30, forearm_R: -4, hand_R: -75, upper_arm_L: 40, forearm_L: -6, hand_L: -75, ...legs(-30, 130, 140, 85), yaw: 360 }],
+    [48, { ...POUNCE, torso: -6, neck: -60, upper_arm_R: 30, forearm_R: -4, hand_R: -75, upper_arm_L: 40, forearm_L: -6, hand_L: -75, ...legs(-30, 130, 140, 85), yaw: 360 }],
+    [55, { ...JUMP, yaw: 360 }],
   ]),
   /** 重后仰（硬直 ≥ 28 帧的受击：扑袭、穿影投、回身踢……）：被打得整个上身往后仰、双手甩开，慢慢站回来 */
   hit_stagger: clip(40, false, [
@@ -2500,6 +2523,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_bonekick: { ref: 'stand', override: WHOLE, overrideIn: [0, 4, 46, 51] },
   hit_stagger: { ref: 'stand' },
   sp_pounce_vault: { ref: 'stand', override: [...WHOLE, 'pelvis'] },
+  // 回旋掌：身子转着跳起来，整身和站姿无关；打中后的撑头翻越和扑袭共用一个片段
+  fu_spinpalm: { ref: 'stand', override: WHOLE, overrideIn: [0, 2, 49, 55], trail: true },
+  fu_spinpalm_vault: { ref: 'stand', override: [...WHOLE, 'pelvis'] },
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },

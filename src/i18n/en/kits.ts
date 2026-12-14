@@ -31,7 +31,7 @@ export const EN_KITS: Record<string, En> = {
   },
   waltz: {
     name: 'Iron Waltz',
-    blurb: 'Wheel Rush, Blade Wheel Kick, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
+    blurb: 'Wheel Rush, Blade Wheel Kick, Spinning Palm, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
     tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
   },
   blood: {

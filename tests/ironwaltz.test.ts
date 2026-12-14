@@ -206,3 +206,67 @@ describe('铁舞术 · 旋刃', () => {
   });
 
 });
+
+describe('铁舞术 · 回旋掌', () => {
+  const RUSH = [L, D | L, D, D | R, R | IN.LK];
+  // 疾轮突出招后，判定结束了（第 16 帧起）每隔一帧按一下脚，看接出什么
+  function rush(s: GameState, frames: number, p2: (t: number) => number = () => 0) {
+    const seen: string[] = [];
+    const ev: HitEvent[] = [];
+    for (let t = 0; t < frames; t++) {
+      const f = s.fighters[0];
+      let inp = RUSH[t] ?? 0;
+      if (f.move?.id === 'sp_wheelrush' && f.move.frame >= 16 && t % 2 === 0) inp = IN.LK;
+      step(s, [inp, p2(t)]);
+      ev.push(...s.events);
+      const id = s.fighters[0].move?.id;
+      if (id && seen[seen.length - 1] !== id) seen.push(id);
+    }
+    return { seen, ev };
+  }
+
+  it('整套解锁回旋掌', () => {
+    expect(waltz().followUps).toEqual(expect.arrayContaining(['fu_wheelspin', 'fu_spinpalm']));
+  });
+
+  it('疾轮突踢空：蹬地跳起扑过去，打中后翻到对手身后，对手长硬直', () => {
+    const s = fight(waltz(), itemsBuild([], []), 460);
+    const { seen, ev } = rush(s, 120);
+    expect(seen.slice(0, 2)).toEqual(['sp_wheelrush', 'fu_spinpalm']);
+    const hit = ev.find((e) => e.kind === 'hit' && e.move === 'fu_spinpalm');
+    expect(hit).toBeTruthy();
+    expect(ev.some((e) => e.move === 'sp_wheelrush')).toBe(false);
+    const [me, foe] = s.fighters;
+    expect(me.y).toBe(0);
+    // 落在身后：现在在对手的另一边
+    expect(me.x).toBeGreaterThan(foe.x);
+  });
+
+  it('扑袭一样的跳攻：站防防得住，蹲防防不住', () => {
+    // 对手等扑到跟前才按后，早按就走开了
+    const leaping = (s: GameState, v: number) => () =>
+      s.fighters[0].move?.id === 'fu_spinpalm' && s.fighters[1].x - s.fighters[0].x < 110 * SUB ? v : 0;
+    const stand = fight(waltz(), itemsBuild([], []), 460);
+    const a = rush(stand, 90, leaping(stand, R));
+    expect(a.ev.some((e) => e.kind === 'block' && e.move === 'fu_spinpalm')).toBe(true);
+    expect(a.ev.some((e) => e.kind === 'hit' && e.move === 'fu_spinpalm')).toBe(false);
+    const crouch = fight(waltz(), itemsBuild([], []), 460);
+    const b = rush(crouch, 90, leaping(crouch, R | D));
+    expect(b.ev.some((e) => e.kind === 'hit' && e.move === 'fu_spinpalm')).toBe(true);
+  });
+
+  it('疾轮突被防住也能接', () => {
+    const s = fight(waltz(), itemsBuild([], []), 200);
+    const { seen, ev } = rush(s, 40, () => R);
+    expect(ev.some((e) => e.kind === 'block' && e.move === 'sp_wheelrush')).toBe(true);
+    expect(seen).toContain('fu_spinpalm');
+  });
+
+  it('疾轮突打中就接不出回旋掌（打中按脚是回旋刃踢）', () => {
+    const s = fight(waltz(), itemsBuild([], []), 200);
+    const { seen, ev } = rush(s, 40);
+    expect(ev.some((e) => e.kind === 'hit' && e.move === 'sp_wheelrush')).toBe(true);
+    expect(seen).not.toContain('fu_spinpalm');
+    expect(seen).toContain('fu_wheelspin');
+  });
+});

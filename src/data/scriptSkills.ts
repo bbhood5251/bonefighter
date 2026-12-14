@@ -116,7 +116,7 @@ function normMove(raw: unknown, id: string, name: string, part: boolean): MoveDa
     const after = (Array.isArray(fu.after) ? fu.after : [fu.after]).filter((a): a is string => typeof a === 'string' && !!a);
     if (!after.length) fail('followUp.after 要写接在哪一招后面（招式 id）');
     if (!FOLLOW_BUTTONS.includes(fu.button as (typeof FOLLOW_BUTTONS)[number])) fail('followUp.button 是 P / K / LP / HP / LK / HK');
-    m.followUp = { ...(m.followUp as object), after, button: fu.button, on: fu.on === 'contact' ? 'contact' : 'hit' } as MoveData['followUp'];
+    m.followUp = { ...(m.followUp as object), after, button: fu.button, on: fu.on === 'contact' || fu.on === 'miss' ? fu.on : 'hit' } as MoveData['followUp'];
   }
   return m;
 }
@@ -132,7 +132,7 @@ function applyBind(m: MoveData, bind: unknown): NormalSlot | undefined {
   }
   if (bind.kind === 'motion') m.motion = { input: bind.input as string, button: bind.button as 'P' | 'K', window: 0 };
   else if (bind.kind === 'command') m.command = { dir: bind.dir as number, button: bind.button as (typeof BUTTONS)[number] };
-  else if (bind.kind === 'followup') m.followUp = { after: [bind.after as string], button: bind.button as 'P', on: bind.on === 'contact' ? 'contact' : 'hit' };
+  else if (bind.kind === 'followup') m.followUp = { after: [bind.after as string], button: bind.button as 'P', on: bind.on === 'contact' || bind.on === 'miss' ? bind.on : 'hit' };
   else fail('bind.kind 只能是 motion / command / slot / followup');
   if (m.motion && !m.motion.window) delete (m.motion as Partial<NonNullable<MoveData['motion']>>).window;
   return undefined;
@@ -140,7 +140,7 @@ function applyBind(m: MoveData, bind: unknown): NormalSlot | undefined {
 
 function notationOf(m: MoveData): string {
   const air = m.stance === 'air' ? '空中 ' : '';
-  if (m.followUp) return `${MOVES[m.followUp.after[0]]?.name ?? m.followUp.after[0]} ${m.followUp.on === 'contact' ? '碰到' : '命中'}后 ${m.followUp.button}`;
+  if (m.followUp) return `${MOVES[m.followUp.after[0]]?.name ?? m.followUp.after[0]} ${m.followUp.on === 'contact' ? '碰到' : m.followUp.on === 'miss' ? '没打中' : '命中'}后 ${m.followUp.button}`;
   if (m.motion) return `${air}${m.motion.input}${m.motion.button}`;
   if (m.command) return `${air}${m.command.dir}${m.command.button}`;
   return '';

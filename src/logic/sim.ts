@@ -828,6 +828,10 @@ function pickFollowUp(s: GameState, i: 0 | 1, b: ButtonName, k: number): string 
     // 带时间窗的：那几帧里随时能接，不管打没打中；不带的要先碰到对手
     if (fu.window) {
       if (mv.frame < fu.window[0] || mv.frame > fu.window[1]) continue;
+    } else if (fu.on === 'miss') {
+      // 没打中才能接：判定结束（打空、被防都定了）以后的收招里
+      const pm = moveOf(build, mv.id);
+      if (mv.hit || mv.frame < pm.startup - 1 + pm.active) continue;
     } else if (!mv.contact || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
     if (fu.button === 'P' || fu.button === 'K' ? !buttonMatches(fu.button, b) : fu.button !== b) continue;
     const pad = numpad(f.inputs[k], f.facing);
@@ -949,7 +953,7 @@ function autoFollowUp(s: GameState, i: 0 | 1): string | null {
   const mv = s.fighters[i].move!;
   for (const id of build.followUps) {
     const fu = moveOf(build, id).followUp!;
-    if (fu.window || !fu.after.includes(mv.id)) continue;
+    if (fu.window || fu.on === 'miss' || !fu.after.includes(mv.id)) continue;
     if (!mv.contact || ((fu.on ?? 'hit') === 'hit' && !mv.hit)) continue;
     if (canUseMove(s, i, id)) return id;
   }

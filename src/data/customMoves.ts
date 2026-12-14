@@ -15,7 +15,7 @@ export type MoveBind =
   | { kind: 'slot'; slot: NormalSlot }
   | { kind: 'motion'; input: string; button: 'P' | 'K' }
   | { kind: 'command'; dir: number; button: ButtonName }
-  | { kind: 'followup'; after: string; button: FollowButton; on: 'hit' | 'contact' };
+  | { kind: 'followup'; after: string; button: FollowButton; on: 'hit' | 'contact' | 'miss' };
 
 export type FollowButton = ButtonName | 'P' | 'K';
 export const FOLLOW_BUTTONS: readonly FollowButton[] = ['P', 'K', 'LP', 'HP', 'LK', 'HK'];
@@ -107,7 +107,7 @@ function sanitizeBind(v: unknown): MoveBind {
         kind: 'followup',
         after: v.after,
         button: FOLLOW_BUTTONS.includes(v.button as FollowButton) ? (v.button as FollowButton) : 'P',
-        on: v.on === 'contact' ? 'contact' : 'hit',
+        on: v.on === 'contact' || v.on === 'miss' ? v.on : 'hit',
       };
     }
     if (v.kind === 'command' && COMMAND_DIRS.includes(Number(v.dir))) {

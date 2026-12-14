@@ -23,8 +23,11 @@ export interface FollowUp {
   button: ButtonName | 'P' | 'K';
   /** 同时按住的方向（小键盘记法，按面朝方向）；不写 = 任意方向 */
   dir?: number;
-  /** hit = 前一招打中才能接（默认）；contact = 被防住也能接 */
-  on?: 'hit' | 'contact';
+  /**
+   * hit = 前一招打中才能接（默认）；contact = 被防住也能接；
+   * miss = 前一招没打中才能接（打空或被防），判定结束以后的收招里随时能接（回旋掌：疾轮突踢空了蹬地扑出去）
+   */
+  on?: 'hit' | 'contact' | 'miss';
   /** 同时按住的方向是其中之一就行（例如 [1, 2, 3] = 按着下，带不带左右都算）。和 dir 一起写时两个都要满足 */
   dirs?: number[];
   /**
@@ -1094,6 +1097,20 @@ const list: MoveData[] = [
     hurtExtend: { x: 10, y: 60, w: 60, h: 60 },
     damage: 85, hitstun: 0, blockstun: 12, level: 'mid', launch: true,
     sound: { hit: 'hit_slash' },
+  },
+  {
+    // 回旋掌：疾轮突没打中（打空或被防）时再按脚。借着踢出去的那条腿往地上一蹬跳起来，空中旋身一圈，
+    // 双掌朝前扑下去——效果和扑袭一样：跳攻（站着防得住、蹲着防不住），碰到站着的对手只有轻拳的伤害，
+    // 按住对手的头翻过去落在身后，对手往后一仰、背对着你（长硬直）。打空落地有硬直
+    id: 'fu_spinpalm', name: '回旋掌', stance: 'stand', hitstop: 8, push: 0,
+    followUp: { after: ['sp_wheelrush'], button: 'K', on: 'miss' },
+    startup: 10, active: 40, recovery: 6,
+    leap: { frame: 4, vx: 760, vy: 1150, landing: 14 },
+    passThrough: [4, 55],
+    vault: { frames: 18, gap: 46 },
+    hitboxes: [{ x: 18, y: -10, w: 58, h: 80 }],
+    damage: 30, hitstun: 40, blockstun: 12, level: 'high',
+    sound: { swing: 'whoosh_light', hit: 'hit_heavy' },
   },
   {
     // 落雷踵：空中几乎垂直地砸下一记脚跟，中段（必须站防）

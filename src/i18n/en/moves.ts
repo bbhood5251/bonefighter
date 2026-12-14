@@ -99,6 +99,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   fu_claw_rend: { name: 'Sky Rend' },
   sp_wheelrush: { name: 'Wheel Rush' },
   fu_wheelspin: { name: 'Blade Wheel Kick' },
+  fu_spinpalm: { name: 'Spinning Palm' },
   sp_heeldrop: { name: 'Thunder Heel' },
   sp_flipblade: { name: 'Ground Blade Flip' },
   sp_spinball: { name: 'Air Blade Spin' },

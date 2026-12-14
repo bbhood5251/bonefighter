@@ -789,6 +789,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { slotTags: { feet: ['wheel'] }, tags: { cyborg: 2 }, stats: { agi: 20 } },
   },
   {
+    id: 'spinpalm', name: '回旋掌', kind: 'move', grants: 'fu_spinpalm', notation: '疾轮突没打中后 K',
+    desc: '衍生技：疾轮突打空或被防时再按脚，借着踢出去的腿蹬地跳起、空中旋身一圈双掌扑下（和扑袭一样：站着防得住、蹲着防不住；打中只有轻拳的伤害，但翻过对手头顶落在身后，对手背对着你）。打空落地有硬直',
+    requires: { slotTags: { feet: ['wheel'] }, tags: { cyborg: 2 }, stats: { agi: 18 } },
+  },
+  {
     id: 'heeldrop', name: '落雷踵', kind: 'move', grants: 'sp_heeldrop', notation: '空中 214K',
     desc: '空中几乎垂直地砸下脚跟，中段（必须站防），命中击倒',
     requires: { tags: { cyborg: 3 }, stats: { agi: 20 } },
