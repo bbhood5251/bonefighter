@@ -34,6 +34,7 @@ Bone Fighter is a just-for-fun project. It started from a simple wish: let old f
 - **Boss fights with cutscenes**: three straight wins against the CPU bring in a boss with a cut-in banner, letterboxed dialogue before the fight and after the KO, and an ending where your fighter walks off into the distance. When the CPU beats you, it leaves a taunt on the defeat screen. Scenes are plain data, so new bosses need no new code.
 - **Modes**: vs CPU, local 2-player (keyboard / two gamepads / touch), **online play with rollback netcode** (input delay + prediction + resimulation, desync checks), CPU vs CPU watch mode (optionally driven by your own LLM endpoint), a roguelike tower climb, and a side-scrolling brawler.
 - **Creation tools**: gear editor, move editor, asset studio (upload art and align it to the bones), brawler map editor, face and body customization, plus importable **gear packs** and **script skills** (`defineSkill({...})` in a JS file).
+- **2D and 3D fighters side by side (experimental)**: fighters are 2D skeletal sprites by default; a character whose whole outfit ships 3D models (currently the Silver Exorcist) is drawn as a segmented toon-shaded three.js model driven by the same animation data, while everyone else and low-end devices stay 2D. See [docs/fighter-3d-handoff.md](docs/fighter-3d-handoff.md) (Chinese).
 - **Deterministic integer simulation**: same inputs, same match; which is what makes rollback and replays work.
 - Chinese and English UI.
 

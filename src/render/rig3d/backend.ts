@@ -42,12 +42,16 @@ uniform vec3 uColor;
 uniform vec3 uEmissive;
 uniform float uMetal;
 uniform float uTint;
+uniform float uFlat;
+uniform float uSoft;
 uniform vec3 uLight;
 varying vec3 vN;
 void main() {
   vec3 n = normalize(vN);
   float l = dot(n, uLight);
   float band = l > 0.28 ? 1.0 : (l > -0.22 ? 0.8 : 0.6);
+  if (uSoft > 0.5) band = l > 0.28 ? 1.0 : (l > -0.22 ? 0.93 : 0.85);
+  if (uFlat > 0.5) band = 1.0;
   vec3 c = uColor * band;
   if (uMetal > 0.5) {
     // 金属：暗部更深，迎光的一条亮带
@@ -206,7 +210,7 @@ function buildRig(equip: EquipView | null): Rig {
       if ((o as Mesh).isMesh) meshes.push(o as Mesh);
     });
     for (const mesh of meshes) {
-      const srcMat = mesh.material as Material & { color?: Color; emissive?: Color; metalness?: number };
+      const srcMat = mesh.material as Material & { color?: Color; emissive?: Color; metalness?: number; roughness?: number };
       let mat = made.get(srcMat);
       if (!mat) {
         const pal = PAL_KEYS.find((k) => srcMat.name === `pal_${k}` || srcMat.name.startsWith(`pal_${k}.`));
@@ -221,6 +225,8 @@ function buildRig(equip: EquipView | null): Rig {
             uEmissive: { value: em ? em.clone() : new Color(0) },
             uMetal: { value: (srcMat.metalness ?? 0) > 0.5 ? 1 : 0 },
             uTint: { value: 1 },
+            uSoft: { value: (srcMat.roughness ?? 0) > 0.95 ? 1 : 0 },
+            uFlat: { value: srcMat.name.startsWith('flat_') ? 1 : 0 },
             uLight: { value: LIGHT },
           },
         });
@@ -229,6 +235,8 @@ function buildRig(equip: EquipView | null): Rig {
       }
       mesh.material = mat;
       addSmoothNormals(mesh.geometry);
+      // 材质名 flat_ 开头的是贴在表面上的小片（五官）：不算明暗、不描边、不带光晕
+      if (srcMat.name.startsWith('flat_')) continue;
       // 描边：同一个网格沿法线外扩一圈、只画背面
       const hull = new Mesh(mesh.geometry, outlineMat);
       mesh.add(hull);

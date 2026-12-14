@@ -41,6 +41,24 @@ const skin = (slot: string, name: string, pivot: [number, number], extra: Partia
   part(slot, name, pivot, { layer: 'body', ...(slot.endsWith('_R') ? { symmetric: true } : {}), ...extra });
 const NO_STATS = { str: 0, agi: 0, end: 0, wgt: 0 };
 
+/**
+ * 给一件装备的部件挂上 3D 模型（render/fighterView.ts，说明见 docs/fighter-3d-handoff.md）：nodes 按部件的顺序写，
+ * 每个是模型文件里的节点名；前面加 '+' = 加挂在骨骼上（attach，身体照画），不加 = 代替这一段身体（replace）。
+ * wield（武器拿在手上）的部件接着 parts 往后排
+ */
+function modeled(item: EquipItem, url: string, nodes: readonly string[]): EquipItem {
+  let i = 0;
+  const put = (p: EquipPart): EquipPart => {
+    const n = nodes[i++];
+    if (!n) return p;
+    const attach = n.startsWith('+');
+    return { ...p, model: { url, node: attach ? n.slice(1) : n, ...(attach ? { mode: 'attach' as const } : {}) } };
+  };
+  return { ...item, parts: item.parts.map(put), ...(item.wield ? { wield: item.wield.map(put) } : {}) };
+}
+/** 银誓驱魔士整套的模型（scripts/3d/build_models.py 生成）：这一套的每个部件都有，所以穿整套的角色用 3D 画 */
+const EX_3D = '/equipment3d/exorcist.glb';
+
 /** 一套躯体：脖子以下的八段身体都是图。图由 gear-packs/bodies.cjs 生成，名字是「前缀_部位」，按标准身材画（游戏里跟着体型收细） */
 function bodySkin(k: string, name: string): EquipItem {
   return {
@@ -99,8 +117,8 @@ const COSMETICS: EquipItem[] = [
   bodySkin('bl', '血爪·苍白之躯'),
   faceOf('bl', '血爪·血痕'),
   hairStyle('bl', '血爪·白色长发', [44, 36], 0.5),
-  bodySkin('ex', '驱魔士·内衬'),
-  faceOf('ex', '驱魔士·蓝瞳'),
+  modeled(bodySkin('ex', '驱魔士·内衬'), EX_3D, ['ex_torso', 'ex_pelvis', 'ex_upper_arm', 'ex_forearm', 'ex_hand', 'ex_thigh_skin', 'ex_shin', 'ex_foot']),
+  modeled(faceOf('ex', '驱魔士·蓝瞳'), EX_3D, ['ex_head']),
   bodySkin('cm', '法师·贴身短衣'),
   faceOf('cm', '法师·琥珀瞳'),
   bodySkin('hy', '混元·太极拳手'),
@@ -244,26 +262,26 @@ const ITEMS: EquipItem[] = [
   // ---------------- 银誓驱魔士：高力高敏的大剑士（重型 ×3、金属 ×7）。全套力 12、敏 12、耐 9、重 22、魔 7（每件都刻着圣印）。
   // 躯干、肩甲、大剑带「重型」，拿得到重装那一套（霸体、抱摔、铁山靠、铁山崩、碎岳投），但每件都轻，敏捷不掉。
   // 手不是拳套：623P 是大剑的升龙斩。图在 gear-packs/silver-exorcist.cjs
-  { id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] },
-  {
+  modeled({ id: 'ex_hair', name: '驱魔士·淡金短发', slot: 'head', stats: { str: 1, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: [], parts: [head('ex_hair', [25, 38], true)] }, EX_3D, ['+ex_hair']),
+  modeled({
     id: 'ex_suit', name: '驱魔士·白战衣', slot: 'torso', stats: { str: 2, agi: 1, end: 5, wgt: 5, mag: 1 }, tags: ['metal', 'heavy'],
     // 叶片裙甲单独一张贴在胯上
     parts: [torso('ex_suit', [26, 56]), part('pelvis', 'ex_tasset', [20, 13])],
-  },
-  {
+  }, EX_3D, ['ex_suit', '+ex_tasset']),
+  modeled({
     id: 'ex_sword', name: '驱魔大剑', slot: 'back', stats: { str: 5, agi: 0, end: 0, wgt: 7, mag: 1 }, tags: ['metal', 'heavy', 'blade'],
     // 白披风和大剑都挂在背上；剑的挂点和背负大剑一样
     parts: [cape('ex_cape', [40, 22]), back('ex_sword', [11, 50], -118, [-4, 16])],
     // 拔剑的招式：剑到手上，披风留在背上
     wield: [cape('ex_cape', [40, 22]), part('hand', 'ex_sword', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
-  },
-  { id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4, mag: 1 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] },
-  { id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] },
-  {
+  }, EX_3D, ['+ex_cape', '+ex_sword_back', '+ex_cape', '+ex_sword_hand']),
+  modeled({ id: 'ex_pauldron', name: '驱魔士·银肩甲', slot: 'arms', stats: { str: 1, agi: 1, end: 3, wgt: 4, mag: 1 }, tags: ['metal', 'heavy'], parts: [pair('upper_arm_R', 'ex_pauldron', [9, 16])] }, EX_3D, ['+ex_pauldron']),
+  modeled({ id: 'ex_gloves', name: '驱魔士·银腕手套', slot: 'hands', stats: { str: 2, agi: 2, end: 0, wgt: 1, mag: 1 }, tags: ['metal'], parts: [pair('hand_R', 'ex_gloves', [4, 10])] }, EX_3D, ['ex_gloves']),
+  modeled({
     id: 'ex_legs', name: '驱魔士·银靴筒', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 2, mag: 1 }, tags: ['metal'],
     parts: [pair('thigh_R', 'ex_thigh', [3, 11]), pair('shin_R', 'ex_greave', [4, 10])],
-  },
-  { id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] },
+  }, EX_3D, ['ex_thigh', 'ex_greave']),
+  modeled({ id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] }, EX_3D, ['ex_boots']),
   ...HUNYUAN_GEAR,
   ...BOSS_GEAR,
 ];

@@ -13,7 +13,9 @@
 
 ## 人物画法：2D / 3D 并存（`src/render/fighterView.ts`）
 
-对战、主菜单、立绘画人都走 `drawFighter`，不直接调 `drawRig`。现在只有 2D 画法（`rig.ts`）；3D 画法实现 `FighterBackend` 后用 `registerFighterBackend` 登记，入口逐个角色挑：一身装备的部件全都带 3D 模型（`EquipPart.model`）才用 3D，缺一件、模型没加载完、画的时候出错、玩家选了「全部 2D」（`bf.fighterMode`）都退回 2D。三个装备 / 素材编辑器是做 2D 图用的，仍然直接调 `drawRig`。接口约定、骨骼和模型规格、验收清单见 [人物 3D 画法：接口与交接说明](fighter-3d-handoff.md)。
+对战、主菜单、立绘画人都走 `drawFighter`，不直接调 `drawRig`。2D 画法在 `rig.ts`；3D 画法在 `src/render/rig3d/`（three.js，按需加载，实现 `FighterBackend` 后用 `registerFighterBackend` 登记），入口逐个角色挑：一身装备的部件全都带 3D 模型（`EquipPart.model`）才用 3D，缺一件、模型没加载完、画的时候出错、玩家选了「全部 2D」（`bf.fighterMode`）都退回 2D。三个装备 / 素材编辑器是做 2D 图用的，仍然直接调 `drawRig`。接口约定、骨骼和模型规格、验收清单见 [人物 3D 画法：接口与交接说明](fighter-3d-handoff.md)。
+
+第一套 3D 角色是银誓驱魔士：模型由 Blender 无界面脚本 `scripts/3d/build_models.py` 生成到 `public/equipment3d/`，`src/data/equipment.ts` 里用 `modeled(...)` 给 `ex_*` 装备的部件挂上节点。头不是模型的角色（代码画的脸、捏的脸）第一版不用 3D。开发时用 `/rig3d.html`（`npm run dev` 后打开，不进正式构建）看同一个姿势的 2D / 3D 对照。实际做法和踩过的坑在交接说明的第 10 节。
 
 ## 运行
 
