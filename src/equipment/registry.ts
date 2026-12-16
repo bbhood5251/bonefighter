@@ -10,6 +10,7 @@ import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
 import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
+import { canWear, ownedIds, ownedLoadout, ownedTieredItems, STARTER_LOADOUT } from './inventory';
 import { rimColor } from './rim';
 import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
@@ -147,7 +148,8 @@ export function deleteCustomItem(id: string): void {
 }
 
 export function getAllItems(): EquipItem[] {
-  return [...BUILTIN_ITEMS, ...getCustomItems()];
+  // 背包里强化过的装备（爬塔带出来的 +1 / +2 / 极品）也算装备库的一部分
+  return [...BUILTIN_ITEMS, ...ownedTieredItems(), ...getCustomItems()];
 }
 
 export function findItem(id: string | undefined): EquipItem | undefined {
@@ -420,15 +422,17 @@ function safe45(part: EquipPart): EquipPart {
 }
 
 export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [
-  { hands: 'gauntlet_flame', head: 'crown_flame', feet: 'boots_wind' },
+  { ...STARTER_LOADOUT },
   { torso: 'chest_iron', head: 'helm_iron', legs: 'greaves_iron', back: 'sword_back' },
 ];
 
 export function loadLoadouts(allowBoss = false): [Loadout, Loadout] {
   const v = readJson<[Loadout, Loadout] | null>(LOADOUT_KEY, null);
   if (!Array.isArray(v) || v.length !== 2) return structuredClone(DEFAULT_LOADOUTS);
-  // 管理员调试时、训练场里（allowBoss）可以穿 BOSS 装备；别的模式下存档里的一律去掉
-  return isAdmin() || allowBoss ? v : [withoutBossGear(v[0] ?? {}), withoutBossGear(v[1] ?? {})];
+  // 管理员调试时、训练场里（allowBoss）可以穿 BOSS 装备、没拥有的装备；别的模式下存档里的一律去掉，
+  // 自己（P1）没拥有的装备换回初始装备（equipment/inventory.ts）
+  if (isAdmin() || allowBoss) return v;
+  return [ownedLoadout(withoutBossGear(v[0] ?? {}), ownedIds(), findItem), withoutBossGear(v[1] ?? {})];
 }
 
 export function saveLoadouts(l: [Loadout, Loadout]): void {
@@ -474,6 +478,20 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
 /** 玩家能选的这个部位的装备（BOSS 装备不列；管理员调试用，也列出来） */
 export function slotItems(slot: EquipSlot, admin = isAdmin()): EquipItem[] {
   return getAllItems().filter((it) => it.slot === slot && (admin || !isBossItem(it)));
+}
+
+/** 自己（P1）的配装里这个部位能选的：拥有的 + 初始装备 + 自己做的 + 外观。all = 不限（管理员、训练场） */
+export function wearableItems(slot: EquipSlot, all = isAdmin()): EquipItem[] {
+  const list = slotItems(slot, all);
+  if (all) return list;
+  const owned = ownedIds();
+  return list.filter((it) => canWear(it, owned));
+}
+
+/** 这个部位还有几件没拥有的（提示「去爬塔」用） */
+export function lockedCount(slot: EquipSlot): number {
+  const owned = ownedIds();
+  return slotItems(slot, false).filter((it) => !it.custom && !canWear(it, owned)).length;
 }
 
 /** 去掉配装里的 BOSS 装备：玩家的配装（存档、分享来的）不能穿 */

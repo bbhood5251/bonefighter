@@ -43,8 +43,8 @@ export const NODE_INFO: Record<NodeKind, { name: string; icon: string; desc: str
     name: tr('塔顶', 'Summit'),
     icon: '👑',
     desc: tr(
-      '最后的对手：大师级，全身 +2 装备。赢了挑一件极品装备带出塔，放进装备库，所有模式都能用',
-      'The final opponent: Master difficulty in full +2 gear. Win to take a Legendary item out of the Tower into your gear library, usable in every mode',
+      '最后的对手：大师级，全身 +2 装备。赢了挑一件极品装备带出塔，放进背包，所有模式都能用',
+      'The final opponent: Master difficulty in full +2 gear. Win to take a Legendary item out of the Tower into your Inventory, usable in every mode',
     ),
   },
 };
@@ -100,6 +100,8 @@ export interface TowerRun {
   stance?: string;
   /** 打败塔顶后带出塔的极品 */
   trophy?: TowerItem;
+  /** 这一局拿到的装备已经放进背包了（一局结束时放一次，equipment/inventory.ts） */
+  banked?: boolean;
   started: number;
 }
 
@@ -295,6 +297,13 @@ export function newRun(seed: string, stance?: string): TowerRun {
   // 开局先挑一件起手装备
   run.reward = { from: 'start', kind: 'pick', choices: choicesOf(run, null) };
   return run;
+}
+
+/** 这一局结束了（赢了的话塔顶那件也挑完了），还没放进背包：返回要放进去的装备，并记下已经放过 */
+export function bankRun(run: TowerRun): { base: string; tier: number }[] {
+  if (!run.result || run.reward || run.banked) return [];
+  run.banked = true;
+  return run.inventory.map((t) => ({ base: t.base, tier: t.tier }));
 }
 
 /** 走到一个节点。战斗类节点返回 'fight'（交给对战页），其余直接结算 */

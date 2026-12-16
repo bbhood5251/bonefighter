@@ -3,7 +3,7 @@ import { dataKey, getSession } from '../account/session';
 import { loadBodies } from '../data/bodies';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { SKILL_RULES } from '../data/skills';
-import { itemsSkills, itemsStats, saveCustomItem } from '../equipment/registry';
+import { itemsSkills, itemsStats } from '../equipment/registry';
 import { loadPrefs } from '../equipment/skillPrefs';
 import { DEFAULT_STANCE, STANCES } from '../render/stances';
 import { EQUIP_SLOTS, GEAR_SLOT_LIST, type EquipItem, type EquipSlot } from '../equipment/types';
@@ -131,7 +131,8 @@ function introHtml(): string {
     <p class="muted">从塔底空手出发，一路捡装备、凑技能，打到第 ${FLOORS} 层塔顶。</p>
     <ul>
       <li>每层有 2~3 个节点可选：<b>⚔ 战斗</b>、<b>💀 精英</b>（更强，掉强化装备）、<b>🔥 休整</b>（回心或强化装备）、<b>🎁 宝箱</b>（白拿一件强化装备）。只能走连着的路，地图上会标出每条路掉什么装备</li>
-      <li>第 ${LORD_FLOORS.join('、')} 层各有一个 <b>👹 首领</b>：可以绕开，打赢了从 3 件<b class="t3">极品</b>装备里挑 1 件。塔顶守卫也掉极品，挑中的那件能<b>带出塔</b>，放进装备库，所有模式都能用</li>
+      <li>第 ${LORD_FLOORS.join('、')} 层各有一个 <b>👹 首领</b>：可以绕开，打赢了从 3 件<b class="t3">极品</b>装备里挑 1 件。塔顶守卫也掉极品</li>
+      <li>这一局结束时（登顶或者心扣光，中途放弃不算），这一局拿到的装备连同强化阶数都放进<b>背包</b>（主界面「自定义角色 → 背包」），所有模式都能穿</li>
       <li>每场赢了从 3 件装备里挑 1 件。装备进背包，随时换着穿，装备的标签和属性凑齐了就解锁技能——右边会提示「还差一点」的技能</li>
       <li>装备有 +1 / +2 强化版：主属性更高，+2 还更轻；<span class="t3">极·</span>极品更强（主属性 +6、副属性 +2、轻 2）</li>
       <li>一共 ${MAX_HEARTS} 颗心：输一场扣一颗，可以换装备再打同一个对手；心扣光这一局就结束了</li>
@@ -146,7 +147,8 @@ function introHtml(): string {
     <p class="muted">Start at the bottom empty-handed, collect gear and build skills on the way, and fight your way to the Summit on Floor ${FLOORS}.</p>
     <ul>
       <li>Each floor offers 2–3 nodes: <b>⚔ Fight</b>, <b>💀 Elite</b> (tougher, drops upgraded gear), <b>🔥 Rest</b> (recover a heart or upgrade gear) and <b>🎁 Treasure</b> (a free piece of upgraded gear). You can only follow connected paths; the map shows what gear each path drops</li>
-      <li>Floors ${LORD_FLOORS.join(', ')} each hold a <b>👹 Lord</b>: you can go around, but beat it to pick 1 of 3 <b class="t3">Legendary</b> items. The Summit guardian drops Legendaries too, and the one you pick <b>leaves the Tower with you</b> — it goes into your gear library for every mode</li>
+      <li>Floors ${LORD_FLOORS.join(', ')} each hold a <b>👹 Lord</b>: you can go around, but beat it to pick 1 of 3 <b class="t3">Legendary</b> items. The Summit guardian drops Legendaries too</li>
+      <li>When a run ends (Summit cleared or hearts lost; abandoning doesn't count), every item you picked in it, upgrades included, goes into your <b>Inventory</b> (main menu → Customize Fighter → Inventory) and can be worn in every mode</li>
       <li>Win a fight, pick 1 of 3 items. Gear goes into your bag and can be swapped any time; once your gear's tags and stats line up, skills unlock — the right panel lists skills you're "almost there" on</li>
       <li>Gear comes in +1 / +2 upgrades: higher main stat, and +2 is lighter too; <span class="t3">Legendary</span> items are stronger still (main stat +6, secondary +2, 2 lighter)</li>
       <li>You have ${MAX_HEARTS} hearts: each loss costs one, and you can change gear and retry the same opponent; lose them all and the run is over</li>
@@ -457,7 +459,7 @@ function showReward(run: TowerRun): void {
   const title = r.from === 'start' ? tr('挑一件起手装备', 'Pick your starting gear') : titles[node?.kind ?? ''] ?? tr('战利品：挑一件', 'Spoils: pick one');
   const hint =
     node?.kind === 'boss'
-      ? tr('挑中的这件会放进你的装备库（★ 开头），对战电脑、双人、联机都能穿。', 'Your pick goes into your gear library (marked ★) and can be worn in vs CPU, Versus and Online.')
+      ? tr('挑中的这件和这一局拿到的装备一起放进背包，对战电脑、双人、联机都能穿（自定义角色 → 背包）。', 'Your pick goes into your Inventory with the rest of this run’s gear, wearable in vs CPU, Versus and Online (Customize Fighter → Inventory).')
       : tr('拿到的装备进背包，同部位空着会自动穿上；之后随时可以在右边换。', 'New gear goes into your bag and is equipped automatically if that slot is empty; swap it any time on the right.');
   const d = dialog(
     `<h2>${title}</h2><p class="muted">${hint}</p>
@@ -470,23 +472,12 @@ function showReward(run: TowerRun): void {
     if (!el) return;
     if (el.dataset.pick) {
       takeReward(run, el.dataset.pick);
-      if (node?.kind === 'boss' && run.trophy) exportTrophy(run.trophy);
     } else if (el.hasAttribute('data-skip')) takeReward(run, null);
     else return;
     persist();
     closeDialog();
     render();
   });
-}
-
-/** 塔顶的极品带出塔：存成装备库里的自定义装备 */
-function exportTrophy(t: TowerItem): void {
-  const e = toEquip(t)!;
-  try {
-    saveCustomItem({ ...e, id: `custom_tower_${Date.now().toString(36)}`, custom: true });
-  } catch {
-    toast(tr('装备库存不下了（浏览器存储空间不足）', 'Could not save to your gear library (browser storage is full)'));
-  }
 }
 
 function showNode(run: TowerRun, node: TowerNode): void {
@@ -508,7 +499,7 @@ function showNode(run: TowerRun, node: TowerNode): void {
     <div class="enemy-gear">${enemy.items.map((e) => `<i>${esc(e.name)}</i>`).join('') || tr('<span class="muted">空手</span>', '<span class="muted">Bare-handed</span>')}</div>
     <div class="muted">${tr('技能：', 'Skills: ')}${skills.length ? skills.map(esc).join(LIST_SEP) : tr('无', 'None')}</div>
     <p>${tr('赢了从这 3 件里挑 1 件：', 'Win to pick 1 of these 3: ')}${dropsHtml(nodeLoot(run.seed, node))}${
-      node.kind === 'boss' ? tr('<br><span class="muted">（挑中的极品会带出塔，放进装备库）</span>', '<br><span class="muted">(the Legendary you pick leaves the Tower with you, into your gear library)</span>') : ''
+      node.kind === 'boss' ? tr('<br><span class="muted">（挑中的极品会带出塔，放进背包）</span>', '<br><span class="muted">(the Legendary you pick leaves the Tower with you, into your Inventory)</span>') : ''
     }</p>
     <p class="muted">${tr('三局两胜。输了扣 1 颗心，可以回来换装备再打。', 'Best of 3 rounds. A loss costs 1 heart; you can come back, change gear and try again.')}</p>
     <div class="row"><button data-close>${tr('再想想', 'Not yet')}</button><button class="pri" data-go>${tr('开战', 'Fight!')}</button></div>`);
@@ -533,11 +524,12 @@ function showEnd(run: TowerRun): void {
     <p>${won ? tr(`你打穿了全部 ${FLOORS} 层。`, `You cleared all ${FLOORS} floors.`) : tr(`止步第 ${floor} 层（还差 ${FLOORS - floor} 层）。`, `Stopped at Floor ${floor} (${FLOORS - floor} short of the Summit).`)}</p>
     <p class="muted">${tr(`赢了 ${fights} 场 · 输了 ${losses} 场 · 收集了 ${run.inventory.length} 件装备`, `${fights} won · ${losses} lost · ${run.inventory.length} gear collected`)}</p>
     <p class="muted">${tr('最终装备：', 'Final gear: ')}${equippedItems(run).map((e) => esc(e.name)).join(LIST_SEP) || tr('无', 'None')}</p>
+    ${run.inventory.length ? `<p>${tr(`这一局拿到的 ${run.inventory.length} 件装备已放进背包，在主界面「自定义角色 → 背包」里看，换装时就能选。`, `The ${run.inventory.length} items from this run are now in your Inventory (main menu → Customize Fighter → Inventory) and can be worn.`)}</p>` : ''}
     ${
       run.trophy
         ? tr(
-            `<p>带出塔的极品：<b class="t3">${esc(toEquip(run.trophy)!.name)}</b>　<span class="muted">已放进装备库，在配装面板里选（★ 开头）</span></p>`,
-            `<p>Legendary taken out of the Tower: <b class="t3">${esc(toEquip(run.trophy)!.name)}</b> <span class="muted">— added to your gear library; pick it in the Loadout panel (marked ★)</span></p>`,
+            `<p>带出塔的极品：<b class="t3">${esc(toEquip(run.trophy)!.name)}</b></p>`,
+            `<p>Legendary taken out of the Tower: <b class="t3">${esc(toEquip(run.trophy)!.name)}</b></p>`,
           )
         : ''
     }

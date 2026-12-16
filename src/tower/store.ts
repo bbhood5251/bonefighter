@@ -1,6 +1,7 @@
 import { dataKey, noteLocalChange } from '../account/session';
 import type { EquipItem } from '../equipment/types';
-import { type TowerRun, currentFloor } from './run';
+import { addOwned } from '../equipment/inventory';
+import { type TowerRun, bankRun, currentFloor } from './run';
 
 // 爬塔存档：当前这一局 + 历史纪录。登录后跟着账户走（和自定义装备一样同步到服务器）。
 
@@ -32,9 +33,12 @@ export function loadTower(): TowerSave {
   }
 }
 
-/** 保存，并顺手更新纪录 */
+/** 保存，并顺手更新纪录；一局刚结束就把这一局拿到的装备放进背包 */
 export function saveTower(save: TowerSave): void {
-  if (save.run) save.best.floor = Math.max(save.best.floor, currentFloor(save.run));
+  if (save.run) {
+    save.best.floor = Math.max(save.best.floor, currentFloor(save.run));
+    addOwned(bankRun(save.run), 'tower');
+  }
   localStorage.setItem(dataKey(KEY), JSON.stringify(save));
   noteLocalChange();
 }

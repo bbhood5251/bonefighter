@@ -1,9 +1,11 @@
 import { BODIES, bodyById } from '../data/bodies';
-import { slotItems } from '../equipment/registry';
+import { lockedCount, wearableItems } from '../equipment/registry';
+import { STARTER_LOADOUT, loadInventory, ownedEquip, type OwnedItem } from '../equipment/inventory';
+import { BUILTIN_ITEMS } from '../data/equipment';
 import { setPref } from '../equipment/skillPrefs';
 import type { RuleResult, SkillPrefs } from '../logic/skills';
-import { formatSlot, ruleHow } from './skillText';
-import { COSMETIC_SLOTS, EQUIP_SLOTS, MOODS, type EquipSlot, type Loadout, type Mood } from '../equipment/types';
+import { formatSlot, ruleHow, tagName } from './skillText';
+import { COSMETIC_SLOTS, EQUIP_SLOTS, GEAR_SLOT_LIST, MOODS, type EquipItem, type EquipSlot, type Loadout, type Mood } from '../equipment/types';
 import { tr } from '../i18n/lang';
 import { COLOR_KEYS, colorSpec, faceOf, paletteFor, parseColors, type ColorKey } from '../render/colors';
 import { FACE_PARTS, defaultFace, type Face, type FacePart } from '../render/face';
@@ -70,6 +72,10 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
   let turn = 0;
   /** 摆姿势模式开着：面板只剩标题栏和摆姿势的控件 */
   let posing = false;
+  /** look = 外观（原来那一页），bag = 背包 */
+  let tab: 'look' | 'bag' = 'look';
+  /** 背包按部位筛选（空 = 全部） */
+  let bagSlot: EquipSlot | '' = '';
   const setPosing = (on: boolean): void => {
     if (on === posing || !handlers.pose) return;
     posing = on;
@@ -111,6 +117,28 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       root.querySelector('[data-pose]')!.addEventListener('click', () => setPosing(false));
       return;
     }
+    const owned = loadInventory();
+    const tabs = `<div class="lk-tabs"><button data-tab="look" class="${tab === 'look' ? 'on' : ''}">${tr('外观', 'Look')}</button><button data-tab="bag" class="${tab === 'bag' ? 'on' : ''}">${tr('背包', 'Inventory')} (${owned.length})</button></div>`;
+    if (tab === 'bag') {
+      root.innerHTML = `${head}${tabs}${bagHtml(owned, handlers.loadout(), bagSlot)}`;
+      root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
+      root.querySelector('[data-pose]')?.addEventListener('click', () => setPosing(true));
+      bindTabs();
+      root.querySelectorAll<HTMLElement>('[data-bag-slot]').forEach((b) =>
+        b.addEventListener('click', () => {
+          bagSlot = b.dataset.bagSlot as EquipSlot | '';
+          render();
+        }),
+      );
+      root.querySelectorAll<HTMLElement>('[data-wear]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const [slot, id] = b.dataset.wear!.split('|');
+          handlers.onGear(slot as EquipSlot, id);
+          render();
+        }),
+      );
+      return;
+    }
     const custom = !!faceOf(state.colors);
     const cover = handlers.covered();
     const face = shownFace();
@@ -126,11 +154,15 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     const worn = handlers.loadout();
     const gearRows = (): string =>
       EQUIP_SLOTS.map((slot) => {
-        const list = slotItems(slot.id);
+        // 只列自己拥有的（equipment/inventory.ts）：拥有的 + 初始装备 + 自己做的 ★；脸、发型、躯体随便选
+        const list = wearableItems(slot.id);
         const cur = worn[slot.id] ?? '';
-        const opts = list.map((it) => `<option value="${esc(it.id)}"${it.id === cur ? ' selected' : ''}>${it.custom ? '★ ' : ''}${esc(it.name)}</option>`).join('');
+        const locked = COSMETIC_SLOTS.has(slot.id) ? 0 : lockedCount(slot.id);
+        const opts =
+          list.map((it) => `<option value="${esc(it.id)}"${it.id === cur ? ' selected' : ''}>${it.custom ? '★ ' : ''}${esc(it.name)}</option>`).join('') +
+          (locked ? `<option disabled>${tr(`还有 ${locked} 件没拿到 · 去爬塔`, `${locked} more to earn · climb the Tower`)}</option>` : '');
         const none = COSMETIC_SLOTS.has(slot.id) ? tr('— 角色原来的 —', '— Default —') : tr('— 不穿 —', '— None —');
-        return `<div class="lk-row"><span>${esc(slot.name)}</span><select data-gear="${slot.id}"${list.length ? '' : ' disabled'}><option value="">${list.length ? none : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></div>`;
+        return `<div class="lk-row"><span>${esc(slot.name)}</span><select data-gear="${slot.id}"${list.length || locked ? '' : ' disabled'}><option value="">${list.length || locked ? none : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></div>`;
       }).join('');
     const desc = (list: readonly { id: string; desc: string }[], id: string) => esc(list.find((o) => o.id === id)?.desc ?? '');
     // 技能取舍：列出这身条件够了的技能（放弃了的也在）。谁被谁压住：普通技看引擎给的 shadowedBy，同一个指令的招看先后
@@ -169,7 +201,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
         }</div></div><p class="lk-tip">${tr('管理员：上面每条技能后面的「全服停用」对所有玩家生效（和技能编辑器「内置技能规则」里的停用是同一个开关），用来做平衡。', 'Admin: “Disable for all” applies to every player (the same switch as Disabled in the skill editor’s built-in rules). Use it for balance.')}</p>`
       : '';
     root.innerHTML = `
-      ${head}
+      ${head}${tabs}
       <h3>${tr('脸', 'Face')}<small>${custom ? tr('自定义', 'Custom') : tr('体型原来的', 'Body default')}</small>${custom ? `<button data-face-reset>${tr('恢复原来的脸', 'Restore default')}</button>` : ''}</h3>
       ${cover ? `<p class="lk-warn">${tr(`这身配装带着「${esc(cover.name)}」（头的图），下面捏的脸被它盖住，对战里看不到。`, `This loadout wears “${esc(cover.name)}” (a head image), which covers the face built below.`)}<label><input type="checkbox" data-bare${bare ? ' checked' : ''}>${tr('预览时先摘掉它和头上的装备', 'Hide it and headgear in this preview')}</label></p>` : ''}
       ${FACE_PARTS.map((p) => `<div class="lk-row"><span>${esc(p.name)}</span><div class="lk-chips">${chips(p.id, p.options)}</div></div>`).join('')}
@@ -181,7 +213,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('衣服 · 装备', 'Clothes · Gear')}<small>${tr('和对战页配装面板是同一份', 'Same as the Loadout panel')}</small></h3>
       ${gearRows()}
-      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。脸、发型、躯体只改样子，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. Face, Hair and Physique are looks only and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
+      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。只能选背包里拥有的、初始装备和自己做的 ★ 装备，更多装备去爬塔拿。脸、发型、躯体只改样子，随便选，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. You can pick what is in your Inventory, the starter gear and gear you made yourself (★); climb the Tower to earn more. Face, Hair and Physique are looks only, always free, and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
       <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>
@@ -197,6 +229,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       ${adminRows}
     `;
 
+    bindTabs();
     root.querySelector('[data-photo-slot]')!.replaceWith(photoHost);
     root.querySelector('[data-photo-open]')!.addEventListener('click', () => photo.open());
     root.querySelector('[data-photo-clear]')?.addEventListener('click', () => {
@@ -280,6 +313,16 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     root.querySelectorAll<HTMLElement>('[data-global-on]').forEach((b) => b.addEventListener('click', () => globalSet(b.dataset.globalOn!, false, '')));
   }
 
+  function bindTabs(): void {
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) =>
+      b.addEventListener('click', () => {
+        tab = b.dataset.tab as 'look' | 'bag';
+        render();
+        root.scrollTop = 0;
+      }),
+    );
+  }
+
   render();
   return {
     set(s: LookState): void {
@@ -294,4 +337,67 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     },
     pose: setPosing,
   };
+}
+
+// ---------------------------------------------------------------- 背包
+
+const STAT_NAMES = { str: tr('力', 'STR'), agi: tr('敏', 'AGI'), end: tr('耐', 'END'), wgt: tr('重', 'WT'), mag: tr('魔', 'MAG'), tech: tr('科', 'TECH') };
+const statText = (it: EquipItem): string =>
+  (Object.keys(STAT_NAMES) as (keyof typeof STAT_NAMES)[])
+    .map((k) => (it.stats[k] ? `${STAT_NAMES[k]} ${it.stats[k]! > 0 && k !== 'wgt' ? '+' : ''}${it.stats[k]}` : ''))
+    .filter(Boolean)
+    .join('　') || tr('没有属性', 'No stats');
+const TIER_CLS = ['', 'lk-t1', 'lk-t2', 'lk-t3'];
+const SOURCE_NAMES: Record<string, string> = { tower: tr('爬塔', 'Tower') };
+const slotLabel = (slot: string) => EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
+
+function gearCard(it: EquipItem, wornId: string | undefined, tier: number, note: string): string {
+  const img = it.parts[0]?.image ?? '';
+  const worn = wornId === it.id;
+  return `<div class="lk-card${worn ? ' worn' : ''}">
+    <div class="lk-pic">${img ? `<img src="${esc(img)}" alt="">` : ''}</div>
+    <div class="lk-card-body">
+      <b class="${TIER_CLS[tier] ?? ''}">${esc(it.name)}</b>
+      <div class="lk-card-sub">${esc(slotLabel(it.slot))} · ${it.tags.map((t) => esc(tagName(t))).join(' ') || tr('无标签', 'No tags')}</div>
+      <div class="lk-card-stats">${statText(it)}${it.carry ? tr(`　助力 ${it.carry}%`, `　Carry ${it.carry}%`) : ''}</div>
+      <div class="lk-card-sub">${note}</div>
+    </div>
+    ${worn ? `<em class="lk-worn">${tr('穿着', 'Worn')}</em>` : `<button data-wear="${it.slot}|${esc(it.id)}">${tr('穿上', 'Wear')}</button>`}
+  </div>`;
+}
+
+/** 背包页：拥有的装备，按部位筛选；下面是不用拿也能穿的初始装备 */
+function bagHtml(owned: readonly OwnedItem[], worn: Loadout, slot: EquipSlot | ''): string {
+  const order = (s: string) => EQUIP_SLOTS.findIndex((x) => x.id === s);
+  const rows = owned
+    .map((o) => ({ o, it: ownedEquip(o) }))
+    .filter((r): r is { o: OwnedItem; it: EquipItem } => !!r.it)
+    .sort((a, b) => order(a.it.slot) - order(b.it.slot) || b.o.tier - a.o.tier || a.it.name.localeCompare(b.it.name));
+  const count = (s: string) => rows.filter((r) => r.it.slot === s).length;
+  const chips = `<div class="lk-chips lk-bag-slots"><button data-bag-slot="" class="${slot ? '' : 'on'}">${tr('全部', 'All')} ${rows.length}</button>${GEAR_SLOT_LIST.map(
+    (s) => `<button data-bag-slot="${s.id}" class="${slot === s.id ? 'on' : ''}">${esc(s.name)} ${count(s.id)}</button>`,
+  ).join('')}</div>`;
+  const shown = rows.filter((r) => !slot || r.it.slot === slot);
+  const date = (t: number) => (t ? new Date(t).toLocaleDateString() : '');
+  const list = !rows.length
+    ? `<div class="lk-empty"><b>${tr('背包还是空的', 'Your Inventory is empty')}</b><p>${tr(
+        '去爬塔（主菜单 → 爬塔）：一局结束时（登顶或者心扣光），这一局挑到的装备连同强化阶数都会放进这里，之后自定义角色和配装面板里就能穿。以后还会有别的拿装备的方法。',
+        'Climb the Tower (main menu → Tower): when a run ends (Summit cleared or hearts lost), every item you picked in it, upgrades included, lands here and can then be worn in Customize Fighter and the Loadout panel. More ways to earn gear are coming.',
+      )}</p><a class="lk-go" href="tower.html">${tr('去爬塔 →', 'Go to the Tower →')}</a></div>`
+    : shown.length
+      ? shown
+          .map(({ o, it }) =>
+            gearCard(it, worn[it.slot], o.tier, `${esc(SOURCE_NAMES[o.source] ?? o.source)} · ${date(o.got)}${o.count > 1 ? tr(` · 拿到过 ${o.count} 次`, ` · earned ${o.count}×`) : ''}`),
+          )
+          .join('')
+      : `<p class="lk-tip">${tr('这个部位还没有拿到装备。', 'No gear for this slot yet.')}</p>`;
+  const starter = (Object.entries(STARTER_LOADOUT) as [EquipSlot, string][])
+    .filter(([s]) => !slot || s === slot)
+    .map(([, id]) => BUILTIN_ITEMS.find((b) => b.id === id))
+    .filter((it): it is EquipItem => !!it);
+  return `${chips}<div class="lk-bag">${list}</div>${
+    starter.length
+      ? `<h3>${tr('初始装备', 'Starter gear')}<small>${tr('不用拿也能穿', 'Always available')}</small></h3><div class="lk-bag">${starter.map((it) => gearCard(it, worn[it.slot], 0, tr('初始装备', 'Starter'))).join('')}</div>`
+      : ''
+  }<p class="lk-tip">${tr('自己在装备编辑器里做的 ★ 装备和脸、发型、躯体不用拿，换装时直接选。', 'Gear you made yourself in the Gear Editor (★) and Face, Hair and Physique are always available when you change outfits.')}</p>`;
 }

@@ -9,7 +9,8 @@ import { openShareDialog } from '../account/ui';
 import { selectableKits } from '../data/kits';
 import { isAdmin } from '../account/admin';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
-import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems, stanceAllows } from '../equipment/registry';
+import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, lockedCount, slotItems, stanceAllows, wearableItems } from '../equipment/registry';
+import { ownedIds, ownedLoadout } from '../equipment/inventory';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -169,7 +170,9 @@ export class LoadoutPanel {
       sel.addEventListener('change', () => {
         const kit = selectableKits(this.boss).find((k) => k.id === sel.value);
         if (!kit) return;
-        this.loadouts[Number(sel.dataset.kit)] = structuredClone(kit.loadout);
+        const p = Number(sel.dataset.kit);
+        // 自己（P1）只能穿拥有的：套装里没拿到的那几件换回初始装备 / 空着
+        this.loadouts[p] = p === 0 && !this.boss ? ownedLoadout(kit.loadout, ownedIds(), findItem) : structuredClone(kit.loadout);
         // 套装自带站姿（大师马是太极）：一起换上
         if (kit.stance) this.stances[Number(sel.dataset.kit)] = kit.stance;
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
@@ -264,7 +267,10 @@ export class LoadoutPanel {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
       // 剑客低架的背部只列剑（stanceAllows）
-      const opts = slotItems(slot.id, this.boss)
+      // 自己（P1）只列拥有的（equipment/inventory.ts）；P2 和训练场、管理员不限
+      const mine = p === 0 && !this.boss;
+      const locked = mine && !COSMETIC_SLOTS.has(slot.id) ? lockedCount(slot.id) : 0;
+      const opts = (mine ? wearableItems(slot.id, false) : slotItems(slot.id, this.boss))
         .filter((it) => stanceAllows(it, this.stances[p]))
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
@@ -280,7 +286,9 @@ export class LoadoutPanel {
             : slot.id === 'skin'
               ? tr('躯体：脖子以下的身体（躯干、四肢的图），不带属性。跟着体型收细、跟着体格变宽，配哪种体型都行', 'Physique: the body below the neck (torso and limb art), no stats. Slims and widens with the Build, fits any Build')
               : '';
-      return `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">${tr('— 无 —', '— None —')}</option>${opts}</select></label>`;
+      return `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">${tr('— 无 —', '— None —')}</option>${opts}${
+        locked ? `<option disabled>${tr(`还有 ${locked} 件没拿到 · 去爬塔`, `${locked} more to earn · climb the Tower`)}</option>` : ''
+      }</select></label>`;
     }).join('');
     const stanceOpts = STANCES.map(
       (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,

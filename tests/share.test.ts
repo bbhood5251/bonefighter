@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setSession } from '../src/account/session';
 import { type Share, importShare, kitPayload } from '../src/account/share';
 import { getCustomItems, getCustomMoves, loadLoadouts, saveCustomItem } from '../src/equipment/registry';
+import { STARTER_LOADOUT } from '../src/equipment/inventory';
 import type { EquipItem } from '../src/equipment/types';
 
 // 分享的导入：在 Node 里用一个内存版 localStorage。
@@ -52,7 +53,9 @@ describe('导入分享', () => {
     const r = importShare(share('kit', payload));
     expect(r.items).toHaveLength(1);
     expect(getCustomItems().map((i) => i.name)).toEqual(['霓虹拳套']);
-    expect(loadLoadouts()[0]).toEqual({ hands: r.items[0].id, head: 'helm_iron' });
+    // 存下来的是分享来的那套；没拥有的内置装备（铁头盔）穿的时候换回初始装备（equipment/inventory.ts）
+    expect(loadLoadouts(true)[0]).toEqual({ hands: r.items[0].id, head: 'helm_iron' });
+    expect(loadLoadouts()[0]).toEqual({ hands: r.items[0].id, head: STARTER_LOADOUT.head });
   });
 
   it('同 id 但内容不同的装备不会被覆盖，而是另存一份', () => {

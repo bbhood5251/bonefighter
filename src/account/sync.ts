@@ -82,13 +82,27 @@ function mergeById(a: unknown, b: unknown): unknown {
   return [...map.values()];
 }
 
+/** 背包：两边拿到的都留着，同一件取拿到次数多的那边 */
+function mergeOwned(a: unknown, b: unknown): unknown {
+  const list = (v: unknown) => (Array.isArray(v) ? v : []) as { id?: string; count?: number }[];
+  const map = new Map<string, { id?: string; count?: number }>();
+  for (const x of [...list(a), ...list(b)]) {
+    if (!x || typeof x.id !== 'string') continue;
+    const cur = map.get(x.id);
+    if (!cur || (Number(x.count) || 0) >= (Number(cur.count) || 0)) map.set(x.id, x);
+  }
+  return [...map.values()];
+}
+
 export function mergeData(server: SyncData, local: SyncData): SyncData {
-  return {
+  const out: SyncData = {
     ...server,
     ...local,
     'bf.customItems': mergeById(server['bf.customItems'], local['bf.customItems']),
     'bf.customMoves': mergeById(server['bf.customMoves'], local['bf.customMoves']),
   };
+  if (server['bf.inventory'] !== undefined || local['bf.inventory'] !== undefined) out['bf.inventory'] = mergeOwned(server['bf.inventory'], local['bf.inventory']);
+  return out;
 }
 
 interface Me {
