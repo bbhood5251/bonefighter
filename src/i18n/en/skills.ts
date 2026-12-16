@@ -61,6 +61,10 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Handstand Spin',
     desc: 'Plant one hand and sweep the floor with two spinning kicks: low, hits in front and behind, knocks down. Very punishable on block',
   },
+  tongbi: {
+    name: 'Through-Arm Cleave',
+    desc: 'Anti-air: sink low, then whirl the rear arm a full circle overhead and cleave down, leaving a crescent of light. Invincible on startup and launches on hit; long recovery if blocked or whiffed',
+  },
   leifu: {
     name: 'Thunder Mantle',
     desc: 'Super (1 bar): sink, gather your breath and lift both palms as lightning crackles over you. For 30 s you move 10% faster and hits carry thunder for +10% damage. Invincible on startup, does not attack; casting again refreshes the 30 s',

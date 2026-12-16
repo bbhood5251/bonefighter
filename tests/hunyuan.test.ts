@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITS, kitLook } from '../src/data/kits';
+import { BOSS_KITS, KITS, kitLook } from '../src/data/kits';
 import { itemsBuild, loadoutBuild } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { IN } from '../src/logic/input';
@@ -15,7 +15,7 @@ const build = () => {
   return loadoutBuild(kit.loadout, undefined, look.stance, look.body);
 };
 const dummy = () => itemsBuild([], [], [], 'karate');
-const PLAYER_MOVES = ['sp_huajin', 'sp_danbian', 'sp_yunshou'];
+const PLAYER_MOVES = ['sp_huajin', 'sp_danbian', 'sp_yunshou', 'sp_tongbi'];
 const BOSS_ONLY = ['sp_jiehuafa', 'sp_wubian', 'sp_sibian', 'sp_sanbian', 'sp_pounce'];
 
 function fight(p1: FighterBuild, p2: FighterBuild, gap: number) {
@@ -39,6 +39,7 @@ const { LEFT: L, RIGHT: R, DOWN: D, LP } = IN;
 const HUAJIN = [D, D | L, L | LP];
 const DANBIAN = [D, D | R, R | LP];
 const YUNSHOU = [R, D | R, D, D | L, L | LP];
+const TONGBI = [R, D, D | R | LP];
 const hitsBy0 = (evs: Ev[]) => evs.filter((e) => e.kind === 'hit' && e.attacker === 0);
 
 describe('混元太极', () => {
@@ -120,5 +121,26 @@ describe('混元太极', () => {
     const hit = hitsBy0(evs)[0];
     expect(hit.move).toBe('sp_yunshou');
     expect(Math.abs(hit.damage - Math.trunc((base.damage * 120) / 100))).toBeLessThanOrEqual(1);
+  });
+
+  it('通臂劈（623P）：耐 30 + 敏 20 才有，大师马没有', () => {
+    expect(build().stats.end).toBeGreaterThanOrEqual(30);
+    const boss = BOSS_KITS.find((k) => k.id === 'ma_dashuai')!;
+    expect(loadoutBuild(boss.loadout, undefined, 'taichi').specials).not.toContain('sp_tongbi');
+  });
+
+  it('通臂劈对空：跳过来的对手被挑上天；起手无敌，跳攻打不中', () => {
+    // 对手从远处往前跳，下落时出跳重脚；P1 在对手快落到头顶时出通臂劈
+    let best: Ev[] | null = null;
+    for (let at = 0; at < 40 && !best; at++) {
+      const s = fight(build(), dummy(), 200);
+      const evs = run(s, 90, (f) => TONGBI[f - at] ?? 0, (f) => (f === 0 ? IN.UP | IN.LEFT : f > 10 && f < 14 ? IN.HK : 0));
+      const mine = hitsBy0(evs);
+      if (mine[0]?.move === 'sp_tongbi' && !evs.some((e) => e.kind === 'hit' && e.attacker === 1)) {
+        best = evs;
+        expect(s.fighters[1].state === 'airHit' || s.fighters[1].state === 'knockdown' || s.fighters[1].y > 0).toBe(true);
+      }
+    }
+    expect(best).not.toBeNull();
   });
 });

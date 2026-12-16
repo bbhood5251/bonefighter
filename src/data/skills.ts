@@ -112,6 +112,11 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['taichi'], stats: { agi: 24, end: 24 } },
   },
   {
+    id: 'tongbi', name: '通臂劈', kind: 'move', grants: 'sp_tongbi', notation: '623P',
+    desc: '对空技：沉身蹲下，后手往上抡一整圈劈下去，手刀划出一道月牙。起手无敌，打中把人挑上天；被防、打空收招长',
+    requires: { stance: ['taichi'], stats: { end: 30, agi: 20 } },
+  },
+  {
     // 扑袭绑在大师马的后背（阴阳图）上：后背被打坏就没了
     id: 'pounce_boss', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
     desc: '跳到够高悬在空中蓄力半秒，再朝前扑下去（跳攻：站着防得住，蹲着防不住）。打中从对手头上越过去落在身后，对手背对着你，正好接着打。绑在后背（阴阳图）上',

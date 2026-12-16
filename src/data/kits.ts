@@ -94,7 +94,7 @@ const KIT_LIST: Kit[] = [
   },
   {
     // 混元太极：大师马那套太极的玩家版。高敏 + 高耐、轻、力弱：又快又耐打，一下打不疼。必杀技是大师马几招的弱化版
-    id: 'hunyuan', name: '混元太极', blurb: '探掌、双按掌、金鸡独立、白鹤分脚、托天掌、仆步下势、腾空蹬脚、化劲推手、单鞭、云手',
+    id: 'hunyuan', name: '混元太极', blurb: '探掌、双按掌、金鸡独立、白鹤分脚、托天掌、仆步下势、腾空蹬脚、化劲推手、单鞭、云手、通臂劈',
     stance: 'taichi', victory: 'bow', body: 'standard', tagline: '又快又耐打的太极拳手：化开来招，单鞭接云手',
     colors: 'hair:1c1a18,skin:e2bd9c,gi:2a2c33,pants:ece6da,neon:d8d2c4',
     loadout: { skin: 'hy_body', face: 'hy_face', hair: 'hy_hair', torso: 'hy_jacket', arms: 'hy_sleeves', legs: 'hy_pants', feet: 'hy_shoes' },

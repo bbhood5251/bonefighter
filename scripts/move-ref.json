@@ -1872,6 +1872,20 @@
    "knockdown"
   ]
  },
+ "sp_tongbi": {
+  "name": "通臂劈",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 8,
+  "active": 8,
+  "recovery": 24,
+  "damage": 110,
+  "level": "mid",
+  "input": "623P",
+  "flags": [
+   "launch"
+  ]
+ },
  "sp_bonekick": {
   "name": "骨头踢",
   "stance": "stand",

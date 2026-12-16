@@ -51,7 +51,7 @@ export const EN_KITS: Record<string, En> = {
   },
   hunyuan: {
     name: 'Hunyuan Tai Chi',
-    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Yielding Push Hands, Single Whip, Cloud Hands',
+    blurb: 'Probing Palm, Double Push, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Yielding Push Hands, Single Whip, Cloud Hands, Through-Arm Cleave',
     tagline: 'A quick, hard-to-kill Tai Chi fighter: yield to the attack, then Single Whip into Cloud Hands',
   },
   ma_dashuai: {

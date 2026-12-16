@@ -1889,6 +1889,18 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
+    // 通臂劈（623P，站姿太极 + 耐 30 + 敏 20，混元太极的对空技）：先沉身蹲下蓄力，后手从身前往上抡一整圈劈下去，
+    // 手刀划出一道月牙。像升龙：起手无敌、打中把人挑上天，被防 / 打空收招长；发生比升龙慢（蹲下要时间），伤害低一点
+    id: 'sp_tongbi', name: '通臂劈', stance: 'stand', ...HEAVY, special: true,
+    motion: { input: '623', button: 'P', window: 14 },
+    startup: 8, active: 8, recovery: 24,
+    invuln: [0, 9],
+    hitboxes: [{ x: -6, y: 80, w: 70, h: 136 }],
+    hurtExtend: { x: 0, y: 100, w: 50, h: 110 },
+    damage: 110, hitstun: 0, blockstun: 14, level: 'mid', launch: true, hitstop: 13,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_slash' },
+  },
+  {
     // 骨头踢（空手道 + 力 22 + 敏 15）：往前上方跳起来、一条腿笔直蹬出去，整个飞行过程脚上一直有判定，
     // 打中把人高高踢上天、往前推得不远，自己落地快，正好追上去接对空。
     // 飞着的时候挨打不倒地，只吃一记轻拳那么长的硬直、照常落下来（和对手对攻：换血之后落地还能接着打）。

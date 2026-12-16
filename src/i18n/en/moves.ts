@@ -87,6 +87,7 @@ export const EN_MOVES: Record<string, { name: string }> = {
   sp_jiehuafa: { name: 'Receive, Transform, Release' },
   sp_wubian: { name: 'Five Whips' },
   su_leifu: { name: 'Thunder Mantle' },
+  sp_tongbi: { name: 'Through-Arm Cleave' },
   sp_huajin: { name: 'Yielding Push Hands' },
   sp_danbian: { name: 'Single Whip' },
   sp_yunshou: { name: 'Cloud Hands' },

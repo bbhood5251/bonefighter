@@ -415,6 +415,76 @@ export class Renderer {
     ctx.restore();
     this.drawStreak(idx, pal.neon);
     if (!carry) this.drawWhipWind(s, f, idx, look, { sk, px, py, x, y, size });
+    this.drawMoonCut(s, f, idx, look, carry ? null : { sk, px, py, x, y, size });
+  }
+
+  /**
+   * 月牙手刀（片段标了 moonCut 的招，通臂劈）：每个模拟帧记下手尖和肩膀的位置，把手尖划过的弧线和往肩膀收进去的
+   * 内弧围成一弯月牙（中间宽、两头尖），判定结束后 6 帧淡掉。只在画面上，不影响判定
+   */
+  private moonCuts: { pts: { x: number; y: number; cx: number; cy: number }[]; frame: number; move?: string }[] = [];
+  private drawMoonCut(
+    s: GameState, f: Fighter, idx: number, look: FighterLook,
+    at: { sk: ReturnType<typeof poseFighter>['sk']; px: number; py: number; x: number; y: number; size: number } | null,
+  ): void {
+    const mc = (this.moonCuts[idx] ??= { pts: [], frame: -1 });
+    const m = f.state === 'attack' && f.move ? moveOf(s.builds[idx], f.move.id) : null;
+    const limb = m && f.move ? clipMeta(moveAnim(m, f.move.frame, look.stance.clips).clip).moonCut : undefined;
+    if (!at || !m || !f.move || !limb) {
+      mc.pts.length = 0;
+      return;
+    }
+    const fr = f.move.frame;
+    const first = m.startup - 1;
+    const end = first + m.active;
+    if (mc.move !== f.move.id || fr < first - 3) {
+      mc.pts.length = 0;
+      mc.move = f.move.id;
+    }
+    if (fr > end + 6) return;
+    if (s.frame !== mc.frame && fr >= first - 3 && fr < end && f.hitstop === 0) {
+      mc.frame = s.frame;
+      const tip = limbTip(at.sk, limb);
+      const sh = at.sk[LIMB_CHAINS[limb].upper];
+      const toScreen = (px: number, py: number) => ({ x: at.x + f.facing * at.size * (at.px + px), y: at.y + at.size * (py - at.py) });
+      const t = toScreen(tip.x, tip.y);
+      const c = toScreen(sh.x, sh.y);
+      mc.pts.push({ x: t.x, y: t.y, cx: c.x, cy: c.y });
+    }
+    const pts = mc.pts;
+    if (pts.length < 3) return;
+    const fade = fr < end ? 1 : 1 - (fr - end) / 7;
+    // 外弧往外多甩一点，内弧往肩膀收：中间收得最多（月牙最宽），两头不收（尖）
+    const outer = pts.map((p) => ({ x: p.cx + (p.x - p.cx) * 1.25, y: p.cy + (p.y - p.cy) * 1.25 }));
+    const inner = pts.map((p, i) => {
+      const k = 1.25 - 0.55 * Math.sin((Math.PI * i) / (pts.length - 1));
+      return { x: p.cx + (p.x - p.cx) * k, y: p.cy + (p.y - p.cy) * k };
+    });
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(outer[0].x, outer[0].y);
+      for (let i = 1; i < outer.length; i++) ctx.lineTo(outer[i].x, outer[i].y);
+      for (let i = inner.length - 1; i >= 0; i--) ctx.lineTo(inner[i].x, inner[i].y);
+      ctx.closePath();
+    };
+    path();
+    ctx.fillStyle = `rgba(120,200,255,${0.35 * fade})`;
+    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = `rgba(150,215,255,${0.45 * fade})`;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    // 外沿一道细亮刃
+    ctx.beginPath();
+    ctx.moveTo(outer[0].x, outer[0].y);
+    for (let i = 1; i < outer.length; i++) ctx.lineTo(outer[i].x, outer[i].y);
+    ctx.strokeStyle = `rgba(245,252,255,${0.95 * fade})`;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
   }
 
   /**
