@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mixamo 动作试验（开发用）</title>
+    <style>
+      body { margin: 0; background: #1b1e27; color: #cfd6e4; font: 13px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      p, pre { margin: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <p>开发用：现成的 3D 动作（Mixamo 大剑包，文件在 local-proto/，不进 git）按帧数据对齐后和 2D 并排看。<code>?atlas=1&amp;t=0.5</code> = 所有动作一览。不进正式构建。</p>
+    <canvas id="c"></canvas>
+    <pre id="info"></pre>
+    <script type="module" src="/src/dev/mixamoCheck.ts"></script>
+  </body>
+</html>

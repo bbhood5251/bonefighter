@@ -1,5 +1,5 @@
 import {
-  BackSide, BufferAttribute, Color, CustomBlending, FrontSide, MaxEquation, OneFactor, Group, Mesh, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
+  BackSide, BufferAttribute, Color, CustomBlending, FrontSide, MaxEquation, OneFactor, Group, Matrix4, Mesh, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer,
   type BufferGeometry, type Material, type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -7,6 +7,7 @@ import type { EquipPart, EquipView, Mood } from '../../equipment/types';
 import type { FighterBackend } from '../fighterView';
 import type { Palette, RigOptions } from '../rig';
 import type { SolvedSkeleton } from '../skeleton';
+import { liftBones, type LiftRules } from './lift';
 import { ALL_SLOTS, BODY_URL, headModeled, outfitKey, outfitUrls, placeBones, planOutfit, slotFit } from './layout';
 
 // 3D 人物画法（three.js）。这个文件连同 three.js 是按需加载的（见 ./index.ts），不进首屏包。
@@ -306,6 +307,10 @@ export function createBackend(): FighterBackend & { stats: Rig3dStats } {
   let acc = 0;
   let accN = 0;
   const tmp = new Color();
+  const basis = new Matrix4();
+  const vx = new Vector3();
+  const vy = new Vector3();
+  const vz = new Vector3();
 
   const keyOf = (equip: EquipView | null): string => {
     if (!equip) return outfitKey(null);
@@ -351,12 +356,22 @@ export function createBackend(): FighterBackend & { stats: Rig3dStats } {
       const t0 = performance.now();
       const rig = rigFor(equip);
       // 摆骨骼
+      // 试验：opts.lift 给了就把 2D 姿势换算成立体的（lift.ts），只有对照页用
+      const lift = (opts as RigOptions & { lift?: LiftRules }).lift;
       const place = placeBones(sk);
+      const lifted = lift ? liftBones(sk, lift) : null;
       for (const slot of ALL_SLOTS) {
         const b = rig.bones[slot];
         const p = place[slot];
-        b.position.set(p.x, p.y, p.z);
-        b.rotation.z = p.rot;
+        const l = lifted?.[slot];
+        if (l) {
+          b.position.set(l.pos[0], l.pos[1], l.pos[2]);
+          basis.makeBasis(vx.set(...l.x), vy.set(...l.y), vz.set(...l.z));
+          b.quaternion.setFromRotationMatrix(basis);
+        } else {
+          b.position.set(p.x, p.y, p.z);
+          b.rotation.set(0, 0, p.rot);
+        }
         const fit = slotFit(slot, opts.body);
         // 胯这根骨骼朝前、长度 0：2D 只收它的宽（沿骨骼），3D 里前后、左右一起收
         rig.fits[slot].scale.set(fit.along, fit.across, (p.mirror ? -1 : 1) * (slot === 'pelvis' ? fit.along : fit.across));

@@ -33,7 +33,12 @@ const body = bodyById(kit.body ?? 'standard').shape;
 
 const CELL_W = 230 * K;
 const CELL_H = 260 * K;
-const ALL_COLS = ['2D', '3D', '叠在一起', '3D 正面 90°', '3D 朝后 180°', '3D 背面 270°', '3D 侧面 0°', '3D 斜前 45°', '3D 斜后 225°'];
+const ALL_COLS = ['2D', '3D', '叠在一起', '3D 正面 90°', '3D 朝后 180°', '3D 背面 270°', '3D 侧面 0°', '3D 斜前 45°', '3D 斜后 225°',
+  'IK', 'IK 叠在 2D 上', 'IK 正面 90°', 'IK 斜前 45°', 'IK 斜后 225°'];
+/** IK 那几格（第 9 格起）：2D 姿势换算成立体的（render/rig3d/lift.ts）。?rules=depth / twist / 不写 = 都开 */
+const RULES_Q = (q.get('rules') ?? 'depth,twist').split(',');
+const RULES = { depth: RULES_Q.includes('depth'), twist: RULES_Q.includes('twist') };
+const YAW_AT: Record<number, number> = { 3: 90, 4: 180, 5: 270, 6: 0, 7: 45, 8: 225, 11: 90, 12: 45, 13: 225 };
 /** 只看其中几格：?cols=0,1,3 */
 const PICK = (q.get('cols') ?? '0,1,2,3,4,5,6').split(',').map(Number).filter((n) => ALL_COLS[n]);
 const COLS = PICK.map((n) => ALL_COLS[n]);
@@ -81,7 +86,7 @@ function draw(): void {
       ctx.moveTo(at * CELL_W, ground);
       ctx.lineTo((at + 1) * CELL_W, ground);
       ctx.stroke();
-      const opts = { yaw: col >= 3 ? [90, 180, 270, 0, 45, 225][col - 3] : yaw, body, rim: RIM_REST, tick, mood, wind: [-0.2, 0] as [number, number] };
+      const opts = { yaw: YAW_AT[col] ?? yaw, lift: col >= 9 ? RULES : undefined, body, rim: RIM_REST, tick, mood, wind: [-0.2, 0] as [number, number] };
       const put = (three: boolean, alpha = 1, shift = 0) => {
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -92,7 +97,7 @@ function draw(): void {
         else drawRig(ctx, sk, pal, equip, opts);
         ctx.restore();
       };
-      if (col === 2) {
+      if (col === 2 || col === 10) {
         put(false);
         put(true, 0.55);
       } else for (let i = 0; i < STRESS; i++) put(col !== 0, 1, STRESS > 1 ? ((i % 10) - 5) * 8 * K : 0);
