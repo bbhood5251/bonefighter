@@ -113,7 +113,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'tongbi', name: '通臂劈', kind: 'move', grants: 'sp_tongbi', notation: '623P',
-    desc: '对空技：沉身蹲下，后手往上抡一整圈劈下去，手刀划出一道月牙。起手无敌，打中把人挑上天；被防、打空收招长',
+    desc: '对空技：沉身蹲下，前手往后抡一整圈、从头顶劈下来，手刀划出一道月牙。起手无敌，打中把人挑上天；被防、打空收招长',
     requires: { stance: ['taichi'], stats: { end: 30, agi: 20 } },
   },
   {

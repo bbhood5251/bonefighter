@@ -213,10 +213,13 @@ const TONGBI_LOAD: Pose = {
   upper_arm_R: 126, forearm_R: -154, hand_R: -10, upper_arm_L: 88, forearm_L: -17, hand_L: 0,
   thigh_R: 14, shin_R: 55, foot_R: -68, thigh_L: 97, shin_L: 70, foot_L: -166,
 };
-/** 通臂劈劈完（pose 编辑器给的，直接取值）：后手抡过头顶落到身后，身子前倾成弓步 */
+/**
+ * 通臂劈劈完（pose 编辑器给的，直接取值）：前手抡完一整圈劈到身前，后手甩到身后，身子前倾成弓步。
+ * 前手写 85 + 360、后手写 -152 + 360 = 208：和编辑器给的是同一个角度，只是让插值往对的方向转
+ */
 const TONGBI_CUT: Pose = {
   pelvis: 0, torso: -59, neck: -22, head: 0, rootX: 0,
-  upper_arm_R: -152, forearm_R: -144, hand_R: -10, upper_arm_L: 85, forearm_L: -6, hand_L: 0,
+  upper_arm_R: 208, forearm_R: -144, hand_R: -10, upper_arm_L: 445, forearm_L: -6, hand_L: 0,
   thigh_R: 38, shin_R: 91, foot_R: -126, thigh_L: 123, shin_L: 22, foot_L: -146,
 };
 /** 太极 · 腾空蹬脚打出去的那一刻（pose 编辑器给的关键帧，直接取值）：远侧的腿朝前蹬直，近侧的腿收着，仰头 */
@@ -1144,19 +1147,22 @@ export const CLIPS: Record<string, Clip> = {
     [50, { ...tk(GUARD), yaw: 360 }],
   ]),
   /**
-   * 通臂劈（pose 编辑器给的起手、收招两个关键帧，直接取值）：沉身蹲下、后手收在胸前（第 4 帧），
-   * 后手伸直从身前往上抡、过头顶劈到身后（第 7~14 帧，判定生效），落成收招的弓步，再回架势
+   * 通臂劈（pose 编辑器给的起手、收招两个关键帧，直接取值）：沉身蹲下（第 4 帧），前手伸直往下、往后、
+   * 过头顶抡一整圈（upper_arm_L 88 → 445，就是 85 + 360），从头顶劈到身前（第 7~14 帧，判定生效）；
+   * 后手同时往下、往后甩开（126 → 208，就是 -152）。落成收招的弓步，再回架势。
+   * 角度是线性插值、不取最短路径：转完以后的关键帧都要带着 +360 的值，否则会倒着转回去
    */
   sp_tongbi: clip(39, false, [
     [0, TAICHI_GUARD],
     [4, TONGBI_LOAD],
-    [7, { ...TONGBI_LOAD, torso: -82, upper_arm_R: 30, forearm_R: -14, hand_R: 0, thigh_R: 24, shin_R: 70, foot_R: -95, thigh_L: 108, shin_L: 48, foot_L: -155 }],
-    [9, { ...TONGBI_CUT, torso: -76, neck: -10, upper_arm_R: -40, forearm_R: -8, hand_R: 0 }],
-    [11, { ...TONGBI_CUT, torso: -70, neck: -14, upper_arm_R: -100, forearm_R: -10, hand_R: 0 }],
-    [14, { ...TONGBI_CUT, upper_arm_R: -142, forearm_R: -60 }],
+    [5, { ...TONGBI_LOAD, upper_arm_L: 180, forearm_L: -10, upper_arm_R: 150 }],
+    [7, { ...TONGBI_LOAD, torso: -80, upper_arm_L: 300, forearm_L: -8, upper_arm_R: 175, forearm_R: -150, thigh_R: 24, shin_R: 70, foot_R: -95, thigh_L: 108, shin_L: 48, foot_L: -155 }],
+    [9, { ...TONGBI_CUT, torso: -74, neck: -12, upper_arm_L: 350, forearm_L: -6, upper_arm_R: 195, forearm_R: -146 }],
+    [11, { ...TONGBI_CUT, torso: -66, neck: -18, upper_arm_L: 395, forearm_L: -6, upper_arm_R: 204 }],
+    [14, { ...TONGBI_CUT, upper_arm_L: 430 }],
     [18, TONGBI_CUT],
     [30, TONGBI_CUT],
-    [38, TAICHI_GUARD],
+    [38, { ...TAICHI_GUARD, upper_arm_L: TAICHI_GUARD.upper_arm_L + 360 }],
   ]),
   /** 雷附：沉成半蹲、双手收到胸前聚气（0~6），站起来双手往上一托（第 13 帧冒电光），托着停一下再收回架势 */
   su_leifu: clip(32, false, [
@@ -2415,7 +2421,7 @@ export interface ClipMeta {
   trail?: boolean;
   /** 判定生效时在出招的手前面甩出月牙形的鞭风（连鞭；判定框比手多够到 WHIP_REACH 像素） */
   whipWind?: boolean;
-  /** 这只手抡过去时划出一道月牙形的手刀光（通臂劈）：从发生前 3 帧记到判定结束，之后几帧淡掉 */
+  /** 这只手抡过去时划出一道月牙形的手刀光（通臂劈）：从发生前 1 帧记到判定结束（头顶劈到身前那一段），之后几帧淡掉 */
   moonCut?: 'arm_R' | 'arm_L';
   /**
    * 片段名不是招式 id 时（站姿专属动作、装备换的动作）：帧号是照着哪一招的帧数据写的。
@@ -2482,7 +2488,7 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_wubian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   sp_sibian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   su_leifu: { ref: 'stand', override: WHOLE },
-  sp_tongbi: { ref: 'stand', override: WHOLE, moonCut: 'arm_R' },
+  sp_tongbi: { ref: 'stand', override: WHOLE, moonCut: 'arm_L' },
   sp_sanbian: { ref: 'stand', override: WHOLE, strike: 'arm_L' },
   s_hp_lianbian: { ref: 'stand', override: WHOLE, strike: 'arm_L', whipWind: true },
   walk_taichi: { ref: 'stand', override: [...LEG_R, ...LEG_L] },

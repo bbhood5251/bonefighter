@@ -437,12 +437,12 @@ export class Renderer {
     const fr = f.move.frame;
     const first = m.startup - 1;
     const end = first + m.active;
-    if (mc.move !== f.move.id || fr < first - 3) {
+    if (mc.move !== f.move.id || fr < first - 1) {
       mc.pts.length = 0;
       mc.move = f.move.id;
     }
     if (fr > end + 6) return;
-    if (s.frame !== mc.frame && fr >= first - 3 && fr < end && f.hitstop === 0) {
+    if (s.frame !== mc.frame && fr >= first - 1 && fr < end && f.hitstop === 0) {
       mc.frame = s.frame;
       const tip = limbTip(at.sk, limb);
       const sh = at.sk[LIMB_CHAINS[limb].upper];

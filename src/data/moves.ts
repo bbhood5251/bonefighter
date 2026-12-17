@@ -1889,7 +1889,7 @@ const list: MoveData[] = [
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
-    // 通臂劈（623P，站姿太极 + 耐 30 + 敏 20，混元太极的对空技）：先沉身蹲下蓄力，后手从身前往上抡一整圈劈下去，
+    // 通臂劈（623P，站姿太极 + 耐 30 + 敏 20，混元太极的对空技）：先沉身蹲下蓄力，前手往后抡一整圈、从头顶劈到身前，
     // 手刀划出一道月牙。像升龙：起手无敌、打中把人挑上天，被防 / 打空收招长；发生比升龙慢（蹲下要时间），伤害低一点
     id: 'sp_tongbi', name: '通臂劈', stance: 'stand', ...HEAVY, special: true,
     motion: { input: '623', button: 'P', window: 14 },

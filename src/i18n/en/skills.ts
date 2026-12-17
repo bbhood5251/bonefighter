@@ -63,7 +63,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   },
   tongbi: {
     name: 'Through-Arm Cleave',
-    desc: 'Anti-air: sink low, then whirl the rear arm a full circle overhead and cleave down, leaving a crescent of light. Invincible on startup and launches on hit; long recovery if blocked or whiffed',
+    desc: 'Anti-air: sink low, then whirl the lead arm a full circle back and over the head and cleave down in front, leaving a crescent of light. Invincible on startup and launches on hit; long recovery if blocked or whiffed',
   },
   leifu: {
     name: 'Thunder Mantle',
