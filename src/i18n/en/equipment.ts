@@ -111,4 +111,11 @@ export const EN_EQUIPMENT: Record<string, En> = {
   hy_sleeves: { name: 'Hunyuan · Wide Sleeves' },
   hy_pants: { name: 'Hunyuan · Lantern Trousers' },
   hy_shoes: { name: 'Hunyuan · Cloth Shoes' },
+  mk_head: { name: 'Colossus · Command Pod' },
+  mk_chest: { name: 'Colossus · Shield Core' },
+  mk_back: { name: 'Colossus · Missile Pod' },
+  mk_arms: { name: 'Colossus · Thruster Arms' },
+  mk_hands: { name: 'Colossus · Iron Fists' },
+  mk_legs: { name: 'Colossus · Flame Legs' },
+  mk_feet: { name: 'Colossus · Stomper Boots' },
 };

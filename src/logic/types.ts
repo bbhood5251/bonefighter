@@ -112,6 +112,20 @@ export interface Fighter {
   meter: number;
   /** 周期类自动技能（sim.ts 的 AUTO_SKILLS，按那个顺序）各自攒了多少帧，攒够一个雷达周期就放。没有自动技能的角色没有这一项；换回合重新计 */
   auto?: number[];
+  /** 周期招式（MoveData.cycle）各自攒了多少帧（招式 id → 帧数），攒够周期就自己出招；没有周期招式的角色没有这一项。换回合重新计 */
+  cycle?: Record<string, number>;
+  /** 周期招式各放了几次（招式 id → 次数）：带 alt 的单数次放 alt 那一招 */
+  cycleN?: Record<string, number>;
+  /** 限时霸体剩余帧（MoveData.ironBody）：期间出招中挨打硬吃，每一招吃一下 */
+  ironBody?: number;
+  /** 装甲机体（被动 mech_armor）的破甲槽：霸体硬吃的伤害攒在这里，每帧回落 1，攒满 ARMOR_BREAK_DMG 就破甲 */
+  armorDmg?: number;
+  /** 破甲剩余帧：期间没有霸体、受伤加成、能被投 */
+  armorBreak?: number;
+  /** 护盾还能挨几下（MoveData.shield.hits）；没有 = 一下就碎 */
+  shieldHits?: number;
+  /** 护盾挨满碎掉时自己硬直几帧（MoveData.shield.breakStun） */
+  shieldBreak?: number;
   /** 魔法护盾剩余帧：期间挨的第一下打击被护盾吃掉（只掉一点血、不进硬直），然后护盾碎掉。投技和超必杀不管它 */
   shield?: number;
   /** 过载剩余帧（MoveData.overload）：期间移动速度按 overloadPct% 的重量算（build.ts withOverload），到 0 换回来 */

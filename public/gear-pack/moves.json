@@ -466,6 +466,171 @@
    "armor"
   ]
  },
+ "mk_s_lp": {
+  "name": "直拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 9,
+  "active": 3,
+  "recovery": 16,
+  "damage": 70,
+  "level": "mid",
+  "flags": [
+   "launch"
+  ]
+ },
+ "mk_s_hp": {
+  "name": "铁拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 18,
+  "active": 4,
+  "recovery": 28,
+  "damage": 200,
+  "level": "mid",
+  "flags": [
+   "launch"
+  ]
+ },
+ "mk_s_lk": {
+  "name": "前蹬",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 11,
+  "active": 3,
+  "recovery": 18,
+  "damage": 90,
+  "level": "mid",
+  "flags": [
+   "launch"
+  ]
+ },
+ "mk_s_hk": {
+  "name": "踩地震",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 22,
+  "active": 6,
+  "recovery": 30,
+  "damage": 160,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "mk_c_hk": {
+  "name": "横扫臂",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 16,
+  "active": 5,
+  "recovery": 32,
+  "damage": 170,
+  "level": "low",
+  "flags": [
+   "launch"
+  ]
+ },
+ "mk_repel": {
+  "name": "装甲反冲",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 6,
+  "active": 4,
+  "recovery": 26,
+  "damage": 80,
+  "level": "mid",
+  "input": "6HP",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "mk_flame": {
+  "name": "腿部喷火",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 30,
+  "active": 1,
+  "recovery": 24,
+  "damage": 80,
+  "level": "low",
+  "flags": [
+   "projectile",
+   "knockdown"
+  ]
+ },
+ "mk_jet": {
+  "name": "喷气冲拳",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 20,
+  "active": 12,
+  "recovery": 30,
+  "damage": 120,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "mk_missiles": {
+  "name": "背部导弹",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 24,
+  "active": 1,
+  "recovery": 20,
+  "damage": 40,
+  "level": "mid",
+  "flags": [
+   "projectile"
+  ]
+ },
+ "mk_shield": {
+  "name": "力场护盾",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 12,
+  "active": 1,
+  "recovery": 14,
+  "damage": 0,
+  "level": "mid"
+ },
+ "mk_overdrive": {
+  "name": "超载",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 1,
+  "recovery": 12,
+  "damage": 0,
+  "level": "mid"
+ },
+ "mk_laser_hi": {
+  "name": "全屏肩炮",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 90,
+  "active": 30,
+  "recovery": 180,
+  "damage": 56,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "mk_laser_lo": {
+  "name": "全屏肩炮·低",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 90,
+  "active": 18,
+  "recovery": 180,
+  "damage": 75,
+  "level": "mid",
+  "flags": [
+   "knockdown"
+  ]
+ },
  "s_lp_waltz": {
   "name": "探掌",
   "stance": "stand",

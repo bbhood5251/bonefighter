@@ -22,7 +22,7 @@ import { preloadImages } from '../render/images';
 import type { BrawlMap } from './map';
 import { mapImages } from './mapDraw';
 import { listMaps, loadMap, type MapInfo } from './mapStore';
-import { STARTERS, createWorld, enemies, playerBuild, quickAt, starterItem, step, viewOf, type BrawlConfig, type World } from './world';
+import { BRAWL_STANCES, STARTERS, createWorld, enemies, playerBuild, quickAt, starterItem, step, viewOf, type BrawlConfig, type World } from './world';
 
 // 横板过关的页面：开局选站姿（自带一件绑定装备和技能） → 打三关 → 结算。逻辑在 brawl/world.ts，画面在 brawl/render.ts。
 
@@ -112,7 +112,7 @@ const mine = {
   victory: loadVictories(dataKey('bf.victory'))[0],
   prefs: loadPrefs()[0],
 };
-const pick = { stance: STANCES.some((s) => s.id === save.stance) ? save.stance : DEFAULT_STANCE };
+const pick = { stance: BRAWL_STANCES.some((s) => s.id === save.stance) ? save.stance : DEFAULT_STANCE };
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -152,7 +152,7 @@ function renderSelect(): void {
 
   const c1 = h('div', 'bs-col wide');
   c1.append(h('h3', '', tr('战斗姿态', 'Stance')));
-  for (const s of STANCES) {
+  for (const s of BRAWL_STANCES) {
     const it = starterItem(s.id);
     const b = h('button', `bs-stance${s.id === pick.stance ? ' on' : ''}`);
     const img = h('img');

@@ -59,4 +59,9 @@ export const EN_KITS: Record<string, En> = {
     blurb: 'Probing Palm, Chain Whip, Golden Rooster, White Crane Kick, Heaven-Lifting Palm, Snake Creeps Down, Soaring Heel Kick, Three Whips, Four Whips, Five Whips, Receive Transform Release, Thunder Mantle, Pounce Strike',
     tagline: 'Tai Chi grandmaster: turns your force against you and pushes you off the stage',
   },
+  colossus: {
+    name: 'Colossus MK-IX',
+    blurb: 'Straight Punch, Iron Fist, Front Kick, Ground Quake, Arm Sweep, Leg Flamers, Jet Punch, Back Missiles, Force Shield, Overdrive, Full-Screen Cannon, Armor Recoil',
+    tagline: 'A super-heavy armored mech: it cannot jump or be staggered, and every close hit launches you. Hit and run'
+  },
 };

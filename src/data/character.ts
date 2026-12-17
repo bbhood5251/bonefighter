@@ -137,6 +137,12 @@ export const STANCE_FRAMES: Record<string, StanceFrame> = {
     crouch: [{ x: -22, y: 0, w: 67, h: 82 }, { x: 25, y: 82, w: 25, h: 27 }],
     pushHalfWidth: 25, pushHeight: 130,
   },
+  // 机甲：立直、宽胯，框只比重装窄一点（巨像靠体格放大）
+  mech: {
+    stand: [{ x: -25, y: 0, w: 52, h: 130 }, { x: -12, y: 130, w: 28, h: 32 }],
+    crouch: [{ x: -26, y: 0, w: 60, h: 92 }, { x: 14, y: 92, w: 28, h: 28 }],
+    pushHalfWidth: 26, pushHeight: 142,
+  },
   // 太极：身子立得直、头不前探，和空手道差不多高，头框在正上方
   taichi: {
     stand: [{ x: -20, y: 0, w: 44, h: 131 }, { x: -12, y: 131, w: 25, h: 33 }],

@@ -258,6 +258,9 @@ export const STARTERS: Readonly<Record<string, { item: string; skills: readonly 
   taichi: { item: 'mb_knuckles', skills: ['readpalm'] },
 };
 
+/** 横板过关能选的站姿：有绑定装备的那些。机甲（巨像 BOSS 的站姿）跳不起来、上不了平台，不放进来 */
+export const BRAWL_STANCES = STANCES.filter((st) => Object.hasOwn(STARTERS, st.id));
+
 const starterKey = (stance: string): string => (Object.hasOwn(STARTERS, stance) ? stance : 'karate');
 
 /** 这个站姿绑定的装备 */
@@ -425,7 +428,7 @@ function spawnEnemy(w: World, kind: EnemyKind): void {
   // 和爬塔同一套生成办法：小兵穿几件，头目穿整套强化过的，最终头目全身穿满
   const e = enemyOf({ seed: w.cfg.seed } as TowerRun, node);
   const r = w.rng;
-  const stance = STANCES[r.int(0, STANCES.length - 1)].id;
+  const stance = BRAWL_STANCES[r.int(0, BRAWL_STANCES.length - 1)].id;
   const body =
     kind === 'boss' ? bodySpec('standard', 120, 115) : kind === 'elite' ? bodySpec('standard', 110, 105) : bodySpec('standard', 90 + 5 * r.int(0, 3), 90 + 5 * r.int(0, 4));
   const items = [...e.items, ...e.looks];

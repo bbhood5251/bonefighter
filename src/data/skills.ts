@@ -8,7 +8,8 @@ import { EN_SKILLS } from '../i18n/en/skills';
 
 /** quick_slot 可以由多条规则重复给，每条 +1 个一键技能槽 */
 /** jet_jump 和 double_jump 一样能在空中再跳一次，只是动作是挺身喷火往上冲（推进背包） */
-export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'auto_missile' | 'auto_shield' | 'auto_repair' | 'auto_heal' | 'radar_boost' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech' | 'boss_aura';
+export type PassiveId = 'double_jump' | 'jet_jump' | 'shield_guard' | 'armor' | 'vampire' | 'auto_missile' | 'auto_shield' | 'auto_repair' | 'auto_heal' | 'radar_boost' | 'mikiri' | 'just_guard' | 'quick_slot' | 'air_dance' | 'air_drift' | 'air_tech' | 'boss_aura' | 'heavy_frame'
+  | 'mech_armor';
 
 export interface Requirement {
   /** 全身装备中带该标签的件数下限（每件装备计一次） */
@@ -54,7 +55,7 @@ export interface SkillRule {
 }
 
 const RULES_ZH: SkillRule[] = [
-  // ---------------- BOSS 大师马（太极）：穿满 4 件 boss 装备才解锁（玩家正常选不到 boss 装备）。
+  // ---------------- BOSS 大师马（太极）：太极站姿 + 穿满 4 件 boss 装备才解锁（玩家正常选不到 boss 装备；别的 BOSS 用别的站姿，拿不到这几招）。
   // BOSS 的强度来自被动「宗师气场」（体力 ×1.5、伤害 +30%，logic/build.ts 的 BOSS_HP_PCT / BOSS_DMG_BONUS），不靠堆装备数值。
   // 排在最前面：和波动（236P）、回受（214P）、崩掌（6LP）、太极的站重拳这些同指令 / 同位置的撞了，大师马出的是自己的。
   // 连段：普通技 → 连鞭（站重拳）→ 三鞭（→ + 轻拳）→ 四鞭（236P）
@@ -72,27 +73,27 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'jiehuafa', name: '接化发', kind: 'move', grants: 'sp_jiehuafa', notation: '214P',
     desc: '沉成半蹲，伸出去的手在身前慢慢画圈一秒，期间吸收打过来的一下打击或飞行道具，画圈时还能前后挪步；吸到就马上双掌推出一团白色气浪反击（伤害 +50%），什么都没吸到要画满一秒才推（射程一个半身位多）。架势会被投',
-    requires: { tags: { boss: 4 } },
+    requires: { stance: ['taichi'], tags: { boss: 4 } },
   },
   {
     id: 'wubian', name: '五鞭', kind: 'move', grants: 'sp_wubian', notation: '63214P',
     desc: '张开双臂旋身往前转两个身位，转回正面打出单鞭，打中击倒（四鞭打中后可以直接取消接）。转的时候能吸收三下打击 / 飞行道具（不掉血、不打断），每吸一下伤害 +30%',
-    requires: { tags: { boss: 4 } },
+    requires: { stance: ['taichi'], tags: { boss: 4 } },
   },
   {
     id: 'sibian', name: '四鞭', kind: 'move', grants: 'sp_sibian', notation: '236P',
     desc: '沉身蓄力，往前跨一大步打出单鞭，够到身前三个身位。按住出招的键能蓄最多半秒，蓄满不能防御、伤害更高。打中对手长时间踉跄，好追击（同一连段里第二次打中直接击倒）；打中后可以直接取消接五鞭（一键连招也会接）',
-    requires: { tags: { boss: 4 } },
+    requires: { stance: ['taichi'], tags: { boss: 4 } },
   },
   {
     id: 'sanbian', name: '三鞭', kind: 'move', grants: 'sp_sanbian', notation: '6LP',
     desc: '连携小技（换掉崩掌）：往前小跳一步，单手从头顶劈下来（中段，必须站着防），打中把对手拉到身前。接在普通技后面，再接四鞭等必杀技',
-    requires: { tags: { boss: 4 } },
+    requires: { stance: ['taichi'], tags: { boss: 4 } },
   },
   {
     id: 'lianbian', name: '连鞭', kind: 'normal', grants: 's_hp_lianbian', replaces: 'stand.HP',
     desc: '站重拳换成甩手两连击：先打上段（头的高度，蹲下躲得开），再往下甩打中段。甩手带月牙形的鞭风，比手多够到一截。碰到对手后可以接三鞭和必杀技',
-    requires: { tags: { boss: 4 } },
+    requires: { stance: ['taichi'], tags: { boss: 4 } },
   },
   // ---------------- 混元太极（玩家版太极）：站姿太极 + 敏 24 + 耐 24。现有套装没有一套同时够得着这两个（耐力高的都很重、敏捷低）。
   // 排在大师马的后面（大师马穿着 boss 装备时出自己的），排在波动 / 回受前面（太极站姿出这几招）
@@ -120,7 +121,7 @@ const RULES_ZH: SkillRule[] = [
     // 扑袭绑在大师马的后背（阴阳图）上：后背被打坏就没了
     id: 'pounce_boss', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
     desc: '跳到够高悬在空中蓄力半秒，再朝前扑下去（跳攻：站着防得住，蹲着防不住）。打中从对手头上越过去落在身后，对手背对着你，正好接着打。绑在后背（阴阳图）上',
-    requires: { slotTags: { back: ['boss'] } },
+    requires: { stance: ['taichi'], slotTags: { back: ['boss'] } },
   },
   {
     // 排在波动前面：同一个指令，穿着动力甲肩甲的出肩炮
@@ -390,6 +391,78 @@ const RULES_ZH: SkillRule[] = [
     id: 'st_ninja_hk', name: '回旋踢', kind: 'normal', grants: 's_hk_ninja', replaces: 'stand.HK',
     desc: '忍者站姿：站重脚出手和收招都快，伤害低，没有霸体',
     requires: { stance: ['ninja'] },
+  },
+  // 机甲站姿（巨像 MK-Ⅸ）：站立四个键和下重脚换成机甲自己的招；「重型机体」跳不起来
+  {
+    id: 'heavy_frame', name: '重型机体', kind: 'passive', grants: 'heavy_frame', notation: '被动',
+    desc: '机甲站姿：太重了跳不起来（按上没反应）。带 BOSS 气场时还抓不动，只有肩炮打完散热的时候能投',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'mech_armor', name: '装甲机体', kind: 'passive', grants: 'mech_armor', notation: '被动',
+    desc: '全程霸体：挨打照常掉血，但不进硬直、不倒、不被击飞，接不上连段（防得住的照样能防）。挨的伤害攒进破甲槽，大约 4 秒内攒满 300 就破甲：瘫 2 秒，受伤 ×1.5，能被连段和投。肩炮散热时也没有霸体。穿满 5 件机甲装备才有，打不掉',
+    requires: { stance: ['mech'], tags: { mech: 5 } },
+  },
+  {
+    id: 'mech_repel', name: '装甲反冲', kind: 'move', grants: 'mk_repel', notation: '防御中 →P',
+    desc: '防反：防住上段或中段的硬直里，消耗半格能量，全身喷气把人轰开，击倒。起手无敌。穿满 5 件机甲装备才有，打不掉',
+    requires: { stance: ['mech'], tags: { mech: 5 } },
+  },
+  {
+    id: 'st_mech_lp', name: '直拳', kind: 'normal', grants: 'mk_s_lp', replaces: 'stand.LP',
+    desc: '机甲站姿：站轻拳变成直拳，机甲最快的一招。打中把人打飞，被防住收招长',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_hp', name: '铁拳', kind: 'normal', grants: 'mk_s_hp', replaces: 'stand.HP',
+    desc: '机甲站姿：站重拳变成整条胳膊轰出去的铁拳，打中把人轰上天，伤害很大。很慢，被防住收招很长',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_lk', name: '前蹬', kind: 'normal', grants: 'mk_s_lk', replaces: 'stand.LK',
+    desc: '机甲站姿：站轻脚变成前蹬，打中把贴身的人蹬飞出去',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_hk', name: '踩地震', kind: 'normal', grants: 'mk_s_hk', replaces: 'stand.HK',
+    desc: '机甲站姿：站重脚变成一脚跺地，脚前一片下段、击倒，伤害大',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_chk', name: '横扫臂', kind: 'normal', grants: 'mk_c_hk', replaces: 'crouch.HK',
+    desc: '机甲站姿：下重脚变成一条胳膊贴地横扫，距离远，打中把人掀飞，收招很慢',
+    requires: { stance: ['mech'] },
+  },
+  // 机甲的周期招式：不用按键，到点自己出（MoveData.cycle）。每一招绑在一个部位上（slotTags），那个部位打坏就没了；超载看全身件数，打不掉
+  {
+    id: 'mech_flame', name: '腿部喷火', kind: 'move', grants: 'mk_flame', notation: '自动 · 8 秒',
+    desc: '周期：小腿喷口往地上喷，火浪贴地往前后两边走。下段、击倒，跳过去或者蹲防',
+    requires: { stance: ['mech'], slotTags: { legs: ['mech'] } },
+  },
+  {
+    id: 'mech_jet', name: '喷气冲拳', kind: 'move', grants: 'mk_jet', notation: '自动 · 6 秒',
+    desc: '周期：手肘喷气往前冲一大段打一拳，击倒。被防住收招很长',
+    requires: { stance: ['mech'], slotTags: { arms: ['mech'] } },
+  },
+  {
+    id: 'mech_missiles', name: '背部导弹', kind: 'move', grants: 'mk_missiles', notation: '自动 · 12 秒',
+    desc: '周期：往天上打六枚导弹，落在对手周围，落点先亮红圈',
+    requires: { stance: ['mech'], slotTags: { back: ['mech'] } },
+  },
+  {
+    id: 'mech_shield', name: '力场护盾', kind: 'move', grants: 'mk_shield', notation: '自动 · 15 秒',
+    desc: '周期：张开 4 秒护盾，挨打只掉四分之一的血、不进硬直；挨满 6 下（重击算 2 下）就碎，碎了被震得站不稳',
+    requires: { stance: ['mech'], slotTags: { torso: ['mech'] } },
+  },
+  {
+    id: 'mech_laser', name: '全屏肩炮', kind: 'move', grants: 'mk_laser_hi', notation: '自动 · 25 秒',
+    desc: '周期：蓄力 1.5 秒后一道激光横穿全屏，防不住；高位（蹲下躲）和低位（跳起躲）轮着来。打完散热 3 秒：挨打伤害 ×1.5，能被投',
+    requires: { stance: ['mech'], slotTags: { head: ['mech'] } },
+  },
+  {
+    id: 'mech_overdrive', name: '超载', kind: 'move', grants: 'mk_overdrive', notation: '自动 · 10 秒',
+    desc: '周期：推进器超载 5 秒，移动速度 +40%，追着人打。穿满 5 件机甲装备才有，打不掉',
+    requires: { stance: ['mech'], tags: { mech: 5 } },
   },
   {
     id: 'st_heavy_lp', name: '锤击', kind: 'normal', grants: 's_lp_heavy', replaces: 'stand.LP',

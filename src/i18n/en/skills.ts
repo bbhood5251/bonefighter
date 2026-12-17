@@ -688,4 +688,54 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Burst Palm',
     desc: 'Link move (Karate, Boxing, Iron Waltz, Tai Chi): → + LP. Slowest and hardest-hitting; goes after normals and cancels into Special Moves (e.g. Standing HP → Burst Palm → Whirlwind Kick)',
   },
+  heavy_frame: {
+    name: 'Heavy Frame',
+    notation: 'Passive',
+    desc: 'Mech stance: too heavy to jump (pressing up does nothing). With the Boss Aura it also cannot be thrown, except while venting after the shoulder cannon',
+  },
+  mech_armor: {
+    name: 'Armored Frame',
+    notation: 'Passive',
+    desc: 'Full-time armor: hits still deal damage but cause no hitstun, knockdown or launch, so it cannot be comboed (it can still block). Damage taken fills a break gauge; about 300 within 4 seconds breaks the armor: it is stunned for 2 seconds, takes 1.5× damage and can be comboed and thrown. No armor while venting after the shoulder cannon. Needs 5 mech pieces; cannot be broken off',
+  },
+  mech_repel: {
+    name: 'Armor Recoil',
+    notation: 'While blocking →P',
+    desc: 'Guard cancel: during blockstun from a high or mid attack, spends half a bar and blasts the attacker away with every jet. Invincible start, knocks down. Needs 5 mech pieces; cannot be broken off',
+  },
+  st_mech_lp: { name: 'Straight Punch', desc: 'Mech stance: Standing LP becomes a straight punch, the mech\'s fastest move. Launches on hit; long recovery when blocked' },
+  st_mech_hp: { name: 'Iron Fist', desc: 'Mech stance: Standing HP becomes a full-arm Iron Fist that launches on hit for huge damage. Very slow, long recovery when blocked' },
+  st_mech_lk: { name: 'Front Kick', desc: 'Mech stance: Standing LK becomes a front kick that sends close opponents flying' },
+  st_mech_hk: { name: 'Ground Quake', desc: 'Mech stance: Standing HK becomes a stomp that shakes the ground in front. Low, knocks down, big damage' },
+  st_mech_chk: { name: 'Arm Sweep', desc: 'Mech stance: Crouching HK becomes an arm sweeping along the floor. Long reach, launches on hit, very slow recovery' },
+  mech_flame: {
+    name: 'Leg Flamers',
+    notation: 'Auto · 8 s',
+    desc: 'Cycle: the shin nozzles blast the floor and a wave of fire runs both ways along the ground. Low, knocks down: jump over it or block low',
+  },
+  mech_jet: {
+    name: 'Jet Punch',
+    notation: 'Auto · 6 s',
+    desc: 'Cycle: the elbow jets fire and the mech charges a long way forward with a punch. Knocks down; very long recovery when blocked',
+  },
+  mech_missiles: {
+    name: 'Back Missiles',
+    notation: 'Auto · 12 s',
+    desc: 'Cycle: fires six missiles into the sky that land around the opponent. Red circles mark where they will hit',
+  },
+  mech_shield: {
+    name: 'Force Shield',
+    notation: 'Auto · 15 s',
+    desc: 'Cycle: raises a shield for 4 seconds. Hits deal a quarter damage and cause no hitstun; after 6 hits (heavy hits count as 2) it shatters and the mech staggers',
+  },
+  mech_laser: {
+    name: 'Full-Screen Cannon',
+    notation: 'Auto · 25 s',
+    desc: 'Cycle: after a 1.5 second charge a laser crosses the whole screen; it cannot be blocked. High (duck under it) and low (jump over it) alternate. Afterwards the mech vents for 3 seconds: it takes 1.5× damage and can be thrown',
+  },
+  mech_overdrive: {
+    name: 'Overdrive',
+    notation: 'Auto · 10 s',
+    desc: 'Cycle: the thrusters overload for 5 seconds, +40% movement speed to chase you down. Needs 5 mech pieces; cannot be broken off',
+  },
 };

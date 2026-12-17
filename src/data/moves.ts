@@ -84,7 +84,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -114,6 +114,13 @@ export interface MoveData {
      * 前面几下伤害 damage、硬直 hitstun、几乎不击退、不击倒；最后一下用招式本身的伤害 / 击倒 / 顿帧
      */
     hits?: { count: number; gap: number; damage: number; hitstun: number };
+    /** 前后各放一个：除了往前的这个，再往身后放一个一模一样、反着飞的（机甲的腿部喷火：火浪往两边走） */
+    both?: boolean;
+    /**
+     * 从天上落下来：一次放 count 个，落点以对手当时的位置为中心、每个隔 spread 像素排开；
+     * 第 k 个从 height + k × step 像素高处开始往下落（vy 写负的），碰到地面就没了。画面上落点先亮一个红圈（机甲的背部导弹）
+     */
+    rain?: { count: number; spread: number; height: number; step: number };
   };
   /**
    * 附加飞行道具：第 frame 帧（默认发生帧后 2 帧，拳头打出去之后）从这一招判定框的前端再放出 move 这一招的飞行道具（一般是 fx_ 开头、带 free 的）。
@@ -178,7 +185,24 @@ export interface MoveData {
   launchVy?: number;
   launchVx?: number;
   /** 魔法护盾：招式的第 frame 帧给自己套上，持续 life 帧（见 Fighter.shield） */
-  shield?: { frame: number; life: number };
+  shield?: { frame: number; life: number;
+    /**
+     * 能挨几下（不写 = 1 下就碎）。重的打击（顿帧 ≥ 10）一下算 2，飞行道具和轻的算 1。
+     * 写了 breakStun：挨满碎掉时自己被震得硬直这么多帧（机甲的力场护盾被打碎）
+     */
+    hits?: number; breakStun?: number };
+  /**
+   * 周期招式：不用按键，解锁后每过 period 帧自己出一次（站着、走着、蹲着能动的时候；放不了就等到能放的那一帧）。
+   * 第一次在开局 first 帧后（不写 = period）。alt：一次放自己、一次放 alt 那一招，轮着来（alt 不用解锁）。
+   * 头部装备打坏（雷达没了）周期 × 3/2；带 BOSS 气场的体力掉到一半以下周期 × 7/10（sim.ts 的 cyclePeriod）
+   */
+  cycle?: { period: number; first?: number; alt?: string };
+  /** 限时霸体：第 frame 帧起 life 帧内，出招中挨打都硬吃（照常扣血、不进硬直），每一招吃一下（Fighter.ironBody，机甲的超载霸体） */
+  ironBody?: { frame: number; life: number };
+  /** 散热破绽：这几帧挨打伤害 × pct%，带 BOSS 气场的「重型机体」也能被投（机甲的肩炮打完） */
+  vent?: { frames: [number, number]; pct: number };
+  /** 光束：判定框画成一道光，发生前画瞄准线（纯表现，机甲的肩炮） */
+  beam?: boolean;
   /** 这几帧角色不画出来（瞬移），纯表现 */
   vanish?: [number, number];
   /** 无敌帧区间 [from, to]（含） */
@@ -723,6 +747,137 @@ const list: MoveData[] = [
     hitboxes: [{ x: 40, y: 100, w: 50, h: 56 }],
     hurtExtend: { x: 16, y: 84, w: 58, h: 60 },
     damage: 125, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, armor: true,
+  },
+  // ---------------- 机甲站姿（巨像 MK-Ⅸ）：普通技全都又慢又重，够得远；跳不起来，所以没有空中的招。
+  // 巨像全程霸体（被动「装甲机体」）、接不上连段，所以普通技不靠连：打中就把人打飞、伤害大，被防住收招很长（对手能反打一下再跑）
+  {
+    // 直拳：机甲最快的一招，用来拦人，打中把人打得飘起来
+    id: 'mk_s_lp', name: '直拳', stance: 'stand', hitstop: 9, push: 900, anim: 's_lp_jab',
+    startup: 9, active: 3, recovery: 16,
+    hitboxes: [{ x: 44, y: 102, w: 48, h: 28 }],
+    hurtExtend: { x: 28, y: 104, w: 52, h: 24 },
+    damage: 70, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 500,
+    sound: { swing: 'whoosh_heavy' },
+  },
+  {
+    // 铁拳：整条胳膊往前轰出去，够得远，打中把人轰上天
+    id: 'mk_s_hp', name: '铁拳', stance: 'stand', ...HEAVY, hitstop: 14, push: 1400, anim: 's_hp',
+    startup: 18, active: 4, recovery: 28,
+    hitboxes: [{ x: 52, y: 92, w: 58, h: 36 }],
+    hurtExtend: { x: 30, y: 94, w: 66, h: 30 },
+    damage: 200, hitstun: 0, blockstun: 19, level: 'mid', launch: true, launchVy: 1500, launchVx: 400,
+    sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
+  },
+  {
+    // 前蹬：一脚把贴身的人蹬飞出去
+    id: 'mk_s_lk', name: '前蹬', stance: 'stand', hitstop: 9, push: 1300, anim: 's_lk_push',
+    startup: 11, active: 3, recovery: 18,
+    hitboxes: [{ x: 44, y: 44, w: 54, h: 30 }],
+    hurtExtend: { x: 20, y: 44, w: 60, h: 30 },
+    damage: 90, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 700, launchVx: 1100,
+  },
+  {
+    // 踩地震：一脚跺下去，脚前一片震起来，下段、击倒
+    id: 'mk_s_hk', name: '踩地震', stance: 'stand', ...HEAVY, hitstop: 13, push: 900, anim: 's_lk_stamp',
+    startup: 22, active: 6, recovery: 30,
+    hitboxes: [{ x: 30, y: 0, w: 70, h: 30 }],
+    hurtExtend: { x: 14, y: 0, w: 60, h: 34 },
+    damage: 160, hitstun: 0, blockstun: 21, level: 'low', knockdown: true, sound: { hit: 'hit_heavy' },
+  },
+  {
+    // 横扫臂：压低身子一条胳膊贴地横扫，距离远，打中把人掀飞，收招很慢
+    id: 'mk_c_hk', name: '横扫臂', stance: 'crouch', ...HEAVY, hitstop: 12, push: 1000, anim: 'c_hk_heavy',
+    startup: 16, active: 5, recovery: 32,
+    hitboxes: [{ x: 60, y: 6, w: 80, h: 26 }],
+    hurtExtend: { x: 24, y: 0, w: 100, h: 36 },
+    damage: 170, hitstun: 0, blockstun: 20, level: 'low', launch: true, launchVy: 1200, launchVx: 300,
+  },
+  {
+    // 装甲反冲（防反）：防住的硬直里全身喷气，用肩膀把人轰开。专治贴着它压防御
+    id: 'mk_repel', name: '装甲反冲', stance: 'stand', ...HEAVY, special: true, hitstop: 12, anim: 'cmd_shoulder',
+    command: { dir: 6, button: 'HP' }, guardCancel: 500, guardLevels: ['high', 'mid'],
+    startup: 6, active: 4, recovery: 26,
+    invuln: [0, 9],
+    advance: { from: 0, to: 9, vx: 500 },
+    hitboxes: [{ x: 30, y: 70, w: 70, h: 70 }],
+    hurtExtend: { x: 10, y: 70, w: 56, h: 70 },
+    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 2000,
+    sound: { swing: 'jump_jet', hit: 'hit_heavy' },
+  },
+  // ---------------- 机甲的周期招式（MoveData.cycle）：不用按键，到点自己出。每一招绑在一个部位上，那个部位打坏就没了
+  {
+    // 腿部喷火：小腿的喷口往地上喷，火浪贴着地往前后两边走半个屏幕。下段：跳过去，或者蹲着防
+    id: 'mk_flame', name: '腿部喷火', stance: 'stand', ...HEAVY, anim: 'sp_fireball',
+    cycle: { period: 480, first: 240 },
+    startup: 30, active: 1, recovery: 24,
+    hitboxes: [],
+    projectile: { frame: 29, x: 24, y: 0, w: 44, h: 28, vx: 900, life: 50, look: 'flame', both: true, always: true, unstoppable: true },
+    damage: 80, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
+    sound: { projectile: 'projectile', hit: 'hit_fire' },
+  },
+  {
+    // 喷气冲拳：手肘的喷口一喷，往前冲出约 300 像素一拳打过去。被防住收招很长，可以反击
+    id: 'mk_jet', name: '喷气冲拳', stance: 'stand', ...HEAVY, push: 1400, anim: 'cmd_shoulder', faceFoe: true,
+    cycle: { period: 360, first: 120 },
+    startup: 20, active: 12, recovery: 30,
+    advance: { from: 8, to: 31, vx: 1300 },
+    hitboxes: [{ x: 30, y: 70, w: 56, h: 70 }],
+    hurtExtend: { x: 10, y: 70, w: 56, h: 70 },
+    damage: 120, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, endOnContact: true,
+    sound: { swing: 'jump_jet', hit: 'hit_heavy' },
+  },
+  {
+    // 背部导弹：导弹舱往天上打六枚，落在对手周围；落点先亮红圈，一秒左右才砸下来
+    id: 'mk_missiles', name: '背部导弹', stance: 'stand', ...LIGHT, hitstop: 8, anim: 'sp_shoulder_cannon',
+    cycle: { period: 720, first: 420 },
+    startup: 24, active: 1, recovery: 20,
+    hitboxes: [],
+    projectile: {
+      frame: 23, x: 0, y: 0, w: 26, h: 30, vx: 0, vy: -900, life: 120, look: 'missile', free: true, always: true, unstoppable: true,
+      rain: { count: 6, spread: 70, height: 560, step: 45 },
+    },
+    damage: 40, hitstun: 18, blockstun: 12, level: 'mid',
+    sound: { projectile: 'projectile', hit: 'hit_fire' },
+  },
+  {
+    // 力场护盾：胸口的核心张开一层护盾，4 秒；能挨 6 下（重击算 2 下），打碎了机甲被震得站不稳
+    id: 'mk_shield', name: '力场护盾', stance: 'stand', ...LIGHT, anim: 'sp_parry',
+    cycle: { period: 900, first: 60 },
+    startup: 12, active: 1, recovery: 14,
+    hitboxes: [],
+    shield: { frame: 11, life: 240, hits: 6, breakStun: 50 },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  {
+    // 超载：推进器超载 5 秒，移动速度 +40%（按更轻的重量重算），追着打带跑的对手
+    id: 'mk_overdrive', name: '超载', stance: 'stand', ...LIGHT, anim: 'sp_parry',
+    cycle: { period: 600, first: 600 },
+    startup: 10, active: 1, recovery: 12,
+    hitboxes: [],
+    overload: { frame: 9, life: 300, pct: 8 },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  {
+    // 全屏肩炮（高位）：肩炮蓄力 1.5 秒（红色瞄准线），一道横穿全屏的激光打在站着的人头胸的高度，蹲下就躲开。
+    // 防不住；打完散热 3 秒：挨打伤害 ×1.5、能被投。和低位的轮着放
+    id: 'mk_laser_hi', name: '全屏肩炮', stance: 'stand', ...HEAVY, hitstop: 3, push: 0, anim: 'sp_shoulder_cannon', faceFoe: true,
+    cycle: { period: 1500, first: 900, alt: 'mk_laser_lo' },
+    startup: 90, active: 30, recovery: 180,
+    hitboxes: [{ x: 40, y: 112, w: 1400, h: 28 }],
+    multi: { count: 10, gap: 3, damage: 16, hitstop: 2 },
+    damage: 56, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
+    vent: { frames: [120, 299], pct: 150 },
+    sound: { hit: 'hit_fire' },
+  },
+  {
+    // 全屏肩炮（低位）：激光贴着地扫过去，跳起来躲开。比高位短，伤害一样
+    id: 'mk_laser_lo', name: '全屏肩炮·低', stance: 'stand', ...HEAVY, hitstop: 3, push: 0, anim: 'sp_shoulder_cannon', faceFoe: true,
+    startup: 90, active: 18, recovery: 180,
+    hitboxes: [{ x: 40, y: 0, w: 1400, h: 36 }],
+    multi: { count: 6, gap: 3, damage: 25, hitstop: 2 },
+    damage: 75, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
+    vent: { frames: [108, 287], pct: 150 },
+    sound: { hit: 'hit_fire' },
   },
   {
     id: 's_lp_waltz', name: '探掌', stance: 'stand', ...LIGHT, anim: 's_lp_palm',

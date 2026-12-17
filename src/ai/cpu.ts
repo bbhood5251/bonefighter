@@ -255,7 +255,9 @@ export class CpuController implements Controller {
     // 防御硬直里：有防反和能量时按概率用（每次被压制只掷一次），否则一直按着后
     if (f.state === 'blockstun') {
       const gc = this.guards(b, f);
-      if (gc && this.roll(`gc:${s.frame - f.stateFrame}`, this.parryRate() * 0.5)) {
+      // 装甲机体（巨像）的防反是它对付贴身压防御的主要手段：更常用
+      const gcRate = this.parryRate() * (b.passives.includes('mech_armor') ? 1.2 : 0.5);
+      if (gc && this.roll(`gc:${s.frame - f.stateFrame}`, Math.min(0.9, gcRate))) {
         this.queue = this.press(gc);
         return this.out(f, this.queue.shift()!);
       }
@@ -720,19 +722,22 @@ export class CpuController implements Controller {
     const far = gap - want;
     const hold = (d: number, n: number): Step[] => Array.from({ length: n }, () => ({ d, b: 0 }));
     const dur = () => P.thinkEvery + this.rng.int(2, 8);
+    // 重型机体（巨像）跳不起来：不考虑跳的动作。装甲机体全程霸体：不怕换血，一直往前压、不往后退
+    const canJump = !b.passives.includes('heavy_frame');
+    const tank = b.passives.includes('mech_armor') ? 1 : 0;
 
     // tags：这个动作算哪几种打法（小模型的建议按这个加权，见 ai/llm/decision.ts）；move：出的是哪一招
     const acts: { score: number; steps: () => Step[]; tags: TacticId[]; move?: string }[] = [
-      { score: 0.2 + st.aggression * 0.9 + urgency + (far > 20 ? 0.9 + this.guardiness * 0.8 : -0.6), steps: () => hold(6, dur()), tags: ['rush', 'throw'] },
-      { score: 0.1 + (1 - st.aggression) * 0.5 + (far < -30 ? 0.9 : -0.7), steps: () => hold(4, dur()), tags: ['zone', 'bait'] },
+      { score: 0.2 + st.aggression * 0.9 + urgency + (far > 20 ? 0.9 + this.guardiness * 0.8 : -0.6) + tank * 1.2, steps: () => hold(6, dur()), tags: ['rush', 'throw'] },
+      { score: 0.1 + (1 - st.aggression) * 0.5 + (far < -30 ? 0.9 : -0.7) - tank, steps: () => hold(4, dur()), tags: ['zone', 'bait'] },
       { score: 0.25 + (1 - st.aggression) * 0.5 + (Math.abs(far) < 40 ? 0.4 : 0), steps: () => hold(this.rng.chance(0.3) ? 2 : 5, dur()), tags: ['turtle', 'bait'] },
     ];
     if (far > 140) acts.push({ score: st.mobility * 1.3 + st.aggression * 0.4, steps: () => [{ d: 6, b: 0 }, { d: 5, b: 0 }, ...hold(6, this.rng.int(10, 30))], tags: ['rush'] });
-    if (far < -40 && gap < 180) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }], tags: ['retreat', 'zone'] });
+    if (far < -40 && gap < 180 && !tank) acts.push({ score: st.mobility * 0.9 + (1 - st.aggression) * 0.3, steps: () => [{ d: 4, b: 0 }, { d: 5, b: 0 }, { d: 4, b: 0 }], tags: ['retreat', 'zone'] });
     // 起跳：按住上撑过起跳准备（轻点一下是小跳）
     const jumpHold = (d: number) => hold(d, CHAR.jumpSquat + 1);
     // 跳入：向前跳，过了最高点按空中重攻击
-    if (gap > 110 && gap < 330) {
+    if (canJump && gap > 110 && gap < 330) {
       acts.push({
         score: st.jumpiness * 1.6 * (gap < 280 ? 1 : 0.4),
         steps: () => {
@@ -743,9 +748,9 @@ export class CpuController implements Controller {
         tags: ['jump_in'],
       });
     }
-    if (gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => jumpHold(this.rng.chance(0.5) ? 8 : 7), tags: ['retreat'] });
+    if (canJump && gap < 200) acts.push({ score: st.jumpiness * 0.3, steps: () => jumpHold(this.rng.chance(0.5) ? 8 : 7), tags: ['retreat'] });
     // 小跳压制：贴得比较近时轻点一下上往前小跳，过了最高点出跳轻脚 / 跳重脚（中段，逼对手站着防）
-    if (gap > 60 && gap < 150) {
+    if (canJump && gap > 60 && gap < 150) {
       acts.push({
         score: (st.aggression * 0.5 + st.pressure * 0.5) * st.jumpiness * 1.2,
         steps: () => [{ d: 9, b: 0 }, ...hold(5, CHAR.jumpSquat + 14 + this.rng.int(-1, 2)), { d: 5, b: this.rng.chance(0.6) ? IN.LK : IN.HK }],
@@ -753,7 +758,7 @@ export class CpuController implements Controller {
       });
     }
     // 有鹰落踢：远一点也敢跳过去，空中层看准时机下冲
-    if (gap > 160 && gap < 460 && b.specials.some((id) => moveOf(b, id).dive)) {
+    if (canJump && gap > 160 && gap < 460 && b.specials.some((id) => moveOf(b, id).dive)) {
       acts.push({
         score: (0.6 + st.jumpiness + st.aggression * 0.6) * this.p.habits.special,
         steps: () => [...jumpHold(9), ...hold(5, 40 - CHAR.jumpSquat)],
@@ -790,7 +795,8 @@ export class CpuController implements Controller {
         // 够得着：攻击性高、出得快、伤害高的更想出；被防不安全的按冒险程度扣分
         score = 0.5 + st.aggression * 0.9 + urgency * 0.6 + o.m.damage / 150 - o.m.startup / 25;
         const adv = blockAdv(o.m);
-        if (adv < -4) score -= (1 - st.risk) * Math.min(1.4, -adv / 10);
+        // 全程霸体的不怕被反打（反打也打不断它），被防住亏一点就不太在意
+        if (adv < -4) score -= (1 - st.risk) * Math.min(1.4, -adv / 10) * (tank ? 0.3 : 1);
         // 刚好在最远处戳的招（立回大师的 footsies）
         if (r - gap < 30) score += 0.2;
         // 对手一直在防：打击多半被挡，还会把自己推远，不如贴上去投

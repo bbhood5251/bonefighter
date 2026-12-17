@@ -132,6 +132,21 @@ export const STANCES: readonly Stance[] = [
     crouch: { ...REF_POSES.crouch, torso: -60, neck: -16, upper_arm_R: 104, forearm_R: -52, hand_R: -28, upper_arm_L: 128, forearm_L: -84, hand_L: -24 },
     idleRate: 0.45, idleAmp: 0.7, yaw: 34, jump: 'jump_taichi', walk: 'walk_taichi',
   }),
+  stance({
+    // 机甲：巨型机甲 BOSS「巨像」的站姿。身子笔直、两脚分得很开、膝盖几乎不弯（重得跳不起来），
+    // 两条粗手臂垂在身前、小臂端平像两门炮；待机是液压那种又慢又小的起伏
+    id: 'mech', name: tr('机甲', 'Mech'),
+    desc: tr('笔直宽站、膝盖锁死，两条粗臂端在身前，液压呼吸又慢又沉', 'Upright and wide with locked knees, heavy arms held level in front, slow hydraulic breathing'),
+    guard: {
+      ...G, torso: -90, neck: 0,
+      upper_arm_R: 130, forearm_R: -60, hand_R: 0, upper_arm_L: 140, forearm_L: -70, hand_L: 0,
+      // 两条腿左右对称地斜撑开、膝盖几乎不弯（两只脚一样高）
+      ...legs(58, 4, 118, 4),
+    },
+    // 蹲下：和空手道一样蹲，两条胳膊还端在身前
+    crouch: { ...REF_POSES.crouch, upper_arm_R: 125, forearm_R: -60, upper_arm_L: 135, forearm_L: -70 },
+    idleRate: 0.4, idleAmp: 0.5, yaw: 30,
+  }),
 ];
 
 export const DEFAULT_STANCE = 'karate';

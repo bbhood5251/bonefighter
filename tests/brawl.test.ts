@@ -40,7 +40,8 @@ describe('brawl', () => {
       heavy: ['shield_back', ['sp_dropkick']],
       ironwaltz: ['mb_skates', ['sp_flipblade']],
     };
-    expect(Object.keys(STARTERS).sort()).toEqual(STANCES.map((s) => s.id).sort());
+    // 机甲（巨像 BOSS 的站姿）跳不起来，不进横板过关
+    expect(Object.keys(STARTERS).sort()).toEqual(STANCES.map((s) => s.id).filter((id) => id !== 'mech').sort());
     for (const [stance, [itemId, moves]] of Object.entries(want)) {
       const w = make('s', stance);
       const b = w.actors[0].build;

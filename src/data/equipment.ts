@@ -147,6 +147,24 @@ const BOSS_GEAR: EquipItem[] = [
   { id: 'mds_head', name: '大师马·混元巾', slot: 'head', stats: { str: 2, agi: 4, end: 2, wgt: 1 }, tags: ['boss', 'thunder'], parts: [] },
   { id: 'mds_back', name: '大师马·阴阳图', slot: 'back', stats: { str: 3, agi: 3, end: 2, wgt: 1, mag: 4 }, tags: ['boss', 'thunder'], parts: [] },
   { id: 'mds_hands', name: '大师马·推手', slot: 'hands', stats: { str: 10, agi: 4, end: 0, wgt: 1 }, tags: ['boss', 'thunder'], parts: [] },
+  // 巨像 MK-Ⅸ（巨型机甲，图在 gear-packs/mech.cjs）：一身重甲。每个部位对应一个周期技能（头 = 肩炮、背 = 导弹、身体 = 护盾、手臂 = 喷气冲拳、腿 = 喷火），
+  // 部位打坏那个技能就没了。数值是草稿，技能接进来时再调
+  {
+    id: 'mk_head', name: '巨像·指挥舱', slot: 'head', stats: { str: 2, agi: -1, end: 6, wgt: 8 }, tags: ['boss', 'mech', 'metal', 'heavy'],
+    parts: [head('mk_helm', [22, 42], true), part('torso', 'mk_cannon', [24, 63], { rotation: 90, layer: 'behind' })],
+  },
+  { id: 'mk_chest', name: '巨像·护盾核心', slot: 'torso', stats: { str: 1, agi: -2, end: 12, wgt: 14 }, tags: ['boss', 'mech', 'metal', 'heavy'], parts: [torso('mk_chest', [29, 62])] },
+  { id: 'mk_back', name: '巨像·导弹舱', slot: 'back', stats: { str: 3, agi: -1, end: 3, wgt: 10 }, tags: ['boss', 'mech', 'metal', 'heavy'], parts: [back('mk_pod', [44, 20])] },
+  {
+    id: 'mk_arms', name: '巨像·推进臂', slot: 'arms', stats: { str: 3, agi: 0, end: 5, wgt: 9 }, tags: ['boss', 'mech', 'metal', 'heavy'],
+    parts: [pair('upper_arm_R', 'mk_pauldron', [10, 18]), { ...pair('forearm_R', 'mk_vambrace', [1, 11]), thrusters: [[6, 25]] }],
+  },
+  { id: 'mk_hands', name: '巨像·铁拳', slot: 'hands', stats: { str: 9, agi: -1, end: 1, wgt: 7 }, tags: ['boss', 'mech', 'metal', 'fist'], parts: [pair('hand_R', 'mk_fist', [5, 16])] },
+  {
+    id: 'mk_legs', name: '巨像·喷火腿', slot: 'legs', stats: { str: 1, agi: -1, end: 6, wgt: 10 }, tags: ['boss', 'mech', 'metal'],
+    parts: [pair('thigh_R', 'mk_cuisse', [3, 13]), { ...pair('shin_R', 'mk_shin', [5, 12]), thrusters: [[45, 27]], thrustDir: -60 }],
+  },
+  { id: 'mk_feet', name: '巨像·踏地靴', slot: 'feet', stats: { str: 3, agi: -1, end: 3, wgt: 9 }, tags: ['boss', 'mech', 'metal', 'kick'], parts: [pair('foot_R', 'mk_stomper', [6, 13])] },
 ];
 
 /**

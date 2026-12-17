@@ -1013,6 +1013,9 @@ Object.assign(items, require('../gear-packs/silver-exorcist.cjs').art);
 // 照参考图画的，图在 gear-packs/taichi.cjs
 Object.assign(items, require('../gear-packs/taichi.cjs').art);
 
+// 巨像 MK-Ⅸ（巨型机甲 BOSS），原创设计，图在 gear-packs/mech.cjs
+Object.assign(items, require('../gear-packs/mech.cjs').art);
+
 // ================= 九套套装的身体外观、发型、表情和立绘（<前缀>_*）=================
 // 原创设计，画法和每套的配置在 gear-packs/bodies.cjs。立绘里要叠上每套的头部 / 身体装备，所以放在最后、把已经画好的图传进去
 Object.assign(items, require('../gear-packs/bodies.cjs').build(items));

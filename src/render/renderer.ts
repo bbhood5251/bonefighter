@@ -2,7 +2,7 @@ import { CHAR } from '../data/character';
 import { movePhase } from '../data/moves';
 import type { EquipViews, Mood } from '../equipment/types';
 import { SUB } from '../logic/fixed';
-import { moveOf, type FighterBuild } from '../logic/build';
+import { moveOf, scaleBox, type FighterBuild } from '../logic/build';
 import {
   INTRO_FRAMES,
   STAGE_WIDTH,
@@ -17,6 +17,9 @@ import {
   AUTO_SKILLS,
   radarBroken,
   radarPeriod,
+  venting,
+  ARMOR_BREAK_DMG,
+  ARMOR_BREAK_STUN,
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
 import { WHIP_REACH, clipMeta, strikeLimb } from './animations';
@@ -249,8 +252,12 @@ export class Renderer {
       const van = f.move && f.state === 'attack' ? moveOf(s.builds[i], f.move.id).vanish : undefined;
       // 誓言觉醒：变身期间一直发更厚的金光（最后 2 秒一闪一闪）
       const awake = (f.awaken ?? 0) > 0 && ((f.awaken ?? 0) > 120 || s.frame % 8 < 5);
-      if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup || awake, awake);
+      // 限时霸体（机甲的超载霸体）：期间一直发霸体的光，最后 1 秒一闪一闪
+      const iron = (f.ironBody ?? 0) > 0 && ((f.ironBody ?? 0) > 60 || s.frame % 8 < 5);
+      if (!van || f.move!.frame < van[0] || f.move!.frame >= van[1]) this.drawFighter(s, f, i, looks[i], fx.armorFlash[i] > 0 || sup || awake || iron, awake);
+      if (f.move && f.state === 'attack' && moveOf(s.builds[i], f.move.id).beam) this.drawBeam(s, f, i as 0 | 1);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
+      if (s.builds[i].passives.includes('mech_armor') && f.state !== 'ko') this.drawArmorGauge(s, f, i as 0 | 1);
       if ((f.overload ?? 0) > 0) this.drawOverload(s, f);
       if ((f.awaken ?? 0) > 0 && f.zap) this.drawThunder(s, f);
     }
@@ -923,6 +930,80 @@ export class Renderer {
     return this.glow;
   }
 
+  /**
+   * 光束招（MoveData.beam，机甲的全屏肩炮）：发生前沿判定框的中线画一道闪烁的红色瞄准线、炮口一团越聚越亮的光；
+   * 判定帧画成一道粗激光（外面一层红、里面白芯）；之后散热的几帧机身上冒白汽
+   */
+  private drawBeam(s: GameState, f: Fighter, i: 0 | 1): void {
+    const ctx = this.ctx;
+    const b = s.builds[i];
+    const mv = f.move!;
+    const m = moveOf(b, mv.id);
+    const hb = m.hitboxes[0];
+    if (!hb) return;
+    const w = worldBox(f, scaleBox(hb, b.sizePct));
+    const x0 = (f.facing > 0 ? w.x0 : w.x1) / SUB;
+    const x1 = (f.facing > 0 ? w.x1 : w.x0) / SUB;
+    const cy = GROUND_Y - (w.y0 + w.y1) / 2 / SUB;
+    const half = (w.y1 - w.y0) / SUB / 2;
+    const start = m.startup - 1;
+    const end = start + m.active;
+    ctx.save();
+    ctx.lineCap = 'round';
+    if (mv.frame < start) {
+      const t = mv.frame / Math.max(1, start);
+      // 瞄准线：越到后面越亮、闪得越快
+      if (s.frame % (t > 0.7 ? 4 : 8) < (t > 0.7 ? 3 : 6)) {
+        ctx.setLineDash([10, 8]);
+        ctx.strokeStyle = `rgba(255,60,80,${0.35 + 0.5 * t})`;
+        ctx.lineWidth = 1.5 + t * 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x0, cy);
+        ctx.lineTo(x1, cy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // 炮口聚光
+      const r = 4 + t * 12;
+      ctx.fillStyle = `rgba(255,80,100,${0.25 + 0.3 * t})`;
+      ctx.beginPath();
+      ctx.arc(x0, cy, r * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255,230,235,${0.5 + 0.5 * t})`;
+      ctx.beginPath();
+      ctx.arc(x0, cy, r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mv.frame < end) {
+      const wob = 1 + Math.sin(s.frame * 1.7) * 0.12;
+      const layers: [string, number][] = [
+        ['rgba(255,40,70,0.25)', half * 2.6 * wob],
+        ['rgba(255,70,90,0.7)', half * 1.5 * wob],
+        ['rgba(255,240,245,1)', half * 0.55],
+      ];
+      for (const [color, width] of layers) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(x0, cy);
+        ctx.lineTo(x1, cy);
+        ctx.stroke();
+      }
+    } else if (venting(s, i)) {
+      // 散热：背上冒白汽
+      const size = b.sizePct / 100;
+      const bx = f.x / SUB - f.facing * 26 * size;
+      const by = GROUND_Y - f.y / SUB - 140 * size;
+      for (let k = 0; k < 6; k++) {
+        const t = ((s.frame * 2 + k * 23) % 70) / 70;
+        ctx.fillStyle = `rgba(235,240,245,${0.5 * (1 - t)})`;
+        ctx.beginPath();
+        ctx.arc(bx - f.facing * t * 20 + Math.sin(k * 1.9 + s.frame * 0.1) * 8, by - t * 60, 6 + t * 14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   /** 魔法护盾：罩住全身的一层火色光罩，快到时间时闪烁 */
   private drawShield(s: GameState, f: Fighter): void {
     const ctx = this.ctx;
@@ -932,22 +1013,69 @@ export class Renderer {
     const size = s.builds[s.fighters.indexOf(f)]?.sizePct ?? 100;
     const y = GROUND_Y - f.y / SUB - (92 * size) / 100;
     const pulse = 1 + Math.sin(s.frame * 0.25) * 0.03;
+    // 能挨好几下的力场护盾（机甲）是青色的，按体格放大，剩的下数越少越淡
+    const field = f.shieldHits !== undefined;
+    const k = field ? size / 100 : 1;
+    const fade = field ? 0.45 + 0.55 * Math.min(1, Math.max(0, f.shieldHits! / 6)) : 1;
     ctx.save();
-    ctx.fillStyle = 'rgba(255,150,60,0.10)';
-    ctx.strokeStyle = 'rgba(255,190,110,0.75)';
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = field ? 'rgba(60,220,255,0.10)' : 'rgba(255,150,60,0.10)';
+    ctx.strokeStyle = field ? 'rgba(120,235,255,0.8)' : 'rgba(255,190,110,0.75)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(x, y, 56 * pulse, 104 * pulse, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, 56 * pulse * k, 104 * pulse * k, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     // 绕着转的两道亮弧
-    ctx.strokeStyle = 'rgba(255,240,200,0.9)';
+    ctx.strokeStyle = field ? 'rgba(220,252,255,0.9)' : 'rgba(255,240,200,0.9)';
     ctx.lineWidth = 2;
     for (const k of [0, Math.PI]) {
       const a = s.frame * 0.12 + k;
       ctx.beginPath();
-      ctx.ellipse(x, y, 56 * pulse, 104 * pulse, 0, a, a + 0.7);
+      ctx.ellipse(x, y, 56 * pulse * k, 104 * pulse * k, 0, a, a + 0.7);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /**
+   * 装甲机体的破甲槽：头顶一条小槽，挨的伤害攒进来（从黄到红），攒满就破甲。
+   * 破甲中：槽变成倒计时，头顶闪「破甲」，身上冒火花
+   */
+  private drawArmorGauge(s: GameState, f: Fighter, i: 0 | 1): void {
+    const ctx = this.ctx;
+    const size = s.builds[i].sizePct ?? 100;
+    const x = f.x / SUB;
+    const top = GROUND_Y - f.y / SUB - (172 * size) / 100;
+    const broken = f.armorBreak ?? 0;
+    const k = broken > 0 ? broken / ARMOR_BREAK_STUN : Math.min(1, (f.armorDmg ?? 0) / ARMOR_BREAK_DMG);
+    if (!broken && k <= 0) return;
+    const W = 64;
+    const H = 6;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,10,16,0.75)';
+    ctx.fillRect(x - W / 2 - 2, top - H - 2, W + 4, H + 4);
+    ctx.fillStyle = broken ? '#ff3a3a' : k > 0.75 ? '#ff6a2a' : k > 0.45 ? '#ffb21f' : '#ffe07a';
+    ctx.fillRect(x - W / 2, top - H, W * k, H);
+    if (broken) {
+      if (s.frame % 10 < 7) {
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#0b0a10';
+        ctx.strokeText(tr('破甲', 'ARMOR BREAK'), x, top - H - 6);
+        ctx.fillStyle = '#ff5040';
+        ctx.fillText(tr('破甲', 'ARMOR BREAK'), x, top - H - 6);
+      }
+      // 身上蹦火花：位置按帧数算，纯表现
+      ctx.fillStyle = '#ffd060';
+      for (let n = 0; n < 5; n++) {
+        const t = s.frame * 0.7 + n * 2.1;
+        const sx = x + Math.sin(t * 1.3) * 34 * (size / 100);
+        const sy = GROUND_Y - f.y / SUB - (60 + ((n * 37 + s.frame * 3) % 90)) * (size / 100);
+        ctx.fillRect(sx, sy, 3, 3);
+      }
     }
     ctx.restore();
   }
@@ -1028,6 +1156,46 @@ export class Renderer {
     const ctx = this.ctx;
     const b = projectileBox(s, p);
     const pd = projMove(s, p).projectile;
+    if (pd?.rain && (p.vy ?? 0) < 0) {
+      // 从天上落的（机甲的背部导弹）：落点先亮一个红圈，越接近地面圈越小越亮
+      const mx = (b.x0 + b.x1) / 2 / SUB;
+      const h = Math.min(1, p.y / SUB / 500);
+      const rr = 14 + h * 18;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,50,70,${0.9 - h * 0.5})`;
+      ctx.fillStyle = `rgba(255,50,70,${0.25 - h * 0.15})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(mx, GROUND_Y - 2, rr, rr * 0.25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pd?.look === 'flame') {
+      // 贴地火浪：一排上下窜的火舌，前面高、后面低，快没了的时候变矮
+      const mx = (b.x0 + b.x1) / 2 / SUB;
+      const wdt = (b.x1 - b.x0) / SUB;
+      const tall = (b.y1 - b.y0) / SUB * 1.6 * Math.min(1, p.life / 12);
+      const dir = p.vx > 0 ? 1 : -1;
+      ctx.save();
+      const tongues: [string, number][] = [['rgba(255,90,30,0.55)', 1], ['rgba(255,170,60,0.85)', 0.7], ['rgba(255,245,190,0.95)', 0.38]];
+      for (const [color, k] of tongues) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(mx - (dir * wdt) / 2 - dir * 16, GROUND_Y);
+        for (let n = 0; n <= 6; n++) {
+          const fx0 = mx - (dir * wdt) / 2 + (dir * wdt * n) / 6;
+          const hh = tall * k * (0.45 + 0.55 * (n / 6)) * (0.75 + 0.25 * Math.sin(s.frame * 0.9 + n * 1.7));
+          ctx.lineTo(fx0 - dir * 4, GROUND_Y - hh);
+          ctx.lineTo(fx0 + dir * 3, GROUND_Y - hh * 0.55);
+        }
+        ctx.lineTo(mx + (dir * wdt) / 2 + dir * 6, GROUND_Y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     if (pd?.look === 'mine') {
       // 地雷：贴在地上的一圈符文，没生效时暗，生效后一明一暗；快消失时闪
       const mx = (b.x0 + b.x1) / 2 / SUB;

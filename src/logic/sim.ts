@@ -310,10 +310,56 @@ function autoSkills(s: GameState, i: 0 | 1): void {
   });
 }
 
+/** 周期招式能自己出手的状态：站着、走着、蹲着（跑、跳、挨打、出招中都等着） */
+const CYCLE_READY: ReadonlySet<StateKind> = new Set<StateKind>(['idle', 'walkF', 'walkB', 'crouch']);
+
+/** 这一招现在的周期（帧）：雷达没了 × 3/2；带 BOSS 气场、体力掉到一半以下 × 7/10 */
+export function cyclePeriod(s: GameState, i: 0 | 1, m: MoveData): number {
+  let p = m.cycle!.period;
+  if (radarBroken(s, i)) p = Math.trunc((p * 3) / 2);
+  const b = s.builds[i];
+  if (b.passives.includes('boss_aura') && s.fighters[i].hp * 2 < b.maxHp) p = Math.trunc((p * 7) / 10);
+  return Math.max(1, p);
+}
+
+/**
+ * 周期招式（MoveData.cycle）：各自计时，到点而且能动就自己出这一招；同一帧有几招到点，按解锁的顺序放第一个，其余的接着等。
+ * 部位打坏换了构成，那一招不在 moves 里了就不再计时
+ */
+function cycleMoves(s: GameState, i: 0 | 1): void {
+  const f = s.fighters[i];
+  const b = s.builds[i];
+  if (s.phase !== 'fight' || f.hp <= 0) return;
+  const ids = b.moves.filter((id) => moveOf(b, id).cycle);
+  if (!ids.length) return;
+  const t = (f.cycle ??= {});
+  const n = (f.cycleN ??= {});
+  let fired = false;
+  for (const id of ids) {
+    const m = moveOf(b, id);
+    const period = cyclePeriod(s, i, m);
+    // 第一次在 first 帧后：起点往回拨
+    t[id] ??= period - (m.cycle!.first ?? period);
+    if (++t[id] < period || fired) continue;
+    if (!CYCLE_READY.has(f.state) || f.y !== 0 || f.move) continue;
+    const k = n[id] ?? 0;
+    const alt = m.cycle!.alt;
+    const go = alt && k % 2 === 1 && moveOf(b, alt) ? alt : id;
+    f.crouching = false;
+    beginMove(s, i, go);
+    t[id] = 0;
+    n[id] = k + 1;
+    fired = true;
+  }
+}
+
 function regenerate(s: GameState): void {
   s.fighters.forEach((f, i) => {
     f.calm++;
-    if (f.shield) f.shield--;
+    if (f.shield && --f.shield === 0) {
+      f.shieldHits = undefined;
+      f.shieldBreak = undefined;
+    }
     if (f.wakeInv) f.wakeInv--;
     if (f.awaken && --f.awaken === 0) {
       f.awakenCut = undefined;
@@ -327,7 +373,12 @@ function regenerate(s: GameState): void {
       if (f.overloadRepair) repairGear(s, i as 0 | 1, f.overloadRepair);
       f.overloadRepair = undefined;
     }
+    if (f.ironBody) f.ironBody--;
+    // 装甲机体：破甲倒计时；没破甲时破甲槽每帧回落 1
+    if (f.armorBreak) f.armorBreak--;
+    else if (f.armorDmg) f.armorDmg--;
     autoSkills(s, i as 0 | 1);
+    cycleMoves(s, i as 0 | 1);
   });
 }
 
@@ -477,7 +528,12 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       }
       if (mv.slip && m.slipBehind) slipStep(s, i, m.slipBehind);
       if (mv.close && m.closeIn) closeStep(s, i, m.closeIn);
-      if (m.shield && mv.frame === m.shield.frame) f.shield = m.shield.life;
+      if (m.shield && mv.frame === m.shield.frame) {
+        f.shield = m.shield.life;
+        f.shieldHits = m.shield.hits;
+        f.shieldBreak = m.shield.breakStun;
+      }
+      if (m.ironBody && mv.frame === m.ironBody.frame) f.ironBody = m.ironBody.life;
       if (m.overload && mv.frame === m.overload.frame) startOverload(s, i, m.overload);
       if (m.awaken && mv.frame === m.awaken.frame) {
         f.awaken = Math.max(1, m.awaken.life);
@@ -634,7 +690,8 @@ function groundControl(s: GameState, i: 0 | 1): void {
   const fwd = (held & forwardBit(f.facing)) !== 0;
   const back = (held & backBit(f.facing)) !== 0;
   const running = f.state === 'run';
-  if (held & IN.UP) {
+  // 被动「重型机体」：太重了跳不起来，按上当没按
+  if (held & IN.UP && !b.passives.includes('heavy_frame')) {
     enter(f, 'jumpSquat');
     // 在起跳时重置（被打落地不会经过 land()）
     f.airActionUsed = false;
@@ -1573,6 +1630,26 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   // 回受：吸收了几下，推出去的波动就加几成伤害
   const boost = m.absorb && f.move?.absorbed ? f.move.absorbed * m.absorb.bonus : 0;
   const dy = pr.volley && n % 2 ? (pr.volley.dy ?? 0) : 0;
+  // 从天上落下来（机甲的背部导弹）：落点以对手为中心排开，一个比一个高一点，先后砸下来
+  if (pr.rain) {
+    const foe = s.fighters[i === 0 ? 1 : 0];
+    const { count, spread, height, step } = pr.rain;
+    for (let k = 0; k < count; k++) {
+      const x = foe.x + Math.trunc(((2 * k - (count - 1)) * spread * SUB) / 2);
+      s.projectiles.push({ owner: i, moveId: m.id, x, y: (height + k * step) * SUB, vx: 0, vy: pr.vy ?? -600, life: pr.life + Math.trunc((k * step * SUB) / Math.max(1, -(pr.vy ?? -600))) });
+    }
+    return;
+  }
+  // 前后各放一个（机甲的腿部喷火）
+  if (pr.both) {
+    s.projectiles.push({
+      owner: i, moveId: m.id,
+      x: f.x - scalePx(pr.x, s.builds[i].sizePct) * SUB * f.facing,
+      y: f.y + scalePx(pr.y, s.builds[i].sizePct) * SUB,
+      vx: -pr.vx * f.facing,
+      life: pr.life,
+    });
+  }
   s.projectiles.push({
     owner: i,
     moveId: m.id,
@@ -2027,10 +2104,46 @@ function canGrab(s: GameState, ai: 0 | 1): boolean {
   const di = ai === 0 ? 1 : 0;
   const d = s.fighters[di];
   if (d.y !== 0 || !THROWABLE.has(d.state)) return false;
+  // 带 BOSS 气场的「重型机体」抓不动，只有散热的时候能投
+  if (unthrowable(s, di)) return false;
   // 无敌中（后跳起手、升龙等）抓不到
   const bd = s.builds[di];
   if ((hurtboxes(d, bd).length === 0 && !(evading(d, bd) && d.state === 'attack')) || inInvuln(d, bd)) return false;
   return Math.abs(d.x - a.x) <= grabRange(m.grab.range, s.builds[ai], bd) * SUB;
+}
+
+/** 抓不动：带 BOSS 气场的「重型机体」，散热破绽（MoveData.vent）以外的时候 */
+export function unthrowable(s: GameState, i: 0 | 1): boolean {
+  const p = s.builds[i].passives;
+  return p.includes('heavy_frame') && p.includes('boss_aura') && !venting(s, i) && !(s.fighters[i].armorBreak ?? 0);
+}
+
+/** 装甲机体（被动 mech_armor）：破甲槽攒到这么多伤害就破甲 */
+export const ARMOR_BREAK_DMG = 300;
+/** 破甲后瘫多少帧（期间没有霸体、能被连段和投、受伤加成） */
+export const ARMOR_BREAK_STUN = 120;
+/** 破甲期间受伤 × 这么多 % */
+export const ARMOR_BREAK_PCT = 150;
+
+/** 现在是不是全程霸体：有被动「装甲机体」，没破甲、没在散热、还没倒下 */
+export function mechArmor(s: GameState, i: 0 | 1): boolean {
+  const f = s.fighters[i];
+  return (
+    s.builds[i].passives.includes('mech_armor') &&
+    !(f.armorBreak ?? 0) &&
+    !venting(s, i) &&
+    f.state !== 'knockdown' &&
+    f.state !== 'ko' &&
+    f.state !== 'thrown'
+  );
+}
+
+/** 正在散热（MoveData.vent 的那几帧）：挨打加伤、能被投。返回加伤的百分比，不在散热 = 0 */
+export function venting(s: GameState, i: 0 | 1): number {
+  const f = s.fighters[i];
+  if (f.state !== 'attack' || !f.move) return 0;
+  const v = moveOf(s.builds[i], f.move.id).vent;
+  return v && f.move.frame >= v.frames[0] && f.move.frame <= v.frames[1] ? v.pct : 0;
 }
 
 /**
@@ -2296,7 +2409,19 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
 
   // 魔法护盾：吃掉一下打击（只掉四分之一的血、不进硬直），护盾碎掉。投技和超必杀不管它
   if ((d.shield ?? 0) > 0 && !m.grab && !m.super) {
-    d.shield = 0;
+    // 能挨好几下的护盾（机甲的力场护盾）：重击算 2 下，挨满才碎；碎的时候写了 breakStun 就被震得硬直
+    const left = (d.shieldHits ?? 1) - (heavy && !projectile ? 2 : 1);
+    d.shieldHits = left;
+    if (left <= 0) {
+      d.shield = 0;
+      if (d.shieldBreak && d.y === 0) {
+        d.move = null;
+        enter(d, 'hitstun');
+        d.crouching = false;
+        d.stun = d.shieldBreak;
+        s.events.push({ kind: 'clash', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, move: m.id });
+      }
+    }
     const dmg = Math.max(1, Math.trunc((base * pct) / 400));
     d.hp = Math.max(0, d.hp - dmg);
     d.calm = 0;
@@ -2311,11 +2436,12 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
 
   // 被动「霸体」：带 armor 标记的招式在出判定前硬吃一击，照常扣血但不进入硬直
   const dm = d.move && d.state === 'attack' ? moveOf(s.builds[di], d.move.id) : null;
+  // 限时霸体（机甲的超载霸体）：出招中挨打都硬吃，每一招吃一下；散热的招（肩炮）不算
+  const iron = !!dm && (d.ironBody ?? 0) > 0 && !dm.vent && !m.grab;
   if (
-    dm?.armor &&
+    dm &&
     !d.move!.armored &&
-    d.move!.frame < dm.startup - 1 &&
-    s.builds[di].passives.includes('armor')
+    (iron || (dm.armor && d.move!.frame < dm.startup - 1 && s.builds[di].passives.includes('armor')))
   ) {
     d.move!.armored = true;
     const dmg = guardCut(s, di, Math.max(1, Math.trunc((base * pct) / 100)));
@@ -2352,6 +2478,42 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     if (!just && !s.builds[di].passives.includes('shield_guard')) wearGear(s, ai, h, Math.trunc((base * pct) / 100), true, projectile);
     if (!projectile && a.move && m.endOnContact) endRun(a, m);
     startAdv(s, ai, 'block');
+    return;
+  }
+
+  // 装甲机体（巨像）：全程霸体——防不住的打击照常掉血，但不进硬直、不倒、不被击飞，所以接不上连段。
+  // 挨的伤害攒进破甲槽，攒满就破甲：瘫 ARMOR_BREAK_STUN 帧，期间没有霸体、受伤加成
+  if (!m.grab && mechArmor(s, di)) {
+    let raw = zapDmg(a, Math.trunc((base * pct) / 100));
+    if (h.quick) raw = Math.trunc((raw * QUICK_DMG_PCT) / 100);
+    const dmg = guardCut(s, di, Math.max(1, raw));
+    d.hp = Math.max(0, d.hp - dmg);
+    d.calm = 0;
+    if (!projectile && a.move) a.move.hit = true;
+    if (!projectile && a.move && m.endOnContact) endRun(a, m);
+    drain(s, ai, dmg, m);
+    if (!m.super && !m.guardCancel && !m.cost) gainMeter(s, ai, (dmg * 12 * s.builds[ai].meterPct) / 1000);
+    gainMeter(s, di, dmg / 2);
+    s.events.push({ kind: 'armor', attacker: ai, x: h.x, y: h.y, heavy, combo: 0, damage: dmg, move: m.id });
+    wearGear(s, ai, h, dmg, false, projectile);
+    if (d.hp === 0) {
+      d.move = null;
+      launch(s, di, h.dir, CHAR.airHitVy);
+      enter(d, 'ko');
+      endRound(s, ai);
+      return;
+    }
+    d.armorDmg = (d.armorDmg ?? 0) + dmg;
+    if (d.armorDmg >= ARMOR_BREAK_DMG && d.y === 0) {
+      d.armorDmg = 0;
+      d.armorBreak = ARMOR_BREAK_STUN;
+      d.move = null;
+      enter(d, 'hitstun');
+      d.crouching = false;
+      d.stun = ARMOR_BREAK_STUN;
+      d.combo = 0;
+      s.events.push({ kind: 'clash', attacker: ai, x: h.x, y: h.y, heavy: true, combo: 0, damage: 0, move: m.id });
+    }
     return;
   }
 
@@ -2467,6 +2629,8 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
     d.stun = m.hitstun;
     applyPush(s, ai, h, projectile);
   }
+  // 破甲中挨打：硬直不比剩下的破甲时间短（不然被轻拳一碰反而提前缓过来）
+  if ((d.armorBreak ?? 0) > 0 && d.state === 'hitstun') d.stun = Math.max(d.stun, d.armorBreak!);
   // 打背后：回身踢打中就转过来、对手背对自己；穿身招先穿过去，到了对手身后再转（slipStep）
   if (!projectile && a.move && d.hp > 0) {
     if (m.turnFoe) faceBack(a, d);
@@ -2491,7 +2655,10 @@ export function hpScalePct(pct: number, foeMaxHp: number): number {
 }
 
 function guardCut(s: GameState, di: 0 | 1, dmg: number): number {
-  return s.builds[di].passives.includes('shield_guard') ? Math.max(1, Math.trunc((dmg * 9) / 10)) : dmg;
+  // 散热破绽（机甲的肩炮打完）：挨打伤害 × vent.pct%
+  const vent = venting(s, di) || ((s.fighters[di].armorBreak ?? 0) > 0 ? ARMOR_BREAK_PCT : 0);
+  const d = vent ? Math.trunc((dmg * vent) / 100) : dmg;
+  return s.builds[di].passives.includes('shield_guard') ? Math.max(1, Math.trunc((d * 9) / 10)) : d;
 }
 
 /** 碰到就停的招（冲锋）：直接跳到收招第一帧，不再前冲 */

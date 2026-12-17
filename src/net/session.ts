@@ -200,6 +200,8 @@ export class RollbackSession {
     this.rollbackTo = null;
     const snap = this.snapshots.get(from);
     if (!snap) throw new Error(`rollback snapshot missing for frame ${from}`);
+    // 恢复成存档的样子：存档以后才加上的字段（预测错的那几帧里放出的替身 decoys 等）要删掉，不然两边对不上
+    for (const k of Object.keys(this.state) as (keyof GameState)[]) if (!(k in snap)) delete this.state[k];
     Object.assign(this.state, structuredClone(snap));
     const n = this.frame - from;
     for (let f = from; f < this.frame; f++) this.simulate(f, out);
