@@ -11,6 +11,8 @@ import {
   withoutBossGear,
 } from './equipment/registry';
 import { isAdmin } from './account/admin';
+import { putKitStage } from './account/builtinSync';
+import { kitStage, kitStageOverride } from './data/kitStages';
 import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
@@ -797,9 +799,17 @@ function uiState(): UiState {
   };
 }
 
+/** 这一场的舞台：对战电脑 / 观战时对手配了舞台（data/kitStages.ts）就用它，否则照自己选的；联机按双方构成算 */
+function currentStage(): string {
+  if (net) return autoStage(state.builds);
+  const opp = MODE === 'cpu' || MODE === 'watch' ? kitStage(pickedKit(1)) : undefined;
+  if (opp && STAGES.some((st) => st.id === opp)) return opp;
+  return stagePref === 'auto' ? autoStage(state.builds) : stagePref;
+}
+
 function draw(): void {
   // 两边配色一模一样（同一套装打镜像）时，2P 退回它那一侧默认的配色，不然分不清谁是谁
-  renderer.setStage(stagePref === 'auto' || net ? autoStage(state.builds) : stagePref);
+  renderer.setStage(currentStage());
   const mirror = !!shownColors[0] && shownColors[0] === shownColors[1];
   renderer.draw(state, fx, uiState(), [
     { ...stanceViews(0, shownStances[0]), stance: stanceById(shownStances[0]), victory: shownVictories[0], body: bodyById(shownBodies[0]).shape, palette: paletteFor(0, shownColors[0]) },
@@ -943,11 +953,39 @@ function togglePause(): void {
     MODE === 'cpu' ? tr(`对手：${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}`, `Opponent: ${oppLabel(opponents[1])}<br>${opponents[1].kit.blurb}`) : '',
     buttons,
   );
+  // 管理员：给这个对手定舞台（全服生效）
+  const oppKit = MODE === 'cpu' || MODE === 'watch' ? pickedKit(1) : null;
+  if (oppKit && isAdmin()) box.append(kitStagePicker(oppKit));
   // 一键技能：对战电脑只配自己的，双人对战两边都能配；观战和联机不能改
   if (MODE === 'cpu') withQuick(box, [0]);
   else if (MODE === 'versus') withQuick(box, [0, 1]);
   pauseEl.replaceChildren(box);
   pauseEl.hidden = false;
+}
+
+/** 管理员用：这个对手的舞台下拉框，改了马上存到服务器、全服生效（「出厂」= 用 data/kits.ts 里写的） */
+function kitStagePicker(kit: Kit): HTMLElement {
+  const row = document.createElement('label');
+  row.className = 'kit-stage-pick';
+  row.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:center;margin:8px 0;font-size:13px;';
+  const name = (id: string | undefined) => (id ? (STAGES.find((st) => st.id === id)?.name ?? id) : tr('跟随玩家设置', "Player's choice"));
+  const sel = document.createElement('select');
+  sel.append(
+    new Option(tr(`出厂（${name(kit.stage)}）`, `Default (${name(kit.stage)})`), ''),
+    ...STAGES.map((st) => new Option(st.name, st.id)),
+  );
+  sel.value = kitStageOverride(kit.id) ?? '';
+  const status = document.createElement('span');
+  sel.addEventListener('change', () => {
+    sel.disabled = true;
+    status.textContent = tr('保存中…', 'Saving…');
+    putKitStage(kit.id, sel.value || null)
+      .then(() => (status.textContent = tr('已保存（全服）', 'Saved (all players)')))
+      .catch((e: unknown) => (status.textContent = tr(`保存失败：${(e as Error).message}`, `Save failed: ${(e as Error).message}`)))
+      .finally(() => (sel.disabled = false));
+  });
+  row.append(tr(`🛠 ${kit.name} 的舞台`, `🛠 ${kit.name}'s stage`), sel, status);
+  return row;
 }
 
 function closePause(): void {

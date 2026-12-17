@@ -20,6 +20,11 @@ export interface Kit {
   tagline?: string;
   /** BOSS：只当电脑对手，玩家选不到（穿的是带 boss 标签的装备） */
   boss?: boolean;
+  /**
+   * 和这个对手打的舞台（背景），写 render/stage.ts 里 STAGES 的 id；不写 = 照玩家自己选的舞台 / 「自动」。
+   * 管理员还能在对战电脑的暂停菜单里全服改（data/kitStages.ts），改了的盖过这里
+   */
+  stage?: string;
 }
 
 /** 一位玩家这一局的完整样子：装备 + 站姿 + 胜利动作 + 体型 + 配色 */
@@ -108,7 +113,7 @@ const KIT_LIST: Kit[] = [
 const BOSS_LIST: Kit[] = [
   {
     id: 'ma_dashuai', name: '大师马', boss: true, blurb: '探掌、连鞭、金鸡独立、白鹤分脚、托天掌、仆步下势、腾空蹬脚、三鞭、四鞭、五鞭、接化发、雷附、扑袭',
-    stance: 'taichi', victory: 'bow', body: 'standard:110:110', tagline: '太极宗师：借力打力，一掌把人按出场外',
+    stance: 'taichi', victory: 'bow', stage: 'gl_hall', body: 'standard:110:110', tagline: '太极宗师：借力打力，一掌把人按出场外',
     colors: 'hair:e8e4dc,skin:d9b28f,gi:f1ede2,pants:1f1f24,neon:f4f4f4',
     loadout: {
       skin: 'bw_body', face: 'bw_face', hair: 'bw_hair',
@@ -119,7 +124,7 @@ const BOSS_LIST: Kit[] = [
     // 巨型机甲：重型机体跳不起来、抓不动，靠部位上的周期招式压人（肩炮、导弹、喷火、喷气冲拳、护盾、霸体），每个部位打坏就少一招。
     // 肩炮打完散热 3 秒是主要的反打机会
     id: 'colossus', name: '巨像 MK-Ⅸ', boss: true, blurb: '直拳、铁拳、前蹬、踩地震、横扫臂、腿部喷火、喷气冲拳、背部导弹、力场护盾、超载、全屏肩炮、装甲反冲',
-    stance: 'mech', victory: 'cross', body: 'standard:125:130', tagline: '超重的装甲巨像：跳不起来、打不出硬直，近身挨一下就上天。打一下就跑',
+    stance: 'mech', victory: 'cross', stage: 'px_factory', body: 'standard:125:130', tagline: '超重的装甲巨像：跳不起来、打不出硬直，近身挨一下就上天。打一下就跑',
     colors: 'skin:3a404c,gi:2b313b,pants:1f242c,neon:1fe4ff',
     loadout: { skin: 'pa_body', face: 'pa_face', head: 'mk_head', torso: 'mk_chest', back: 'mk_back', arms: 'mk_arms', hands: 'mk_hands', legs: 'mk_legs', feet: 'mk_feet' },
   },

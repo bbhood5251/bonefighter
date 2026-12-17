@@ -176,6 +176,16 @@ describe('服务器', () => {
     expect((await call('GET', '/api/overrides')).json.moves).toEqual({});
     expect((await call('PUT', '/api/overrides/move/s_hp', { patch: 'x' }, boss)).status).toBe(400);
   });
+
+  it('对手的舞台：管理员定、谁都能读、删掉就还原', async () => {
+    const boss = (await call('POST', '/api/login', { name: 'Boss', password: 'secret1' })).json.token;
+    const pleb = (await call('POST', '/api/login', { name: 'pleb', password: 'secret1' })).json.token;
+    expect((await call('PUT', '/api/overrides/kit/colossus', { patch: { stage: 'neon' } }, pleb)).status).toBe(403);
+    expect((await call('PUT', '/api/overrides/kit/colossus', { patch: { stage: 'neon' } }, boss)).status).toBe(200);
+    expect((await call('GET', '/api/overrides')).json.kits).toEqual({ colossus: { stage: 'neon' } });
+    expect((await call('DELETE', '/api/overrides/kit/colossus', undefined, boss)).status).toBe(200);
+    expect((await call('GET', '/api/overrides')).json.kits).toEqual({});
+  });
 });
 
 describe('联机', () => {

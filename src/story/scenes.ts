@@ -78,14 +78,33 @@ export const STORIES: readonly BossStory[] = [
       { do: 'say', who: 'boss', text: ['没有闪。', "Didn't dodge."], frames: 90 },
     ],
   },
+  {
+    // 大师马之前的一关：巨型机甲
+    kit: 'colossus',
+    challenge: [
+      { do: 'cutIn', who: 'boss', tag: ['强敌乱入', 'A CHALLENGER APPROACHES'], text: ['你必须被终结。', 'You must be terminated.'], frames: 170, sfx: 'clash' },
+    ],
+    defeat: [
+      { do: 'bars', on: true },
+      { do: 'focus', who: 'boss', zoom: 1.5 },
+      { do: 'wait', frames: 30 },
+      { do: 'say', who: 'boss', text: ['我还会回来。', "I'll be back."], frames: 140 },
+    ],
+  },
 ];
 
 export function storyOf(kitId: string): BossStory | undefined {
   return STORIES.find((s) => s.kit === kitId);
 }
 
-/** 对战电脑的路线：连胜 wins 场之后，下一个对手换成这个 BOSS（按 wins 从小到大排，以后可以一路排下去） */
-export const ARCADE_ROUTE: readonly { wins: number; kit: string }[] = [{ wins: 3, kit: 'ma_dashuai' }];
+/**
+ * 对战电脑的路线：连胜 wins 场之后，下一个对手换成这个 BOSS（按 wins 从小到大排，以后可以一路排下去）。
+ * 每打赢 4 个普通对手遇到一个 BOSS：4 胜 → 巨像，再赢 4 个（连胜 9，BOSS 那一场也算一胜）→ 大师马（最后一个，打赢通关）
+ */
+export const ARCADE_ROUTE: readonly { wins: number; kit: string }[] = [
+  { wins: 4, kit: 'colossus' },
+  { wins: 9, kit: 'ma_dashuai' },
+];
 
 /** 连胜 streak 场之后该打的 BOSS（没有就是普通随机对手） */
 export function arcadeBossAt(streak: number): string | undefined {

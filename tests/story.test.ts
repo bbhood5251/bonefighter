@@ -31,10 +31,20 @@ describe('剧本数据', () => {
     for (const s of STORIES) expect(BOSS_KITS.some((k) => k.id === s.kit), s.kit).toBe(true);
   });
 
-  it('连胜 3 场后挑战大师马，它是最后一个 BOSS', () => {
-    expect(arcadeBossAt(2)).toBeUndefined();
-    expect(arcadeBossAt(3)).toBe('ma_dashuai');
+  it('每打赢 4 个对手遇到一个 BOSS：先巨像，再大师马（最后一个）', () => {
+    for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 10]) expect(arcadeBossAt(n), String(n)).toBeUndefined();
+    expect(arcadeBossAt(4)).toBe('colossus');
+    expect(arcadeBossAt(9)).toBe('ma_dashuai');
     expect(isFinalBoss('ma_dashuai')).toBe(true);
+    expect(isFinalBoss('colossus')).toBe(false);
+  });
+
+  it('巨像：乱入「你必须被终结」，被打败「我还会回来」', () => {
+    const c = storyOf('colossus')!;
+    const lines = (s?: Cutscene) => (s ?? []).flatMap((st) => ('text' in st ? [st.text[0]] : []));
+    expect(lines(c.challenge).join()).toContain('你必须被终结');
+    expect(lines(c.defeat).join()).toContain('我还会回来');
+    expect(c.defeat?.[0]).toEqual({ do: 'bars', on: true });
   });
 
   it('大师马：乱入「年轻人要讲武德」，开场「好自为之」，被打败「我大意了」', () => {
