@@ -179,6 +179,10 @@ export interface Projectile {
   hit?: number;
   /** 多段的飞行道具：还要等几帧才判定下一下 */
   cd?: number;
+  /** 多段的飞行道具缠住了对手（projectile.hits.lift）：跟着对手走、把人一路托高 */
+  latch?: boolean;
+  /** 多段的飞行道具：第一下打中时的连击修正（%），后面几下照用 */
+  scale?: number;
   /** 伤害加成 %（回受：每吸收一下 +absorb.bonus%），不写 = 0 */
   boost?: number;
 }

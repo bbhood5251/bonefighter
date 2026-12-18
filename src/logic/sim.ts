@@ -1691,6 +1691,16 @@ function updateProjectiles(s: GameState): void {
   for (const p of s.projectiles) {
     // 到了最远距离就停住（波动剑的剑气）
     const stop = projMove(s, p).projectile?.stop;
+    if (p.latch) {
+      // 缠住对手（炎龙波）：贴着对手走，对手被托高就跟着往上；对手顿帧时不算间隔，免得一路下来升不高
+      const t = s.fighters[p.owner === 0 ? 1 : 0];
+      const dir = Math.sign(p.vx) || 1;
+      p.x = t.x - dir * 30 * SUB;
+      p.y = Math.max(0, t.y - 40 * SUB);
+      if (p.cd && t.hitstop <= 0) p.cd--;
+      p.life--;
+      continue;
+    }
     if (stop === undefined || projMove(s, p).projectile!.life - p.life < stop) p.x += p.vx;
     // 多段的飞行道具（炎龙波）打中一下后隔几帧才判定下一下
     if (p.cd) p.cd--;
@@ -1767,7 +1777,9 @@ function updateProjectiles(s: GameState): void {
         }
         if (p.dodged) continue;
       }
-      for (const hu of hurtboxes(d, s.builds[di])) {
+      // 缠住对手的多段飞行道具（炎龙波）：被托在空中的对手不受「空中最多挨几下」的限制，一路打完
+      const hurts = p.latch && d.state === 'airHit' ? stanceBoxes(d, s.builds[di], 'air') : hurtboxes(d, s.builds[di]);
+      for (const hu of hurts) {
         const o = overlap(box, worldBox(d, hu));
         if (o) {
           // 不动的陷阱：把人往远离主人的方向炸
@@ -1780,14 +1792,23 @@ function updateProjectiles(s: GameState): void {
           const hm = v && (p.n ?? 0) < v.count - 1
             ? { ...pm, damage: v.damage, hitstun: v.hitstun, knockdown: false, launch: false, hitstop: Math.min(pm.hitstop, 6) }
             : more
-              ? { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: false, hitstop: 5, push: 150 }
+              ? mh!.lift
+                ? { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: true, launchVy: mh!.lift, launchVx: mh!.carry ?? 0, hitstop: 5, push: 150 }
+                : { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: false, hitstop: 5, push: 150 }
               : pm;
           const bm = p.boost ? { ...hm, damage: Math.trunc((hm.damage * (100 + p.boost)) / 100) } : hm;
-          applyHit(s, p.owner, { m: bm, ...center(o), dir, quick: p.quick }, true);
+          // 多段（炎龙波）整招用第一下打中时的连击修正（这一下是第 combo + 1 下）
+          if (mh && p.scale === undefined) p.scale = Math.max(30, 100 - 10 * Math.max(0, d.combo + 1 - 2));
+          applyHit(s, p.owner, { m: bm, ...center(o), dir, quick: p.quick, ...(mh ? { scale: p.scale } : {}) }, true);
           // 附带的小飞行道具（腕炮喷射）打中了也接着喷完（画得出来），只是不再打第二下
           if (more) {
             p.hit = (p.hit ?? 0) + 1;
             p.cd = mh!.gap;
+            // 打中（不是被防）就缠住对手，直到打完；剩下的时间至少够打完
+            if (mh!.lift && d.state === 'airHit') {
+              p.latch = true;
+              p.life = Math.max(p.life, (mh!.count - p.hit) * (mh!.gap + 8) + 4);
+            }
           } else if (pm.projectile!.free) p.dodged = true;
           else p.life = 0;
           break;
@@ -2005,6 +2026,8 @@ interface HitInfo {
   quick?: boolean;
   /** 投出去 / 甩出去的那一下（landThrow）：穿刺招这一下不再挑人 */
   release?: boolean;
+  /** 多段飞行道具（炎龙波）：整招按第一下打中时的连击修正算，不用这一下的 */
+  scale?: number;
 }
 
 function findHit(s: GameState, ai: 0 | 1): HitInfo | null {
@@ -2570,7 +2593,7 @@ function applyHitCore(s: GameState, ai: 0 | 1, h: HitInfo, projectile: boolean):
   if (d.combo === 1) d.longStun = undefined;
   if (m.repeatKnockdown && !again) d.longStun = [...(d.longStun ?? []), m.id];
   // 连击伤害修正：第 3 下起每下 -10%，最低 30%
-  let scale = Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
+  let scale = h.scale ?? Math.max(30, 100 - 10 * Math.max(0, d.combo - 2));
   // 多段招式整招只按第一段打中时的修正算，不然段数越多越亏
   if (m.multi && !projectile && a.move) {
     scale = a.move.scale ?? scale;

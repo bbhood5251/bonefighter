@@ -100,24 +100,59 @@ describe('炎柱', () => {
 });
 
 describe('炎龙波', () => {
-  it('一格能量的飞行道具超必杀：隔着大半个场地打中五下，最后一下击倒，总伤害两百多', () => {
-    const s = fight(mage(), 400);
+  // 按住 / 不按：对手站着、蹲着、一出招就跳；贴身、中距离、远距离
+  const cases: [string, number, (t: number) => number][] = [];
+  for (const gap of [80, 300, 600]) {
+    cases.push([`站着 ${gap}`, gap, () => 0], [`蹲着 ${gap}`, gap, () => D], [`起跳 ${gap}`, gap, (t) => (t === 4 ? IN.UP : 0)]);
+  }
+
+  it.each(cases)('一格能量的飞行道具超必杀：八下全中、一路把人托高，最后一下打飞、落地击倒（%s）', (_n, gap, p2) => {
+    const s = fight(mage(), gap);
     s.fighters[0].meter = CHAR.meterBar;
     const hp = s.fighters[1].hp;
-    const ev = run(s, qcb2(IN.HK), 160);
+    const ev: HitEvent[] = [];
+    let peak = 0;
+    let downed = false;
+    for (let t = 0; t < 320; t++) {
+      step(s, [qcb2(IN.HK)[t] ?? 0, p2(t)]);
+      ev.push(...s.events);
+      peak = Math.max(peak, s.fighters[1].y / SUB);
+      if (s.fighters[1].state === 'knockdown') downed = true;
+    }
     expect(ev.some((e) => e.kind === 'super' && e.move === 'su_flare')).toBe(true);
     const hits = ev.filter((e) => e.kind === 'hit' && e.move === 'su_flare');
-    expect(hits).toHaveLength(5);
-    expect(hp - s.fighters[1].hp).toBeGreaterThanOrEqual(200);
-    expect(hits[4].damage).toBeGreaterThan(hits[0].damage * 2);
+    expect(hits).toHaveLength(MOVES.su_flare.projectile!.hits!.count);
+    expect(hp - s.fighters[1].hp).toBeGreaterThanOrEqual(300);
+    expect(peak).toBeGreaterThan(200);
+    expect(downed).toBe(true);
     expect(s.fighters[0].meter).toBeLessThan(CHAR.meterBar);
   });
 
-  it('被防也是五下，最后一下之后火龙就没了', () => {
+  it('一下比一下高；法师早就能动了，对手落地前有时间追打', () => {
     const s = fight(mage(), 300);
     s.fighters[0].meter = CHAR.meterBar;
-    const ev = run(s, qcb2(IN.HK), 160, R);
-    expect(ev.filter((e) => e.kind === 'block' && e.move === 'su_flare')).toHaveLength(5);
+    const ys: number[] = [];
+    let last = -1;
+    let free = -1;
+    let land = -1;
+    for (let t = 0; t < 320; t++) {
+      step(s, [qcb2(IN.HK)[t] ?? 0, 0]);
+      for (const e of s.events) if (e.kind === 'hit' && e.move === 'su_flare') { ys.push(s.fighters[1].y); last = t; }
+      if (free < 0 && t > 10 && s.fighters[0].state === 'idle') free = t;
+      if (last >= 0 && land < 0 && s.fighters[1].state === 'knockdown') land = t;
+    }
+    for (let k = 2; k < ys.length; k++) expect(ys[k]).toBeGreaterThan(ys[k - 1]);
+    expect(free).toBeLessThan(last);
+    expect(land - last).toBeGreaterThanOrEqual(40);
+  });
+
+  it('被防就不缠人：几下都被挡住，火龙走完就没了', () => {
+    const s = fight(mage(), 300);
+    s.fighters[0].meter = CHAR.meterBar;
+    const ev = run(s, qcb2(IN.HK), 200, R);
+    expect(ev.filter((e) => e.kind === 'block' && e.move === 'su_flare').length).toBeGreaterThanOrEqual(4);
+    expect(ev.some((e) => e.kind === 'hit' && e.move === 'su_flare')).toBe(false);
+    expect(s.fighters[1].y).toBe(0);
     expect(s.projectiles.some((p) => p.moveId === 'su_flare')).toBe(false);
   });
 

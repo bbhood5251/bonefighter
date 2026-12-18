@@ -111,9 +111,11 @@ export interface MoveData {
     stop?: number;
     /**
      * 多段：打中（或被防）后不消失，接着往前走，每隔 gap 帧再判定一次，一共 count 下（炎龙波）。
-     * 前面几下伤害 damage、硬直 hitstun、几乎不击退、不击倒；最后一下用招式本身的伤害 / 击倒 / 顿帧
+     * 前面几下伤害 damage、硬直 hitstun、几乎不击退、不击倒；最后一下用招式本身的伤害 / 击倒 / 顿帧。
+     * lift：打中（不是被防）后缠住对手——前面每一下把人往上托 lift（子像素/帧）、往前带 carry，
+     * 飞行道具跟着对手走（对手顿帧时也停、间隔不算），一路把人推高，最后一下照招式的 launchVy 打飞，好追打
      */
-    hits?: { count: number; gap: number; damage: number; hitstun: number };
+    hits?: { count: number; gap: number; damage: number; hitstun: number; lift?: number; carry?: number };
     /** 前后各放一个：除了往前的这个，再往身后放一个一模一样、反着飞的（机甲的腿部喷火：火浪往两边走） */
     both?: boolean;
     /**
@@ -1699,9 +1701,10 @@ const list: MoveData[] = [
     hitboxes: [],
     projectile: {
       frame: 8, x: 80, y: 10, w: 150, h: 150, vx: 700, life: 110, look: 'dragon', pierce: true,
-      hits: { count: 5, gap: 7, damage: 32, hitstun: 22 },
+      // 打中后缠住对手：八下，一下比一下高，最后一下把人掀上天，落地前还能追打
+      hits: { count: 8, gap: 6, damage: 22, hitstun: 22, lift: 660, carry: 300 },
     },
-    damage: 112, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, anim: 'sp_fireball',
+    damage: 100, hitstun: 0, blockstun: 22, level: 'mid', knockdown: true, launch: true, launchVy: 1200, launchVx: 160, anim: 'sp_fireball',
     sound: { swing: 'whoosh_fire', hit: 'hit_fire', projectile: 'projectile_fire' },
   },
   {

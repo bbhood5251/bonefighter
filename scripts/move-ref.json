@@ -1628,13 +1628,14 @@
   "startup": 9,
   "active": 1,
   "recovery": 28,
-  "damage": 112,
+  "damage": 100,
   "level": "mid",
   "input": "214214K",
   "flags": [
    "magic",
    "projectile",
-   "knockdown"
+   "knockdown",
+   "launch"
   ]
  },
  "su_quake": {
