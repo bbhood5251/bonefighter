@@ -22,6 +22,7 @@ import {
   ARMOR_BREAK_STUN,
 } from '../logic/sim';
 import type { Decoy, Fighter, GameState, Projectile } from '../logic/types';
+import type { SpectatorView } from '../ai/spectator';
 import { WHIP_REACH, clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
@@ -68,6 +69,8 @@ export interface UiState {
   notice?: string;
   /** 剧情演出中（story/director.ts）：藏起血条和回合字样，镜头 / 远处的人按演出来 */
   cinema?: CinemaView;
+  /** 观战者技能（ai/spectator.ts）：两边各四个槽的冷却，和各自的按键提示。血条下面画一排 */
+  spectator?: { sides: [SpectatorView, SpectatorView]; keys: [string[], string[]] };
 }
 
 /** 躺在地上时，地面以下还画这么多像素（身体的描边、影子那一圈） */
@@ -733,6 +736,50 @@ export class Renderer {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = broken ? color : '#f2f4ff';
     ctx.fillText(String(Math.ceil((period - got) / 60)), x, y + 0.5);
+    ctx.restore();
+  }
+
+  /**
+   * 观战者技能：能量条下面一排四格，每格是一个技能（按键 + 招式名），底色从左往右涨 = 冷却攒了多少。
+   * 好了的亮起来；好了但现在放不出来（能量不够）的发暗；按了在等角色能动的闪；头被打坏（周期拉长）没好的用红色
+   */
+  private drawSpectatorHud(v: SpectatorView, keys: string[], x: number, y: number, left: boolean, neon: string): void {
+    const ctx = this.ctx;
+    const W = 90;
+    const H = 21;
+    const GAP = 4;
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    v.slots.forEach((slot, k) => {
+      if (!slot.name) return;
+      const px = left ? x + k * (W + GAP) : x - (k + 1) * (W + GAP) + GAP;
+      const color = slot.ready ? (slot.usable ? neon : '#8b93a7') : v.broken ? '#ff3b5c' : '#aeb7c8';
+      ctx.fillStyle = 'rgba(8,6,12,0.82)';
+      ctx.fillRect(px, y, W, H);
+      ctx.fillStyle = hexAlpha(color, slot.ready ? (slot.usable ? 0.45 : 0.2) : 0.3);
+      ctx.fillRect(px, y, Math.round(W * slot.frac), H);
+      const flash = slot.pending && Math.floor(performance.now() / 120) % 2 === 0;
+      ctx.strokeStyle = flash ? '#ffffff' : hexAlpha(color, slot.ready ? 1 : 0.55);
+      ctx.lineWidth = flash ? 2 : 1;
+      ctx.strokeRect(px + 0.5, y + 0.5, W - 1, H - 1);
+      // 按键
+      ctx.font = `bold 12px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = slot.ready && slot.usable ? '#0a0810' : '#f2f4ff';
+      if (slot.ready && slot.usable) {
+        ctx.fillStyle = color;
+        ctx.fillRect(px + 2, y + 2, 15, H - 4);
+        ctx.fillStyle = '#0a0810';
+      }
+      ctx.fillText(keys[k] ?? '', px + 9.5, y + H / 2 + 0.5);
+      // 招式名：放不下就截短
+      ctx.textAlign = 'left';
+      ctx.font = `13px ${FONT}`;
+      ctx.fillStyle = slot.ready && slot.usable ? '#f2f4ff' : 'rgba(242,244,255,0.6)';
+      let name = slot.name;
+      while (name.length > 1 && ctx.measureText(name).width > W - 24) name = name.slice(0, -1);
+      ctx.fillText(name, px + 21, y + H / 2 + 0.5);
+    });
     ctx.restore();
   }
 
@@ -1801,6 +1848,7 @@ export class Renderer {
       this.drawGearHud(s, i, left ? x + gap : x + barW - gap, top + barH + 9, left, neon);
       this.drawRadarHud(s, i, left ? x + barW - 62 : x + 62, top + barH + 16);
       this.drawMeter(f.meter, left ? x : x + barW, top + barH + 38, left, neon);
+      if (ui.spectator) this.drawSpectatorHud(ui.spectator.sides[i], ui.spectator.keys[i], left ? x : x + barW, top + barH + 54, left, neon);
       // 回合胜场：菱形灯
       for (let w = 0; w < 2; w++) {
         const cx = left ? x + barW - 18 - w * 22 : x + 18 + w * 22;

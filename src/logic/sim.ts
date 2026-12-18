@@ -776,7 +776,7 @@ export function normalsOf(s: GameState, i: 0 | 1): FighterBuild['normals'] {
   return out;
 }
 
-function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
+export function canUseMove(s: GameState, i: 0 | 1, id: string): boolean {
   const m = moveOf(s.builds[i], id);
   // 超必杀：能量不够就当没这招（同样的指令会落到普通必杀技上）
   if ((m.super || m.cost) && s.fighters[i].meter < meterCost(s.fighters[i], m)) return false;

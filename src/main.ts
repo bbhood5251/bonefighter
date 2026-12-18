@@ -41,7 +41,8 @@ import { createController, type Controller } from './ai/controller';
 import { SoundDirector } from './audio/director';
 import { Synth } from './audio/synth';
 import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
-import { WatchPanel, type WatchSettings } from './ui/watchPanel';
+import { WatchPanel, loadWatchSettings, type WatchSettings } from './ui/watchPanel';
+import { Spectator } from './ai/spectator';
 import { AdvisedController, Advisor, backendFor, thoughtText } from './ai/llm/advisor';
 import { llmReady, loadLlmConfig } from './ai/llm/jev';
 import { CpuController } from './ai/cpu';
@@ -89,7 +90,10 @@ const cpuBase: CpuConfig = {
 function newOpponent(seed = randomSeed()): Opponent {
   return { cfg: { ...cpuBase, seed }, kit: KITS[new Rng(`${seed}#kit`).int(0, KITS.length - 1)] };
 }
-let opponents: [Opponent, Opponent] = [newOpponent(), newOpponent(params.get('seed') ?? undefined)];
+/** 观战时在设置里固定的种子（'' = 随机）；地址里的 seed1 / seed 优先 */
+let watchSeeds: [string, string] = MODE === 'watch' ? [loadWatchSettings().seed1, loadWatchSettings().seed2] : ['', ''];
+const rollOpponents = (): [Opponent, Opponent] => [newOpponent(watchSeeds[0] || undefined), newOpponent(watchSeeds[1] || undefined)];
+let opponents: [Opponent, Opponent] = [newOpponent(params.get('seed1') ?? (watchSeeds[0] || undefined)), newOpponent(params.get('seed') ?? (watchSeeds[1] || undefined))];
 
 /** 选人界面选的套装（null = 我的配装，即配装面板里保存的那一套）。只用于这一局，不写进保存的配置 */
 let picks: [Kit | null, Kit | null] = [null, null];
@@ -551,9 +555,24 @@ const watchPanel =
           cpu = advised(cpu);
           cpu0 = advised(cpu0);
         },
+        onSeeds(w) {
+          watchSeeds = [w.seed1, w.seed2];
+          // 只换种子变了的那一边；清空（改回随机）、固定成现在这个的不用重开，下一场起生效
+          const next = opponents.map((o, i) => (watchSeeds[i] && watchSeeds[i] !== o.cfg.seed ? newOpponent(watchSeeds[i]) : o)) as [Opponent, Opponent];
+          if (next[0] === opponents[0] && next[1] === opponents[1]) return;
+          opponents = next;
+          newMatch(false);
+          applyWatch(w);
+          showNotice(tr(`P1：${oppLabel(opponents[0])}　P2：${oppLabel(opponents[1])}`, `P1: ${oppLabel(opponents[0])}  P2: ${oppLabel(opponents[1])}`), 4000);
+        },
+        seeds: () => [opponents[0].cfg.seed, opponents[1].cfg.seed],
         onClose: () => watchPanel?.close(),
       })
     : null;
+/** 观战者技能（ai/spectator.ts）：按键让某一边放它的一键技能，冷却按雷达周期 */
+const spectator = new Spectator();
+let watchSkills = false;
+const SPECTATOR_KEY_LABELS: [string[], string[]] = [['U', 'I', 'J', 'K'], ['4', '5', '1', '2']];
 /** 逻辑步进的快慢（1 = 正常）。只有观战能调 */
 let simSpeed = 1;
 /** 等回答：小模型的请求在路上时对局停住 */
@@ -577,6 +596,7 @@ function drawThoughts(): void {
 function applyWatch(w: WatchSettings): void {
   simSpeed = w.speed / 100;
   waitForLlm = w.wait;
+  watchSkills = w.skills;
   if (w.dmgPct === 100) delete state.rules;
   else state.rules = { dmgPct: w.dmgPct };
 }
@@ -747,10 +767,14 @@ function tick(): void {
   if (MODE !== 'training' && matchOver()) return;
   if (waitForLlm && advisors().some((a) => a?.waiting)) return;
   state.training.p2AutoBlock = devices.dummy === 'block';
-  const inputs = devices.read();
+  let inputs = devices.read();
   // 电脑只读局面、只给按键，和人按键盘走同一条路
   if (devices.dummy === 'cpu') inputs[1] = cpu.decide(state, 1);
-  if (MODE === 'watch') inputs[0] = cpu0.decide(state, 0);
+  if (MODE === 'watch') {
+    inputs[0] = cpu0.decide(state, 0);
+    // 观战者按的技能键盖在电脑这一帧的按键上
+    if (watchSkills) inputs = spectator.apply(state, devices.readRaw(), inputs);
+  }
   step(state, inputs);
   fx.step(state);
   sound.ingest(state.frame, state.events, state);
@@ -773,6 +797,7 @@ function uiState(): UiState {
           : `P2 · ${oppLabel(opponents[1])}`,
     notice: performance.now() < notice.until && !cut?.active ? notice.text : undefined,
     cinema: cut?.active ? cut.view(state) : undefined,
+    spectator: MODE === 'watch' && watchSkills ? { sides: [spectator.view(state, 0), spectator.view(state, 1)], keys: SPECTATOR_KEY_LABELS } : undefined,
   };
   if (!s || net?.local == null) return base;
   const you = net.local;
@@ -997,7 +1022,7 @@ function closePause(): void {
 function newMatch(newOpponents: boolean): void {
   cut = null;
   if (newOpponents) {
-    opponents = [newOpponent(), newOpponent()];
+    opponents = rollOpponents();
     // 对战电脑：连胜到路线上的场数，下一个对手换成 BOSS（乱入）
     const bossId = MODE === 'cpu' ? arcadeBossAt(readStreak()) : undefined;
     bossFight = bossId ? startBoss(bossId, true) : null;
@@ -1281,6 +1306,8 @@ function loop(now: number): void {
     }
   }
   draw();
+  // 观战者的按键每个画面帧都记（放慢速率时模拟帧隔得久，只在模拟帧读会漏掉短按）
+  if (MODE === 'watch' && watchSkills && !ui.paused) spectator.note(devices.readRaw());
   if (MODE === 'watch') drawThoughts();
   requestAnimationFrame(loop);
 }
@@ -1296,6 +1323,8 @@ Object.assign(window, {
       return net;
     },
     ui,
+    spectator,
+    devices,
     hash: () => hashState(state),
     advance(n: number) {
       for (let i = 0; i < n; i++) tick();

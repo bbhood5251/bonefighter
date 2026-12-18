@@ -63,8 +63,8 @@ describe('Jev 客户端', () => {
     expect(c.timeoutMs).toBe(500);
     expect(c.auth).toBe('bearer');
     expect(c.enabled).toBe(false);
-    expect(sanitizeWatch({ speed: 1, dmgPct: 99999, wait: 'yes' })).toEqual({ speed: 5, dmgPct: 1000, wait: false });
-    expect(sanitizeWatch(null)).toEqual({ speed: 100, dmgPct: 100, wait: false });
+    expect(sanitizeWatch({ speed: 1, dmgPct: 99999, wait: 'yes' })).toMatchObject({ speed: 5, dmgPct: 1000, wait: false });
+    expect(sanitizeWatch(null)).toMatchObject({ speed: 100, dmgPct: 100, wait: false });
     expect(sanitizeWatch({ wait: true }).wait).toBe(true);
   });
 });

@@ -83,9 +83,13 @@ export class InputDevices {
     });
   }
 
+  /** 两组键位 / 手柄现在按着的键，不管 P2 是不是木桩、电脑（观战者技能用：观战时两边都是电脑，键盘用来指挥） */
+  readRaw(): [number, number] {
+    return [cleanSides(this.keys[0], this.lastSide[0]) | readPad(0) | this.extraP1(), cleanSides(this.keys[1], this.lastSide[1]) | readPad(1)];
+  }
+
   read(): [number, number] {
-    const p1 = cleanSides(this.keys[0], this.lastSide[0]) | readPad(0) | this.extraP1();
-    let p2 = cleanSides(this.keys[1], this.lastSide[1]) | readPad(1);
+    let [p1, p2] = this.readRaw();
     switch (this.dummy) {
       case 'cpu':
       case 'stand':

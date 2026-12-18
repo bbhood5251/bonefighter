@@ -13,7 +13,14 @@ export interface WatchSettings {
   dmgPct: number;
   /** 等回答：小模型的请求还在路上时对局停住，回答到了再走（看它每一步想了什么；不勾就是边打边问） */
   wait: boolean;
+  /** 观战者技能：按键让某一边使出它的一键技能（ai/spectator.ts） */
+  skills: boolean;
+  /** 两边电脑的种子（决定性格和穿哪套装备）。'' = 每场随机 */
+  seed1: string;
+  seed2: string;
 }
+
+export const WATCH_DEFAULTS: WatchSettings = { speed: 100, dmgPct: 100, wait: false, skills: true, seed1: '', seed2: '' };
 
 export const SPEED_RANGE = [5, 300] as const;
 export const DMG_RANGE = [25, 1000] as const;
@@ -24,14 +31,15 @@ const KEY = 'bf.watch';
 export function sanitizeWatch(v: unknown): WatchSettings {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const n = (x: unknown, [lo, hi]: readonly [number, number]) => (Number.isFinite(Number(x)) ? Math.min(hi, Math.max(lo, Math.round(Number(x)))) : 100);
-  return { speed: n(o.speed, SPEED_RANGE), dmgPct: n(o.dmgPct, DMG_RANGE), wait: o.wait === true };
+  const seed = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 32) : '');
+  return { speed: n(o.speed, SPEED_RANGE), dmgPct: n(o.dmgPct, DMG_RANGE), wait: o.wait === true, skills: o.skills !== false, seed1: seed(o.seed1), seed2: seed(o.seed2) };
 }
 
 export function loadWatchSettings(): WatchSettings {
   try {
     return sanitizeWatch(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
   } catch {
-    return { speed: 100, dmgPct: 100, wait: false };
+    return { ...WATCH_DEFAULTS };
   }
 }
 
@@ -66,6 +74,10 @@ export interface WatchPanelHandlers {
   onChange(w: WatchSettings): void;
   /** 小模型的配置改了（马上换到这一局的电脑上） */
   onLlm(c: LlmConfig): void;
+  /** 种子改了：按新种子换对手、重开 */
+  onSeeds(w: WatchSettings): void;
+  /** 这一场两边实际用的种子（没填的那边是随机抽的，显示出来方便照抄） */
+  seeds(): [string, string];
   onClose(): void;
 }
 
@@ -103,9 +115,11 @@ export class WatchPanel {
   }
 
   private set(patch: Partial<WatchSettings>): void {
+    const seeds = 'seed1' in patch || 'seed2' in patch;
     this.w = sanitizeWatch({ ...this.w, ...patch });
     saveWatchSettings(this.w);
-    this.handlers.onChange(this.w);
+    if (seeds) this.handlers.onSeeds(this.w);
+    else this.handlers.onChange(this.w);
     this.render();
   }
 
@@ -115,6 +129,14 @@ export class WatchPanel {
       list.map((v) => `<button data-set="${k}" data-v="${v}" class="${v === cur ? 'primary' : ''}">${fmt(v)}</button>`).join('');
     const preset = Object.entries(LLM_PRESETS).find(([, p]) => p.endpoint === llm.endpoint)?.[0] ?? '';
     const bad = endpointError(llm.endpoint);
+    const now = this.handlers.seeds();
+    const seedRow = (k: 'seed1' | 'seed2', i: 0 | 1) => `
+        <span>${tr(`P${i + 1} 种子`, `P${i + 1} seed`)}</span>
+        <div class="np-row">
+          <input data-s="${k}" value="${esc(w[k])}" placeholder="${esc(tr(`随机（这一场：${now[i]}）`, `Random (now: ${now[i]})`))}" maxlength="32" style="width:200px" spellcheck="false" />
+          <button data-pin="${k}" data-v="${esc(now[i])}" ${w[k] ? 'disabled' : ''}>${tr('固定这一场的', 'Keep current')}</button>
+          <button data-pin="${k}" data-v="" ${w[k] ? '' : 'disabled'}>${tr('随机', 'Random')}</button>
+        </div>`;
     this.root.innerHTML = `
       <div class="lp-head">
         <h2>${tr('观战设置', 'Watch settings')}</h2>
@@ -137,6 +159,28 @@ export class WatchPanel {
         <div class="lp-hint">${tr(
           '决策慢的 AI 出手少：把速率调低给它时间想，把增幅调高让每一下都有分量。两边一起乘，不改谁强谁弱。',
           'A slow-thinking AI lands few hits: lower the speed to give it time, raise the boost so each hit matters. Both sides scale together.',
+        )}</div>
+      </div>
+      <div class="cp-profile">
+        <div class="cp-title">${tr('电脑的种子', 'CPU seeds')}</div>
+        <div class="np-grid" style="grid-template-columns: 96px 1fr">
+          ${seedRow('seed1', 0)}
+          ${seedRow('seed2', 1)}
+          <span></span>
+          <div class="lp-hint">${tr(
+            '种子决定这个电脑的性格（打法、习惯）和穿哪套装备，同一个种子每次都一样。留空 = 每场随机抽。两边都固定时，没人插手的对局每场打得一模一样。填了新种子马上换上那个对手重开；改回随机从下一场起生效。',
+            'The seed decides a CPU’s personality (style, habits) and which kit it wears; the same seed is always the same. Empty = random every match. With both fixed, an untouched match plays out identically every time. A new seed swaps that opponent in and restarts; back to random applies from the next match.',
+          )}</div>
+        </div>
+      </div>
+      <div class="cp-profile">
+        <div class="cp-title">${tr('观战者技能', 'Spectator skills')}</div>
+        <div class="np-row">
+          <label><input type="checkbox" data-w="skills" ${w.skills ? 'checked' : ''} /> ${tr('观战时可以按键让角色放技能', 'Press keys to make a fighter use its skills')}</label>
+        </div>
+        <div class="lp-hint">${tr(
+          'P1 用 U / I / J / K，P2 用小键盘 4 / 5 / 1 / 2（手柄是四个攻击键），对应血条下面的四个技能（角色的一键技能槽）。走位和防御还是电脑自己来。每个技能用一次要等一个雷达周期（默认 20 秒，科技缩短，最短 8 秒）；头部装备被打坏就拉长到 60 秒。角色正在挨打、倒地、出招时先留着，2 秒内能动了马上放，放不出来不扣冷却。超必杀照样要能量。',
+          'P1 uses U / I / J / K, P2 uses numpad 4 / 5 / 1 / 2 (the four attack buttons on a pad) for the four skills under the health bar (the fighter’s quick slots). Movement and defense stay with the CPU. Each skill recharges over one radar cycle (20 s by default, shorter with Tech, minimum 8 s); broken headgear stretches it to 60 s. If the fighter is being hit, down or mid-move the order is held for up to 2 seconds and used as soon as possible; an order that never comes out costs no cooldown. Supers still need Meter.',
         )}</div>
       </div>
       <div class="cp-profile">
@@ -195,6 +239,8 @@ export class WatchPanel {
       el.addEventListener('change', () => this.set({ [el.dataset.k!]: Number(el.value) })),
     );
     this.root.querySelectorAll<HTMLInputElement>('input[data-w]').forEach((el) => el.addEventListener('change', () => this.set({ [el.dataset.w!]: el.checked })));
+    this.root.querySelectorAll<HTMLInputElement>('input[data-s]').forEach((el) => el.addEventListener('change', () => this.set({ [el.dataset.s!]: el.value })));
+    this.root.querySelectorAll<HTMLElement>('[data-pin]').forEach((el) => el.addEventListener('click', () => this.set({ [el.dataset.pin!]: el.dataset.v ?? '' })));
     this.root.querySelectorAll<HTMLElement>('[data-set]').forEach((el) =>
       el.addEventListener('click', () => this.set({ [el.dataset.set!]: Number(el.dataset.v) })),
     );
