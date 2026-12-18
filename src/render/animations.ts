@@ -1,4 +1,4 @@
-import { restAngle, type Pose } from './skeleton';
+import { isShapeKey, poseRest, restAngle, type Pose } from './skeleton';
 
 // 关键帧动画。招式动画的帧号与 data/moves.ts 的帧数据一一对应：
 // 例如 s_lp 的 startup = 4，则关键帧 f3 就是第一个出判定的姿势。
@@ -2676,6 +2676,10 @@ export function sampleClip(c: Clip, frame: number): Pose {
       out[n] = (k0.pose[n] ?? 0) + ((k1.pose[n] ?? 0) - (k0.pose[n] ?? 0)) * u;
     } else if (n === 'rootX' || n === 'rootY') {
       out[n] = (k0.pose[n] ?? 0) + ((k1.pose[n] ?? 0) - (k0.pose[n] ?? 0)) * e;
+    } else if (isShapeKey(n)) {
+      // 伸缩、纵深角：不是角度，直接插值；没写的那一头是「没有」（伸缩 1、纵深 0）
+      const a = k0.pose[n] ?? poseRest(n);
+      out[n] = a + ((k1.pose[n] ?? poseRest(n)) - a) * e;
     } else {
       out[n] = lerpAngle(k0.pose[n] ?? restAngle(n), k1.pose[n] ?? restAngle(n), e);
     }

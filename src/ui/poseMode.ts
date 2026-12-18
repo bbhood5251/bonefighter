@@ -1,11 +1,12 @@
 import { CLIPS, REF_POSES, angleDiff } from '../render/animations';
-import { BONES, lowestPoint, projectSkeleton, solvePose, yawView, type Pose, type SolvedSkeleton } from '../render/skeleton';
+import { BONES, MAX_DEPTH, depKey, isShapeKey, lenKey, lowestPoint, projectSkeleton, solvePose, yawView, type Pose, type SolvedSkeleton } from '../render/skeleton';
 import { stancePose, stanceTurn, type Stance } from '../render/stances';
 import { tr } from '../i18n/lang';
 
 // 临时的「摆姿势」模式（自定义角色面板里打开）：把预览角色定住放大，手动调每根骨骼的角度、在画布上拖关节，
 // 截图当技能关键帧的参考，并能把姿势按动画代码的格式（骨骼名 → 局部角度）复制出来。纯外观，不碰 src/logic。
 // 角度约定同 render/skeleton.ts：0 = 朝前，正数往下转，子骨骼角度 = 父骨骼 + 局部角度。_R = 靠镜头一侧。
+// 选中的骨骼还能调「伸缩」（长度乘多少）和「纵深角」（朝镜头倾斜多少度），存在姿势里的 骨骼名_len / 骨骼名_dep。
 
 /** 能调的骨骼（back 是挂背后装备用的，不摆） */
 const POSE_BONES = ['pelvis', 'torso', 'neck', 'head', 'upper_arm_R', 'forearm_R', 'hand_R', 'upper_arm_L', 'forearm_L', 'hand_L', 'thigh_R', 'shin_R', 'foot_R', 'thigh_L', 'shin_L', 'foot_L'] as const;
@@ -49,6 +50,12 @@ const BGS: { id: PoseBg; name: () => string }[] = [
 ];
 export const BG_FILL: Record<Exclude<PoseBg, 'scene'>, string> = { dark: '#101014', light: '#f4f4f6', green: '#00b140' };
 
+/** 伸缩滑条的范围（百分比）。骨盆没有长度，这两样对它没用 */
+const LEN_MIN = 50;
+const LEN_MAX = 160;
+/** 这根骨骼写了伸缩或者纵深角 */
+const shaped = (pose: Pose, bone: string): boolean => (pose[lenKey(bone)] ?? 1) !== 1 || (pose[depKey(bone)] ?? 0) !== 0;
+
 const STORE_KEY = 'bf.poseMode';
 
 interface Saved {
@@ -71,7 +78,7 @@ function load(): Partial<Saved> {
 const norm = (v: number): number => angleDiff(0, v);
 const round = (v: number): number => Math.round(v * 10) / 10;
 
-/** 按动画代码的写法输出：骨骼顺序同 BONES，角度归到 (-180, 180]，转身 / 偏移不为 0 才写 */
+/** 按动画代码的写法输出：骨骼顺序同 BONES，角度归到 (-180, 180]，转身 / 偏移不为 0 才写；伸缩不是 1、纵深角不是 0 的骨骼跟在后面写 */
 export function poseJson(pose: Pose): string {
   const out: Record<string, number> = {};
   for (const b of POSE_BONES) {
@@ -80,6 +87,12 @@ export function poseJson(pose: Pose): string {
     out[b] = Math.round(norm(v));
   }
   for (const e of EXTRAS) if (pose[e.key]) out[e.key] = Math.round(pose[e.key]);
+  for (const b of POSE_BONES) {
+    const len = Math.round((pose[lenKey(b)] ?? 1) * 100) / 100;
+    const dep = Math.round(pose[depKey(b)] ?? 0);
+    if (len !== 1) out[lenKey(b)] = len;
+    if (dep) out[depKey(b)] = dep;
+  }
   return JSON.stringify(out).replace(/,"/g, ', "').replace(/"(\w+)":/g, '$1: ').replace(/^\{/, '{ ').replace(/\}$/, ' }');
 }
 
@@ -101,6 +114,14 @@ export function mirrorPose(pose: Pose): Pose {
     const l = b.replace(/_R$/, '_L');
     out[b] = pose[l];
     out[l] = pose[b];
+    for (const key of [lenKey, depKey]) {
+      const r = pose[key(b)];
+      const lv = pose[key(l)];
+      delete out[key(b)];
+      delete out[key(l)];
+      if (lv !== undefined) out[key(b)] = lv;
+      if (r !== undefined) out[key(l)] = r;
+    }
   }
   return out;
 }
@@ -167,6 +188,9 @@ const STYLE = `
 #look .ps-bone > span { width: 84px; flex: none; color: #c7cad6; cursor: pointer; font-size: 12px; }
 #look .ps-bone input[type=number] { width: 56px; flex: none; background: #1c1e29; color: #fff; border: 1px solid #454a5c; border-radius: 6px; padding: 2px 4px; }
 #look .ps-json { width: 100%; box-sizing: border-box; height: 92px; resize: vertical; background: #12131a; color: #9ee7ff; border: 1px solid #343849; border-radius: 8px; font: 12px/1.5 Consolas, monospace; padding: 6px 8px; }
+#look .ps-bone.shaped > span::after { content: ' ●'; color: #ffd35a; font-size: 9px; }
+#look .ps-shape { border: 1px solid #343849; border-radius: 8px; padding: 4px 6px 6px; margin: 6px 0; }
+#look .ps-shape b { color: #ffd35a; font-weight: 600; }
 #look .ps-msg { color: #7ee2a0; font-size: 12px; margin-left: 6px; }
 body.posing #now { display: none; }
 #look .ps-frame { width: 56px; flex: none; background: #1c1e29; color: #fff; border: 1px solid #454a5c; border-radius: 6px; padding: 2px 4px; }
@@ -209,6 +233,8 @@ export function createPoseMode(onChange: () => void): PoseMode {
     const out: Pose = {};
     for (const b of POSE_BONES) out[b] = norm(p[b] ?? BONES.find((x) => x.name === b)!.rest);
     for (const e of EXTRAS) out[e.key] = p[e.key] ?? 0;
+    // 动作帧自己带的伸缩、纵深角也带过来（站姿的架势没有这两样）
+    for (const k in p) if (isShapeKey(k)) out[k] = p[k];
     return out;
   };
 
@@ -228,6 +254,11 @@ export function createPoseMode(onChange: () => void): PoseMode {
       <div class="lk-row"><span>${tr('背景', 'Background')}</span><div class="lk-chips">${BGS.map((b) => `<button data-bg="${b.id}">${b.name()}</button>`).join('')}</div></div>
       <div class="lk-row"><span>${tr('选项', 'Options')}</span><div class="lk-chips"><button data-gear>${tr('显示装备', 'Show gear')}</button><button data-joints>${tr('显示关节点', 'Show joints')}</button></div></div>
       <h3>${tr('骨骼角度', 'Bone angles')}<small>${tr('局部角度，0 = 朝前，正数往下转', 'Local angle, 0 = forward, positive turns down')}</small><button data-reset>${tr('重置', 'Reset')}</button></h3>
+      <div class="ps-shape">
+        <div class="ps-group">${tr('选中的骨骼：', 'Selected bone: ')}<b data-shape-name></b><button data-shape-clear title="${tr('所有骨骼的伸缩回到 100%、纵深角回到 0', 'Reset every bone to 100% length and 0 depth')}">${tr('全部清除', 'Clear all')}</button></div>
+        <div class="ps-bone"><span title="${tr('长度乘多少：出拳那一帧拉长一点，蓄力时压短一点', 'Length multiplier: stretch on the hit frame, squash while winding up')}">${tr('伸缩 %', 'Length %')}</span><input type="range" data-shape="len" min="${LEN_MIN}" max="${LEN_MAX}" step="1"><input type="number" data-shape-n="len" min="${LEN_MIN}" max="${LEN_MAX}" step="1"></div>
+        <div class="ps-bone"><span title="${tr('朝镜头倾斜多少度：正 = 朝镜头，负 = 离开镜头。侧面看骨骼会变短，转身后才看得出往前 / 往后伸', 'Tilt toward the camera in degrees: positive = toward it, negative = away. From the side the bone gets shorter; turn the fighter to see it reach forward / back')}">${tr('纵深角 °', 'Depth °')}</span><input type="range" data-shape="dep" min="${-MAX_DEPTH}" max="${MAX_DEPTH}" step="1"><input type="number" data-shape-n="dep" min="${-MAX_DEPTH}" max="${MAX_DEPTH}" step="1"></div>
+      </div>
       ${group(tr('身体', 'Body'), ['pelvis', 'torso', 'neck', 'head'])}
       ${group(tr('近侧手（_R，靠镜头）', 'Near arm (_R, camera side)'), ['upper_arm_R', 'forearm_R', 'hand_R'])}
       ${group(tr('远侧手（_L）', 'Far arm (_L)'), ['upper_arm_L', 'forearm_L', 'hand_L'])}
@@ -250,6 +281,30 @@ export function createPoseMode(onChange: () => void): PoseMode {
         changed();
       }),
     );
+    el.querySelectorAll<HTMLInputElement>('input[data-shape], input[data-shape-n]').forEach((inp) =>
+      inp.addEventListener('input', () => {
+        const kind = inp.dataset.shape ?? inp.dataset.shapeN!;
+        const v = Number(inp.value);
+        if (!Number.isFinite(v) || sel === 'pelvis') return;
+        const next: Pose = { ...pose };
+        // 回到「没有」就把键删掉，复制出来的姿势里不留多余的字段
+        if (kind === 'len') {
+          const len = Math.min(LEN_MAX, Math.max(LEN_MIN, v)) / 100;
+          if (len === 1) delete next[lenKey(sel)];
+          else next[lenKey(sel)] = len;
+        } else {
+          const dep = Math.min(MAX_DEPTH, Math.max(-MAX_DEPTH, v));
+          if (dep === 0) delete next[depKey(sel)];
+          else next[depKey(sel)] = dep;
+        }
+        pose = next;
+        changed();
+      }),
+    );
+    el.querySelector('[data-shape-clear]')!.addEventListener('click', () => {
+      pose = Object.fromEntries(Object.entries(pose).filter(([k]) => !isShapeKey(k)));
+      changed();
+    });
     el.querySelectorAll<HTMLElement>('[data-sel]').forEach((s) =>
       s.addEventListener('click', () => {
         sel = s.dataset.sel!;
@@ -341,7 +396,18 @@ export function createPoseMode(onChange: () => void): PoseMode {
       const v = pose[key] ?? 0;
       inp.value = String((POSE_BONES as readonly string[]).includes(key) ? Math.round(norm(v)) : Math.round(v));
     }
-    el.querySelectorAll<HTMLElement>('[data-row]').forEach((r) => r.classList.toggle('sel', r.dataset.row === sel));
+    for (const inp of el.querySelectorAll<HTMLInputElement>('input[data-shape], input[data-shape-n]')) {
+      inp.disabled = sel === 'pelvis';
+      if (document.activeElement === inp) continue;
+      const kind = inp.dataset.shape ?? inp.dataset.shapeN!;
+      inp.value = String(kind === 'len' ? Math.round((pose[lenKey(sel)] ?? 1) * 100) : Math.round(pose[depKey(sel)] ?? 0));
+    }
+    const shapeName = el.querySelector<HTMLElement>('[data-shape-name]');
+    if (shapeName) shapeName.textContent = BONE_NAMES[sel]?.() ?? sel;
+    el.querySelectorAll<HTMLElement>('[data-row]').forEach((r) => {
+      r.classList.toggle('sel', r.dataset.row === sel);
+      r.classList.toggle('shaped', shaped(pose, r.dataset.row!));
+    });
     el.querySelectorAll<HTMLElement>('[data-bg]').forEach((b) => b.classList.toggle('on', b.dataset.bg === bg));
     el.querySelector('[data-gear]')?.classList.toggle('on', gear);
     el.querySelector('[data-joints]')?.classList.toggle('on', joints);

@@ -41,15 +41,35 @@ export function restAngle(name: string): number {
 /**
  * 姿势：骨骼名 → 局部角度；另有 rootX / rootY（根节点偏移，像素，仅视觉）和
  * yaw（绕竖轴的转身角度，度：0 = 侧身朝前，90 = 正对镜头，180 = 转过去朝后，270 = 背对镜头，360 = 转回来；
- * 只影响怎么画，见下面的 projectSkeleton 和 rig.ts）
+ * 只影响怎么画，见下面的 projectSkeleton 和 rig.ts）。
+ * 每根骨骼还可以写两个值（都只影响画面，不写就和没有一样）：
+ * 「骨骼名_len」= 伸缩，长度乘多少（1 = 原长；出拳那一帧前臂 1.2、蓄力时躯干 0.92 这样用）；
+ * 「骨骼名_dep」= 纵深角，这根骨骼朝镜头倾斜多少度（正 = 朝镜头，负 = 离开镜头，±85 以内）：
+ * 侧面看它按 cos 缩短，转过身来看才显出它往前 / 往后伸了多少
  */
 export type Pose = Record<string, number>;
+
+export const lenKey = (bone: string): string => `${bone}_len`;
+export const depKey = (bone: string): string => `${bone}_dep`;
+/** 是不是伸缩 / 纵深角的键（不是角度，插值和叠加站姿时不能按角度算） */
+export const isShapeKey = (key: string): boolean => key.endsWith('_len') || key.endsWith('_dep');
+/** 姿势里没写这个键时当它是多少：伸缩 1、纵深角 0、骨骼角度是默认角度 */
+export function poseRest(key: string): number {
+  return key.endsWith('_len') ? 1 : key.endsWith('_dep') ? 0 : restAngle(key);
+}
+/** 纵深角最多这么多度（到 90 骨骼在侧面就缩没了） */
+export const MAX_DEPTH = 85;
 
 export interface BoneWorld {
   x: number;
   y: number;
   angle: number;
+  /** 在侧面（纸面）里的长度：已经乘了伸缩、按纵深角缩短过 */
   length: number;
+  /** 起点离纸面多远（像素，正 = 靠镜头）。没有纵深角时不写 */
+  z?: number;
+  /** 这根骨骼朝镜头伸出去多远（像素）。没有纵深角时不写 */
+  dz?: number;
 }
 
 export type SolvedSkeleton = Record<string, BoneWorld>;
@@ -61,18 +81,19 @@ export function solvePose(pose: Pose): SolvedSkeleton {
   const out: SolvedSkeleton = {};
   for (const b of BONES) {
     const local = pose[b.name] ?? b.rest;
-    if (!b.parent) {
-      out[b.name] = { x: 0, y: 0, angle: local, length: b.length };
-      continue;
-    }
-    const p = out[b.parent];
-    const t = (b.at ?? 1) * p.length;
-    out[b.name] = {
-      x: p.x + Math.cos(p.angle * RAD) * t,
-      y: p.y + Math.sin(p.angle * RAD) * t,
-      angle: p.angle + local,
-      length: b.length,
-    };
+    const full = b.length * (pose[lenKey(b.name)] ?? 1);
+    const dep = Math.min(MAX_DEPTH, Math.max(-MAX_DEPTH, pose[depKey(b.name)] ?? 0));
+    const length = dep ? full * Math.cos(dep * RAD) : full;
+    const p = b.parent ? out[b.parent] : null;
+    const at = b.at ?? 1;
+    const t = p ? at * p.length : 0;
+    const w: BoneWorld = p
+      ? { x: p.x + Math.cos(p.angle * RAD) * t, y: p.y + Math.sin(p.angle * RAD) * t, angle: p.angle + local, length }
+      : { x: 0, y: 0, angle: local, length };
+    const z = p ? (p.z ?? 0) + at * (p.dz ?? 0) : 0;
+    if (z) w.z = z;
+    if (dep) w.dz = full * Math.sin(dep * RAD);
+    out[b.name] = w;
   }
   return out;
 }
@@ -227,21 +248,29 @@ export function projectSkeleton(sk: SolvedSkeleton, v: YawView): Record<string, 
   const sign = v.turned ? -1 : 1;
   for (const b of BONES) {
     const w = sk[b.name];
+    // 骨骼真正的长度（伸缩过、还没按纵深角缩短）；画在上面的图先按伸缩拉长 / 压扁，再按「看上去短了多少」缩
+    const dz = w.dz ?? 0;
+    const full = dz ? Math.hypot(w.length, dz) : w.length;
+    const stretch = b.length > 0 ? full / b.length : 1;
     if (v.flat) {
-      out[b.name] = { ...w, along: 1, lateral: 1 };
+      const k = full > 0 ? w.length / full : 1;
+      out[b.name] = { ...w, along: (k < 1 ? Math.max(k, MIN_FORESHORTEN) : 1) * stretch, lateral: 1 };
       continue;
     }
     const a = w.angle * RAD;
-    const dx = Math.cos(a) * v.cos;
+    // 屏幕上的 x = 侧面的 x 乘 cos，减去离纸面的距离乘 sin（靠镜头的一侧转过来往后退）
+    const ux = Math.cos(a) * v.cos;
     const dy = Math.sin(a);
-    const k = Math.hypot(dx, dy);
+    const dx = full > 0 ? ux * w.length - dz * v.sin : ux;
+    const len = full > 0 ? Math.hypot(dx, dy * w.length) : 0;
+    const k = full > 0 ? len / full : Math.hypot(ux, dy);
     const volume = VOLUME.has(b.name);
-    const along = b.name === 'pelvis' ? v.wide : Math.max(k, MIN_FORESHORTEN);
+    const along = b.name === 'pelvis' ? v.wide : Math.max(k, MIN_FORESHORTEN) * stretch;
     out[b.name] = {
-      x: w.x * v.cos - sideOffset(b.name) * v.sin,
+      x: w.x * v.cos - (sideOffset(b.name) + (w.z ?? 0)) * v.sin,
       y: w.y,
-      angle: k > 1e-6 ? Math.atan2(dy, dx) / RAD : w.angle,
-      length: w.length * k,
+      angle: k > 1e-6 ? Math.atan2(full > 0 ? dy * w.length : dy, dx) / RAD : w.angle,
+      length: len,
       along,
       lateral: sign * (volume && b.name !== 'pelvis' ? v.wide : 1),
     };

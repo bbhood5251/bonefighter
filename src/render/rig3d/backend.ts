@@ -370,9 +370,11 @@ export function createBackend(): FighterBackend & { stats: Rig3dStats } {
           b.quaternion.setFromRotationMatrix(basis);
         } else {
           b.position.set(p.x, p.y, p.z);
-          b.rotation.set(0, 0, p.rot);
+          // 先朝镜头倾（绕自己的 Y），再绕 Z 转到纸面里的角度
+          b.rotation.set(0, -p.tilt, p.rot, 'ZYX');
         }
-        const fit = slotFit(slot, opts.body);
+        const base = slotFit(slot, opts.body);
+        const fit = p.stretch === 1 ? base : { ...base, along: base.along * p.stretch };
         // 胯这根骨骼朝前、长度 0：2D 只收它的宽（沿骨骼），3D 里前后、左右一起收
         rig.fits[slot].scale.set(fit.along, fit.across, (p.mirror ? -1 : 1) * (slot === 'pelvis' ? fit.along : fit.across));
       }

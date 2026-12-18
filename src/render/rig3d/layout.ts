@@ -26,6 +26,10 @@ export interface BonePlace {
   rot: number;
   /** 远侧（_L）的段：模型按 _R 侧做，这里沿 Z 镜像 */
   mirror: boolean;
+  /** 纵深角（弧度，正 = 朝镜头倾斜）：先朝镜头倾这么多，再绕 Z 转 rot。姿势没写纵深角时是 0 */
+  tilt: number;
+  /** 伸缩：模型沿骨骼方向拉长 / 压扁多少。姿势没写伸缩时是 1 */
+  stretch: number;
 }
 
 export function sideOf(bone: string): number {
@@ -38,7 +42,13 @@ export function placeBones(sk: SolvedSkeleton): Record<string, BonePlace> {
   const out: Record<string, BonePlace> = {};
   for (const b of BONES) {
     const w = sk[b.name];
-    out[b.name] = { x: w.x, y: -w.y, z: sideOf(b.name), rot: -w.angle * RAD, mirror: b.name.endsWith('_L') };
+    const dz = w.dz ?? 0;
+    const full = dz ? Math.hypot(w.length, dz) : w.length;
+    out[b.name] = {
+      x: w.x, y: -w.y, z: sideOf(b.name) + (w.z ?? 0), rot: -w.angle * RAD, mirror: b.name.endsWith('_L'),
+      tilt: dz ? Math.atan2(dz, w.length) : 0,
+      stretch: b.length > 0 ? full / b.length : 1,
+    };
   }
   return out;
 }

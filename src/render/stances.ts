@@ -1,6 +1,6 @@
 import { CLIPS, REF_POSES, TAICHI_GUARD, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
 import { limitJoints } from './ik';
-import { BONES, type Pose } from './skeleton';
+import { BONES, isShapeKey, type Pose } from './skeleton';
 import { tr } from '../i18n/lang';
 
 // 站姿模板：只需定义「站立」和「下蹲」两个基准姿势。
@@ -209,6 +209,8 @@ function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, o
   const out: Pose = { rootX: (raw.rootX ?? 0) * amp, rootY: (raw.rootY ?? 0) * amp };
   // 转身角度和站姿无关，直接取片段值
   if (raw.yaw !== undefined) out.yaw = raw.yaw;
+  // 伸缩、纵深角也和站姿无关（站姿不写这两样）：直接取片段值，只跟着幅度缩放
+  for (const k in raw) if (isShapeKey(k)) out[k] = k.endsWith('_len') ? 1 + (raw[k] - 1) * amp : raw[k] * amp;
   for (const n of BONE_NAMES) {
     const r = raw[n];
     if (r === undefined) {

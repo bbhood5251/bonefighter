@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>动作表现对比：插值方式 / 伸缩 / 纵深角 / 涂抹帧（开发用）</title>
+    <style>
+      body { margin: 0; background: #1b1e27; color: #cfd6e4; font: 13px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      p { margin: 6px 10px; }
+      label { margin-right: 14px; }
+    </style>
+  </head>
+  <body>
+    <p>
+      开发用：同一招改前（上）和改后（下）。左边循环播，右边是出招前后几帧的定格；左格里的线 = 出招的手 / 脚离起点多远。不进正式构建。
+    </p>
+    <p>
+      改后包含：
+      <label><input type="checkbox" id="ease" checked /> 插值方式</label>
+      <label><input type="checkbox" id="stretch" checked /> 伸缩</label>
+      <label><input type="checkbox" id="depth" checked /> 纵深角</label>
+      <label><input type="checkbox" id="smear" checked /> 涂抹帧</label>
+      速度：
+      <label><input type="radio" name="speed" value="1" checked /> 原速</label>
+      <label><input type="radio" name="speed" value="2" /> 1/2</label>
+      <label><input type="radio" name="speed" value="4" /> 1/4</label>
+      <label><input type="radio" name="speed" value="12" /> 1/12</label>
+    </p>
+    <canvas id="c"></canvas>
+    <script type="module" src="/src/dev/animFxCheck.ts"></script>
+  </body>
+</html>
