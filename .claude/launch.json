@@ -29,6 +29,29 @@
         "--strictPort"
       ],
       "port": 5183
+    },
+    {
+      "name": "dev-animfx",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5193",
+        "--strictPort"
+      ],
+      "port": 5193
+    },
+    {
+      "name": "dev-mech",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "C:/Users/taota/Documents/claude_game/.claude/worktrees/mech-boss",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
+      "port": 5174
     }
   ]
 }

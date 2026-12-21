@@ -84,7 +84,21 @@ const SAMPLES: Record<string, { name: string; limb: Limb; hit: number; wield?: b
   },
 };
 
-const ids = (q.get('clip') ?? 's_hp,s_hk,sp_wave_sword').split(',').filter((c) => SAMPLES[c]);
+/**
+ * 只看定格：?strip=片段名:帧.帧.帧,片段名:帧.帧 —— 每个片段一行，照游戏里现在的关键帧画，不分改前改后。
+ * 重做某一招的关键帧时，改之前、改之后各截一张来对比
+ */
+const STRIP = q.get('strip');
+if (STRIP) {
+  for (const k of Object.keys(SAMPLES)) delete SAMPLES[k];
+  for (const part of STRIP.split(',')) {
+    const [name, frames] = part.split(':');
+    if (!CLIPS[name]) continue;
+    const limb = CLIP_META[name]?.strike ?? 'arm_R';
+    SAMPLES[name] = { name, limb, hit: -1, wield: true, strip: (frames ?? '0').split('.').map(Number), fx: CLIPS[name] };
+  }
+}
+const ids = STRIP ? Object.keys(SAMPLES) : (q.get('clip') ?? 's_hp,s_hk,sp_wave_sword').split(',').filter((c) => SAMPLES[c]);
 
 const stance = stanceById(kit.stance ?? 'karate');
 const build = loadoutBuild(kit.loadout, undefined, stance.id, kit.body);
@@ -116,12 +130,13 @@ for (const id of ['ease', 'stretch', 'depth', 'smear']) document.getElementById(
 const CELL_W = 150 * K;
 const CELL_H = 250 * K;
 const LIVE_W = 210 * K;
-const STRIP = Math.max(...ids.map((id) => SAMPLES[id].strip.length));
+const STRIP_N = Math.max(...ids.map((id) => SAMPLES[id].strip.length));
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
-const W = LIVE_W + STRIP * CELL_W;
+const W = LIVE_W + STRIP_N * CELL_W;
+const ROWS = STRIP ? 1 : 2;
 canvas.width = W * dpr;
-canvas.height = ids.length * 2 * CELL_H * dpr;
+canvas.height = ids.length * ROWS * CELL_H * dpr;
 canvas.style.width = `${W}px`;
 const ctx = canvas.getContext('2d')!;
 // 残影先画到这张画布上，再整张半透明贴过去（直接半透明画的话，关节重叠的地方会更深）
@@ -146,7 +161,7 @@ function posed(id: string, after: boolean, frame: number): Posed {
 let tick = 0;
 
 function figure(c: CanvasRenderingContext2D, id: string, p: Posed, x: number, ground: number): void {
-  const equip = SAMPLES[id].wield ? views.wield.hand_R : views.equip;
+  const equip = SAMPLES[id].wield ? views.wield[SAMPLES[id].limb === 'arm_L' ? 'hand_L' : 'hand_R'] : views.equip;
   const opts = { yaw: p.yaw, body, rim: RIM_REST, tick, wind: [-0.2, 0] as [number, number] };
   c.save();
   c.translate(x, ground);
@@ -234,8 +249,8 @@ function render(): void {
   ids.forEach((id, i) => {
     const s = SAMPLES[id];
     const live = Math.min(s.fx.length, Math.floor(tick / speed()) % (s.fx.length + REST));
-    for (const after of [false, true]) {
-      const top = (i * 2 + (after ? 1 : 0)) * CELL_H;
+    for (const after of STRIP ? [false] : [false, true]) {
+      const top = (i * ROWS + (after ? 1 : 0)) * CELL_H;
       ctx.fillStyle = after ? '#2f3648' : '#2a3040';
       ctx.fillRect(0, top, W, CELL_H);
       ctx.strokeStyle = '#3c4458';
@@ -243,7 +258,7 @@ function render(): void {
       cell(id, after, live, 0, top, LIVE_W);
       graph(id, after, live, 0, top);
       ctx.fillStyle = after ? '#ffd35a' : '#cfd6e4';
-      ctx.fillText(`${s.name}  ${after ? '改后' : '改前'}  #${live}`, 8, top + 16);
+      ctx.fillText(STRIP ? `${s.name}  #${live}` : `${s.name}  ${after ? '改后' : '改前'}  #${live}`, 8, top + 16);
       s.strip.forEach((f, n) => {
         const left = LIVE_W + n * CELL_W;
         ctx.strokeStyle = '#3c4458';

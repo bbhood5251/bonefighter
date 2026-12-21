@@ -3,14 +3,42 @@ import { isShapeKey, poseRest, restAngle, type Pose } from './skeleton';
 // 关键帧动画。招式动画的帧号与 data/moves.ts 的帧数据一一对应：
 // 例如 s_lp 的 startup = 4，则关键帧 f3 就是第一个出判定的姿势。
 
+/**
+ * 从上一个关键帧到这一个怎么走（不写 = smooth）：
+ * smooth = 缓入缓出；linear = 匀速；in = 慢起、最后一下猛地到位（出招）；
+ * out = 一下出去、慢慢停住（蓄力、收招）；hold = 停在上一个姿势，到这一帧直接跳过来；
+ * over = 冲过头一点再弹回来
+ */
+export type Ease = 'smooth' | 'linear' | 'in' | 'out' | 'hold' | 'over';
+
+const OVER = 1.70158;
+
+export function easeOf(e: Ease | undefined, u: number): number {
+  switch (e) {
+    case 'linear':
+      return u;
+    case 'in':
+      return u * u * u;
+    case 'out':
+      return 1 - (1 - u) ** 3;
+    case 'hold':
+      return u >= 1 ? 1 : 0;
+    case 'over':
+      return 1 + (OVER + 1) * (u - 1) ** 3 + OVER * (u - 1) ** 2;
+    default:
+      return u * u * (3 - 2 * u);
+  }
+}
+
 export interface Clip {
   length: number;
   loop: boolean;
-  keys: { f: number; pose: Pose }[];
+  keys: { f: number; pose: Pose; ease?: Ease }[];
 }
 
-function clip(length: number, loop: boolean, keys: [number, Pose][]): Clip {
-  return { length, loop, keys: keys.map(([f, pose]) => ({ f, pose })) };
+/** 关键帧写成 [帧号, 姿势] 或 [帧号, 姿势, 怎么走到这一帧] */
+function clip(length: number, loop: boolean, keys: ([number, Pose] | [number, Pose, Ease])[]): Clip {
+  return { length, loop, keys: keys.map(([f, pose, ease]) => (ease ? { f, pose, ease } : { f, pose })) };
 }
 
 /** 腿部角度快捷写法，脚掌自动放平 */
@@ -769,9 +797,13 @@ export const CLIPS: Record<string, Clip> = {
   /** 下砍：蹲着把剑举过头顶（剑尖朝后上方），砍下来 */
   c_hp_sword: clip(33, false, [
     [0, CROUCH],
-    [3, { ...CROUCH, torso: -62, upper_arm_L: 30, forearm_L: -70, hand_L: -40, upper_arm_R: 130, forearm_R: -120 }],
-    [6, { ...CROUCH, torso: -68, neck: -8, upper_arm_L: 8, forearm_L: -30, hand_L: -60, upper_arm_R: 140, forearm_R: -120, rootX: -2 }],
-    [8, SWORD_CHOP],
+    [3, { ...CROUCH, torso: -62, upper_arm_L: 30, forearm_L: -70, hand_L: -40, upper_arm_R: 130, forearm_R: -120 }, 'out'],
+    // 举到顶：身子往上拔一点，握剑的手往身后收（离镜头）
+    [6, { ...CROUCH, torso: -70, neck: -8, upper_arm_L: 4, forearm_L: -30, hand_L: -60, upper_arm_R: 140, forearm_R: -120, rootX: -3, torso_len: 1.06, upper_arm_L_dep: -22 }, 'out'],
+    [7, { ...CROUCH, torso: -70, neck: -8, upper_arm_L: 0, forearm_L: -34, hand_L: -62, upper_arm_R: 140, forearm_R: -120, rootX: -3, torso_len: 1.05, upper_arm_L_dep: -22 }],
+    // 砍：一帧砸到底，身子压下去，手臂拉长
+    [8, { ...SWORD_CHOP, torso: -38, rootX: 10, torso_len: 0.92, upper_arm_L_len: 1.1, forearm_L_len: 1.16 }],
+    [10, SWORD_CHOP, 'out'],
     [11, SWORD_CHOP],
     [20, { ...CROUCH, torso: -50, upper_arm_L: 100, forearm_L: -60, hand_L: 30 }],
     [33, CROUCH],
@@ -779,17 +811,21 @@ export const CLIPS: Record<string, Clip> = {
   /** 空中下劈：剑举过头顶，朝斜下方劈下去 */
   j_hp_sword: clip(19, false, [
     [0, JUMP],
-    [4, { ...JUMP, torso: -88, neck: 0, upper_arm_L: 10, forearm_L: -40, hand_L: -70, upper_arm_R: 140, forearm_R: -130 }],
-    [7, SWORD_DIVE],
+    [4, { ...JUMP, torso: -90, neck: 0, upper_arm_L: 6, forearm_L: -40, hand_L: -70, upper_arm_R: 140, forearm_R: -130, torso_len: 1.06, upper_arm_L_dep: -20 }, 'out'],
+    [6, { ...JUMP, torso: -92, neck: 2, upper_arm_L: 0, forearm_L: -44, hand_L: -72, upper_arm_R: 140, forearm_R: -130, torso_len: 1.05, upper_arm_L_dep: -20 }],
+    [7, { ...SWORD_DIVE, torso: -48, torso_len: 0.93, upper_arm_L_len: 1.1, forearm_L_len: 1.16 }],
+    [9, SWORD_DIVE, 'out'],
     [12, SWORD_DIVE],
     [19, JUMP],
   ]),
   /** 下扫：剑收到身侧（剑尖朝后），贴着地面扫到身前 */
   c_lp_sword: clip(18, false, [
     [0, CROUCH],
-    [3, { ...CROUCH, torso: -48, upper_arm_L: 150, forearm_L: -30, hand_L: 60, upper_arm_R: 130, forearm_R: -120 }],
-    [5, SWORD_LOW],
-    [7, SWORD_LOW],
+    // 剑收到身侧：手往身后带（离镜头），最后一帧才扫出来
+    [3, { ...CROUCH, torso: -50, upper_arm_L: 156, forearm_L: -30, hand_L: 60, upper_arm_R: 130, forearm_R: -120, rootX: -2, upper_arm_L_dep: -28 }, 'out'],
+    [4, { ...CROUCH, torso: -50, upper_arm_L: 158, forearm_L: -32, hand_L: 60, upper_arm_R: 130, forearm_R: -120, rootX: -2, upper_arm_L_dep: -28 }],
+    [5, { ...SWORD_LOW, torso: -33, rootX: 8, upper_arm_L_len: 1.08, forearm_L_len: 1.15 }],
+    [7, SWORD_LOW, 'out'],
     [18, CROUCH],
   ]),
   // ---------------- 铁舞的直踢和冲天踢
@@ -1638,24 +1674,34 @@ export const CLIPS: Record<string, Clip> = {
    */
   sp_sword_rise: clip(50, false, [
     [0, GUARD],
+    // 沉身：一下蹲到底，身子压短，剑拖在身后（握剑的手离镜头）
     [3, {
       ...GUARD, torso: -55, neck: -25, upper_arm_R: 175, forearm_R: 0, hand_R: 25, upper_arm_L: 160, forearm_L: -120,
-      ...legs(55, 75, 125, 35), rootY: 8,
+      ...legs(55, 75, 125, 35), rootY: 8, torso_len: 0.9, upper_arm_R_dep: -25,
+    }, 'out'],
+    [5, {
+      ...GUARD, torso: -52, neck: -27, upper_arm_R: 180, forearm_R: 0, hand_R: 27, upper_arm_L: 160, forearm_L: -120,
+      ...legs(55, 78, 125, 37), rootY: 10, torso_len: 0.9, upper_arm_R_dep: -25,
     }],
+    // 抡出：一帧甩到身前，手臂拉长
     [6, {
       ...GUARD, torso: -78, neck: -5, upper_arm_R: 100, forearm_R: -10, hand_R: -10, upper_arm_L: 130, forearm_L: -110,
-      ...legs(25, 45, 115, 20), rootX: 6, rootY: -8,
+      ...legs(25, 45, 115, 20), rootX: 6, rootY: -8, upper_arm_R_len: 1.1, forearm_R_len: 1.16,
     }],
+    // 往上抡：前半段快，人整个拔长
     [10, {
-      ...GUARD, torso: -95, neck: 5, upper_arm_R: 40, forearm_R: -10, hand_R: -5, upper_arm_L: 150, forearm_L: -130,
-      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -38,
-    }],
+      ...GUARD, torso: -97, neck: 5, upper_arm_R: 34, forearm_R: -10, hand_R: -5, upper_arm_L: 150, forearm_L: -130,
+      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -42,
+      torso_len: 1.1, upper_arm_R_len: 1.08, forearm_R_len: 1.1, thigh_L_len: 1.06, shin_L_len: 1.06,
+    }, 'out'],
     [15, {
       ...GUARD, torso: -105, neck: 10, upper_arm_R: 10, forearm_R: -5, hand_R: 0, upper_arm_L: 150, forearm_L: -130,
-      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -52,
-    }],
+      thigh_R: -15, shin_R: 95, foot_R: -60, thigh_L: 95, shin_L: 10, foot_L: -80, rootX: 8, rootY: -52, torso_len: 1.04,
+    }, 'out'],
     [24, { ...JUMP, torso: -95, upper_arm_R: -15, forearm_R: -15, hand_R: -10, upper_arm_L: 150, forearm_L: -130, rootY: -30 }],
-    [33, { ...SQUAT, upper_arm_R: 70, forearm_R: -20, hand_R: 0 }],
+    // 落地：砸下来压一下，再弹回蹲姿
+    [33, { ...SQUAT, torso: -66, upper_arm_R: 74, forearm_R: -20, hand_R: 0, rootY: 4, torso_len: 0.9 }, 'in'],
+    [37, { ...SQUAT, upper_arm_R: 70, forearm_R: -20, hand_R: 0 }, 'out'],
     [50, GUARD],
   ]),
   /**
@@ -1664,20 +1710,28 @@ export const CLIPS: Record<string, Clip> = {
    */
   sp_wave_sword: clip(50, false, [
     [0, GUARD],
-    [4, { ...GUARD, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -40, hand_R: 20, upper_arm_L: 150, forearm_L: -130, ...legs(55, 40, 118, 10) }],
-    [9, WAVE_RAISE],
-    [12, { ...WAVE_RAISE, upper_arm_R: -14 }],
-    [16, { ...WAVE_RAISE, torso: -80, upper_arm_R: 30, forearm_R: -15, hand_R: -5, rootX: 4, rootY: -2 }],
-    [20, WAVE_CUT],
+    [4, { ...GUARD, torso: -86, neck: -8, upper_arm_R: 150, forearm_R: -40, hand_R: 20, upper_arm_L: 150, forearm_L: -130, ...legs(55, 40, 118, 10) }, 'out'],
+    // 举剑：举过头一点，身体往上拔
+    [8, { ...WAVE_RAISE, upper_arm_R: -30, torso: -98, torso_len: 1.06, upper_arm_R_len: 1.05 }, 'out'],
+    // 停一下，往下沉着蓄力，握剑的手朝镜头这边带
+    [13, { ...WAVE_RAISE, upper_arm_R: -16, torso_len: 0.96, upper_arm_R_dep: 28, forearm_R_dep: 15 }],
+    [16, { ...WAVE_RAISE, torso: -90, upper_arm_R: -4, forearm_R: -24, rootX: 0 }, 'linear'],
+    // 劈：最后一帧砸到底（第 19 帧放出剑气），身体压下去，手臂拉长
+    [19, { ...WAVE_CUT, torso: -58, upper_arm_R: 92, rootY: -9, upper_arm_R_len: 1.06, forearm_R_len: 1.14, torso_len: 0.93 }, 'in'],
+    [22, WAVE_CUT, 'out'],
     [34, { ...WAVE_CUT, upper_arm_R: 102 }],
     [50, GUARD],
   ]),
   /** 誓言觉醒：右手把剑竖起来举在面前（剑尖朝天），左手按在胸口；起誓的那一下（第 15 帧）身子挺直 */
   su_oath: clip(32, false, [
     [0, GUARD],
-    [6, { ...OATH, torso: -84, rootY: -6 }],
-    [15, OATH],
-    [26, OATH],
+    // 先沉一下，剑还没竖直
+    [5, { ...OATH, torso: -80, neck: -4, upper_arm_R: 104, forearm_R: -96, hand_R: 18, rootY: 5, torso_len: 0.93 }, 'out'],
+    [12, { ...OATH, torso: -84, upper_arm_R: 112, forearm_R: -110, hand_R: 24, rootY: 3, torso_len: 0.95, forearm_L_dep: 20 }],
+    // 起誓：一下挺直，整个人往上拔；左手按在胸口（朝镜头这边）
+    [15, { ...OATH, torso: -95, neck: 8, rootY: -7, torso_len: 1.08, neck_len: 1.1, forearm_L_dep: 35, forearm_R_dep: 18 }, 'in'],
+    [18, { ...OATH, forearm_L_dep: 35, forearm_R_dep: 18 }, 'out'],
+    [26, { ...OATH, forearm_L_dep: 35, forearm_R_dep: 18 }],
     [32, GUARD],
   ]),
   /**
@@ -1686,11 +1740,14 @@ export const CLIPS: Record<string, Clip> = {
    */
   sp_sword_thrust: clip(43, false, [
     [0, GUARD],
-    [6, SWORD_COIL],
-    [8, SWORD_COIL],
-    [10, { ...SWORD_COIL, torso: -55, rootY: 4, yaw: 160 }],
-    [12, { ...SWORD_LUNGE, upper_arm_R: 80, rootX: 8, yaw: 310 }],
-    [13, SWORD_LUNGE],
+    // 拉剑蓄势：一下收到位，身子压短（蓄力时就停在这个姿势），握剑的手往身后带
+    [6, { ...SWORD_COIL, torso_len: 0.93, upper_arm_R_dep: -20 }, 'out'],
+    [8, { ...SWORD_COIL, torso: -66, rootX: -8, torso_len: 0.91, upper_arm_R_dep: -20 }],
+    [10, { ...SWORD_COIL, torso: -55, rootY: 4, yaw: 160, torso_len: 0.95 }],
+    // 转回来时剑还收在腰边，下一帧才刺出去
+    [12, { ...SWORD_LUNGE, upper_arm_R: 150, forearm_R: -100, rootX: 6, yaw: 310 }],
+    [13, { ...SWORD_LUNGE, torso_len: 1.05, upper_arm_R_len: 1.12, forearm_R_len: 1.2 }],
+    [15, SWORD_LUNGE, 'out'],
     [18, SWORD_LUNGE],
     [28, { ...SWORD_LUNGE, torso: -70, neck: -15, upper_arm_R: 80, ...legs(35, 45, 135, 10), rootX: 6, rootY: 0 }],
     [43, { ...GUARD, yaw: 360 }],
@@ -2667,7 +2724,7 @@ export function sampleClip(c: Clip, frame: number): Pose {
   const k1 = keys[Math.min(i + 1, keys.length - 1)];
   if (k1 === k0 || k1.f === k0.f) return k0.pose;
   const u = (t - k0.f) / (k1.f - k0.f);
-  const e = u * u * (3 - 2 * u);
+  const e = easeOf(k1.ease, u);
   const out: Pose = {};
   const names = new Set([...Object.keys(k0.pose), ...Object.keys(k1.pose)]);
   for (const n of names) {

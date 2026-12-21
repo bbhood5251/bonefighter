@@ -1,4 +1,4 @@
-import { lerpAngle, type Clip, type Limb } from './animations';
+import { easeOf, lerpAngle, type Clip, type Limb } from './animations';
 import { LIMB_CHAINS } from './ik';
 import { isShapeKey, poseRest, restAngle, type Pose, type SolvedSkeleton } from './skeleton';
 
@@ -8,44 +8,9 @@ import { isShapeKey, poseRest, restAngle, type Pose, type SolvedSkeleton } from 
 // 3. 涂抹帧：肢体挥得最快的那几帧，在它后面补几个半透明的残影（smearGhosts 给出该补在哪几个时刻）
 // 对比页见 animfx.html（src/dev/animFxCheck.ts）。
 
-/**
- * smooth = 缓入缓出（原来的）；linear = 匀速；in = 慢起、最后一下猛地到位（出招）；
- * out = 一下出去、慢慢停住（收招、蓄力）；hold = 停在上一个姿势，到这一帧直接跳过来；
- * over = 冲过头一点再弹回来
- */
-export type Ease = 'smooth' | 'linear' | 'in' | 'out' | 'hold' | 'over';
-
-export interface FxKey {
-  f: number;
-  pose: Pose;
-  /** 从上一个关键帧到这一个怎么走 */
-  ease?: Ease;
-}
-
-export interface FxClip {
-  length: number;
-  loop: boolean;
-  keys: FxKey[];
-}
-
-const OVER = 1.70158;
-
-export function easeOf(e: Ease | undefined, u: number): number {
-  switch (e) {
-    case 'linear':
-      return u;
-    case 'in':
-      return u * u * u;
-    case 'out':
-      return 1 - (1 - u) ** 3;
-    case 'hold':
-      return u >= 1 ? 1 : 0;
-    case 'over':
-      return 1 + (OVER + 1) * (u - 1) ** 3 + OVER * (u - 1) ** 2;
-    default:
-      return u * u * (3 - 2 * u);
-  }
-}
+export type FxKey = Clip['keys'][number];
+/** 现在和普通片段是同一个格式（关键帧自己带插值方式） */
+export type FxClip = Clip;
 
 function span(c: FxClip, frame: number): { k0: FxKey; k1: FxKey; u: number } {
   const t = c.loop ? ((frame % c.length) + c.length) % c.length : Math.min(Math.max(frame, 0), c.length);
