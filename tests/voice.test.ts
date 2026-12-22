@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SoundDirector } from '../src/audio/director';
+import { SHOUT_REST, SoundDirector } from '../src/audio/director';
 import { shoutFrames, voiceFor, type ShoutId, type Voice } from '../src/audio/voice';
 import { createWorld, enemies, step as brawlStep, viewOf } from '../src/brawl/world';
 import { BOSS_KITS, KITS, kitLook } from '../src/data/kits';
@@ -90,11 +90,11 @@ describe('什么时候喊', () => {
     expect(mute.heard).toHaveLength(0);
   });
 
-  it('连段里不会每一下都叫；喊完歇一秒才再喊；重算同一帧不重复', () => {
+  it('连段里不会每一下都叫；喊完歇一会儿才再喊；重算同一帧不重复', () => {
     const { s, d, heard } = setup();
     const f = untilShout(d, s, heard, 5);
     d.ingest(f, [hit(true)], s);
-    const quiet = shoutFrames(heard[0].id) + 60;
+    const quiet = shoutFrames(heard[0].id) + SHOUT_REST;
     for (let t = 1; t < quiet; t++) d.ingest(f + t, [hit(true)], s);
     expect(heard).toHaveLength(1);
     untilShout(d, s, heard, f + quiet);
@@ -117,7 +117,7 @@ describe('什么时候喊', () => {
     expect(ready[1].f0).toBeLessThan(ready[0].f0);
   });
 
-  it('实际对打：重拳偶尔喊，连点轻拳很少喊', () => {
+  it('实际对打：重拳偶尔喊，连点轻拳不喊', () => {
     const run = (btn: number) => {
       const g = setup();
       g.s.fighters[0].x = 200 * SUB;
@@ -139,7 +139,7 @@ describe('什么时候喊', () => {
     expect(hp.moves).toBeGreaterThan(10);
     expect(hp.shouts).toBeGreaterThan(0);
     expect(hp.shouts).toBeLessThan(hp.moves / 2);
-    expect(lp.shouts).toBeLessThan(hp.shouts);
+    expect(lp.shouts).toBe(0);
   });
 
   it('横板过关：玩家和眼前的敌人都会喊', () => {

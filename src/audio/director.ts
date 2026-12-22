@@ -23,9 +23,9 @@ export interface SoundPlayer {
 /** 喊声的轻重：正在喊的时候，只有更要紧的才能打断 */
 const PRIO = { attack: 1, hurt: 2, scream: 3, super: 4, ko: 5 } as const;
 /** 喊完一声歇多少帧：这期间出招、挨打都不出声，超必杀、KO 不受限 */
-const SHOUT_REST = 60;
+export const SHOUT_REST = 120;
 /** 每 12 次喊几次（超必杀、KO 每次都喊）；scream = 被击倒 / 打飞的惨叫 */
-const SHOUT_RATE = { special: 6, heavy: 3, light: 1, scream: 8, hurtHeavy: 6, hurtLight: 3 } as const;
+const SHOUT_RATE = { special: 4, heavy: 2, light: 0, scream: 5, hurtHeavy: 3, hurtLight: 1 } as const;
 
 const STAGE_W = 1280;
 
@@ -148,10 +148,10 @@ export class SoundDirector {
         const m = moveOf(b, f.move.id);
         const start = s.frame - f.move.frame;
         const at = Math.max(0, m.startup - 3);
-        // 出招喊一声：必杀技喊一半，重的普通技偶尔喊，轻的很少喊
+        // 出招喊一声：必杀技三次喊一次，重的普通技偶尔喊，轻的不喊
         if (f.move.frame >= at && f.move.frame <= at + 3 && this.once(`shout:${i}:${start}:${f.move.id}`)) {
           const heavy = m.hitstop >= 10;
-          if (rolls(start, i, m.special ? SHOUT_RATE.special : heavy ? SHOUT_RATE.heavy : SHOUT_RATE.light)) this.shout(i, s.frame, 'attack', m.special ? ['ya', 'ha', 'ora'] : heavy ? ['ha', 'hei', 'ya'] : ['he', 'hei'], pan);
+          if (rolls(start, i, m.special ? SHOUT_RATE.special : heavy ? SHOUT_RATE.heavy : SHOUT_RATE.light)) this.shout(i, s.frame, 'attack', m.special ? ['ya', 'ha', 'ora'] : ['ha', 'hei', 'he'], pan);
         }
         if (f.move.frame >= at && f.move.frame <= at + 3 && !m.projectile && this.once(`swing:${i}:${start}:${f.move.id}`)) {
           const heavy = m.hitstop >= 10;
