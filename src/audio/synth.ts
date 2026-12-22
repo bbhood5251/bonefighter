@@ -1,3 +1,4 @@
+import { RATE, cloneJob, cloneShout, type CloneJob } from './clone';
 import type { SoundId } from './presets';
 import { SHOUT_IDS, renderShout, voiceKey, type ShoutId, type Voice } from './voice';
 
@@ -19,6 +20,32 @@ type Out = AudioNode;
 const SHOUT_GAIN = 0.6;
 /** 最多留几种音色合成好的喊声（闯关模式的敌人多） */
 const MAX_VOICES = 12;
+
+/** 玩家自己的声音：在后台线程里变好；开不了线程就在这里一声一声做 */
+async function renderOwn(job: CloneJob, set: Partial<Record<ShoutId, AudioBuffer>>): Promise<void> {
+  const put = (id: ShoutId, pcm: Float32Array): void => {
+    const b = new AudioBuffer({ length: pcm.length, sampleRate: RATE, numberOfChannels: 1 });
+    b.copyToChannel(pcm, 0);
+    set[id] = b;
+  };
+  try {
+    const w = new Worker(new URL('./cloneWorker.ts', import.meta.url), { type: 'module' });
+    await new Promise<void>((resolve, reject) => {
+      w.onmessage = (e: MessageEvent<{ id: ShoutId; pcm: Float32Array } | { done: true }>) => ('done' in e.data ? resolve() : put(e.data.id, e.data.pcm));
+      w.onerror = (e) => {
+        e.preventDefault();
+        reject(new Error(e.message));
+      };
+      w.postMessage(job);
+    }).finally(() => w.terminate());
+  } catch {
+    for (const id of SHOUT_IDS) {
+      if (set[id]) continue;
+      put(id, cloneShout(job, id));
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+}
 
 export class Synth {
   private ctx: AudioContext | null = null;
@@ -87,6 +114,7 @@ export class Synth {
     if (had) return;
     if (this.shouts.size > MAX_VOICES) this.shouts.delete(this.shouts.keys().next().value!);
     void (async () => {
+      if (v.own) return renderOwn(cloneJob(v.own, v), set);
       for (const id of SHOUT_IDS) {
         set[id] = await renderShout(id, v);
         // 隔一两帧再做下一声：闯关模式打到一半会来新对手

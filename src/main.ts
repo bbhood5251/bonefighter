@@ -39,6 +39,8 @@ import { NetPanel, type NetConnectOptions } from './ui/netPanel';
 import { ruleHow, SKILL_CATEGORIES, skillCategory } from './ui/skillText';
 import type { CustomMove } from './data/customMoves';
 import { createController, type Controller } from './ai/controller';
+import type { OwnVoice } from './audio/clone';
+import { loadOwnVoice } from './audio/cloneStore';
 import { SoundDirector } from './audio/director';
 import { Synth } from './audio/synth';
 import { CpuPanel, cpuLabel, loadCpuConfig, type CpuConfig } from './ui/cpuPanel';
@@ -327,6 +329,18 @@ sound.setItems(curItems(), shownBodies);
 // 浏览器要求用户先交互才能出声
 for (const ev of ['keydown', 'pointerdown'] as const) window.addEventListener(ev, () => synth.unlock());
 
+/** 玩家自己的声音（主界面「自定义角色」里录的），只在本机听得到 */
+let ownVoice: OwnVoice | null = null;
+/** 双方的声音：装备材质 + 喊声音色。自己操作的那一边用自己的声音（双人对战是 P1，观战没有） */
+function setSound(items: [EquipItem[], EquipItem[]], bodies: [string, string]): void {
+  sound.setOwn(net ? net.local : MODE === 'watch' ? null : 0, ownVoice);
+  sound.setItems(items, bodies);
+}
+void loadOwnVoice().then((v) => {
+  ownVoice = v;
+  sound.setOwn(net ? net.local : MODE === 'watch' ? null : 0, v);
+});
+
 function toggleSound(): void {
   synth.muted = !synth.muted;
   try {
@@ -450,7 +464,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     }
     syncShown();
     viewsOf(viewItems());
-    sound.setItems(curItems(), shownBodies);
+    setSound(curItems(), shownBodies);
     resetMatch(state, curBuilds());
     fx = new Fx();
     renderMoveList(curItems());
@@ -503,7 +517,7 @@ window.addEventListener('storage', (e) => {
   if (net) return;
   if (e.key === dataKey('bf.customItems')) {
     viewsOf(viewItems());
-    sound.setItems(curItems(), shownBodies);
+    setSound(curItems(), shownBodies);
     panel.refresh();
   } else if (e.key === dataKey('bf.customMoves')) {
     // 招式编辑器保存了招式：用新的招式库重开，回到这个页面就能直接试
@@ -673,7 +687,7 @@ function connect(opts: NetConnectOptions): void {
       entry.local = localPlayer;
       state = session.state;
       viewsOf(items);
-      sound.setItems(items, netBodies);
+      setSound(items, netBodies);
       sound.reset();
       shownStances = netStances;
       shownVictories = wins;
@@ -703,7 +717,7 @@ function backToLocal(msg: string): void {
   state = createGame(curBuilds());
   viewsOf(viewItems());
   syncShown();
-  sound.setItems(curItems(), shownBodies);
+  setSound(curItems(), shownBodies);
   sound.reset();
   renderMoveList(curItems());
   castMatch(curItems());
@@ -1048,7 +1062,7 @@ function newMatch(newOpponents: boolean): void {
   cpu0 = advised(controllerOf(opponents[0].cfg));
   const items = curItems();
   viewsOf(viewItems());
-  sound.setItems(items, shownBodies);
+  setSound(items, shownBodies);
   sound.reset();
   resetMatch(state, curBuilds());
   fx = new Fx();

@@ -27,6 +27,7 @@ import { dataKey, noteLocalChange } from './account/session';
 import { loadTower } from './tower/store';
 import { currentFloor } from './tower/run';
 import { tr } from './i18n/lang';
+import { voiceFor } from './audio/voice';
 
 // 主菜单：左边选模式，右边是 P1 现在这身配装的角色在待机（render/menuIdle.ts），不显示对战画面。
 
@@ -275,6 +276,7 @@ const panel = mountLookPanel(panelEl, look, {
     show = loadShow();
   },
   loadout: () => loadLoadouts()[0],
+  voice: () => voiceFor(look.body, loadoutItems(loadLoadouts()[0])),
   skills: () => loadoutSkills(loadLoadouts()[0], look.stance, look.body, look.prefs).report,
   // 管理员：全服停用 / 恢复一条内置技能（和技能编辑器「内置技能规则」里的停用是同一个开关）
   ...(isAdmin()
@@ -307,6 +309,7 @@ const panel = mountLookPanel(panelEl, look, {
   },
 });
 function openPanel(on: boolean): void {
+  if (!on) panel.closed();
   editing = on;
   document.body.classList.toggle('looking', on);
   if (!on) {

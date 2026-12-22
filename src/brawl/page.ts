@@ -1,5 +1,6 @@
 import { dataKey } from '../account/session';
 import { randomSeed } from '../ai/personality';
+import { loadOwnVoice } from '../audio/cloneStore';
 import { SoundDirector } from '../audio/director';
 import { Synth } from '../audio/synth';
 import { voiceFor } from '../audio/voice';
@@ -80,6 +81,8 @@ try {
   /* 默认开 */
 }
 const sound = new SoundDirector(synth);
+// 玩家自己的声音（主界面「自定义角色」里录的）
+void loadOwnVoice().then((v) => sound.setOwn(0, v));
 for (const ev of ['keydown', 'pointerdown'] as const) window.addEventListener(ev, () => synth.unlock());
 
 // ---------------------------------------------------------------- 存档：上次选的、最好成绩

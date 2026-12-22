@@ -12,7 +12,9 @@ import { FACE_PARTS, defaultFace, type Face, type FacePart } from '../render/fac
 import { MENU_IDLES } from '../render/menuIdle';
 import { STANCES } from '../render/stances';
 import { VICTORIES } from '../render/victory';
+import type { Voice } from '../audio/voice';
 import { mountFacePhoto, type PhotoResult } from './facePhoto';
+import { mountVoicePanel } from './voicePanel';
 
 // 主界面的「自定义角色」面板：捏脸（render/face.ts）、配色、体型、站姿、胜利动作，改了右边的角色立刻跟着变。
 // 改的就是 P1 保存的那几项（和对战页配装面板里的是同一份），面板自己不存东西，交给外面存。
@@ -49,6 +51,8 @@ export interface LookHandlers {
   onTurn(deg: number): void;
   /** 预览时先摘掉脸外观和头上的装备（只影响主界面的预览，不改配装） */
   onBare(on: boolean): void;
+  /** 现在这身的喊声音色（试听自己的声音时按它变） */
+  voice(): Voice;
   /** 现在这身（装备 + 站姿 + 体型 + 技能取舍）的技能判定结果 */
   skills(): RuleResult[];
   /** 管理员才有：全服停用 / 恢复一条内置技能（平衡用）。没有 = 不是管理员 */
@@ -65,7 +69,7 @@ export interface LookHandlers {
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: LookHandlers): { set(s: LookState): void; pose(on: boolean): void } {
+export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: LookHandlers): { set(s: LookState): void; pose(on: boolean): void; closed(): void } {
   let state = { ...initial };
   let mood: Mood | undefined;
   let bare = false;
@@ -93,6 +97,10 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     handlers.onPhoto(r);
     render();
   });
+
+  // 声音：和图片脸一样单独留着，录到一半面板重画也不会断
+  const voiceHost = document.createElement('div');
+  const voice = mountVoicePanel(voiceHost, () => handlers.voice());
 
   /** 现在的脸：自定义过就是它，没有就是体型原来那个头最接近的搭法（只用来标出选中项） */
   const shownFace = (): Face => {
@@ -223,6 +231,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <p class="lk-tip">${desc(STANCES, state.stance)}${tr('。站姿和体型会影响属性和能用的招式。', '. Stance and body affect stats and available moves.')}</p>
       <div class="lk-row"><span>${tr('胜利动作', 'Victory')}</span>${select('victory', VICTORIES)}<button data-play-win>${tr('看一遍', 'Play')}</button></div>
       <div class="lk-row"><span>${tr('待机动作', 'Idle')}</span><div class="lk-chips">${MENU_IDLES.map((m) => `<button data-idle="${m.clip}" title="${esc(m.desc)}">${esc(m.name)}</button>`).join('')}</div></div>
+      <div data-voice-slot></div>
       <h3>${tr('技能取舍', 'Skill Picks')}<small>${tr('这身现在会的招', 'What this build knows')}</small>${state.prefs.prefer?.length || state.prefs.ban?.length ? `<button data-pref-reset>${tr('全部恢复', 'Reset')}</button>` : ''}</h3>
       <div class="lk-skills">${skillRows()}</div>
       <p class="lk-tip">${tr('喜好：几条技能抢同一个按键 / 指令时，用喜好的那条。放弃：条件够了也不要这条，按出来的是原来那个位置的招（或者被它盖住的那条）。只管你自己的角色（选预设角色时不带），联机时会告诉对手。', 'Prefer: when several skills want the same button or command, the preferred one is used. Abandon: the skill stays locked even when its conditions are met, so the input gives whatever was there before. Applies to your own fighter only (not preset fighters) and is shared with your opponent online.')}</p>
@@ -231,6 +240,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
 
     bindTabs();
     root.querySelector('[data-photo-slot]')!.replaceWith(photoHost);
+    root.querySelector('[data-voice-slot]')!.replaceWith(voiceHost);
     root.querySelector('[data-photo-open]')!.addEventListener('click', () => photo.open());
     root.querySelector('[data-photo-clear]')?.addEventListener('click', () => {
       handlers.onPhotoClear();
@@ -336,6 +346,8 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       render();
     },
     pose: setPosing,
+    /** 面板关了（不管怎么关的）：停掉麦克风 */
+    closed: () => voice.stop(),
   };
 }
 

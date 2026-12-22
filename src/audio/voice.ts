@@ -1,4 +1,5 @@
 import { bodyById } from '../data/bodies';
+import type { OwnVoice } from './clone';
 
 // 角色喊声：出招、挨打、KO 时的「哈」「呃」「呃啊——」。和其他音效一样现场合成，没有录音。
 // 做法：声带（锯齿波 + 抖动 + 气声）过四个共振峰滤波器，共振峰的位置决定听起来是哪个元音。
@@ -15,6 +16,12 @@ export interface Voice {
   breath: number;
   /** 机械感 0 ~ 1：音高压平、换成脉冲波 */
   robot: number;
+  /** 身形和装备单独带来的变化（音高倍数、粗细倍数、多出来的沙哑）：玩家用自己的声音时只用这几个 */
+  bodyPitch: number;
+  bodySize: number;
+  bodyRough: number;
+  /** 玩家自己的声音（clone.ts）：有它就用原声变形，不用合成器 */
+  own?: OwnVoice;
 }
 
 export interface VoiceItem {
@@ -41,15 +48,16 @@ export function voiceFor(body: string, items: readonly VoiceItem[]): Voice {
   const face = items.find((it) => it.slot === 'face')?.id ?? '';
   const female = Object.prototype.hasOwnProperty.call(FACE_FEMALE, face) ? FACE_FEMALE[face] : shape.female;
   // 女声：四肢越细的体型越尖（轻灵 > 矫健）
-  const v: Voice = female
+  const v = female
     ? { f0: 300 - clamp((shape.limb - 0.76) * 400, 0, 40), size: 1.17, rough: 0.05, breath: 0.2, robot: 0 }
     : { f0: 178, size: 1, rough: 0.14, breath: 0.16, robot: 0 };
-  v.f0 *= shape.scale ** -1.6 * shape.girth ** -0.7;
-  v.size *= shape.scale ** -0.6 * shape.girth ** -0.25;
   const heavy = clamp((items.reduce((n, it) => n + (it.stats?.wgt ?? 0), 0) - 10) / 30, 0, 1);
-  v.f0 *= 1 - 0.2 * heavy;
-  v.size *= 1 - 0.06 * heavy;
-  v.rough += 0.16 * heavy;
+  const bodyPitch = shape.scale ** -1.6 * shape.girth ** -0.7 * (1 - 0.2 * heavy);
+  const bodySize = shape.scale ** -0.6 * shape.girth ** -0.25 * (1 - 0.06 * heavy);
+  const bodyRough = 0.16 * heavy;
+  v.f0 *= bodyPitch;
+  v.size *= bodySize;
+  v.rough += bodyRough;
   if (FACE_OLD.has(face)) {
     v.f0 *= 0.94;
     v.rough += 0.1;
@@ -58,10 +66,11 @@ export function voiceFor(body: string, items: readonly VoiceItem[]): Voice {
     v.robot = 0.9;
     v.breath = 0.03;
   }
-  return { f0: Math.round(clamp(v.f0, 70, 450)), size: r2(clamp(v.size, 0.65, 1.4)), rough: r2(clamp(v.rough, 0, 1)), breath: r2(v.breath), robot: v.robot };
+  return { f0: Math.round(clamp(v.f0, 70, 450)), size: r2(clamp(v.size, 0.65, 1.4)), rough: r2(clamp(v.rough, 0, 1)), breath: r2(v.breath), robot: v.robot, bodyPitch: r2(bodyPitch), bodySize: r2(bodySize), bodyRough: r2(bodyRough) };
 }
 
-export const voiceKey = (v: Voice): string => `${v.f0}:${v.size}:${v.rough}:${v.breath}:${v.robot}`;
+export const voiceKey = (v: Voice): string =>
+  v.own ? `own:${v.own.rev}:${v.bodyPitch}:${v.bodySize}:${v.bodyRough}` : `${v.f0}:${v.size}:${v.rough}:${v.breath}:${v.robot}`;
 
 type Vowel = 'a' | 'e' | 'i' | 'o' | 'u' | 'x';
 /** 元音的四个共振峰 */

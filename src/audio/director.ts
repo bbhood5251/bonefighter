@@ -5,6 +5,7 @@ import { projMove } from '../logic/sim';
 import type { GameState, HitEvent } from '../logic/types';
 import { clipMeta } from '../render/animations';
 import { moveAnim } from '../render/animator';
+import type { OwnVoice } from './clone';
 import type { SoundCue, SoundId } from './presets';
 import { resolveSound, type Limb, type SoundItem } from './resolve';
 import type { PlayOptions } from './synth';
@@ -35,6 +36,9 @@ export class SoundDirector {
   private items: [readonly SoundItem[], readonly SoundItem[]] = [[], []];
 
   private voices: [Voice?, Voice?] = [];
+  /** 按角色算出来的音色（还没换成玩家自己的声音） */
+  private base: [Voice?, Voice?] = [];
+  private own: { who: 0 | 1; voice: OwnVoice } | null = null;
   /** 双方正在喊的：从第几帧喊到第几帧、多要紧 */
   private speaking: ({ from: number; until: number; prio: number } | undefined)[] = [];
 
@@ -48,13 +52,23 @@ export class SoundDirector {
 
   /** 直接指定双方喊声的音色 */
   setVoices(v: [Voice?, Voice?]): void {
-    const [a, b] = v;
+    this.base = v;
+    const o = this.own;
+    const [a, b] = v.map((x, i) => (x && o?.who === i ? { ...x, own: o.voice } : x)) as [Voice?, Voice?];
     // 两边一模一样（同角色内战）：P2 低一点，听得出是谁
     const old = this.voices;
-    this.voices = a && b && voiceKey(a) === voiceKey(b) ? [a, { ...b, f0: Math.round(b.f0 * 0.9) }] : v;
+    this.voices = a && b && voiceKey(a) === voiceKey(b) ? [a, { ...b, f0: Math.round(b.f0 * 0.9) }] : [a, b];
     // 换了人的那一边才重新算；闯关里换对手时玩家正喊着的不受影响
     this.speaking = this.speaking.map((sp, i) => (old[i] && this.voices[i] && voiceKey(old[i]!) === voiceKey(this.voices[i]!) ? sp : undefined));
     for (const x of this.voices) if (x) this.player.prepareVoice?.(x);
+  }
+
+  /** 哪一边用玩家自己的声音（只在本机听得到）；who = null 或没录过 / 关掉了 = 都用合成的 */
+  setOwn(who: 0 | 1 | null, voice: OwnVoice | null): void {
+    const next = who !== null && voice?.on ? { who, voice } : null;
+    if (next?.who === this.own?.who && next?.voice === this.own?.voice) return;
+    this.own = next;
+    this.setVoices(this.base);
   }
 
   /** 新一局：允许同样的帧号重新发声 */
