@@ -61,7 +61,7 @@ export const EN_KITS: Record<string, En> = {
   },
   colossus: {
     name: 'Colossus MK-IX',
-    blurb: 'Straight Punch, Iron Fist, Front Kick, Ground Quake, Arm Sweep, Leg Flamers, Jet Punch, Back Missiles, Force Shield, Overdrive, Full-Screen Cannon, Armor Recoil',
+    blurb: 'Straight Punch, Iron Fist, Front Kick, Ground Quake, Leg Flamers, Jet Punch, Back Missiles, Force Shield, Overdrive, Full-Screen Cannon, Armor Recoil',
     tagline: 'A super-heavy armored mech: it cannot jump or be staggered, and every close hit launches you. Hit and run'
   },
 };

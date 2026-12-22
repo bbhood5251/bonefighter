@@ -470,10 +470,10 @@
   "name": "直拳",
   "stance": "stand",
   "kind": "normal",
-  "startup": 9,
+  "startup": 15,
   "active": 3,
-  "recovery": 16,
-  "damage": 70,
+  "recovery": 18,
+  "damage": 60,
   "level": "mid",
   "flags": [
    "launch"
@@ -486,7 +486,7 @@
   "startup": 18,
   "active": 4,
   "recovery": 28,
-  "damage": 200,
+  "damage": 145,
   "level": "mid",
   "flags": [
    "launch"
@@ -496,10 +496,10 @@
   "name": "前蹬",
   "stance": "stand",
   "kind": "normal",
-  "startup": 11,
+  "startup": 17,
   "active": 3,
-  "recovery": 18,
-  "damage": 90,
+  "recovery": 20,
+  "damage": 75,
   "level": "mid",
   "flags": [
    "launch"
@@ -512,23 +512,10 @@
   "startup": 22,
   "active": 6,
   "recovery": 30,
-  "damage": 160,
+  "damage": 125,
   "level": "low",
   "flags": [
    "knockdown"
-  ]
- },
- "mk_c_hk": {
-  "name": "横扫臂",
-  "stance": "crouch",
-  "kind": "normal",
-  "startup": 16,
-  "active": 5,
-  "recovery": 32,
-  "damage": 170,
-  "level": "low",
-  "flags": [
-   "launch"
   ]
  },
  "mk_repel": {
@@ -566,7 +553,7 @@
   "startup": 20,
   "active": 12,
   "recovery": 30,
-  "damage": 120,
+  "damage": 90,
   "level": "mid",
   "flags": [
    "knockdown"

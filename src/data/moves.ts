@@ -753,12 +753,12 @@ const list: MoveData[] = [
   // ---------------- 机甲站姿（巨像 MK-Ⅸ）：普通技全都又慢又重，够得远；跳不起来，所以没有空中的招。
   // 巨像全程霸体（被动「装甲机体」）、接不上连段，所以普通技不靠连：打中就把人打飞、伤害大，被防住收招很长（对手能反打一下再跑）
   {
-    // 直拳：机甲最快的一招，用来拦人，打中把人打得飘起来
+    // 直拳：机甲最快的普通技，用来拦人，但抬手看得清，打中把人打得飘起来
     id: 'mk_s_lp', name: '直拳', stance: 'stand', hitstop: 9, push: 900, anim: 's_lp_jab',
-    startup: 9, active: 3, recovery: 16,
+    startup: 15, active: 3, recovery: 18,
     hitboxes: [{ x: 44, y: 102, w: 48, h: 28 }],
     hurtExtend: { x: 28, y: 104, w: 52, h: 24 },
-    damage: 70, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 500,
+    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 500,
     sound: { swing: 'whoosh_heavy' },
   },
   {
@@ -767,16 +767,16 @@ const list: MoveData[] = [
     startup: 18, active: 4, recovery: 28,
     hitboxes: [{ x: 52, y: 92, w: 58, h: 36 }],
     hurtExtend: { x: 30, y: 94, w: 66, h: 30 },
-    damage: 200, hitstun: 0, blockstun: 19, level: 'mid', launch: true, launchVy: 1500, launchVx: 400,
+    damage: 145, hitstun: 0, blockstun: 19, level: 'mid', launch: true, launchVy: 1500, launchVx: 400,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
     // 前蹬：一脚把贴身的人蹬飞出去
     id: 'mk_s_lk', name: '前蹬', stance: 'stand', hitstop: 9, push: 1300, anim: 's_lk_push',
-    startup: 11, active: 3, recovery: 18,
+    startup: 17, active: 3, recovery: 20,
     hitboxes: [{ x: 44, y: 44, w: 54, h: 30 }],
     hurtExtend: { x: 20, y: 44, w: 60, h: 30 },
-    damage: 90, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 700, launchVx: 1100,
+    damage: 75, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 700, launchVx: 1100,
   },
   {
     // 踩地震：一脚跺下去，脚前一片震起来，下段、击倒
@@ -784,15 +784,7 @@ const list: MoveData[] = [
     startup: 22, active: 6, recovery: 30,
     hitboxes: [{ x: 30, y: 0, w: 70, h: 30 }],
     hurtExtend: { x: 14, y: 0, w: 60, h: 34 },
-    damage: 160, hitstun: 0, blockstun: 21, level: 'low', knockdown: true, sound: { hit: 'hit_heavy' },
-  },
-  {
-    // 横扫臂：压低身子一条胳膊贴地横扫，距离远，打中把人掀飞，收招很慢
-    id: 'mk_c_hk', name: '横扫臂', stance: 'crouch', ...HEAVY, hitstop: 12, push: 1000, anim: 'c_hk_heavy',
-    startup: 16, active: 5, recovery: 32,
-    hitboxes: [{ x: 60, y: 6, w: 80, h: 26 }],
-    hurtExtend: { x: 24, y: 0, w: 100, h: 36 },
-    damage: 170, hitstun: 0, blockstun: 20, level: 'low', launch: true, launchVy: 1200, launchVx: 300,
+    damage: 125, hitstun: 0, blockstun: 21, level: 'low', knockdown: true, sound: { hit: 'hit_heavy' },
   },
   {
     // 装甲反冲（防反）：防住的硬直里全身喷气，用肩膀把人轰开。专治贴着它压防御
@@ -825,7 +817,7 @@ const list: MoveData[] = [
     advance: { from: 8, to: 31, vx: 1300 },
     hitboxes: [{ x: 30, y: 70, w: 56, h: 70 }],
     hurtExtend: { x: 10, y: 70, w: 56, h: 70 },
-    damage: 120, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, endOnContact: true,
+    damage: 90, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, endOnContact: true,
     sound: { swing: 'jump_jet', hit: 'hit_heavy' },
   },
   {

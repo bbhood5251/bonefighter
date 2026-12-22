@@ -167,7 +167,6 @@ export const EN_MOVES: Record<string, { name: string }> = {
   mk_s_hp: { name: 'Iron Fist' },
   mk_s_lk: { name: 'Front Kick' },
   mk_s_hk: { name: 'Ground Quake' },
-  mk_c_hk: { name: 'Arm Sweep' },
   mk_flame: { name: 'Leg Flamers' },
   mk_jet: { name: 'Jet Punch' },
   mk_missiles: { name: 'Back Missiles' },

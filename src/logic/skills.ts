@@ -75,7 +75,7 @@ export const NO_SKILLS: Skills = { moves: [], passives: [], normals: {}, mods: [
 export function evaluateSkills(input: SkillInput, rules: readonly SkillRule[] = SKILL_RULES): { skills: Skills; report: RuleResult[] } {
   const ban = new Set(input.prefs?.ban);
   const prefer = input.prefs?.prefer ?? [];
-  let live = rules.filter((rule) => !rule.disabled);
+  let live = rules.filter((rule) => !rule.disabled && !(input.stance && rule.notStance?.includes(input.stance)));
   if (prefer.length) {
     // 喜好的排到最前面（稳定排序：其余的先后不变）
     const rank = (r: SkillRule) => {

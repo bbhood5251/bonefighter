@@ -4,7 +4,7 @@ import { loadoutBuild } from '../src/equipment/registry';
 import { SUB } from '../src/logic/fixed';
 import { createGame } from '../src/logic/sim';
 import { Director } from '../src/story/director';
-import { ARCADE_ROUTE, DEFAULT_ENDING, DEFAULT_TAUNTS, STORIES, TAUNTS, arcadeBossAt, isFinalBoss, storyOf, tauntOf, type Cutscene } from '../src/story/scenes';
+import { ARCADE_ROUTE, DEFAULT_ENDING, DEFAULT_TAUNTS, STORIES, TAUNTS, arcadeBossAt, isFinalBoss, routeAfterMatch, storyOf, tauntOf, winsToNextBoss, type Cutscene } from '../src/story/scenes';
 
 // 剧情演出：BOSS 的剧本挂在对战流程的几个时刻上，播放器按步骤一拍一拍走，能跳过。
 
@@ -32,11 +32,40 @@ describe('剧本数据', () => {
   });
 
   it('每打赢 4 个对手遇到一个 BOSS：先巨像，再大师马（最后一个）', () => {
-    for (const n of [0, 1, 2, 3, 5, 6, 7, 8, 10]) expect(arcadeBossAt(n), String(n)).toBeUndefined();
-    expect(arcadeBossAt(4)).toBe('colossus');
-    expect(arcadeBossAt(9)).toBe('ma_dashuai');
+    for (const n of [0, 1, 2, 3]) expect(arcadeBossAt(n, 0), String(n)).toBeUndefined();
+    expect(arcadeBossAt(4, 0)).toBe('colossus');
+    // 连胜够了但还没打赢巨像（中间选了再战一次 / 刷新了页面）：还是巨像，不会跳过
+    expect(arcadeBossAt(6, 0)).toBe('colossus');
+    expect(arcadeBossAt(11, 0)).toBe('colossus');
+    // 打赢了巨像：再赢到 9 场是大师马
+    for (const n of [5, 6, 7, 8]) expect(arcadeBossAt(n, 1), String(n)).toBeUndefined();
+    expect(arcadeBossAt(9, 1)).toBe('ma_dashuai');
+    expect(arcadeBossAt(12, 1)).toBe('ma_dashuai');
+    expect(arcadeBossAt(20, 2)).toBeUndefined();
     expect(isFinalBoss('ma_dashuai')).toBe(true);
     expect(isFinalBoss('colossus')).toBe(false);
+  });
+
+  it('输了不清零：胜场和打赢的 BOSS 都留着；通关才从头算', () => {
+    let p = { wins: 0, beaten: 0 };
+    for (let i = 0; i < 3; i++) p = routeAfterMatch(p, true);
+    p = routeAfterMatch(p, false);
+    expect(p).toEqual({ wins: 3, beaten: 0, cleared: false });
+    expect(winsToNextBoss(p)).toEqual({ kit: 'colossus', left: 1 });
+    p = routeAfterMatch(p, true);
+    expect(arcadeBossAt(p.wins, p.beaten)).toBe('colossus');
+    expect(winsToNextBoss(p)).toEqual({ kit: 'colossus', left: 0 });
+    // 输给巨像：还是它
+    p = routeAfterMatch(p, false, 'colossus');
+    expect(arcadeBossAt(p.wins, p.beaten)).toBe('colossus');
+    p = routeAfterMatch(p, true, 'colossus');
+    expect(p).toEqual({ wins: 5, beaten: 1, cleared: false });
+    expect(winsToNextBoss(p)).toEqual({ kit: 'ma_dashuai', left: 4 });
+    for (let i = 0; i < 4; i++) p = routeAfterMatch(p, true);
+    expect(arcadeBossAt(p.wins, p.beaten)).toBe('ma_dashuai');
+    p = routeAfterMatch(p, false, 'ma_dashuai');
+    expect(arcadeBossAt(p.wins, p.beaten)).toBe('ma_dashuai');
+    expect(routeAfterMatch(p, true, 'ma_dashuai')).toEqual({ wins: 0, beaten: 0, cleared: true });
   });
 
   it('巨像：乱入「你必须被终结」，被打败「我还会回来」', () => {

@@ -2142,7 +2142,7 @@ export function unthrowable(s: GameState, i: 0 | 1): boolean {
 }
 
 /** 装甲机体（被动 mech_armor）：破甲槽攒到这么多伤害就破甲 */
-export const ARMOR_BREAK_DMG = 300;
+export const ARMOR_BREAK_DMG = 220;
 /** 破甲后瘫多少帧（期间没有霸体、能被连段和投、受伤加成） */
 export const ARMOR_BREAK_STUN = 120;
 /** 破甲期间受伤 × 这么多 % */

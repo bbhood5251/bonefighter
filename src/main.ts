@@ -13,6 +13,7 @@ import {
 import { isAdmin } from './account/admin';
 import { putKitStage } from './account/builtinSync';
 import { kitStage, kitStageOverride } from './data/kitStages';
+import { drawFromDeck, loadDeck, saveDeck } from './data/opponentDeck';
 import type { EquipItem, EquipViews, Loadout } from './equipment/types';
 import { DUMMY_LABELS, InputDevices } from './input/devices';
 import { TouchControls, isTouchDevice } from './input/touch';
@@ -56,7 +57,7 @@ import { loadTower, loadTowerLook, saveTower, towerLookItems } from './tower/sto
 import { tr } from './i18n/lang';
 import { drawPortrait } from './render/portrait';
 import { Director } from './story/director';
-import { DEFAULT_ENDING, arcadeBossAt, isFinalBoss, storyOf, tauntOf, type BossStory, type Cutscene } from './story/scenes';
+import { DEFAULT_ENDING, arcadeBossAt, routeAfterMatch, winsToNextBoss, isFinalBoss, storyOf, tauntOf, type BossStory, type Cutscene } from './story/scenes';
 
 // ---------------------------------------------------------------- 模式（主菜单通过 ?mode= 进来）
 
@@ -87,13 +88,25 @@ const cpuBase: CpuConfig = {
   preset: '',
   ...(DIFFICULTIES.includes(urlDifficulty) ? { difficulty: urlDifficulty } : MODE === 'watch' ? { difficulty: 'hard' as const } : {}),
 };
-function newOpponent(seed = randomSeed()): Opponent {
-  return { cfg: { ...cpuBase, seed }, kit: KITS[new Rng(`${seed}#kit`).int(0, KITS.length - 1)] };
+/** 电脑对手：性格和难度按种子；套装不指定就按种子抽（网址里带了 seed 的，同一个种子总是同一个人） */
+function newOpponent(seed = randomSeed(), kit?: Kit): Opponent {
+  return { cfg: { ...cpuBase, seed }, kit: kit ?? KITS[new Rng(`${seed}#kit`).int(0, KITS.length - 1)] };
 }
 /** 观战时在设置里固定的种子（'' = 随机）；地址里的 seed1 / seed 优先 */
 let watchSeeds: [string, string] = MODE === 'watch' ? [loadWatchSettings().seed1, loadWatchSettings().seed2] : ['', ''];
-const rollOpponents = (): [Opponent, Opponent] => [newOpponent(watchSeeds[0] || undefined), newOpponent(watchSeeds[1] || undefined)];
-let opponents: [Opponent, Opponent] = [newOpponent(params.get('seed1') ?? (watchSeeds[0] || undefined)), newOpponent(params.get('seed') ?? (watchSeeds[1] || undefined))];
+/** 换新对手：套装像发牌一样抽（data/opponentDeck.ts），一轮里不重复 */
+function dealOpponent(): Opponent {
+  const { id, deck } = drawFromDeck(loadDeck(), KITS.map((k) => k.id), Math.random);
+  saveDeck(deck);
+  return newOpponent(undefined, KITS.find((k) => k.id === id));
+}
+/** 这个位置的新电脑：固定了种子就按种子定人，没固定就发一张牌。0 号位只有观战时是电脑在打，别的模式用不到它的套装，不占牌 */
+function rollSeat(i: 0 | 1, urlSeed?: string | null): Opponent {
+  const fixed = urlSeed || watchSeeds[i];
+  if (fixed) return newOpponent(fixed);
+  return i === 1 || MODE === 'watch' ? dealOpponent() : newOpponent();
+}
+let opponents: [Opponent, Opponent] = [rollSeat(0, params.get('seed1')), rollSeat(1, params.get('seed'))];
 
 /** 选人界面选的套装（null = 我的配装，即配装面板里保存的那一套）。只用于这一局，不写进保存的配置 */
 let picks: [Kit | null, Kit | null] = [null, null];
@@ -848,6 +861,8 @@ function draw(): void {
 const pauseEl = document.getElementById('pausemenu')!;
 const resultEl = document.getElementById('result')!;
 const STREAK_KEY = 'bf.streak';
+/** 这一轮已经打赢了路线上的几个 BOSS（通关从 0 算；输了不清零）。胜场存在 STREAK_KEY（名字是老的，现在是这一轮的总胜场） */
+const ROUTE_KEY = 'bf.routeBeat';
 
 function menuBox(title: string, note: string, buttons: [string, () => void, boolean?][]): HTMLElement {
   const box = document.createElement('div');
@@ -1022,9 +1037,9 @@ function closePause(): void {
 function newMatch(newOpponents: boolean): void {
   cut = null;
   if (newOpponents) {
-    opponents = rollOpponents();
-    // 对战电脑：连胜到路线上的场数，下一个对手换成 BOSS（乱入）
-    const bossId = MODE === 'cpu' ? arcadeBossAt(readStreak()) : undefined;
+    // 对战电脑：这一轮胜场够了、路线上下一个 BOSS 还没打赢，下一个对手就换成它（乱入）
+    const bossId = routeBoss();
+    opponents = [rollSeat(0), bossId ? opponents[1] : rollSeat(1)];
     bossFight = bossId ? startBoss(bossId, true) : null;
   }
   if (bossFight) bossFight.ended = false;
@@ -1045,32 +1060,58 @@ function newMatch(newOpponents: boolean): void {
   if (bossFight) {
     // 换上 BOSS 的那一场先乱入，再开场；重开只演开场
     const { story } = bossFight;
-    if (newOpponents) playCut(story.challenge, () => playCut(story.intro));
+    // 选人界面里换上的路线 BOSS 也还没乱入过：照样先演乱入
+    if (newOpponents || bossFight.fresh) playCut(story.challenge, () => playCut(story.intro));
     else playCut(story.intro);
+    bossFight.fresh = false;
   } else if (MODE === 'cpu' && newOpponents) showNotice(tr(`新对手：${oppLabel(opponents[1])}`, `New opponent: ${oppLabel(opponents[1])}`));
 }
 
 // ---------------------------------------------------------------- BOSS 战的剧情演出（数据在 story/scenes.ts）
 
-/** 这一场是 BOSS 战：它的剧情；route = 按连胜路线打到的（打赢最后一个才算通关），ended = 比赛结束的演出已经开始 */
-let bossFight: { story: BossStory; route: boolean; ended: boolean; portrait: HTMLCanvasElement } | null = null;
+/** 这一场是 BOSS 战：它的剧情；route = 按路线打到的（打赢最后一个才算通关），ended = 比赛结束的演出已经开始 */
+let bossFight: { story: BossStory; route: boolean; ended: boolean; portrait: HTMLCanvasElement; fresh?: boolean } | null = null;
 /** 正在播的演出（播完、但画面还黑着 / 黑边还在时也留着） */
 let cut: Director | null = null;
 let cutThen: (() => void) | null = null;
 
-function readStreak(): number {
+function readNum(key: string): number {
   try {
-    return Number(localStorage.getItem(STREAK_KEY) ?? 0) || 0;
+    return Number(localStorage.getItem(key) ?? 0) || 0;
   } catch {
     return 0;
   }
+}
+
+function writeNum(key: string, n: number): void {
+  try {
+    localStorage.setItem(key, String(n));
+  } catch {
+    /* 存不了就算了 */
+  }
+}
+
+/** 结算框里的一行：这一轮赢了几场，离下一个 BOSS 还差几场（够了 = 下一场就是它） */
+function routeProgress(p: { wins: number; beaten: number }): string {
+  const head = tr(`本轮胜场 ${p.wins}`, `Wins this run: ${p.wins}`);
+  const next = winsToNextBoss(p);
+  if (!next) return head;
+  const name = BOSS_KITS.find((k) => k.id === next.kit)?.name ?? next.kit;
+  return next.left > 0
+    ? `${head}${tr(`　·　再赢 ${next.left} 场遇到 👑 ${name}`, `　·　${next.left} more ${next.left === 1 ? 'win' : 'wins'} to 👑 ${name}`)}`
+    : `${head}${tr(`　·　下一场：👑 ${name}`, `　·　Next: 👑 ${name}`)}`;
+}
+
+/** 对战电脑：现在该打的路线 BOSS（胜场够了、还没打赢它） */
+function routeBoss(): string | undefined {
+  return MODE === 'cpu' ? arcadeBossAt(readNum(STREAK_KEY), readNum(ROUTE_KEY)) : undefined;
 }
 
 /** 把电脑对手换成这个 BOSS（性格照样随机，难度至少「困难」），备好乱入横幅用的立绘 */
 function startBoss(id: string, route: boolean): typeof bossFight {
   const kit = BOSS_KITS.find((k) => k.id === id);
   if (!kit) return null;
-  const o = newOpponent();
+  const o = newOpponent(undefined, kit);
   opponents[1] = { cfg: { ...o.cfg, difficulty: o.cfg.difficulty === 'master' ? 'master' : 'hard' }, kit };
   const story = storyOf(id) ?? { kit: id };
   const portrait = document.createElement('canvas');
@@ -1209,18 +1250,16 @@ function matchOver(): boolean {
   }
   let title = tr(`P${w + 1} 获胜`, `P${w + 1} Wins`);
   let note = `${state.fighters[0].roundWins} : ${state.fighters[1].roundWins}`;
-  // 按路线打赢了最后一个 BOSS：通关，连胜从头算（再来一轮又会遇到 BOSS）
+  // 按路线打赢了最后一个 BOSS：通关，胜场从头算（再来一轮又会遇到 BOSS）
   const cleared = MODE === 'cpu' && w === 0 && !!bossFight?.route && isFinalBoss(bossFight.story.kit);
   if (MODE === 'cpu') {
-    let streak = 0;
-    try {
-      streak = w === 0 ? Number(localStorage.getItem(STREAK_KEY) ?? 0) + 1 : 0;
-      localStorage.setItem(STREAK_KEY, String(cleared ? 0 : streak));
-    } catch {
-      /* 存不了就算了 */
-    }
+    // 这一轮的胜场：输了不清零（再打就是了），只有通关才从头算；打赢路线上该打的那个 BOSS，进度往前一个
+    const r = routeAfterMatch({ wins: readNum(STREAK_KEY), beaten: readNum(ROUTE_KEY) }, w === 0, bossFight?.route ? bossFight.story.kit : undefined);
+    writeNum(STREAK_KEY, r.wins);
+    writeNum(ROUTE_KEY, r.beaten);
     title = cleared ? tr('通关！', 'All Clear!') : w === 0 ? tr('胜利！', 'Victory!') : tr('败北', 'Defeat');
-    note += tr(`　对手：${oppLabel(opponents[1])}${streak > 1 ? `<br>连胜 ${streak} 场` : ''}`, `　Opponent: ${oppLabel(opponents[1])}${streak > 1 ? `<br>Win streak: ${streak}` : ''}`);
+    note += tr(`　对手：${oppLabel(opponents[1])}`, `　Opponent: ${oppLabel(opponents[1])}`);
+    if (!cleared) note += `<br>${routeProgress(r)}`;
   }
   const buttons: [string, () => void, boolean?][] = [];
   if (cleared) buttons.push([tr('再来一轮', 'New run'), () => newMatch(true), true]);
@@ -1257,12 +1296,18 @@ function openSelect(): void {
   resultEl.hidden = true;
   ui.paused = true;
   const seats: [SelectSeat, SelectSeat] = MODE === 'versus' ? ['human', 'human'] : MODE === 'cpu' ? ['human', 'cpu'] : ['human', 'none'];
+  // 该打路线 BOSS 了（例如打到第 4 胜后刷新了页面、或者回到选人）：电脑那一边直接是它，开打前照样乱入
+  const due = routeBoss();
+  if (due && opponents[1].kit.id !== due) {
+    bossFight = startBoss(due, true);
+    if (bossFight) bossFight.fresh = true;
+  }
   selecting = new CharSelect(document.getElementById('charselect')!, {
     seats,
     mine: [savedLook(0), savedLook(1)],
     cpuKit: MODE === 'cpu' ? opponents[1].kit : undefined,
     onReroll: () => {
-      opponents[1] = newOpponent();
+      opponents[1] = dealOpponent();
       bossFight = null;
       return opponents[1].kit;
     },

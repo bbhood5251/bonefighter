@@ -50,6 +50,8 @@ export interface SkillRule {
    * 这个部位要是没有别的会被打掉的技能，配装面板就不给它标 ★
    */
   unbreakable?: boolean;
+  /** 这些站姿学不会这一招：条件够了也不解锁，出招表里也不列（机甲站姿没有那些出手很快的通用招） */
+  notStance?: string[];
   /** 停用：规则留着（管理员可以在招式编辑器里重新启用），但不参与解锁 */
   disabled?: boolean;
 }
@@ -216,6 +218,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'overhead', name: '摆锤', kind: 'move', grants: 'cmd_overhead', notation: '6HP',
     desc: '拳头像钟摆一样从身后荡下来、往上锤，把人挑上天，落下来之前能追打。出手前有霸体（要有被动「霸体」），被防亏得多',
     requires: { stats: { wgt: 30 } },
+    notStance: ['mech'],
   },
   {
     id: 'pounce', name: '扑袭', kind: 'move', grants: 'sp_pounce', notation: '空中 63214K',
@@ -392,7 +395,8 @@ const RULES_ZH: SkillRule[] = [
     desc: '忍者站姿：站重脚出手和收招都快，伤害低，没有霸体',
     requires: { stance: ['ninja'] },
   },
-  // 机甲站姿（巨像 MK-Ⅸ）：站立四个键和下重脚换成机甲自己的招；「重型机体」跳不起来
+  // 机甲站姿（巨像 MK-Ⅸ）：站立四个键换成机甲自己的招，没有蹲姿的招（蹲着按出来的还是站着那一招）；「重型机体」跳不起来。
+  // 机甲没有快招：通用的指令投、超必杀、当身、肩撞都学不会（那些规则上的 notStance），普通投也慢（mech_throw），最快的一下 14 帧
   {
     id: 'heavy_frame', name: '重型机体', kind: 'passive', grants: 'heavy_frame', notation: '被动',
     desc: '机甲站姿：太重了跳不起来（按上没反应）。带 BOSS 气场时还抓不动，只有肩炮打完散热的时候能投',
@@ -400,7 +404,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'mech_armor', name: '装甲机体', kind: 'passive', grants: 'mech_armor', notation: '被动',
-    desc: '全程霸体：挨打照常掉血，但不进硬直、不倒、不被击飞，接不上连段（防得住的照样能防）。挨的伤害攒进破甲槽，大约 4 秒内攒满 300 就破甲：瘫 2 秒，受伤 ×1.5，能被连段和投。肩炮散热时也没有霸体。穿满 5 件机甲装备才有，打不掉',
+    desc: '全程霸体：挨打照常掉血，但不进硬直、不倒、不被击飞，接不上连段（防得住的照样能防）。挨的伤害攒进破甲槽，大约 4 秒内攒满 220 就破甲：瘫 2 秒，受伤 ×1.5，能被连段和投。肩炮散热时也没有霸体。穿满 5 件机甲装备才有，打不掉',
     requires: { stance: ['mech'], tags: { mech: 5 } },
   },
   {
@@ -410,7 +414,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'st_mech_lp', name: '直拳', kind: 'normal', grants: 'mk_s_lp', replaces: 'stand.LP',
-    desc: '机甲站姿：站轻拳变成直拳，机甲最快的一招。打中把人打飞，被防住收招长',
+    desc: '机甲站姿：站轻拳变成直拳，机甲的普通技里最快的，但也看得清抬手。打中把人打飞，被防住收招长',
     requires: { stance: ['mech'] },
   },
   {
@@ -429,8 +433,28 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['mech'] },
   },
   {
-    id: 'st_mech_chk', name: '横扫臂', kind: 'normal', grants: 'mk_c_hk', replaces: 'crouch.HK',
-    desc: '机甲站姿：下重脚变成一条胳膊贴地横扫，距离远，打中把人掀飞，收招很慢',
+    id: 'st_mech_clp', name: '直拳（蹲）', kind: 'normal', grants: 'mk_s_lp', replaces: 'crouch.LP',
+    desc: '机甲站姿：机甲太重，没有蹲着打的快招，蹲着按轻拳也是站起来打直拳',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_chp', name: '铁拳（蹲）', kind: 'normal', grants: 'mk_s_hp', replaces: 'crouch.HP',
+    desc: '机甲站姿：机甲太重，没有蹲着打的快招，蹲着按重拳也是站起来打铁拳',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_clk', name: '前蹬（蹲）', kind: 'normal', grants: 'mk_s_lk', replaces: 'crouch.LK',
+    desc: '机甲站姿：机甲太重，没有蹲着打的快招，蹲着按轻脚也是站起来打前蹬',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'st_mech_chk', name: '踩地震（蹲）', kind: 'normal', grants: 'mk_s_hk', replaces: 'crouch.HK',
+    desc: '机甲站姿：机甲太重，没有蹲着打的快招，蹲着按重脚也是站起来打踩地震',
+    requires: { stance: ['mech'] },
+  },
+  {
+    id: 'mech_throw', name: '笨重', kind: 'modifier', modify: { targets: [], moves: ['throw_f', 'throw_b'], startup: 9 },
+    desc: '机甲站姿：抓人的动作慢，投技发生晚 9 帧，看到伸手能跳开',
     requires: { stance: ['mech'] },
   },
   // 机甲的周期招式：不用按键，到点自己出（MoveData.cycle）。每一招绑在一个部位上（slotTags），那个部位打坏就没了；超载看全身件数，打不掉
@@ -678,6 +702,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'suplex', name: '抱摔', kind: 'move', grants: 'sp_suplex', notation: '63214P',
     desc: '指令投：拦腰抱住，向后弓身把人从头顶甩到自己身后（换边）。比普通投更远、伤害极高、不能拆；打空收招很长',
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
+    notStance: ['mech'],
   },
   {
     id: 'flame_bullet', name: '炎弹', kind: 'move', grants: 'sp_flamebullet', notation: '空中 236P',
@@ -699,6 +724,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'shoulder', name: '铁山靠', kind: 'move', grants: 'cmd_shoulder', notation: '6HK',
     desc: '前冲肩撞，击退很远，被防也不亏；有霸体被动时可硬吃一击',
     requires: { slotTags: { torso: ['heavy'] }, stats: { str: 14 } },
+    notStance: ['mech'],
   },
   {
     id: 'flame_dragon', name: '炎龙拳', kind: 'modifier',
@@ -844,6 +870,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'deflect', name: '化劲', kind: 'move', grants: 'pr_deflect', notation: '421K',
     desc: '招架：接住上段和中段的攻击后自动还一掌击倒（接不住下段和投）',
     requires: { slotTags: { hands: ['fist'] }, stats: { end: 16 } },
+    notStance: ['mech'],
   },
   {
     id: 'guard_cancel', name: '防反', kind: 'move', grants: 'gc_repel', notation: '防御中 6HP',
@@ -913,6 +940,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'ultimate', name: '灭杀·极', kind: 'move', grants: 'su_ultimate', notation: '236236P',
     desc: '两格能量的超必杀：瞬间冲到身前连打六段、最后上挑，伤害极高。能量只有一格时同样的指令放一格的版本',
     requires: { stats: { str: 20 } },
+    notStance: ['mech'],
   },
   {
     id: 'inferno', name: '炎龙·灭世', kind: 'move', grants: 'su_inferno', notation: '236236P',
@@ -928,6 +956,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'grave', name: '碎岳投', kind: 'move', grants: 'su_grave', notation: '214214P',
     desc: '一格能量的投技超必杀：把人举过头顶，扔到对面的版边去。抓得远、起手无敌、不能拆也防不住，伤害最高；抓空破绽极大',
     requires: { tags: { heavy: 2 }, stats: { str: 18 } },
+    notStance: ['mech'],
   },
   {
     id: 'meteor', name: '流星坠', kind: 'move', grants: 'su_meteor', notation: '空中 236236K',
@@ -949,6 +978,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'quake', name: '铁山崩', kind: 'move', grants: 'su_quake', notation: '214214K',
     desc: '一格能量：全身撞过去，伤害最高的一格超必杀',
     requires: { tags: { heavy: 2 }, stats: { str: 16 } },
+    notStance: ['mech'],
   },
   {
     // 风 + 义体。排在铁山崩后面：同一个指令
@@ -966,6 +996,7 @@ const RULES_ZH: SkillRule[] = [
     id: 'burst', name: '爆裂拳', kind: 'move', grants: 'su_burst', notation: '236236P',
     desc: '一格能量：人人都会的超必杀，冲上去连打四拳、第五拳打倒',
     requires: {},
+    notStance: ['mech'],
   },
   {
     // 回受、骨头踢：空手道的进阶技（炎拳正好凑得齐）。排在别的 214P / 214K 后面：装备另外解锁了同指令的招（旋风腿、炎柱……）就让给它们

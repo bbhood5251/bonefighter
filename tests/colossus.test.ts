@@ -45,19 +45,37 @@ function until(s: GameState, id: string, max: number, inputs: [number, number] =
 }
 
 describe('巨像 MK-Ⅸ：构成', () => {
-  it('机甲站姿 + 7 件 BOSS 装备：宗师气场、重型机体、五个普通技、六个周期招式', () => {
+  it('机甲站姿 + 7 件 BOSS 装备：宗师气场、重型机体、四个普通技、六个周期招式；蹲着没有别的招', () => {
     expect(look.stance).toBe('mech');
     const b = mech();
     expect(b.passives).toEqual(expect.arrayContaining(['boss_aura', 'heavy_frame', 'mech_armor']));
     expect(b.guards).toContain('mk_repel');
     expect(b.normals.stand).toMatchObject({ LP: 'mk_s_lp', HP: 'mk_s_hp', LK: 'mk_s_lk', HK: 'mk_s_hk' });
-    expect(b.normals.crouch.HK).toBe('mk_c_hk');
+    // 没有蹲姿的招：蹲着按出来的还是站着那一招
+    expect(b.normals.crouch).toEqual(b.normals.stand);
     for (const id of CYCLES) expect(b.moves, id).toContain(id);
     // 周期招式不进搓招、特殊技，也不进一键技能槽
     for (const id of CYCLES) {
       expect(b.specials).not.toContain(id);
       expect(b.commands).not.toContain(id);
     }
+  });
+
+  it('没有快招：按键能打出来的攻击，最快的也要 14 帧（防反除外）；通用的指令投、超必杀、当身都没有', () => {
+    const b = mech();
+    expect(b.specials).toEqual([]);
+    expect(b.commands).toEqual([]);
+    const ids = [...Object.values(b.normals.stand), ...Object.values(b.normals.crouch), 'throw_f', 'throw_b'];
+    for (const id of ids) expect(moveOf(b, id).startup, id).toBeGreaterThanOrEqual(14);
+    // 别的站姿照旧
+    expect(itemsBuild([], [], undefined, 'karate').specials).toContain('su_burst');
+  });
+
+  it('蹲着按重脚：打出来的是踩地震', () => {
+    const s = game(mech());
+    for (let n = 0; n < 5; n++) step(s, [IN.DOWN, 0]);
+    step(s, [IN.DOWN | IN.HK, 0]);
+    expect(s.fighters[0].move?.id).toBe('mk_s_hk');
   });
 
   it('普通技又慢又重：每一招都比空手道的同一个键慢、伤害高', () => {
@@ -326,7 +344,7 @@ describe('巨像 MK-Ⅸ：装甲机体（全程霸体）', () => {
       const m = MOVES[id];
       expect(m.blockstun - (m.active - 1 + m.recovery), id).toBeLessThan(0);
     }
-    expect(MOVES.mk_s_hp.damage).toBeGreaterThanOrEqual(200);
+    expect(MOVES.mk_s_hp.damage).toBeGreaterThanOrEqual(140);
   });
 
   it('装甲反冲：防住以后在防御硬直里 →+重拳，花半格能量把人轰开', () => {

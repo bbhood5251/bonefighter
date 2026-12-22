@@ -98,17 +98,37 @@ export function storyOf(kitId: string): BossStory | undefined {
 }
 
 /**
- * 对战电脑的路线：连胜 wins 场之后，下一个对手换成这个 BOSS（按 wins 从小到大排，以后可以一路排下去）。
- * 每打赢 4 个普通对手遇到一个 BOSS：4 胜 → 巨像，再赢 4 个（连胜 9，BOSS 那一场也算一胜）→ 大师马（最后一个，打赢通关）
+ * 对战电脑的路线：这一轮赢够 wins 场之后，下一个对手换成这个 BOSS（按 wins 从小到大排，以后可以一路排下去）。
+ * 输了不清零，只有通关才从头算。每打赢 4 个普通对手遇到一个 BOSS：4 胜 → 巨像，再赢 4 个（共 9 胜，BOSS 那一场也算一胜）→ 大师马（最后一个，打赢通关）
  */
 export const ARCADE_ROUTE: readonly { wins: number; kit: string }[] = [
   { wins: 4, kit: 'colossus' },
   { wins: 9, kit: 'ma_dashuai' },
 ];
 
-/** 连胜 streak 场之后该打的 BOSS（没有就是普通随机对手） */
-export function arcadeBossAt(streak: number): string | undefined {
-  return ARCADE_ROUTE.find((r) => r.wins === streak)?.kit;
+/**
+ * 现在该打的路线 BOSS：已经打赢了路线上前 beaten 个，这一轮的胜场够下一个要的就是它（没有就是普通随机对手）。
+ * 用「够了」而不是「正好」：打到第 4 胜后选了再战一次、换配装、重新选人或刷新页面，BOSS 也不会被跳过
+ */
+export function arcadeBossAt(wins: number, beaten = 0): string | undefined {
+  const r = ARCADE_ROUTE[beaten];
+  return r && wins >= r.wins ? r.kit : undefined;
+}
+
+/**
+ * 一场打完之后的路线进度：赢了胜场 +1，打赢的是路线上该打的那个 BOSS 就再往前一个；输了不清零；通关两个都从 0 算。
+ * bossKit = 这一场是按路线打到的 BOSS（不是就不写）
+ */
+export function routeAfterMatch(p: { wins: number; beaten: number }, won: boolean, bossKit?: string): { wins: number; beaten: number; cleared: boolean } {
+  const cleared = won && !!bossKit && isFinalBoss(bossKit);
+  if (cleared) return { wins: 0, beaten: 0, cleared };
+  return { wins: p.wins + (won ? 1 : 0), beaten: p.beaten + (won && bossKit === ARCADE_ROUTE[p.beaten]?.kit ? 1 : 0), cleared };
+}
+
+/** 离下一个 BOSS 还差几场（0 = 下一场就是它；没有下一个 = undefined） */
+export function winsToNextBoss(p: { wins: number; beaten: number }): { kit: string; left: number } | undefined {
+  const next = ARCADE_ROUTE[p.beaten];
+  return next && { kit: next.kit, left: Math.max(0, next.wins - p.wins) };
 }
 
 /** 路线上最后一个 BOSS：打赢它就是通关 */
