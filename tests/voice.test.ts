@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SoundDirector } from '../src/audio/director';
-import { SHOUT_IDS, shoutFrames, voiceFor, type ShoutId, type Voice } from '../src/audio/voice';
+import { shoutFrames, voiceFor, type ShoutId, type Voice } from '../src/audio/voice';
 import { createWorld, enemies, step as brawlStep, viewOf } from '../src/brawl/world';
 import { BOSS_KITS, KITS, kitLook } from '../src/data/kits';
 import { itemsBuild, loadoutItems } from '../src/equipment/registry';
@@ -67,38 +67,48 @@ describe('什么时候喊', () => {
   }
   const hit = (heavy: boolean, attacker: 0 | 1 = 0): HitEvent => ({ kind: 'hit', attacker, x: 640, y: 100, heavy, combo: 1, damage: 30, move: 's_lp' });
 
+  /** 从 frame 起每帧挨一下重的，直到喊出一声；返回那一帧（不是每次挨打都喊） */
+  const untilShout = (d: SoundDirector, s: GameState, heard: unknown[], frame: number): number => {
+    const n = heard.length;
+    for (let f = frame; f < frame + 60; f++) {
+      d.ingest(f, [hit(true)], s);
+      if (heard.length > n) return f;
+    }
+    throw new Error('一直没喊');
+  };
+
   it('挨打的人用自己的音色喊；没给体型就不喊', () => {
     const { s, d, heard, ready } = setup();
-    d.ingest(5, [hit(false)], s);
+    untilShout(d, s, heard, 5);
     expect(heard).toHaveLength(1);
     expect(heard[0].who).toBe(1);
     expect(heard[0].voice).toEqual(voiceFor('standard', []));
     expect(ready).toHaveLength(2);
     const mute = setup(undefined as never);
     mute.d.setItems([[], []]);
-    mute.d.ingest(5, [hit(false)], mute.s);
+    for (let f = 5; f < 100; f++) mute.d.ingest(f, [hit(false)], mute.s);
     expect(mute.heard).toHaveLength(0);
   });
 
-  it('连段里不会每一下都叫；喊完了能再喊；重算同一帧不重复', () => {
+  it('连段里不会每一下都叫；喊完歇一秒才再喊；重算同一帧不重复', () => {
     const { s, d, heard } = setup();
-    d.ingest(5, [hit(false)], s);
-    d.ingest(5, [hit(false)], s);
-    d.ingest(8, [hit(true)], s);
+    const f = untilShout(d, s, heard, 5);
+    d.ingest(f, [hit(true)], s);
+    const quiet = shoutFrames(heard[0].id) + 60;
+    for (let t = 1; t < quiet; t++) d.ingest(f + t, [hit(true)], s);
     expect(heard).toHaveLength(1);
-    d.ingest(5 + Math.max(...SHOUT_IDS.map(shoutFrames)), [hit(true)], s);
+    untilShout(d, s, heard, f + quiet);
     expect(heard).toHaveLength(2);
   });
 
   it('KO 打断挨打的叫声；重开一局后照常喊', () => {
     const { s, d, heard } = setup();
-    s.frame = 500;
-    d.ingest(500, [hit(true)], s);
+    s.frame = untilShout(d, s, heard, 500);
     s.fighters[1].state = 'ko';
     d.observe(s);
     expect(heard.map((h) => h.id.slice(0, 2))[1]).toBe('ko');
     d.reset();
-    d.ingest(5, [hit(true)], s);
+    untilShout(d, s, heard, 5);
     expect(heard).toHaveLength(3);
   });
 
@@ -107,14 +117,14 @@ describe('什么时候喊', () => {
     expect(ready[1].f0).toBeLessThan(ready[0].f0);
   });
 
-  it('实际对打：重拳会喊，连点轻拳不是每下都喊', () => {
+  it('实际对打：重拳偶尔喊，连点轻拳很少喊', () => {
     const run = (btn: number) => {
       const g = setup();
       g.s.fighters[0].x = 200 * SUB;
       g.s.fighters[1].x = 1100 * SUB;
       let moves = 0;
       let prev = -1;
-      for (let t = 0; t < 1200; t++) {
+      for (let t = 0; t < 3600; t++) {
         step(g.s, [t % 60 === 0 ? btn : 0, 0]);
         g.d.ingest(g.s.frame, g.s.events, g.s);
         g.d.observe(g.s);
@@ -127,9 +137,9 @@ describe('什么时候喊', () => {
     const hp = run(IN.HP);
     const lp = run(IN.LP);
     expect(hp.moves).toBeGreaterThan(10);
-    expect(hp.shouts).toBeGreaterThan(hp.moves / 2);
-    expect(lp.shouts).toBeGreaterThan(0);
-    expect(lp.shouts).toBeLessThan(lp.moves / 2);
+    expect(hp.shouts).toBeGreaterThan(0);
+    expect(hp.shouts).toBeLessThan(hp.moves / 2);
+    expect(lp.shouts).toBeLessThan(hp.shouts);
   });
 
   it('横板过关：玩家和眼前的敌人都会喊', () => {

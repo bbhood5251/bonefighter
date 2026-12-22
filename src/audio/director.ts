@@ -21,7 +21,11 @@ export interface SoundPlayer {
 }
 
 /** 喊声的轻重：正在喊的时候，只有更要紧的才能打断 */
-const PRIO = { attack: 1, hurt: 2, super: 3, ko: 4 } as const;
+const PRIO = { attack: 1, hurt: 2, scream: 3, super: 4, ko: 5 } as const;
+/** 喊完一声歇多少帧：这期间出招、挨打都不出声，超必杀、KO 不受限 */
+const SHOUT_REST = 60;
+/** 每 12 次喊几次（超必杀、KO 每次都喊）；scream = 被击倒 / 打飞的惨叫 */
+const SHOUT_RATE = { special: 6, heavy: 3, light: 1, scream: 8, hurtHeavy: 6, hurtLight: 3 } as const;
 
 const STAGE_W = 1280;
 
@@ -77,7 +81,9 @@ export class SoundDirector {
           if (hurt.id) this.player.play(hurt.id, { pan, volume: 0.6 });
           // 轻的闷哼，重的喊出来，击倒 / 击飞的惨叫
           const big = e.heavy && !!(m?.launch || m?.knockdown);
-          this.shout(d, frame, 'hurt', big ? ['gua'] : e.heavy ? ['a', 'gua'] : ['e', 'wu'], pan);
+          if (big) {
+            if (rolls(frame, d, SHOUT_RATE.scream)) this.shout(d, frame, 'scream', ['gua'], pan);
+          } else if (rolls(frame, d, e.heavy ? SHOUT_RATE.hurtHeavy : SHOUT_RATE.hurtLight)) this.shout(d, frame, 'hurt', e.heavy ? ['a', 'gua'] : ['e', 'wu'], pan);
           break;
         }
         case 'block':
@@ -142,10 +148,10 @@ export class SoundDirector {
         const m = moveOf(b, f.move.id);
         const start = s.frame - f.move.frame;
         const at = Math.max(0, m.startup - 3);
-        // 出招喊一声：必杀技每次都喊，重的普通技多半喊，轻的偶尔喊（连点轻拳不会吵）
+        // 出招喊一声：必杀技喊一半，重的普通技偶尔喊，轻的很少喊
         if (f.move.frame >= at && f.move.frame <= at + 3 && this.once(`shout:${i}:${start}:${f.move.id}`)) {
-          const chance = m.special ? 4 : m.hitstop >= 10 ? 3 : 1;
-          if (mix(start, i) % 4 < chance) this.shout(i, s.frame, 'attack', m.special ? ['ya', 'ha', 'ora'] : chance > 1 ? ['ha', 'hei', 'ya'] : ['he', 'hei'], pan);
+          const heavy = m.hitstop >= 10;
+          if (rolls(start, i, m.special ? SHOUT_RATE.special : heavy ? SHOUT_RATE.heavy : SHOUT_RATE.light)) this.shout(i, s.frame, 'attack', m.special ? ['ya', 'ha', 'ora'] : heavy ? ['ha', 'hei', 'ya'] : ['he', 'hei'], pan);
         }
         if (f.move.frame >= at && f.move.frame <= at + 3 && !m.projectile && this.once(`swing:${i}:${start}:${f.move.id}`)) {
           const heavy = m.hitstop >= 10;
@@ -186,7 +192,10 @@ export class SoundDirector {
     const cur = this.speaking[who];
     const prio = PRIO[kind];
     // frame 比开始喊的时候还早很多：重开了一局，旧的不算
-    if (cur && frame < cur.until && frame > cur.from - 30 && prio <= cur.prio) return;
+    if (cur && frame > cur.from - 30) {
+      if (frame < cur.until && prio <= cur.prio) return;
+      if (frame < cur.until + SHOUT_REST && prio <= PRIO.scream) return;
+    }
     const id = ids[mix(frame, who) % ids.length];
     this.speaking[who] = { from: frame, until: frame + shoutFrames(id), prio };
     this.player.shout(who, voice, id, { pan });
@@ -209,6 +218,11 @@ export function limbOf(m: MoveData | undefined): Limb | undefined {
   if (m.motion) return m.motion.button === 'K' ? 'leg' : 'arm';
   if (m.command) return m.command.button.endsWith('K') ? 'leg' : 'arm';
   return 'arm';
+}
+
+/** 这一次喊不喊：每 12 次喊 rate 次 */
+function rolls(frame: number, who: number, rate: number): boolean {
+  return mix(frame, who + 2) % 12 < rate;
 }
 
 /** 帧号打散成一个数：挑哪一声、喊不喊都看它（联机重算同一帧结果一样） */
