@@ -8,13 +8,20 @@ import { moveAnim } from '../render/animator';
 import type { SoundCue, SoundId } from './presets';
 import { resolveSound, type Limb, type SoundItem } from './resolve';
 import type { PlayOptions } from './synth';
+import { shoutFrames, voiceFor, voiceKey, type ShoutId, type Voice, type VoiceItem } from './voice';
 
 // 音效导演：把对局里发生的事（命中/防御/投/拆投等事件，以及出招、起跳、落地、倒地、KO 等状态变化）变成声音。
 // 只在表现层，不影响逻辑。联机回滚重算同一帧时不会重复发声（按「事件发生的帧 + 内容」去重）。
 
 export interface SoundPlayer {
   play(id: SoundId, o?: PlayOptions): void;
+  /** 角色喊声（没有实现的播放器就没有喊声） */
+  shout?(who: number, voice: Voice, id: ShoutId, o?: PlayOptions): void;
+  prepareVoice?(voice: Voice): void;
 }
+
+/** 喊声的轻重：正在喊的时候，只有更要紧的才能打断 */
+const PRIO = { attack: 1, hurt: 2, super: 3, ko: 4 } as const;
 
 const STAGE_W = 1280;
 
@@ -23,17 +30,34 @@ export class SoundDirector {
   private order: string[] = [];
   private items: [readonly SoundItem[], readonly SoundItem[]] = [[], []];
 
+  private voices: [Voice?, Voice?] = [];
+  /** 双方正在喊的：从第几帧喊到第几帧、多要紧 */
+  private speaking: ({ from: number; until: number; prio: number } | undefined)[] = [];
+
   constructor(private player: SoundPlayer) {}
 
-  /** 双方当前的装备（决定声音的材质） */
-  setItems(items: [readonly SoundItem[], readonly SoundItem[]]): void {
+  /** 双方当前的装备（决定声音的材质）和体型规格（和装备一起决定喊声的音色；不传 = 不出喊声） */
+  setItems(items: [readonly (SoundItem & VoiceItem)[], readonly (SoundItem & VoiceItem)[]], bodies?: readonly [string, string]): void {
     this.items = items;
+    this.setVoices(bodies ? [voiceFor(bodies[0], items[0]), voiceFor(bodies[1], items[1])] : []);
+  }
+
+  /** 直接指定双方喊声的音色 */
+  setVoices(v: [Voice?, Voice?]): void {
+    const [a, b] = v;
+    // 两边一模一样（同角色内战）：P2 低一点，听得出是谁
+    const old = this.voices;
+    this.voices = a && b && voiceKey(a) === voiceKey(b) ? [a, { ...b, f0: Math.round(b.f0 * 0.9) }] : v;
+    // 换了人的那一边才重新算；闯关里换对手时玩家正喊着的不受影响
+    this.speaking = this.speaking.map((sp, i) => (old[i] && this.voices[i] && voiceKey(old[i]!) === voiceKey(this.voices[i]!) ? sp : undefined));
+    for (const x of this.voices) if (x) this.player.prepareVoice?.(x);
   }
 
   /** 新一局：允许同样的帧号重新发声 */
   reset(): void {
     this.played.clear();
     this.order = [];
+    this.speaking = [];
   }
 
   /** 逻辑帧 frame 产生的事件 */
@@ -51,6 +75,9 @@ export class SoundDirector {
           // 挨打的一方穿着金属甲：再叠一声铿锵
           const hurt = resolveSound('hurt', this.items[d], { heavy: e.heavy });
           if (hurt.id) this.player.play(hurt.id, { pan, volume: 0.6 });
+          // 轻的闷哼，重的喊出来，击倒 / 击飞的惨叫
+          const big = e.heavy && !!(m?.launch || m?.knockdown);
+          this.shout(d, frame, 'hurt', big ? ['gua'] : e.heavy ? ['a', 'gua'] : ['e', 'wu'], pan);
           break;
         }
         case 'block':
@@ -81,6 +108,7 @@ export class SoundDirector {
           break;
         case 'super':
           this.player.play('super', { pan });
+          this.shout(a, frame, 'super', ['ora'], pan);
           break;
         case 'evade':
           this.player.play('evade', { pan });
@@ -114,6 +142,11 @@ export class SoundDirector {
         const m = moveOf(b, f.move.id);
         const start = s.frame - f.move.frame;
         const at = Math.max(0, m.startup - 3);
+        // 出招喊一声：必杀技每次都喊，重的普通技多半喊，轻的偶尔喊（连点轻拳不会吵）
+        if (f.move.frame >= at && f.move.frame <= at + 3 && this.once(`shout:${i}:${start}:${f.move.id}`)) {
+          const chance = m.special ? 4 : m.hitstop >= 10 ? 3 : 1;
+          if (mix(start, i) % 4 < chance) this.shout(i, s.frame, 'attack', m.special ? ['ya', 'ha', 'ora'] : chance > 1 ? ['ha', 'hei', 'ya'] : ['he', 'hei'], pan);
+        }
         if (f.move.frame >= at && f.move.frame <= at + 3 && !m.projectile && this.once(`swing:${i}:${start}:${f.move.id}`)) {
           const heavy = m.hitstop >= 10;
           this.cue(i, 'swing', { move: m, limb: limbOf(m), heavy }, { pan, volume: 0.7, heavy });
@@ -126,7 +159,10 @@ export class SoundDirector {
         if (f.state === 'land' && this.once(`land:${i}:${entered}`)) this.cue(i, 'land', {}, { pan, volume: 0.6 });
         if (f.state === 'knockdown' && this.once(`down:${i}:${entered}`)) this.player.play('knockdown', { pan });
       }
-      if (f.state === 'ko' && this.once(`ko:${i}:${s.round}`)) this.player.play('ko', { pan });
+      if (f.state === 'ko' && this.once(`ko:${i}:${s.round}`)) {
+        this.player.play('ko', { pan });
+        this.shout(i, s.frame, 'ko', ['ko1', 'ko2', 'ko3'], pan);
+      }
     });
     // 飞行道具：刚生成的时候
     for (const p of s.projectiles) {
@@ -141,6 +177,19 @@ export class SoundDirector {
   private cue(who: number, cue: SoundCue, ctx: { move?: MoveData; limb?: Limb; heavy?: boolean }, o: PlayOptions): void {
     const r = resolveSound(cue, this.items[who] ?? [], ctx);
     if (r.id) this.player.play(r.id, o);
+  }
+
+  /** 第 who 个角色喊一声（从 ids 里挑一个，同一帧挑的总是同一个）。还在喊更要紧的就不出声 */
+  private shout(who: number, frame: number, kind: keyof typeof PRIO, ids: readonly ShoutId[], pan: number): void {
+    const voice = this.voices[who];
+    if (!voice || !this.player.shout) return;
+    const cur = this.speaking[who];
+    const prio = PRIO[kind];
+    // frame 比开始喊的时候还早很多：重开了一局，旧的不算
+    if (cur && frame < cur.until && frame > cur.from - 30 && prio <= cur.prio) return;
+    const id = ids[mix(frame, who) % ids.length];
+    this.speaking[who] = { from: frame, until: frame + shoutFrames(id), prio };
+    this.player.shout(who, voice, id, { pan });
   }
 
   private once(key: string): boolean {
@@ -160,6 +209,11 @@ export function limbOf(m: MoveData | undefined): Limb | undefined {
   if (m.motion) return m.motion.button === 'K' ? 'leg' : 'arm';
   if (m.command) return m.command.button.endsWith('K') ? 'leg' : 'arm';
   return 'arm';
+}
+
+/** 帧号打散成一个数：挑哪一声、喊不喊都看它（联机重算同一帧结果一样） */
+function mix(frame: number, who: number): number {
+  return (Math.imul(frame + who * 7919 + 1, 2654435761) >>> 0) >>> 8;
 }
 
 function panOf(x: number): number {

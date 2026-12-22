@@ -1,4 +1,5 @@
 import type { SoundId } from './presets';
+import { SHOUT_IDS, renderShout, voiceKey, type ShoutId, type Voice } from './voice';
 
 // WebAudio 合成音效：每个音效由噪声爆发（滤波扫频）+ 正弦/三角音（变调）+ 金属泛音拼出来。
 // 浏览器要求用户先交互才能出声，所以 AudioContext 在第一次按键/点击后才创建。
@@ -14,11 +15,20 @@ export interface PlayOptions {
 
 type Out = AudioNode;
 
+/** 喊声相对其他音效的音量 */
+const SHOUT_GAIN = 0.6;
+/** 最多留几种音色合成好的喊声（闯关模式的敌人多） */
+const MAX_VOICES = 12;
+
 export class Synth {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private last = new Map<string, number>();
+  /** 音色 → 合成好的喊声 */
+  private shouts = new Map<string, Partial<Record<ShoutId, AudioBuffer>>>();
+  /** 每一方正在喊的那一声：再喊时掐掉上一声（一个人只有一张嘴） */
+  private mouths: ({ src: AudioBufferSourceNode; gain: GainNode } | undefined)[] = [];
   volume = 0.7;
   muted = false;
 
@@ -63,6 +73,56 @@ export class Synth {
     }
     node.connect(this.master);
     RECIPES[id]?.(this.kit(out, now), !!o.heavy);
+  }
+
+  /** 把这种音色的喊声都先合成好（离线渲染，不需要用户手势）。一声一声排队做，不卡画面 */
+  prepareVoice(v: Voice): void {
+    if (typeof OfflineAudioContext === 'undefined') return;
+    const key = voiceKey(v);
+    const had = this.shouts.get(key);
+    // 重新放一次 = 最近用过，淘汰时先扔最久没用的
+    this.shouts.delete(key);
+    const set = had ?? {};
+    this.shouts.set(key, set);
+    if (had) return;
+    if (this.shouts.size > MAX_VOICES) this.shouts.delete(this.shouts.keys().next().value!);
+    void (async () => {
+      for (const id of SHOUT_IDS) {
+        set[id] = await renderShout(id, v);
+        // 隔一两帧再做下一声：闯关模式打到一半会来新对手
+        await new Promise((r) => setTimeout(r, 25));
+      }
+    })().catch(() => {
+      /* 合成不了就没有喊声，不影响别的音效 */
+    });
+  }
+
+  /** 第 who 个角色喊一声。还没合成好就不出声 */
+  shout(who: number, v: Voice, id: ShoutId, o: PlayOptions = {}): void {
+    const ctx = this.ctx;
+    const buffer = this.shouts.get(voiceKey(v))?.[id];
+    if (!ctx || !this.master || !buffer || this.muted || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+    const prev = this.mouths[who];
+    if (prev) {
+      prev.gain.gain.setTargetAtTime(0, now, 0.012);
+      prev.src.stop(now + 0.08);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    // 每次高低差一点，听着不像同一段录音
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    const gain = ctx.createGain();
+    gain.gain.value = this.volume * SHOUT_GAIN * (o.volume ?? 1);
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, o.pan ?? 0));
+    src.connect(gain).connect(pan).connect(this.master);
+    src.start(now);
+    const mouth = { src, gain };
+    this.mouths[who] = mouth;
+    src.onended = () => {
+      if (this.mouths[who] === mouth) this.mouths[who] = undefined;
+    };
   }
 
   /** 拼声音用的小工具，绑定到某个输出 */

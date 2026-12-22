@@ -2,6 +2,7 @@ import { dataKey } from '../account/session';
 import { randomSeed } from '../ai/personality';
 import { SoundDirector } from '../audio/director';
 import { Synth } from '../audio/synth';
+import { voiceFor } from '../audio/voice';
 import { loadBodies } from '../data/bodies';
 import { SKILL_RULES } from '../data/skills';
 import { cosmeticItems, itemsSkills, loadLoadouts } from '../equipment/registry';
@@ -208,6 +209,8 @@ let world: World | null = null;
 let fx = new Fx();
 let paused = false;
 let lookSeen = -1;
+/** 正在给谁配喊声：眼前的对手换了，喊声的音色跟着换 */
+let foeSeen = -1;
 let resultShown = false;
 
 /** 自己做的地图（地图编辑器里存的）；选了哪张：'' = 内置的三关 */
@@ -246,6 +249,7 @@ async function start(): Promise<void> {
   fx = new Fx();
   sound.reset();
   lookSeen = -1;
+  foeSeen = -1;
   paused = false;
   resultShown = false;
   selectEl.hidden = true;
@@ -274,12 +278,14 @@ function tick(): void {
   }
   step(w, readInput());
   const p = w.actors[0];
-  if (p.look !== lookSeen) {
-    lookSeen = p.look;
-    sound.setItems([p.items, []]);
-  }
   // 特效和声音吃的是格斗模式的两人局面：玩家 + 眼前的对手
   const foe = enemies(w).find((a) => a.id === w.focus) ?? enemies(w)[0] ?? null;
+  if (p.look !== lookSeen || (foe && foe.id !== foeSeen)) {
+    lookSeen = p.look;
+    if (foe) foeSeen = foe.id;
+    sound.setItems([p.items, []]);
+    sound.setVoices([voiceFor(p.body, p.items), foe ? voiceFor(foe.body, foe.items) : undefined]);
+  }
   const v = viewOf(w, p, foe);
   fx.ingest(w.frame, w.events);
   fx.update(v);

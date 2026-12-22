@@ -310,7 +310,7 @@ try {
   /* 默认开 */
 }
 const sound = new SoundDirector(synth);
-sound.setItems(curItems());
+sound.setItems(curItems(), shownBodies);
 // 浏览器要求用户先交互才能出声
 for (const ev of ['keydown', 'pointerdown'] as const) window.addEventListener(ev, () => synth.unlock());
 
@@ -437,7 +437,7 @@ const panel = new LoadoutPanel(document.getElementById('loadout')!, loadouts, st
     }
     syncShown();
     viewsOf(viewItems());
-    sound.setItems(curItems());
+    sound.setItems(curItems(), shownBodies);
     resetMatch(state, curBuilds());
     fx = new Fx();
     renderMoveList(curItems());
@@ -490,7 +490,7 @@ window.addEventListener('storage', (e) => {
   if (net) return;
   if (e.key === dataKey('bf.customItems')) {
     viewsOf(viewItems());
-    sound.setItems(curItems());
+    sound.setItems(curItems(), shownBodies);
     panel.refresh();
   } else if (e.key === dataKey('bf.customMoves')) {
     // 招式编辑器保存了招式：用新的招式库重开，回到这个页面就能直接试
@@ -660,7 +660,7 @@ function connect(opts: NetConnectOptions): void {
       entry.local = localPlayer;
       state = session.state;
       viewsOf(items);
-      sound.setItems(items);
+      sound.setItems(items, netBodies);
       sound.reset();
       shownStances = netStances;
       shownVictories = wins;
@@ -689,9 +689,9 @@ function connect(opts: NetConnectOptions): void {
 function backToLocal(msg: string): void {
   state = createGame(curBuilds());
   viewsOf(viewItems());
-  sound.setItems(curItems());
-  sound.reset();
   syncShown();
+  sound.setItems(curItems(), shownBodies);
+  sound.reset();
   renderMoveList(curItems());
   castMatch(curItems());
   fx = new Fx();
@@ -1033,7 +1033,7 @@ function newMatch(newOpponents: boolean): void {
   cpu0 = advised(controllerOf(opponents[0].cfg));
   const items = curItems();
   viewsOf(viewItems());
-  sound.setItems(items);
+  sound.setItems(items, shownBodies);
   sound.reset();
   resetMatch(state, curBuilds());
   fx = new Fx();
