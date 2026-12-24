@@ -14,6 +14,7 @@ import { installFighter3d } from '../render/rig3d';
 import { LIMB_CHAINS } from '../render/ik';
 import { solvePose, type Pose, type SolvedSkeleton } from '../render/skeleton';
 import { stanceById } from '../render/stances';
+import { handShapes } from '../render/shapes';
 
 // 开发用的对比页（animfx.html，不进正式构建）：同一招「改前」和「改后」上下摆着看。
 // 改后 = 插值方式 + 伸缩 + 纵深角 + 涂抹帧，可以在页面上分别开关。伸缩、纵深角写在姿势里（骨骼名_len / 骨骼名_dep）。
@@ -133,6 +134,11 @@ const CELL_H = 250 * K;
 const LIVE_W = 210 * K;
 const STRIP_N = Math.max(...ids.map((id) => SAMPLES[id].strip.length));
 const canvas = document.getElementById('c') as HTMLCanvasElement;
+// 风：默认轻轻往后吹；?wind=x,y 可以改（看头发、披风弯到头的样子）
+const WIND = ((): [number, number] => {
+  const v = (new URLSearchParams(location.search).get('wind') ?? '').split(',').map(Number);
+  return v.length === 2 && v.every(Number.isFinite) ? [v[0], v[1]] : [-0.2, 0];
+})();
 const dpr = Math.min(window.devicePixelRatio || 1, 2);
 const W = LIVE_W + STRIP_N * CELL_W;
 const ROWS = STRIP ? 1 : 2;
@@ -168,7 +174,9 @@ function figure(c: CanvasRenderingContext2D, id: string, p: Posed, x: number, gr
   const form = MOVES[id]?.wieldForm;
   const held = (form && views.forms?.[form]) || views.wield;
   const equip = SAMPLES[id].wield ? held[SAMPLES[id].limb === 'arm_L' ? 'hand_L' : 'hand_R'] : views.equip;
-  const opts = { yaw: p.yaw, body, rim: RIM_REST, tick, wind: [-0.2, 0] as [number, number] };
+  const hand = SAMPLES[id].limb === 'arm_L' ? ('hand_L' as const) : ('hand_R' as const);
+  const shapes = handShapes({ moveId: id, wieldHand: SAMPLES[id].wield ? hand : undefined, stanceHands: stance.hands });
+  const opts = { yaw: p.yaw, body, rim: RIM_REST, tick, wind: WIND, shapes };
   c.save();
   c.translate(x, ground);
   c.scale(K, K);

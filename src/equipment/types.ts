@@ -42,6 +42,21 @@ export const GEAR_SLOT_LIST = EQUIP_SLOTS.filter((s) => !COSMETIC_SLOTS.has(s.id
  * 表情：角色当前在干什么。部件写了 faces 的，这时候换成对应的图（没写的表情用平时的图）
  * attack 出招中 / hurt 挨打、被抓 / down 倒地、被打败 / win 赢了摆胜利动作
  */
+/**
+ * 造型：同一个部件在不同动作里的样子。手：平时的图是握拳，open = 张开（掌法、挨打、倒地、胜利），grip = 握着武器；
+ * 脚：平时的图是平踩，point = 脚背绷直（踢腿、腾空）。哪个时候用哪个由渲染器定（render/shapes.ts），纯表现
+ */
+export type PartShape = 'open' | 'grip' | 'point';
+export const PART_SHAPES: readonly PartShape[] = ['open', 'grip', 'point'];
+
+/** 一个造型的几张图：侧面、45 度，以及它们的内侧图（见 EquipPart.imageIn） */
+export interface PartShapeImages {
+  image: string;
+  image45?: string;
+  imageIn?: string;
+  image45In?: string;
+}
+
 export type Mood = 'attack' | 'hurt' | 'down' | 'win';
 export const MOODS: readonly { id: Mood; name: string }[] = [
   { id: 'attack', name: tr('出招', 'Attacking') },
@@ -109,6 +124,13 @@ export interface EquipPart {
   image45?: string;
   /** 45 度图的挂点，不写 = 和 pivot 相同 */
   pivot45?: [number, number];
+  /**
+   * 内侧图（可选，画布、挂点和 image 一样）：image 画的是朝外的那一面（手背、腿外侧），远离镜头的那一侧肢体
+   * 露出来的其实是内侧（手心、腿内侧），有这张就用它。转过身去以后两侧对调，仍然是远侧的用内侧图。
+   * 不写 = 两侧都用 image（分不出正反的部件不用写）。image45In = 内侧的 45 度图，不写就用 imageIn
+   */
+  imageIn?: string;
+  image45In?: string;
   /** 同时贴到另一侧的对称插槽（_R ↔ _L） */
   symmetric?: boolean;
   /** 头部装备：整个罩住头（头盔、头巾），不画角色的莫西干，免得头发从头盔里戳出来 */
@@ -122,6 +144,12 @@ export interface EquipPart {
    * 这张图从挂点往外逐段弯向「风」吹的方向，停下来晃两下回正。纯表现，不进模拟。1 = 最软
    */
   sway?: number;
+  /**
+   * 跟着大腿摆（可选，只对挂在骨盆 pelvis 上的部件有用）：裙片、衣摆、腰带这类盖住胯部的东西。
+   * side = 'front' 跟着往前抬得最高的那条大腿，'back' 跟着往后摆得最远的那条；k = 跟多少（0 不动 ~ 1 完全跟着），
+   * 绕胯关节转。带这个设置的部件画在靠镜头那条腿的上面、手臂的下面（k = 0 就是只要这个图层位置，比如腰带）
+   */
+  follow?: { side: 'front' | 'back'; k: number };
   /**
    * 扇动（0~1，不写 = 不动）：翅膀这类会扇的部件。出招时渲染器给一个扇动角度（扑袭蓄力时往后扇），
    * 这张图绕挂点转这么多（乘这个系数）。纯表现，不进模拟
@@ -139,6 +167,11 @@ export interface EquipPart {
    * 头上的就是表情；别的部件也能用（出招时张开的爪、亮起来的核心、挨打时合上的翅膀）
    */
   faces?: Partial<Record<Mood, string>>;
+  /**
+   * 造型图（可选，画布、挂点和 image 一样）：手、脚这类在不同动作里样子不一样的部件用（见 PartShape）。
+   * image45 = 这个造型的 45 度图，不写就侧面和 45 度都用 image。没给某个造型的图就用平时的图
+   */
+  shapes?: Partial<Record<PartShape, PartShapeImages>>;
   /** 这是发型部位的部件（整理绘制数据时标上，不用自己写）：戴了罩住整个头的头盔就不画 */
   hair?: boolean;
   /** 属性色描边的颜色（整理绘制数据时按装备的主属性标上，不用自己写，见 equipment/rim.ts） */

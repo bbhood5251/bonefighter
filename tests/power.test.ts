@@ -66,7 +66,8 @@ describe('战力分怎么算', () => {
   });
 
   it('内置九套都比光着身子强得多，彼此差距不离谱（最高不到最低的 1.4 倍）', () => {
-    const scores = KITS.map((k) => powerScore(kitBuild(k.id)));
+    // 'azure_cut' 是位图裁剪的试验角色（只有躯体 / 脸 / 头发的位图，没有立绘、表情、45 度矢量图和成套装备），不按内置套装的标准查
+    const scores = KITS.filter((k) => k.id !== 'azure_cut').map((k) => powerScore(kitBuild(k.id)));
     for (const s of scores) expect(s).toBeGreaterThan(POWER_BASE + 400);
     expect(Math.max(...scores)).toBeLessThan(Math.min(...scores) * 1.4);
   });

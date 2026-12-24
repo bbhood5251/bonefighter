@@ -111,6 +111,13 @@ const KIT_LIST: Kit[] = [
     colors: 'hair:dfe8f5,skin:f4d8c6,gi:e4e9f2,pants:1c2233,neon:3ad0ff',
     loadout: { skin: 'gs_body', face: 'gs_face', hair: 'gs_hair', head: 'gs_headset', torso: 'gs_jacket', back: 'gs_cell', arms: 'gs_terminal', hands: 'gs_gloves', legs: 'gs_kneepad', feet: 'gs_boots' },
   },
+  {
+    // 裁剪测试（本地试验）：设定图直接裁成位图拼的苍星枪手
+    id: 'azure_cut', name: '苍星枪手·裁剪', blurb: '连射',
+    stance: 'gunner', victory: 'spin', body: 'standard', tagline: '设定图直接裁剪拼出来的测试角色',
+    colors: 'hair:dfe8f5,skin:f4d8c6,gi:e4e9f2,pants:1c2233,neon:3ad0fe',
+    loadout: { skin: 'gc_body', face: 'gc_face', hair: 'gc_hair', legs: 'gc_skirt' },
+  },
 ];
 
 /**

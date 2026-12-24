@@ -129,6 +129,40 @@ const COSMETICS: EquipItem[] = [
   hairStyle('gs', '苍星·银蓝马尾', [44, 44], 0.5),
 ];
 
+
+
+
+
+
+
+
+
+
+/**
+ * 裁剪测试（试验角色）：苍星枪手的设定图直接裁成位图部件，衣服都画在身体上，所以只有躯体、脸、头发三件外观。
+ * 图由 scratchpad 里的 cut.py 从设定图裁出来（每个游戏像素 4 个像素），挂点是图片像素
+ */
+const CUT_TEST: EquipItem[] = [
+  { id: 'gc_body', name: '苍星·裁剪躯体', slot: 'skin', stats: NO_STATS, tags: [], parts: [
+    { slot: 'torso', image: '/equipment/gc_torso.png', image45: '/equipment/gc_torso.png', pivot: [61,199], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 },
+    { slot: 'pelvis', image: '/equipment/gc_pelvis.png', image45: '/equipment/gc_pelvis.png', pivot: [69,40], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body' },
+    { slot: 'upper_arm_R', image: '/equipment/gc_upper_arm.png', image45: '/equipment/gc_upper_arm.png', pivot: [66,47], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
+    { slot: 'forearm_R', image: '/equipment/gc_forearm.png', image45: '/equipment/gc_forearm.png', pivot: [17,26], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
+    { slot: 'forearm_R', image: '/equipment/gc_terminal.png', image45: '/equipment/gc_terminal.png', pivot: [16,23], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body' },
+    { slot: 'hand_R', image: '/equipment/gc_hand.png', image45: '/equipment/gc_hand_q.png', pivot: [13,27], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true, imageIn: '/equipment/gc_hand_grip.png', shapes: { open: { image: '/equipment/gc_hand_open.png', imageIn: '/equipment/gc_hand_open_in.png' }, grip: { image: '/equipment/gc_hand_grip.png' } } },
+    { slot: 'thigh_R', image: '/equipment/gc_thigh.png', image45: '/equipment/gc_thigh.png', pivot: [17,35], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
+    { slot: 'shin_R', image: '/equipment/gc_shin.png', image45: '/equipment/gc_shin.png', pivot: [35,31], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
+    { slot: 'foot_R', image: '/equipment/gc_foot.png', image45: '/equipment/gc_foot_q.png', pivot: [32,52], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true, shapes: { point: { image: '/equipment/gc_foot_point.png' } } },
+  ] },
+  // 占位裙子（可选的一件，验证「跟着大腿摆」）：前后两片挂在骨盆上，各跟一条大腿
+  { id: 'gc_skirt', name: '苍星·占位裙', slot: 'legs', stats: NO_STATS, tags: [], parts: [
+    { slot: 'pelvis', image: '/equipment/gc_skirt_back.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'back', k: 0.55 } },
+    { slot: 'pelvis', image: '/equipment/gc_skirt_front.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'front', k: 0.6 } },
+  ] },
+  { id: 'gc_face', name: '苍星·裁剪头', slot: 'face', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_head.png', image45: '/equipment/gc_head_q.png', pivot: [77,114], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 }] },
+  { id: 'gc_hair', name: '苍星·裁剪马尾', slot: 'hair', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_hair.png', image45: '/equipment/gc_hair.png', pivot: [322,98], offset: [0, 0], scale: 0.25, layer: 'behind', rotation: 90, sway: 0.5 }] },
+];
+
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
  * 数值只比混元太极那套（hy_*）高一截；BOSS 的强度主要来自穿满 4 件 boss 装备给的被动「宗师气场」（体力 ×1.5、伤害 +30%，见 skills.ts）。
@@ -193,6 +227,7 @@ const HUNYUAN_GEAR: EquipItem[] = [
 
 const ITEMS: EquipItem[] = [
   ...COSMETICS,
+  ...CUT_TEST,
   { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [26, 38], true)] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },

@@ -237,6 +237,9 @@ export interface BoneView extends BoneWorld {
 
 /** 肢体正对镜头时最短缩到原长的多少（缩成 0 的话装备图就看不见了） */
 const MIN_FORESHORTEN = 0.28;
+/** 脚是横着的骨骼，正对镜头时缩得最狠：鞋从正面看也有一只鞋那么宽，缩到 0.28 就成了一根细条 */
+const MIN_FORESHORTEN_FOOT = 0.6;
+const minShorten = (bone: string): number => (bone.startsWith('foot_') ? MIN_FORESHORTEN_FOOT : MIN_FORESHORTEN);
 
 /**
  * 侧面的骨架（x 向前、y 向下）绕竖轴转 yaw 之后在屏幕上的样子：
@@ -254,7 +257,7 @@ export function projectSkeleton(sk: SolvedSkeleton, v: YawView): Record<string, 
     const stretch = b.length > 0 ? full / b.length : 1;
     if (v.flat) {
       const k = full > 0 ? w.length / full : 1;
-      out[b.name] = { ...w, along: (k < 1 ? Math.max(k, MIN_FORESHORTEN) : 1) * stretch, lateral: 1 };
+      out[b.name] = { ...w, along: (k < 1 ? Math.max(k, minShorten(b.name)) : 1) * stretch, lateral: 1 };
       continue;
     }
     const a = w.angle * RAD;
@@ -265,7 +268,7 @@ export function projectSkeleton(sk: SolvedSkeleton, v: YawView): Record<string, 
     const len = full > 0 ? Math.hypot(dx, dy * w.length) : 0;
     const k = full > 0 ? len / full : Math.hypot(ux, dy);
     const volume = VOLUME.has(b.name);
-    const along = b.name === 'pelvis' ? v.wide : Math.max(k, MIN_FORESHORTEN) * stretch;
+    const along = b.name === 'pelvis' ? v.wide : Math.max(k, minShorten(b.name)) * stretch;
     out[b.name] = {
       x: w.x * v.cos - (sideOffset(b.name) + (w.z ?? 0)) * v.sin,
       y: w.y,

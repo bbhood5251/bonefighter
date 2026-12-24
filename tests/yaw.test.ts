@@ -87,6 +87,8 @@ describe('装备的 45 度图', () => {
   it('每件内置装备的每个部件都有 45 度图，图片文件也真的存在', () => {
     expect(Object.keys(svgs).length).toBeGreaterThan(70);
     for (const it of getAllItems()) {
+      // gc_ 开头的是位图裁剪的试验角色：用的是 PNG，45 度图只有头、手、脚有
+      if (it.id.startsWith('gc_')) continue;
       for (const p of [...it.parts, ...(it.wield ?? [])]) {
         // 素材库里的图（/gear-assets/）由 tests/gearAssets.test.ts 检查，这里只管原版图
         if (!p.image.startsWith('/equipment/')) continue;

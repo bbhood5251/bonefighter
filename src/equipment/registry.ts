@@ -12,7 +12,7 @@ import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/
 import { tr } from '../i18n/lang';
 import { canWear, ownedIds, ownedLoadout, ownedTieredItems, STARTER_LOADOUT } from './inventory';
 import { rimColor } from './rim';
-import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
+import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, PART_SHAPES, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -34,6 +34,18 @@ function readJson<T>(key: DataKey, fallback: T): T {
   } catch {
     return fallback;
   }
+}
+
+/** 造型图：只留认识的造型、字符串地址；一个都没有返回 undefined */
+function shapes(raw: unknown): EquipPart['shapes'] | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: NonNullable<EquipPart['shapes']> = {};
+  for (const k of PART_SHAPES) {
+    const v = (raw as Record<string, unknown>)[k] as { image?: unknown; image45?: unknown; imageIn?: unknown; image45In?: unknown } | undefined;
+    const str = (x: unknown): x is string => typeof x === 'string' && !!x;
+    if (v && typeof v === 'object' && str(v.image)) out[k] = { image: v.image, ...(str(v.image45) ? { image45: v.image45 } : {}), ...(str(v.imageIn) ? { imageIn: v.imageIn } : {}), ...(str(v.image45In) ? { image45In: v.image45In } : {}) };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** 规范化来自存储/导入的装备，保证属性为整数、字段齐全 */
@@ -81,8 +93,12 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(Array.isArray(p.pivot45) ? { pivot45: [num(p.pivot45[0], 0), num(p.pivot45[1], 0)] as [number, number] } : {}),
     ...(p.hidesHair ? { hidesHair: true } : {}),
     ...(num(p.sway, 0) > 0 ? { sway: Math.min(1, num(p.sway, 0)) } : {}),
+    ...(p.follow && typeof p.follow === 'object' ? { follow: { side: p.follow.side === 'back' ? ('back' as const) : ('front' as const), k: Math.max(0, Math.min(1, num(p.follow.k, 0))) } } : {}),
     ...(num(p.flap, 0) > 0 ? { flap: Math.min(1, num(p.flap, 0)) } : {}),
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
+    ...(shapes(p.shapes) ? { shapes: shapes(p.shapes) } : {}),
+    ...(typeof p.imageIn === 'string' && p.imageIn ? { imageIn: p.imageIn } : {}),
+    ...(typeof p.image45In === 'string' && p.image45In ? { image45In: p.image45In } : {}),
     ...(typeof p.damaged === 'string' && p.damaged ? { damaged: p.damaged } : {}),
     ...(typeof p.broken === 'string' && p.broken ? { broken: p.broken } : {}),
     ...(frameList(p.frames).length ? { frames: frameList(p.frames), ...(Number.isFinite(Number(p.fps)) && Number(p.fps) > 0 ? { fps: Math.max(1, Math.min(30, Math.round(Number(p.fps)))) } : {}) } : {}),
@@ -403,6 +419,21 @@ function safe45(part: EquipPart): EquipPart {
     const ok = Object.fromEntries(Object.entries(p.faces).filter(([, url]) => SAFE_IMAGE.test(url)));
     const { faces: _faces, ...rest } = p;
     p = Object.keys(ok).length ? { ...rest, faces: ok } : rest;
+  }
+  // 内侧图：不合格的去掉（退回两侧都用外侧图）
+  if ((p.imageIn && !SAFE_IMAGE.test(p.imageIn)) || (p.image45In && !SAFE_IMAGE.test(p.image45In))) {
+    const { imageIn: _in, image45In: _in45, ...rest } = p;
+    p = rest;
+  }
+  if (p.shapes) {
+    // 造型图也一样：侧面图不合格的整个造型去掉，45 度图不合格的只去掉那一张
+    const ok = Object.fromEntries(
+      Object.entries(p.shapes)
+        .filter(([, v]) => SAFE_IMAGE.test(v.image))
+        .map(([k, v]) => [k, [v.image45, v.imageIn, v.image45In].some((u) => u && !SAFE_IMAGE.test(u)) ? { image: v.image } : v]),
+    );
+    const { shapes: _shapes, ...rest } = p;
+    p = Object.keys(ok).length ? { ...rest, shapes: ok } : rest;
   }
   // 破损图 / 崩坏图：不合格的去掉（退回游戏自己啃出来的）
   for (const k of ['damaged', 'broken'] as const) {

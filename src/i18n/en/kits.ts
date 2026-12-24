@@ -34,6 +34,11 @@ export const EN_KITS: Record<string, En> = {
     blurb: 'Wheel Rush, Blade Wheel Kick, Spinning Palm, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
     tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
   },
+  azure_cut: {
+    name: 'Azure Star Gunner (Cutout)',
+    blurb: 'Burst Fire',
+    tagline: 'Experimental character assembled from cropped bitmap art',
+  },
   azure: {
     name: 'Azure Star Gunner',
     blurb: 'Slap, Elbow, Leg Check, Push Kick, Low Sweep, Burst Fire, Heavy Snipe, Jumping Burst, Focus Laser Cannon',

@@ -1,4 +1,4 @@
-import type { EquipPart, EquipView, Mood } from '../equipment/types';
+import type { EquipPart, EquipView, Mood, PartShape } from '../equipment/types';
 import { defaultFace, drawFace, type Face } from './face';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
@@ -85,6 +85,24 @@ export interface RigOptions {
   tick?: number;
   /** 部位破坏：每个部位的装备坏到哪一步（render/wear.ts）。破损的换成有裂纹缺角的图，崩坏的缺一大块、不再发光。不给 = 都完好 */
   wear?: Partial<WearMap>;
+  /**
+   * 造型：哪个骨骼插槽（hand_R / hand_L / foot_R / foot_L）上的部件现在用哪个造型（EquipPart.shapes）。
+   * 手由渲染器按动作给（render/shapes.ts）；脚不给就按脚踝的角度自己定（绷直了用 point）
+   */
+  shapes?: Partial<Record<string, PartShape>>;
+}
+
+/** 脚相对小腿从平踩（垂直）往绷直转了这么多度以上，就算绷直 */
+const FOOT_POINT_DEG = 38;
+
+/** 这只脚是不是绷直了：脚和小腿的夹角离「垂直」够远 */
+export function footPointed(sk: SolvedSkeleton, side: 'R' | 'L'): boolean {
+  const foot = sk[`foot_${side}`];
+  const shin = sk[`shin_${side}`];
+  if (!foot || !shin) return false;
+  // 平踩时脚比小腿少 90 度；差值往 0 靠就是脚背在绷直
+  const d = ((((foot.angle - shin.angle + 90) % 360) + 540) % 360) - 180;
+  return d > FOOT_POINT_DEG;
 }
 
 /** 女性体型原来的脸（高马尾 / 短发） */
@@ -111,28 +129,45 @@ export function drawRig(
   const headParts = head ? ALL_LAYERS.flatMap((l) => head[l]) : [];
   const helmet = headParts.some((p) => p.hidesHair && !p.hair);
   const noHair = helmet || headParts.some((p) => p.hair);
-  const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit) => {
+  const shapes: Partial<Record<string, PartShape>> = {
+    ...(footPointed(sk, 'R') ? { foot_R: 'point' as const } : {}),
+    ...(footPointed(sk, 'L') ? { foot_L: 'point' as const } : {}),
+    ...opts.shapes,
+  };
+  // 跟着大腿摆的部件（裙片、腰带）：先记下来，画完靠镜头那条腿再画
+  const late: (() => void)[] = [];
+  const lateAfter = SLOTS.findIndex((s) => s.name === 'foot_R');
+  const thighs = [bones.thigh_R.angle, bones.thigh_L.angle];
+  const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit, at: string, deferred = false) => {
     if (p.hair && helmet) return;
+    if (p.follow && at === 'pelvis' && !deferred && (p.layer === 'body' || p.layer === 'over' || p.layer === 'under')) {
+      late.push(() => part(b, p, far, fit, at, true));
+      return;
+    }
+    const swing = p.follow && at === 'pelvis' ? followAngle(p.follow, thighs, turned) : 0;
     const stage = p.gear && opts.wear ? (opts.wear[p.gear as keyof WearMap] ?? 0) : 0;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage, opts.flap);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage, opts.flap, p.shapes ? shapes[at] : undefined, swing);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
-    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) part(bones[slot.bone], p, slot.far, gearFit(slot.name, opts.body));
+    for (const slot of slots) for (const p of equip[slot.name]?.[layer] ?? []) part(bones[slot.bone], p, slot.far, gearFit(slot.name, opts.body), slot.name);
   };
   whole(turned ? 'front' : 'behind');
   // 外观给了躯干的图时，脖子也不用代码画了（躯干 / 头的图自己带着脖子）
   const skinTorso = !!equip?.torso?.body.length;
-  for (const slot of slots) {
+  for (let si = 0; si < slots.length; si++) {
+    const slot = slots[si];
     const b = bones[slot.bone];
     const eq = equip?.[slot.name];
     const slim = gearFit(slot.name, opts.body);
-    if (eq) for (const p of eq.under) part(b, p, slot.far, slim);
+    if (eq) for (const p of eq.under) part(b, p, slot.far, slim, slot.name);
     // 外观（图层 body）：这一段身体画图，不用代码画
-    if (eq?.body.length) for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body));
+    if (eq?.body.length) for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body), slot.name);
     else if (slot.attachment && !opts.hideBody && !(slot.name === 'neck' && skinTorso)) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body, opts.mood);
-    if (eq) for (const p of eq.over) part(b, p, slot.far, slim);
+    if (eq) for (const p of eq.over) part(b, p, slot.far, slim, slot.name);
+    if (si === lateAfter) for (const draw of late.splice(0)) draw();
   }
+  for (const draw of late) draw();
   whole(turned ? 'behind' : 'front');
   if (opts.highlight) {
     const slot = SLOTS.find((s) => s.name === opts.highlight);
@@ -214,9 +249,26 @@ function waistScale(d: number): number {
  * rim：属性色描边的亮度（部件带 rim 颜色时，先在图的下面画一圈描边；远侧的肢体暗一半）。
  * tick：第几帧，带动图的部件按它选播到哪一张。
  * wear：这个部件坏到哪一步（1 破损、2 崩坏）：有自己的破损图 / 崩坏图就用，没有就用游戏啃出来的；崩坏的不描边。
- * flap：扇动角度（度），带 flap 的部件（翅膀）绕挂点转
+ * flap：扇动角度（度），带 flap 的部件（翅膀）绕挂点转。
+ * shape：造型，部件有这个造型的图就把它当平时的图用（还没加载完先用平时的图）。
+ * 远侧的肢体（far）有内侧图就用内侧图（EquipPart.imageIn）
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0, flap = 0): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0, flap = 0, shape?: PartShape, swing = 0): void {
+  // 造型图都提前加载；换造型就是把那一组图当成平时的图
+  if (p.shapes) {
+    for (const s of Object.values(p.shapes)) {
+      getImage(s.image);
+      if (s.image45) getImage(s.image45);
+    }
+    const s = shape ? p.shapes[shape] : undefined;
+    if (s && getImage(s.image)) p = { ...p, image: s.image, image45: s.image45 ?? s.image, imageIn: s.imageIn, image45In: s.image45In };
+  }
+  // 内侧图：提前加载；远侧的肢体露出来的是内侧
+  if (p.imageIn) {
+    const inQ = p.image45In ?? p.imageIn;
+    const ready = !!getImage(p.imageIn) && !!getImage(inQ);
+    if (far && ready) p = { ...p, image: p.imageIn, image45: inQ };
+  }
   // 有 45 度图就提前开始加载，转身那一刻才不会缺图
   const q = p.image45 ? getImage(p.image45) : null;
   // 表情图也都提前加载，换表情那一刻才不会闪一下
@@ -248,6 +300,8 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   if (!src) return;
   ctx.save();
   ctx.translate(b.x, b.y);
+  // 跟着大腿摆：绕骨骼的起点（胯关节）在屏幕上转
+  if (swing) ctx.rotate(swing * RAD);
   ctx.rotate(b.angle * RAD);
   if ('along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
   // 竖着画的躯干图（旋转 ±90°）按行收腰；别的摆法就整件等比收
@@ -351,7 +405,43 @@ export function swayAngle(axis: 0 | 1 | 2 | 3, partRot: number, sx: number, sy: 
   return sx * sy < 0 ? -world : world;
 }
 
-/** 把一张图从挂点往外逐段弯过去（一共弯 deg 度）：靠挂点的两成不动，剩下的切成几条，每条比前一条多转一点 */
+/**
+ * 跟着大腿摆的部件（EquipPart.follow）该绕胯关节转多少度（画布的角度，正 = 顺时针）。
+ * thighs = 两条大腿在屏幕上的角度（朝下是 90）。前片跟往屏幕前方抬得最高的那条，后片跟往后摆得最远的那条；
+ * 转过身（turned）以后「前」在屏幕的另一边
+ */
+export function followAngle(follow: { side: 'front' | 'back'; k: number }, thighs: readonly number[], turned = false): number {
+  // 每条大腿偏离朝下多少：正 = 往屏幕右边（没转身时的前方）抬
+  const dev = thighs.map((a) => {
+    const d = (((90 - a) % 360) + 540) % 360 - 180;
+    return d;
+  });
+  const right = (follow.side === 'front') !== turned;
+  const d = right ? Math.max(0, ...dev) : Math.min(0, ...dev);
+  return -d * Math.max(0, Math.min(1, follow.k));
+}
+
+/** 每条最多比前一条多转几度：条越多，弯得越顺、条与条之间张开的口子越小 */
+const BEND_STEP_DEG = 3;
+const BEND_MAX_STRIPS = 24;
+
+/** 一张图弯 deg 度要切成几条 */
+export function bendStrips(deg: number): number {
+  return Math.max(6, Math.min(BEND_MAX_STRIPS, Math.ceil(Math.abs(deg) / BEND_STEP_DEG)));
+}
+
+/**
+ * 相邻两条差 stepDeg 度时，后一条要往回多画多少才能盖住张开的口子：
+ * 两条绕同一个点转开，离这个点越远口子越宽（宽的图——披风、大片的头发——最明显），最宽处是 reach × tan(角度)
+ */
+export function bendOverlap(reach: number, stepDeg: number): number {
+  return Math.abs(reach) * Math.tan(Math.min(45, Math.abs(stepDeg)) * RAD) + 0.6;
+}
+
+/**
+ * 把一张图从挂点往外逐段弯过去（一共弯 deg 度）：靠挂点的两成不动，剩下的切成几条，每条比前一条多转一点。
+ * 每条都往回多画一截（bendOverlap），盖住弯的外侧张开的楔形口子
+ */
 function drawBent(ctx: CanvasRenderingContext2D, src: CanvasImageSource & { width: number }, w: number, h: number, pivot: readonly [number, number], deg: number): void {
   const k = ('naturalWidth' in src ? (src as HTMLImageElement).naturalWidth : src.width) / w;
   const axis = hangAxis(w, h, pivot);
@@ -360,10 +450,13 @@ function drawBent(ctx: CanvasRenderingContext2D, src: CanvasImageSource & { widt
   const origin = vertical ? pivot[1] : pivot[0];
   const size = vertical ? h : w;
   const len = [pivot[0], w - pivot[0], pivot[1], h - pivot[1]][axis];
-  const N = 6;
+  const N = bendStrips(deg);
   const start = len * 0.2;
   const step = (len - start) / N;
   const dr = (deg / N) * RAD;
+  // 垂直于垂的方向上，图离挂点最远有多远（挂点可以在图外面）
+  const reach = vertical ? Math.max(Math.abs(pivot[0]), Math.abs(w - pivot[0])) : Math.max(Math.abs(pivot[1]), Math.abs(h - pivot[1]));
+  const back = bendOverlap(reach, deg / N);
   // a0..a1：沿垂的方向离挂点多远的那一条
   const slice = (a0: number, a1: number) => {
     const lo = Math.max(0, Math.min(origin + sign * a0, origin + sign * a1));
@@ -383,7 +476,7 @@ function drawBent(ctx: CanvasRenderingContext2D, src: CanvasImageSource & { widt
     ctx.translate(cx, cy);
     ctx.rotate(dr);
     ctx.translate(-cx, -cy);
-    slice(a, a + step + (i < N - 1 ? 0.6 : 0));
+    slice(Math.max(0, a - back), a + step);
   }
   ctx.restore();
 }

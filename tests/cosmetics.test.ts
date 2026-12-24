@@ -310,7 +310,9 @@ describe('九套套装都重做过', () => {
     const { itemsArt, loadoutItems, loadoutStats } = await import('../src/equipment/registry');
     const { bodySpec } = await import('../src/data/bodies');
     const seen = new Set<string>();
-    for (const kit of KITS) {
+    // 'azure_cut' 是位图裁剪的试验角色（只有躯体 / 脸 / 头发的位图，没有立绘、表情、45 度矢量图和成套装备），不按内置套装的标准查
+    const kits = KITS.filter((k) => k.id !== 'azure_cut');
+    for (const kit of kits) {
       const items = loadoutItems(kit.loadout);
       const skinItem = items.find((i) => i.slot === 'skin')!;
       const face = items.find((i) => i.slot === 'face')!;
@@ -334,7 +336,7 @@ describe('九套套装都重做过', () => {
       expect(sent.find((i) => i.slot === 'face')!.parts[0].faces, kit.id).toEqual(face.parts[0].faces);
       expect(sent.find((i) => i.slot === 'face')!.art, kit.id).toBe(face.art);
     }
-    expect(seen.size).toBe(KITS.length * 2);
+    expect(seen.size).toBe(kits.length * 2);
   });
 
   it('炎拳：头发会飘，头冠画在头发上面（不管配装里写的先后）', async () => {

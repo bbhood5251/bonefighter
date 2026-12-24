@@ -26,6 +26,7 @@ import type { SpectatorView } from '../ai/spectator';
 import { WHIP_REACH, clipMeta, strikeLimb } from './animations';
 import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
+import { handShapes } from './shapes';
 import type { Fx } from './fx';
 import { FINISH, type FinishShow } from './finish';
 import { GEAR_SLOTS } from '../logic/gear';
@@ -370,6 +371,8 @@ export class Renderer {
     }
     const equip = show ? show.strip(idx, worn) : worn;
     const mood = moodOf(f, won);
+    // 手的造型：拿着武器的那只手握持，掌法、挨打、倒地、胜利时张开，其余握拳
+    const shapes = handShapes({ mood, moveId: f.move?.id, wieldHand: wieldHandOf(f, s.builds[idx], look), stanceHands: look.stance.hands });
     const wind = this.windOf(s, f, idx);
     // 喷射跳：刚点火时火焰最长，之后上升途中保持小火，开始下落就熄火
     const jet = f.state === 'air' && f.airJumped && s.builds[idx].passives.includes('jet_jump');
@@ -390,7 +393,7 @@ export class Renderer {
       g.translate(GLOW_W / 2, GLOW_H - GLOW_FOOT);
       g.scale(f.facing * size, size);
       g.translate(px, -py);
-      drawFighter(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
+      drawFighter(g, sk, pal, equip, { thrust, yaw, body: look.body, mood, wind, rim, tick: s.frame, wear, flap, shapes });
       ctx.save();
       // 雷附（带雷的变身）：光是蓝白的
       const zap = awake && !!f.zap;
@@ -423,7 +426,7 @@ export class Renderer {
     ctx.scale(f.facing * turn.flip * size, size);
     ctx.translate(px, -py);
     if (carry) ctx.rotate((carry.rot * Math.PI) / 180);
-    drawFighter(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap });
+    drawFighter(ctx, sk, pal, equip, { thrust, yaw: yaw + (90 - yaw) * turn.k, body: look.body, mood, wind, rim, tick: s.frame, wear, flap, shapes });
     ctx.restore();
     this.drawStreak(idx, pal.neon);
     if (!carry) this.drawWhipWind(s, f, idx, look, { sk, px, py, x, y, size });
@@ -2221,14 +2224,21 @@ export function moodOf(f: Fighter, won = false): Mood | undefined {
   }
 }
 
-function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
+/** 现在哪只手上拿着武器（没拿 = undefined） */
+function wieldHandOf(f: Fighter, b: FighterBuild, look: FighterLook): 'hand_R' | 'hand_L' | undefined {
   // 被动「格挡」：防御的时候盾挂到手上
-  if (f.state === 'blockstun' && b.passives.includes('shield_guard')) return look.wield.hand_R;
-  if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
+  if (f.state === 'blockstun' && b.passives.includes('shield_guard')) return 'hand_R';
+  if (!f.move || !moveOf(b, f.move.id).wield) return undefined;
+  return clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R';
+}
+
+function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
+  const hand = wieldHandOf(f, b, look);
+  if (!hand) return look.equip;
   // 变形枪：招式点名了形态（长狙、炮）就用那一套
-  const form = moveOf(b, f.move.id).wieldForm;
+  const form = f.move ? moveOf(b, f.move.id).wieldForm : undefined;
   const held = (form && look.forms?.[form]) || look.wield;
-  return held[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
+  return held[hand];
 }
 
 /** 整数哈希（画电光用：同一帧同一个种子画出来一样，不闪得乱七八糟） */

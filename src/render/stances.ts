@@ -28,6 +28,8 @@ export interface Stance {
    * 替换片段照着原招式的帧数据写，并在 CLIP_META 里用 timing 注明是哪一招
    */
   clips?: Partial<Record<string, string>>;
+  /** 平时的手型：open = 两只手张着（掌），不写 = 握拳。有造型图的手才看得出来（EquipPart.shapes） */
+  hands?: 'open';
   /** 起跳的动作片段（不写 = 默认的收腿跳）。从离地那一帧播起，播完停在最后一帧。纯外观 */
   jump?: string;
   /**
@@ -120,7 +122,7 @@ export const STANCES: readonly Stance[] = [
   }),
   stance({
     // 太极：身子立直、膝盖微屈，前手平伸在身前、掌心斜朝下，后手护在胸前，两只手一前一后都伸在身前（BOSS 大师马的站姿）
-    id: 'taichi', name: tr('太极', 'Tai Chi'),
+    id: 'taichi', name: tr('太极', 'Tai Chi'), hands: 'open',
     desc: tr('立身松胯，前手平伸探在身前，后手护在胸前，呼吸又慢又匀', 'Upright and relaxed, lead hand reaching out in front, rear hand guarding the chest, slow even breathing'),
     guard: {
       // pose 编辑器给的关键帧（数值在 animations.ts 的 TAICHI_GUARD）。近手原本是小臂 159°（超出手肘活动范围），用 IK 换成手放在同一个位置的合法角度；
