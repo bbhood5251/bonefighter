@@ -84,7 +84,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame' | 'bullet' | 'slug' | 'fist' | 'drone' | 'bolt';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame' | 'bullet' | 'slug' | 'mag' | 'fist' | 'drone' | 'bolt';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -92,6 +92,10 @@ export interface MoveData {
     free?: boolean;
     /** 竖直速度（子像素/帧，负的往下）：斜着飞的（空中手里剑）。碰到地面就没了 */
     vy?: number;
+    /** 抛出去的（甩弹匣）：每帧竖直速度减这么多（子像素/帧²），走抛物线落到地上 */
+    gravity?: number;
+    /** 落到地上没打中人时，在落点留下这一招（fx_ 开头的陷阱招）的陷阱；自己原来的陷阱换成这一个 */
+    lands?: string;
     /**
      * 连投：从 frame 起每隔 gap 帧投一枚，一共 count 枚（同一招的几枚不受「场上只能有一个」限制）。
      * 前面几枚伤害 damage、硬直 hitstun、不击倒；最后一枚用招式本身的伤害 / 击倒。dy = 单数枚往上偏多少像素
@@ -360,7 +364,14 @@ export interface MoveData {
    * 蓄力：招式到第 at 帧时还按着出招的键（搓招按 P 就是任意拳，技能键使出的看技能键），就停在这一帧蓄力，
    * 松开才接着往下放；蓄满 full 帧自动放出。蓄满的这一招不能防御，伤害多 damage
    */
-  charge?: { at: number; full: number; damage: number };
+  charge?: {
+    at: number; full: number; damage: number;
+    /**
+     * 蓄力带着瞄准走的飞行道具招（重狙压枪）：不蓄力照 projectile 自己的 vy / x / y 打，蓄满时是这里写的，
+     * 中间按蓄了几帧匀着过渡。伤害也按蓄了多少加（蓄满多 damage），只有蓄满的那一发不能防御
+     */
+    aim?: { vy: number; x?: number; y?: number };
+  };
   /** 招式自带的声音（音效 id，见 audio/presets.ts）。优先级低于出招部位的装备 */
   sound?: Partial<Record<'swing' | 'hit' | 'projectile', string>>;
   /**
@@ -407,6 +418,18 @@ export function hitboxesAt(m: MoveData, frame: number): Box[] {
   for (const st of m.boxSteps ?? []) if (frame >= st.from) boxes = st.boxes;
   return boxes;
 }
+
+/** 重狙的枪口（相对脚底，像素）：不蓄力斜向上、蓄满放平。和动作片段 sp_gun_snipe / sp_gun_snipe_flat 开火帧的枪口对着（tests/gunner.test.ts） */
+const SNIPE_UP = { x: 134, y: 167 };
+const SNIPE_FLAT = { x: 170, y: 66 };
+/** 甩弹匣（搓招的和连射后追击的共用）：第 6 帧脱手，抛物线约 19 帧落在身前 200 像素的地上 */
+const GUN_MAG = {
+  startup: 7, active: 1, recovery: 40,
+  hitboxes: [],
+  projectile: { frame: 6, x: 70, y: 74, w: 22, h: 18, vx: 800, vy: 250, gravity: 80, life: 60, look: 'mag' as const, lands: 'fx_gun_mine' },
+  damage: 70, hitstun: 0, blockstun: 14, level: 'mid' as const, hitstop: 10, knockdown: true,
+  sound: { swing: 'whoosh', hit: 'hit_fire' },
+};
 
 const LIGHT = { hitstop: 7, push: 500 };
 const HEAVY = { hitstop: 11, push: 800 };
@@ -982,16 +1005,39 @@ const list: MoveData[] = [
     sound: { projectile: 'projectile' },
   },
   {
-    // 重狙：单膝蹲下、枪展开成长狙，蓄半秒后斜向上打一发，防不住（破防）。
-    // 弹道往上走：中近距离打站着的人和跳起来的人，离远了从头顶飞过去，蹲下、前冲都能躲。开火后被后坐力推着往后滑一段
+    // 重狙：单膝蹲下、枪展开成长狙。不蓄力直接放 = 枪口斜向上约 40 度，打跳起来的人（对空，防得住），站着的人离远一点就从头顶飞过去。
+    // 按住拳键蓄力：枪口一点点往下压、伤害一点点涨，蓄满（36 帧）放平，这一发防不住（破防），跳起来能躲。开火后被后坐力推着往后滑一段
     id: 'sp_gun_snipe', name: '重狙', stance: 'stand', ...HEAVY, special: true, wield: true, wieldForm: 'rifle',
     motion: { input: '214', button: 'P', window: 12 },
-    startup: 30, active: 1, recovery: 34,
+    startup: 14, active: 1, recovery: 34,
     hitboxes: [],
-    projectile: { frame: 29, x: 160, y: 104, w: 30, h: 12, vx: 2200, vy: 620, life: 40, look: 'slug', pierce: true },
-    advance: { from: 30, to: 44, vx: -600 },
-    damage: 110, hitstun: 0, blockstun: 0, level: 'mid', hitstop: 12, knockdown: true, unblockable: true,
+    projectile: { frame: 13, x: SNIPE_UP.x, y: SNIPE_UP.y, w: 30, h: 12, vx: 1900, vy: 1500, life: 40, look: 'slug', pierce: true },
+    charge: { at: 11, full: 36, damage: 50, aim: { vy: 0, x: SNIPE_FLAT.x, y: SNIPE_FLAT.y } },
+    advance: { from: 14, to: 28, vx: -600 },
+    damage: 70, hitstun: 0, blockstun: 16, level: 'mid', hitstop: 12, knockdown: true,
     sound: { projectile: 'projectile' },
+  },
+  {
+    // 甩弹匣：退出弹匣朝身前的地上甩出去（抛物线，落在两个身位外）。打中就炸、击倒；没打中，落地变成一颗地雷（fx_gun_mine）。
+    // 出手快（第 6 帧脱手），之后要掏新弹匣装弹，收招很长：被防、甩空了近身都要挨打。连射打中后的追击见 fu_gun_mag
+    id: 'sp_gun_mag', name: '甩弹匣', stance: 'stand', ...HEAVY, special: true, wield: true,
+    motion: { input: '214', button: 'K', window: 12 },
+    ...GUN_MAG,
+  },
+  {
+    // 甩弹匣（追击）：连射第三发出手后按脚接出来，近距离三发打中正好接上、把人炸倒
+    id: 'fu_gun_mag', name: '甩弹匣', stance: 'stand', ...HEAVY, special: true, wield: true, anim: 'sp_gun_mag',
+    followUp: { after: ['sp_gun_burst'], button: 'K', window: [24, 38] },
+    ...GUN_MAG,
+  },
+  {
+    // 弹匣地雷（不是能出的招，甩弹匣落地没打中时留下的，见 projectile.lands）：五秒内踩上去就炸、打飞，下段。同一时间只有一颗
+    id: 'fx_gun_mine', name: '弹匣地雷', stance: 'stand', ...HEAVY,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [],
+    projectile: { frame: 0, x: 0, y: 0, w: 44, h: 36, vx: 0, life: 300, trap: true, arm: 16, look: 'mine' },
+    damage: 60, hitstun: 0, blockstun: 14, level: 'low', launch: true, launchVy: 1100, launchVx: 200,
+    sound: { hit: 'hit_fire' },
   },
   {
     // 跳跃连射：空中身体前屈，越过膝盖斜向下扫三发，落地就没了。跳得够高才放得出来

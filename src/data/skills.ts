@@ -546,8 +546,18 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'gun_snipe', name: '重狙', kind: 'move', grants: 'sp_gun_snipe', notation: '214P',
-    desc: '单膝蹲下、枪展开成长狙，蓄半秒斜向上打一发，防不住。弹道往上走：离远了从头顶飞过，蹲下也能躲。开火后往后滑开',
+    desc: '单膝蹲下、枪展开成长狙。直接放：斜向上打，对空，防得住。按住拳键蓄力：枪口慢慢往下压、伤害变高，蓄满放平，防不住，跳起来能躲。开火后往后滑开',
     requires: { stance: ['gunner'], stats: { agi: 16, tech: 2 } },
+  },
+  {
+    id: 'gun_mag', name: '甩弹匣', kind: 'move', grants: 'sp_gun_mag', notation: '214K',
+    desc: '退出弹匣甩到身前的地上：打中就炸、击倒；没打中落地变成地雷（一次一颗，踩上去被炸飞）。出手快，之后要装弹，收招很长',
+    requires: { stance: ['gunner'], stats: { agi: 20, tech: 5 } },
+  },
+  {
+    id: 'gun_mag_chase', name: '甩弹匣·追击', kind: 'move', grants: 'fu_gun_mag', notation: '连射后 K',
+    desc: '衍生技：连射第三发出手后按脚接甩弹匣，近距离三发打中正好连上，把人炸倒',
+    requires: { stance: ['gunner'], stats: { agi: 20, tech: 5 } },
   },
   {
     id: 'gun_air', name: '跳跃连射', kind: 'move', grants: 'sp_gun_air', notation: '空中 236P',

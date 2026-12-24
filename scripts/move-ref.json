@@ -739,16 +739,61 @@
   "name": "重狙",
   "stance": "stand",
   "kind": "special",
-  "startup": 30,
+  "startup": 14,
   "active": 1,
   "recovery": 34,
-  "damage": 110,
+  "damage": 70,
   "level": "mid",
   "input": "214P",
   "flags": [
    "projectile",
    "knockdown",
    "weapon"
+  ]
+ },
+ "sp_gun_mag": {
+  "name": "甩弹匣",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 7,
+  "active": 1,
+  "recovery": 40,
+  "damage": 70,
+  "level": "mid",
+  "input": "214K",
+  "flags": [
+   "projectile",
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "fu_gun_mag": {
+  "name": "甩弹匣",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 7,
+  "active": 1,
+  "recovery": 40,
+  "damage": 70,
+  "level": "mid",
+  "flags": [
+   "projectile",
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "fx_gun_mine": {
+  "name": "弹匣地雷",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 1,
+  "active": 1,
+  "recovery": 1,
+  "damage": 60,
+  "level": "low",
+  "flags": [
+   "projectile",
+   "launch"
   ]
  },
  "sp_gun_air": {

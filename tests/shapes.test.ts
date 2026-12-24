@@ -81,3 +81,53 @@ describe('跟着大腿摆的部件', () => {
     expect(item.parts[0].follow).toEqual({ side: 'back', k: 1 });
   });
 });
+
+describe('躯体的绑定套装', () => {
+  it('穿上原配：套装里的部位换掉，别的不动；穿不了的跳过', async () => {
+    const { wearSet, wearingSet, cleanSet } = await import('../src/equipment/registry');
+    const skin = { id: 's', name: 's', slot: 'skin', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [], parts: [], set: { face: 'f', hair: 'h', arms: 'a' } } as never;
+    const l = { skin: 's', face: 'other', torso: 't' };
+    expect(wearSet(l, skin)).toEqual({ skin: 's', face: 'f', hair: 'h', arms: 'a', torso: 't' });
+    expect(wearSet(l, skin, (slot) => slot !== 'arms')).toEqual({ skin: 's', face: 'f', hair: 'h', torso: 't' });
+    expect(wearSet(l, undefined)).toEqual(l);
+    expect(wearingSet(l, skin)).toBe(false);
+    expect(wearingSet(wearSet(l, skin), skin)).toBe(true);
+    expect(wearingSet(l, undefined)).toBe(true);
+    // 清洗：不认识的部位、躯体自己、空 id 都去掉
+    expect(cleanSet({ face: 'f', skin: 'x', nose: 'n', hair: '' })).toEqual({ face: 'f' });
+    expect(cleanSet({ nose: 'n' })).toBeUndefined();
+  });
+
+  it('只有躯体留得住绑定套装；试验躯体的原配都是真有的装备', async () => {
+    const { findItem } = await import('../src/equipment/registry');
+    const keep = sanitizeItem(({ id: 'custom_s', name: 's', slot: 'skin', stats: {}, tags: [], parts: [], set: { face: 'f' } }) as never);
+    expect(keep.set).toEqual({ face: 'f' });
+    const drop = sanitizeItem(({ id: 'custom_t', name: 't', slot: 'torso', stats: {}, tags: [], parts: [], set: { face: 'f' } }) as never);
+    expect(drop.set).toBeUndefined();
+    const body = findItem('gc_body')!;
+    for (const [slot, id] of Object.entries(body.set!)) expect(findItem(id)?.slot, id).toBe(slot);
+  });
+});
+
+describe('裁剪角色和苍星枪手打起来一样', () => {
+  it('同部位的装备属性、标签一样；两套的属性和解锁的技能一样', async () => {
+    const { KITS, kitLook } = await import('../src/data/kits');
+    const { findItem, loadoutSkills, loadoutStats } = await import('../src/equipment/registry');
+    const a = KITS.find((k) => k.id === 'azure')!;
+    const c = KITS.find((k) => k.id === 'azure_cut')!;
+    for (const slot of ['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet'] as const) {
+      const x = findItem(a.loadout[slot]!)!;
+      const y = findItem(c.loadout[slot]!)!;
+      expect(y.stats, slot).toEqual(x.stats);
+      expect(y.tags, slot).toEqual(x.tags);
+    }
+    expect(kitLook(c).body).toBe(kitLook(a).body);
+    expect(loadoutStats(c.loadout, kitLook(c).body)).toEqual(loadoutStats(a.loadout, kitLook(a).body));
+    const ids = (k: typeof a) => loadoutSkills(k.loadout, kitLook(k).stance, kitLook(k).body).report.filter((r) => r.ok).map((r) => r.rule.id).sort();
+    expect(ids(c)).toEqual(ids(a));
+    expect(ids(c).length).toBeGreaterThan(3);
+    // 裁剪躯体的原配就是这套
+    const set = findItem('gc_body')!.set!;
+    for (const [slot, id] of Object.entries(set)) expect(c.loadout[slot as 'head'], slot).toBe(id);
+  });
+});

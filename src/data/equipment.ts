@@ -138,30 +138,52 @@ const COSMETICS: EquipItem[] = [
 
 
 
+
+
+
+
+
+
+
 /**
- * 裁剪测试（试验角色）：苍星枪手的设定图直接裁成位图部件，衣服都画在身体上，所以只有躯体、脸、头发三件外观。
+ * 裁剪测试（试验角色）：苍星枪手的设定图直接裁成位图部件，衣服都画在身体上，外观是躯体、脸、头发三件，能拆下来的（终端、裙子）单独成件。
  * 图由 scratchpad 里的 cut.py 从设定图裁出来（每个游戏像素 4 个像素），挂点是图片像素
  */
 const CUT_TEST: EquipItem[] = [
-  { id: 'gc_body', name: '苍星·裁剪躯体', slot: 'skin', stats: NO_STATS, tags: [], parts: [
-    { slot: 'torso', image: '/equipment/gc_torso.png', image45: '/equipment/gc_torso.png', pivot: [61,199], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 },
-    { slot: 'pelvis', image: '/equipment/gc_pelvis.png', image45: '/equipment/gc_pelvis.png', pivot: [69,40], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body' },
-    { slot: 'upper_arm_R', image: '/equipment/gc_upper_arm.png', image45: '/equipment/gc_upper_arm.png', pivot: [66,47], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
-    { slot: 'forearm_R', image: '/equipment/gc_forearm.png', image45: '/equipment/gc_forearm.png', pivot: [17,26], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
-    { slot: 'forearm_R', image: '/equipment/gc_terminal.png', image45: '/equipment/gc_terminal.png', pivot: [16,23], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body' },
-    { slot: 'hand_R', image: '/equipment/gc_hand.png', image45: '/equipment/gc_hand_q.png', pivot: [13,27], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true, imageIn: '/equipment/gc_hand_grip.png', shapes: { open: { image: '/equipment/gc_hand_open.png', imageIn: '/equipment/gc_hand_open_in.png' }, grip: { image: '/equipment/gc_hand_grip.png' } } },
-    { slot: 'thigh_R', image: '/equipment/gc_thigh.png', image45: '/equipment/gc_thigh.png', pivot: [17,35], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
-    { slot: 'shin_R', image: '/equipment/gc_shin.png', image45: '/equipment/gc_shin.png', pivot: [35,31], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true },
-    { slot: 'foot_R', image: '/equipment/gc_foot.png', image45: '/equipment/gc_foot_q.png', pivot: [32,52], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', symmetric: true, shapes: { point: { image: '/equipment/gc_foot_point.png' } } },
+  // set = 绑定套装：这个躯体原配的脸、发型和七个部位的装备
+  { id: 'gc_body', name: '苍星·裁剪躯体', slot: 'skin', stats: NO_STATS, tags: [], set: { face: 'gc_face', hair: 'gc_hair', head: 'gc_headset', torso: 'gc_jacket', back: 'gc_cell', arms: 'gc_terminal', hands: 'gc_gloves', legs: 'gc_kneepad', feet: 'gc_boots' }, parts: [
+    { slot: 'torso', image: '/equipment/gc_torso.png', image45: '/equipment/gc_torso.png', pivot: [61,199], offset: [0, 0], scale: 0.25, layer: 'body', rim: '#3ad0ff', rotation: 90 },
+    { slot: 'pelvis', image: '/equipment/gc_pelvis.png', image45: '/equipment/gc_pelvis.png', pivot: [69,40], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff' },
+    { slot: 'upper_arm_R', image: '/equipment/gc_upper_arm.png', image45: '/equipment/gc_upper_arm.png', pivot: [66,47], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
+    { slot: 'forearm_R', image: '/equipment/gc_forearm.png', image45: '/equipment/gc_forearm.png', pivot: [17,26], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
+    { slot: 'hand_R', image: '/equipment/gc_hand.png', image45: '/equipment/gc_hand_q.png', pivot: [13,27], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true, imageIn: '/equipment/gc_hand_grip.png', shapes: { open: { image: '/equipment/gc_hand_open.png', imageIn: '/equipment/gc_hand_open_in.png' }, grip: { image: '/equipment/gc_hand_grip.png' } } },
+    { slot: 'thigh_R', image: '/equipment/gc_thigh.png', image45: '/equipment/gc_thigh.png', pivot: [17,35], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
+    { slot: 'shin_R', image: '/equipment/gc_shin.png', image45: '/equipment/gc_shin.png', pivot: [35,33], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
+    { slot: 'foot_R', image: '/equipment/gc_foot.png', image45: '/equipment/gc_foot_q.png', pivot: [30,34], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true, shapes: { point: { image: '/equipment/gc_foot_point.png' } } },
   ] },
   // 占位裙子（可选的一件，验证「跟着大腿摆」）：前后两片挂在骨盆上，各跟一条大腿
   { id: 'gc_skirt', name: '苍星·占位裙', slot: 'legs', stats: NO_STATS, tags: [], parts: [
     { slot: 'pelvis', image: '/equipment/gc_skirt_back.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'back', k: 0.55 } },
     { slot: 'pelvis', image: '/equipment/gc_skirt_front.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'front', k: 0.6 } },
   ] },
-  { id: 'gc_face', name: '苍星·裁剪头', slot: 'face', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_head.png', image45: '/equipment/gc_head_q.png', pivot: [77,114], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 }] },
-  { id: 'gc_hair', name: '苍星·裁剪马尾', slot: 'hair', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_hair.png', image45: '/equipment/gc_hair.png', pivot: [322,98], offset: [0, 0], scale: 0.25, layer: 'behind', rotation: 90, sway: 0.5 }] },
+  // 画在身上、还拆不下来的五件：没有图（parts 空着），只带属性和标签（照 CUT_LIKE 抄苍星枪手同部位的那件）
+  { id: 'gc_headset', name: '苍星·裁剪耳机', slot: 'head', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_jacket', name: '苍星·裁剪外套', slot: 'torso', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_cell', name: '苍星·裁剪电池匣', slot: 'back', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_gloves', name: '苍星·裁剪手套', slot: 'hands', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_kneepad', name: '苍星·裁剪护膝', slot: 'legs', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_boots', name: '苍星·裁剪战靴', slot: 'feet', stats: NO_STATS, tags: [], parts: [] },
+  // 从躯体上拆下来的终端：只戴在靠镜头那条前臂上
+  { id: 'gc_terminal', name: '苍星·裁剪终端', slot: 'arms', stats: NO_STATS, tags: [], parts: [{ slot: 'forearm_R', image: '/equipment/gc_terminal.png', image45: '/equipment/gc_terminal.png', pivot: [16,23], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', rim: '#3ad0ff' }] },
+  { id: 'gc_face', name: '苍星·裁剪头', slot: 'face', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_head.png', image45: '/equipment/gc_head_q.png', pivot: [77,113], offset: [0, 0], scale: 0.25, layer: 'body', rim: '#3ad0ff', rotation: 90 }] },
+  { id: 'gc_hair', name: '苍星·裁剪马尾', slot: 'hair', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_hair.png', image45: '/equipment/gc_hair.png', pivot: [322,98], offset: [0, 0], scale: 0.25, layer: 'behind', rim: '#3ad0ff', rotation: 90, sway: 0.5 }] },
 ];
+
+/** 裁剪角色的装备 → 苍星枪手同部位的那件：属性、标签、声音都照抄（在 ITEMS 后面填上），两套打起来一样 */
+const CUT_LIKE: Record<string, string> = {
+  gc_headset: 'gs_headset', gc_jacket: 'gs_jacket', gc_cell: 'gs_cell', gc_terminal: 'gs_terminal',
+  gc_gloves: 'gs_gloves', gc_kneepad: 'gs_kneepad', gc_skirt: 'gs_kneepad', gc_boots: 'gs_boots',
+};
 
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
@@ -227,7 +249,6 @@ const HUNYUAN_GEAR: EquipItem[] = [
 
 const ITEMS: EquipItem[] = [
   ...COSMETICS,
-  ...CUT_TEST,
   { id: 'helm_iron', name: '铁盔', slot: 'head', stats: { str: 0, agi: -1, end: 5, wgt: 6 }, tags: ['metal', 'heavy'], parts: [head('helm_iron', [26, 38], true)] },
   { id: 'hood_ninja', name: '忍者头巾', slot: 'head', stats: { str: 0, agi: 4, end: 0, wgt: 1 }, tags: ['wind', 'cloth'], parts: [head('hood_ninja', [26, 36], true)] },
   { id: 'mask_oni', name: '鬼面', slot: 'head', stats: { str: 3, agi: 0, end: 1, wgt: 2 }, tags: ['blood'], parts: [head('mask_oni', [22, 36])] },
@@ -351,6 +372,8 @@ const ITEMS: EquipItem[] = [
   modeled({ id: 'ex_boots', name: '驱魔士·银战靴', slot: 'feet', stats: { str: 1, agi: 3, end: 0, wgt: 2, mag: 1 }, tags: ['metal', 'kick'], parts: [pair('foot_R', 'ex_boots', [8, 15])] }, EX_3D, ['ex_boots']),
   ...HUNYUAN_GEAR,
   ...BOSS_GEAR,
+  // 位图裁剪的试验角色放在最后
+  ...CUT_TEST,
 ];
 
 /**
@@ -379,5 +402,13 @@ export const MORPH_GUN: EquipItem = {
   forms: { rifle: gunHeld('gun_rifle', [31, 17]), cannon: gunHeld('gun_cannon', [35, 17]) },
 };
 
+// 裁剪角色的装备照抄苍星枪手同部位那件的属性、标签、声音
+for (const [id, from] of Object.entries(CUT_LIKE)) {
+  const it = ITEMS.find((x) => x.id === id)!;
+  const src = ITEMS.find((x) => x.id === from)!;
+  it.stats = { ...src.stats };
+  it.tags = [...src.tags];
+  if (src.sounds) it.sounds = { ...src.sounds };
+}
 /** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */
 export const BUILTIN_ITEMS: EquipItem[] = localize(ITEMS, EN_EQUIPMENT);

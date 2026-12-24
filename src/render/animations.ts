@@ -95,6 +95,38 @@ const GUN_KNEEL: Pose = {
   upper_arm_L: 100, forearm_L: -86, hand_L: -10, upper_arm_L_dep: -25,
   thigh_R: 4, shin_R: 86, foot_R: -90, thigh_L: 116, shin_L: 56, foot_L: 8, yaw: 4,
 };
+/** 重狙不蓄力：单膝蹲着、上身直起来一些，枪口斜向上约 38 度（对空） */
+const SNIPE_UP: Pose = { ...GUN_KNEEL, torso: -72, neck: -34, upper_arm_R: 56, forearm_R: -22, upper_arm_L: 96, forearm_L: -92 };
+/** 重狙蓄满：身子压到枪上、手臂送出去，枪口放平 */
+const SNIPE_FLAT: Pose = {
+  ...GUN_KNEEL, torso: -56, neck: -22, torso_len: 0.88,
+  upper_arm_R: 74, forearm_R: -18, upper_arm_R_len: 1.04, forearm_R_len: 1.06, upper_arm_L: 104, forearm_L: -80,
+};
+/** 重狙的整套关键帧：aim = 瞄准的姿势（斜向上 / 放平，两套帧号一样，蓄力时在两套之间按蓄了多少混，见 CHARGE_STEPS）。第 13 帧开火 */
+function snipeKeys(aim: Pose): ([number, Pose] | [number, Pose, Ease])[] {
+  return [
+    [0, GUARD],
+    [5, { ...GUN_DRAW, torso: -70, ...legs(30, 60, 112, 40) }, 'out'],
+    [10, aim, 'out'],
+    [13, aim],
+    [15, {
+      ...aim, torso: (aim.torso ?? 0) - 12, rootX: -10, torso_len: 1.02, thigh_R: 12, shin_R: 80,
+      upper_arm_R: (aim.upper_arm_R ?? 0) + 4, forearm_R: (aim.forearm_R ?? 0) - 6, hand_R: -4, upper_arm_R_len: 0.88, forearm_R_len: 0.88, yaw: -4,
+    }, 'in'],
+    [23, { ...aim, rootX: -6 }, 'out'],
+    [37, { ...GUN_DRAW, torso: -76, ...legs(40, 50, 112, 30) }],
+    [48, GUARD],
+  ];
+}
+/** 甩弹匣：持枪的手不动，另一只手在枪下退出弹匣（3）→ 朝身前的地上甩出去（6 脱手）→ 回腰后掏新弹匣（18）→ 拍进枪里（27~31） */
+const MAG_GRAB: Pose = { ...GUN_DRAW, upper_arm_L: 146, forearm_L: -124, hand_L: -10, yaw: 10 };
+const MAG_THROW: Pose = {
+  ...GUN_DRAW, torso: -68, neck: 4, upper_arm_L: 92, forearm_L: 8, hand_L: 10, upper_arm_L_len: 1.1, forearm_L_len: 1.14,
+  ...legs(46, 46, 120, 18), yaw: -8,
+};
+const MAG_REACH: Pose = { ...GUN_DRAW, torso: -84, upper_arm_L: 206, forearm_L: -28, hand_L: -20, upper_arm_R: 132, forearm_R: -84, hand_R: -14, yaw: 14 };
+const MAG_LOAD: Pose = { ...GUN_DRAW, torso: -80, neck: 8, upper_arm_R: 132, forearm_R: -88, hand_R: -16, upper_arm_L: 140, forearm_L: -104, hand_L: -10, yaw: 12 };
+
 /** 空中前屈：上身压过膝盖，枪斜向下约 40 度，腿收在身下 */
 const GUN_DIVE: Pose = {
   ...GUARD, torso: -46, neck: 30, torso_len: 0.94,
@@ -1401,19 +1433,22 @@ export const CLIPS: Record<string, Clip> = {
     [34, GUN_DRAW],
     [42, GUARD],
   ]),
-  /** 重狙：单膝蹲下、长狙斜向上，压着身子蓄力（第 29 帧开火），后坐把上身顶起来、手臂缩回去 */
-  sp_gun_snipe: clip(64, false, [
+  /** 重狙（不蓄力）：单膝蹲下、长狙斜向上打（第 13 帧开火），后坐把上身顶起来、手臂缩回去 */
+  sp_gun_snipe: clip(48, false, snipeKeys(SNIPE_UP)),
+  /** 重狙（蓄满）：枪口压平。蓄了一部分的是这两套按比例混出来的 sp_gun_snipe_c1 ~ c12 */
+  sp_gun_snipe_flat: clip(48, false, snipeKeys(SNIPE_FLAT)),
+  /** 甩弹匣：第 6 帧弹匣脱手，之后掏新弹匣装上 */
+  sp_gun_mag: clip(47, false, [
     [0, GUARD],
-    [6, { ...GUN_DRAW, torso: -70, ...legs(30, 60, 112, 40) }, 'out'],
-    [12, GUN_KNEEL, 'out'],
-    [28, { ...GUN_KNEEL, torso: -60, torso_len: 0.88, upper_arm_R_len: 1.04, forearm_R_len: 1.06 }],
-    [30, {
-      ...GUN_KNEEL, torso: -78, neck: -14, rootX: -10, torso_len: 1.02, thigh_R: 12, shin_R: 80,
-      upper_arm_R: 64, forearm_R: -24, hand_R: -4, upper_arm_R_len: 0.88, forearm_R_len: 0.88, yaw: -4,
-    }, 'in'],
-    [38, { ...GUN_KNEEL, rootX: -6 }, 'out'],
-    [52, { ...GUN_DRAW, torso: -76, ...legs(40, 50, 112, 30) }],
-    [64, GUARD],
+    [3, MAG_GRAB, 'out'],
+    [6, MAG_THROW, 'in'],
+    [10, { ...MAG_THROW, upper_arm_L: 78, torso: -66 }, 'out'],
+    [18, MAG_REACH],
+    [27, MAG_LOAD, 'out'],
+    [29, { ...MAG_LOAD, forearm_L: -92, hand_L: 0 }],
+    [31, { ...MAG_LOAD, forearm_L: -112, rootY: 1, forearm_R: -92 }, 'in'],
+    [38, GUN_DRAW],
+    [47, GUARD],
   ]),
   /** 跳跃连射：空中身体前屈、收腿，越过膝盖斜向下打（第 7、12、17 帧出弹） */
   sp_gun_air: clip(28, false, [
@@ -2526,6 +2561,9 @@ export function lerpAngle(a: number, b: number, u: number): number {
 
 export type Limb = 'arm_R' | 'arm_L' | 'leg_R' | 'leg_L';
 
+/** 蓄力姿势分几档（重狙：36 帧蓄满，每 3 帧一档） */
+const CHARGE_STEPS = 12;
+
 export interface ClipMeta {
   /**
    * stand / crouch：片段是「相对于空手道站姿 GUARD / CROUCH 的增量」，可叠加到任意站姿上；
@@ -2562,6 +2600,11 @@ export interface ClipMeta {
   turned?: boolean;
   /** 出招期间在身后画两道残影（表现层按前几帧的姿势再画一遍） */
   trail?: boolean;
+  /**
+   * 蓄力带着姿势走的招（重狙压枪）：蓄了多少，就换成 <片段>_c1 ~ _c<chargeSteps> 里对应的那一套
+   *（<片段> 和 <片段>_flat 按比例混出来的，文件最后生成），松手以后也留在那一套
+   */
+  chargeSteps?: number;
   /** 判定生效时在出招的手前面甩出月牙形的鞭风（连鞭；判定框比手多够到 WHIP_REACH 像素） */
   whipWind?: boolean;
   /** 这只手抡过去时划出一道月牙形的手刀光（通臂劈）：从发生前 1 帧记到判定结束（头顶劈到身前那一段），之后几帧淡掉 */
@@ -2714,7 +2757,9 @@ export const CLIP_META: Record<string, ClipMeta> = {
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },
   // 枪技：整身直接取值，起手和收招的几帧接回各自的站姿
   sp_gun_burst: { ref: 'stand', override: WHOLE, overrideIn: [0, 4, 34, 42] },
-  sp_gun_snipe: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 52, 64] },
+  sp_gun_snipe: { ref: 'stand', override: WHOLE, overrideIn: [0, 5, 37, 48], chargeSteps: CHARGE_STEPS },
+  sp_gun_snipe_flat: { ref: 'stand', override: WHOLE, overrideIn: [0, 5, 37, 48], timing: 'sp_gun_snipe' },
+  sp_gun_mag: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 38, 47] },
   sp_gun_air: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 23, 28] },
   su_gun_laser: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 88, 99] },
   sp_shuriken: { ref: 'stand', override: ARMS },
@@ -2833,4 +2878,28 @@ export function sampleClip(c: Clip, frame: number): Pose {
     }
   }
   return out;
+}
+
+/** 两个姿势按 k（0 = a，1 = b）混：角度走最短路径，伸缩 / 纵深 / 位移直接插值，转身角度线性 */
+function mixPose(a: Pose, b: Pose, k: number): Pose {
+  const out: Pose = {};
+  for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (n === 'yaw' || n === 'rootX' || n === 'rootY') out[n] = (a[n] ?? 0) + ((b[n] ?? 0) - (a[n] ?? 0)) * k;
+    else if (isShapeKey(n)) out[n] = (a[n] ?? poseRest(n)) + ((b[n] ?? poseRest(n)) - (a[n] ?? poseRest(n))) * k;
+    else out[n] = lerpAngle(a[n] ?? restAngle(n), b[n] ?? restAngle(n), k);
+  }
+  return out;
+}
+
+// 蓄力姿势：<片段> 和 <片段>_flat（关键帧的帧号一样）按档混出 _c1 ~ _cN，各自沿用原片段的设置
+for (const [name, meta] of Object.entries(CLIP_META)) {
+  const flat = CLIPS[`${name}_flat`];
+  const base = CLIPS[name];
+  if (!meta.chargeSteps || !flat || !base) continue;
+  for (let i = 1; i <= meta.chargeSteps; i++) {
+    const k = i / meta.chargeSteps;
+    CLIPS[`${name}_c${i}`] = { ...base, keys: base.keys.map((key, j) => ({ ...key, pose: mixPose(key.pose, flat.keys[j].pose, k) })) };
+    const { chargeSteps: _steps, ...rest } = meta;
+    CLIP_META[`${name}_c${i}`] = { ...rest, timing: name };
+  }
 }

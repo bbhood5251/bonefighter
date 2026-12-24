@@ -12,7 +12,7 @@ import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/
 import { tr } from '../i18n/lang';
 import { canWear, ownedIds, ownedLoadout, ownedTieredItems, STARTER_LOADOUT } from './inventory';
 import { rimColor } from './rim';
-import { BOSS_TAG, COSMETIC_SLOTS, isBossItem, MOODS, PART_SHAPES, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
+import { BOSS_TAG, COSMETIC_SLOTS, EQUIP_SLOTS, isBossItem, MOODS, PART_SHAPES, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
 // 装备库：内置装备 + 编辑器保存在 localStorage 的自定义装备与自定义招式。
 // 登录后按账户分开存（键名由 account/session 决定），改动会在后台同步到服务器。
@@ -76,6 +76,32 @@ export function cleanModel(m: unknown): PartModel | undefined {
   };
 }
 
+/** 躯体的绑定套装：只留认识的部位（躯体自己除外）和非空的装备 id；一件都没有就当没有 */
+export function cleanSet(raw: unknown): Partial<Record<EquipSlot, string>> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Partial<Record<EquipSlot, string>> = {};
+  for (const { id } of EQUIP_SLOTS) {
+    const v = (raw as Record<string, unknown>)[id];
+    if (id !== 'skin' && typeof v === 'string' && v) out[id] = v;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * 穿上躯体的绑定套装：套装里的每个部位换成原配的那件，别的部位不动。
+ * can = 这一件现在能不能穿（没拥有的、站姿不让背的跳过，那个部位保持原样）
+ */
+export function wearSet(l: Loadout, skin: EquipItem | undefined, can: (slot: EquipSlot, id: string) => boolean = () => true): Loadout {
+  const next: Loadout = { ...l };
+  for (const [slot, id] of Object.entries(skin?.set ?? {}) as [EquipSlot, string][]) if (can(slot, id)) next[slot] = id;
+  return next;
+}
+
+/** 现在穿的是不是整套原配（没有绑定套装的躯体算是） */
+export function wearingSet(l: Loadout, skin: EquipItem | undefined): boolean {
+  return Object.entries(skin?.set ?? {}).every(([slot, id]) => l[slot as EquipSlot] === id);
+}
+
 export function sanitizeItem(raw: EquipItem): EquipItem {
   const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : 0);
   const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Number(v) : d);
@@ -119,6 +145,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
       parts: (raw.parts ?? []).map(part),
       ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
       ...(cleanBio(raw.bio) ? { bio: cleanBio(raw.bio) } : {}),
+      ...(raw.slot === 'skin' && cleanSet(raw.set) ? { set: cleanSet(raw.set) } : {}),
       custom: raw.custom,
     };
   }

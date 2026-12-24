@@ -206,6 +206,12 @@ export interface EquipItem {
   sounds?: Partial<Record<SoundCue, string>>;
   parts: EquipPart[];
   /**
+   * 绑定套装（只有躯体 skin 能带）：这个躯体原配的那几件——脸、发型，以及从身上拆下来单独成件的衣服
+   *（部位 → 装备 id）。在配装面板里选这个躯体时整套一起穿上，之后每件都能单独换成别的，
+   * 想恢复点「穿回原配」。不写 = 这个躯体没有原配
+   */
+  set?: Partial<Record<EquipSlot, string>>;
+  /**
    * 手持形态：招式带 wield 标记（例如「大剑」修正后的站重拳）时，用这些部件代替 parts。
    * slot 写 'hand' 表示「出招的那只手」，绘制时换成 hand_R 或 hand_L。
    */

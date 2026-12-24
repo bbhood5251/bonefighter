@@ -1531,6 +1531,23 @@ export class Renderer {
       ctx.restore();
       return;
     }
+    if (pd?.look === 'mag') {
+      // 甩出去的弹匣：翻着跟头飞的小黑匣，中间一道青色的光
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((pd.life - p.life) * 0.7 * (p.vx < 0 ? -1 : 1));
+      ctx.fillStyle = '#1b2236';
+      ctx.strokeStyle = '#0a0d18';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.rect(-5, -9, 10, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3ad0ff';
+      ctx.fillRect(-2, -6, 4, 12);
+      ctx.restore();
+      return;
+    }
     if (pd?.look === 'bullet' || pd?.look === 'slug') {
       // 子弹：沿飞行方向的一道曳光（外面一层属性色、里面白芯）。slug = 重狙的大口径弹，青色、粗一些、弹头一圈激波
       const slug = pd.look === 'slug';

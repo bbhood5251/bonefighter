@@ -1647,6 +1647,15 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   // 回受：吸收了几下，推出去的波动就加几成伤害
   const boost = m.absorb && f.move?.absorbed ? f.move.absorbed * m.absorb.bonus : 0;
   const dy = pr.volley && n % 2 ? (pr.volley.dy ?? 0) : 0;
+  // 蓄力压枪（重狙）：出生点、竖直速度、伤害按蓄了几帧从「不蓄」过渡到「蓄满」，蓄满的那一发不能防御
+  const aim = m.charge?.aim;
+  const full = m.charge?.full ?? 1;
+  const ch = aim ? Math.min(full, f.move?.charge ?? 0) : 0;
+  const mix = (a: number, b: number) => a + Math.trunc(((b - a) * ch) / full);
+  const sx = aim?.x !== undefined ? mix(pr.x, aim.x) : pr.x;
+  const sy = aim?.y !== undefined ? mix(pr.y, aim.y) : pr.y;
+  const svy = aim ? mix(pr.vy ?? 0, aim.vy) : (pr.vy ?? 0);
+  const chargeBoost = aim && m.damage > 0 ? Math.trunc((m.charge!.damage * 100 * ch) / (full * m.damage)) : 0;
   // 从天上落下来（机甲的背部导弹）：落点以对手为中心排开，一个比一个高一点，先后砸下来
   if (pr.rain) {
     const foe = s.fighters[i === 0 ? 1 : 0];
@@ -1670,14 +1679,15 @@ function spawnProjectile(s: GameState, i: 0 | 1, m: MoveData, n = 0): void {
   s.projectiles.push({
     owner: i,
     moveId: m.id,
-    x: f.x + scalePx(pr.x, s.builds[i].sizePct) * SUB * f.facing,
-    y: f.y + scalePx(pr.y + dy, s.builds[i].sizePct) * SUB,
+    x: f.x + scalePx(sx, s.builds[i].sizePct) * SUB * f.facing,
+    y: f.y + scalePx(sy + dy, s.builds[i].sizePct) * SUB,
     ...(pr.volley ? { n } : {}),
     vx: pr.vx * f.facing,
-    ...(pr.vy ? { vy: pr.vy } : {}),
+    ...(svy ? { vy: svy } : {}),
     life: pr.life,
     ...(f.move?.quick ? { quick: true } : {}),
-    ...(boost ? { boost } : {}),
+    ...(boost + chargeBoost ? { boost: boost + chargeBoost } : {}),
+    ...(aim && ch >= full ? { charged: true } : {}),
   });
 }
 
@@ -1703,6 +1713,15 @@ function center(o: WorldBox): { x: number; y: number } {
 function clashes(s: GameState, p: Projectile): boolean {
   const pr = projMove(s, p).projectile;
   return !pr?.free && !pr?.drone;
+}
+
+/** 抛出去的飞行道具落地：在落点放下 trap 那一招的陷阱（主人原来的陷阱换成这一个） */
+function landTrap(s: GameState, p: Projectile, trap: string): void {
+  const tm = moveOf(s.builds[p.src ?? p.owner], trap);
+  const tp = tm?.projectile;
+  if (!tp?.trap) return;
+  s.projectiles = s.projectiles.filter((q) => q === p || q.owner !== p.owner || !isTrap(s, q));
+  s.projectiles.push({ owner: p.owner, moveId: trap, x: p.x, y: 0, vx: 0, life: tp.life, ...(p.src !== undefined ? { src: p.src } : {}) });
 }
 
 /** 浮游炮朝对手当时的位置打一发：速度按横竖距离之和摊开（整数，不开方） */
@@ -1757,10 +1776,15 @@ function updateProjectiles(s: GameState): void {
     if (stop === undefined || projMove(s, p).projectile!.life - p.life < stop) p.x += p.vx;
     // 多段的飞行道具（炎龙波）打中一下后隔几帧才判定下一下
     if (p.cd) p.cd--;
-    if (p.vy) {
-      p.y += p.vy;
-      // 斜着飞的碰到地面就没了
-      if (p.y <= 0) p.life = 0;
+    if (p.vy || pr0?.gravity) {
+      // 抛出去的（甩弹匣）：越落越快
+      if (pr0?.gravity) p.vy = (p.vy ?? 0) - pr0.gravity;
+      p.y += p.vy ?? 0;
+      // 斜着飞的碰到地面就没了；抛出去的落地没打中人，在落点留下一个陷阱
+      if (p.y <= 0) {
+        p.life = 0;
+        if (pr0?.lands && s.phase === 'fight') landTrap(s, p, pr0.lands);
+      }
     }
     p.life--;
   }
@@ -1850,7 +1874,9 @@ function updateProjectiles(s: GameState): void {
                 ? { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: true, launchVy: mh!.lift, launchVx: mh!.carry ?? 0, hitstop: 5, push: 150 }
                 : { ...pm, damage: mh!.damage, hitstun: mh!.hitstun, blockstun: mh!.hitstun - 4, knockdown: false, launch: false, hitstop: 5, push: 150 }
               : pm;
-          const bm = p.boost ? { ...hm, damage: Math.trunc((hm.damage * (100 + p.boost)) / 100) } : hm;
+          const boosted = p.boost ? { ...hm, damage: Math.trunc((hm.damage * (100 + p.boost)) / 100) } : hm;
+          // 蓄满的重狙：这一发不能防御
+          const bm = p.charged ? { ...boosted, unblockable: true } : boosted;
           // 多段（炎龙波）整招用第一下打中时的连击修正（这一下是第 combo + 1 下）
           if (mh && p.scale === undefined) p.scale = Math.max(30, 100 - 10 * Math.max(0, d.combo + 1 - 2));
           applyHit(s, p.owner, { m: bm, ...center(o), dir, quick: p.quick, ...(mh ? { scale: p.scale } : {}) }, true);

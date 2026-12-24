@@ -83,21 +83,108 @@ describe('枪斗术：枪技', () => {
     expect(run(duck, qcf(IN.LP), 80, IN.DOWN).filter((e) => e.kind === 'hit')).toHaveLength(3);
   });
 
-  it('重狙：中距离防不住，打倒；开火后自己往后滑；离远了从头顶飞过去', () => {
-    const near = fight(full(), 200);
-    const x0 = near.fighters[0].x;
-    const ev = run(near, qcb(IN.LP), 90, IN.RIGHT);
-    expect(ev.filter((e) => e.kind === 'block')).toHaveLength(0);
-    const hit = ev.filter((e) => e.kind === 'hit');
-    expect(hit).toHaveLength(1);
-    expect(near.fighters[1].hp).toBeLessThan(1000 - 100);
-    expect((x0 - near.fighters[0].x) / SUB).toBeGreaterThan(60);
+  it('重狙不蓄力：斜向上打，跳起来的人挨打；防得住；站着的人离远一点就从头顶飞过去；开火后自己往后滑', () => {
+    // 对手原地起跳，升到半空时正好挨上
+    const air = fight(full(), 200);
+    const x0 = air.fighters[0].x;
+    const ev = run(air, qcb(IN.LP), 60, IN.UP);
+    expect(ev.filter((e) => e.kind === 'hit')).toHaveLength(1);
+    expect(1000 - air.fighters[1].hp).toBeGreaterThanOrEqual(70);
+    expect(1000 - air.fighters[1].hp).toBeLessThan(80);
+    expect((x0 - air.fighters[0].x) / SUB).toBeGreaterThan(60);
+    // 枪口在头顶以上往上打：站在地上的人不管远近都打不到
+    for (const gap of [120, 320]) {
+      const stand = fight(full(), gap);
+      expect(run(stand, qcb(IN.LP), 60).filter((e) => e.kind === 'hit' || e.kind === 'block'), `${gap}`).toHaveLength(0);
+    }
+  });
 
-    const far = fight(full(), 520);
-    expect(run(far, qcb(IN.LP), 90).filter((e) => e.kind === 'hit')).toHaveLength(0);
-    // 蹲着的人在中距离也打不到
-    const duck = fight(full(), 260);
-    expect(run(duck, qcb(IN.LP), 90, IN.DOWN).filter((e) => e.kind === 'hit')).toHaveLength(0);
+  it('重狙蓄力：按住拳键枪口往下压，蓄满放平、防不住、伤害更高；蹲着也打得到，跳起来能躲', () => {
+    const m = MOVES.sp_gun_snipe;
+    // 搓完招接着按住拳键，蓄 n 帧（招式走到蓄力帧之前也得一直按着）
+    const hold = (n: number) => [...qcb(IN.LP), ...Array<number>(m.charge!.at + n).fill(IN.LP)];
+    // 蓄满：远处防御的人照样被打倒
+    const s = fight(full(), 420);
+    const ev = run(s, hold(80), 110, IN.RIGHT);
+    expect(ev.filter((e) => e.kind === 'block')).toHaveLength(0);
+    expect(ev.filter((e) => e.kind === 'hit')).toHaveLength(1);
+    // 蓄满 = 招式伤害 + 蓄力加的（再带一点力量加成）
+    expect(1000 - s.fighters[1].hp).toBeGreaterThanOrEqual(m.damage + m.charge!.damage);
+    expect(1000 - s.fighters[1].hp).toBeLessThan(m.damage + m.charge!.damage + 12);
+    // 蹲着的也打得到
+    const duck = fight(full(), 300);
+    expect(run(duck, hold(80), 110, IN.DOWN).filter((e) => e.kind === 'hit')).toHaveLength(1);
+    // 蓄到一半就松手：弹道在两者之间（往上的速度是不蓄力的一半左右），没蓄满，防得住
+    const half = fight(full(), 900);
+    run(half, hold(18), 3 + m.charge!.at + 18 + 5);
+    const p = half.projectiles.find((q) => q.moveId === 'sp_gun_snipe')!;
+    expect(p.vy).toBeGreaterThan(m.projectile!.vy! * 0.35);
+    expect(p.vy).toBeLessThan(m.projectile!.vy! * 0.65);
+    expect(p.charged).toBeUndefined();
+    const guard = fight(full(), 260);
+    const gv = run(guard, hold(30), 90, IN.RIGHT);
+    expect(gv.filter((e) => e.kind === 'block')).toHaveLength(1);
+    expect(gv.filter((e) => e.kind === 'hit')).toHaveLength(0);
+    // 蓄满的那一发：平飞、带着不能防御的标记
+    const flat = fight(full(), 900);
+    run(flat, hold(80), 3 + m.charge!.at + m.charge!.full + 5);
+    const q = flat.projectiles.find((x) => x.moveId === 'sp_gun_snipe')!;
+    expect(q.vy).toBeUndefined();
+    expect(q.charged).toBe(true);
+    // 蓄力期间人停在蓄力帧
+    const wait = fight(full(), 900);
+    run(wait, hold(80), 3 + m.charge!.at + 20);
+    expect(wait.fighters[0].move?.frame).toBe(m.charge!.at);
+  });
+
+  it('甩弹匣：要敏捷 20、科技 5；近处打中就炸倒；没打中落地变地雷，踩上去被炸飞；收招长', () => {
+    expect(full().specials).toContain('sp_gun_mag');
+    expect(full().followUps).toContain('fu_gun_mag');
+    // 科技不够（神经臂环只有 2）
+    const low = gunner('neuro_bracer', 'hood_ninja', 'boots_wind');
+    expect(low.specials).not.toContain('sp_gun_mag');
+    expect(low.followUps).not.toContain('fu_gun_mag');
+    const m = MOVES.sp_gun_mag;
+    expect(m.startup).toBeLessThan(10);
+    expect(m.recovery).toBeGreaterThan(MOVES.sp_gun_burst.recovery);
+    // 近处：直接打中，击倒，不留地雷
+    const near = fight(full(), 110);
+    const ev = run(near, qcb(IN.LK), 60);
+    expect(ev.filter((e) => e.kind === 'hit')).toHaveLength(1);
+    expect(1000 - near.fighters[1].hp).toBeGreaterThanOrEqual(m.damage);
+    expect(1000 - near.fighters[1].hp).toBeLessThan(m.damage + 10);
+    expect(near.projectiles.filter((p) => p.moveId === 'fx_gun_mine')).toHaveLength(0);
+    // 对手离得远：弹匣落地，在身前约 200 像素留下一颗地雷
+    const far = fight(full(), 700);
+    run(far, qcb(IN.LK), 60);
+    const mine = far.projectiles.filter((p) => p.moveId === 'fx_gun_mine');
+    expect(mine).toHaveLength(1);
+    const at = (mine[0].x - far.fighters[0].x) / SUB;
+    expect(at).toBeGreaterThan(150);
+    expect(at).toBeLessThan(260);
+    // 对手走上去：被炸飞
+    far.fighters[1].x = mine[0].x;
+    const boom = run(far, [], 30);
+    expect(boom.filter((e) => e.kind === 'hit')).toHaveLength(1);
+    expect(1000 - far.fighters[1].hp).toBeGreaterThanOrEqual(MOVES.fx_gun_mine.damage);
+    expect(1000 - far.fighters[1].hp).toBeLessThan(MOVES.fx_gun_mine.damage + 10);
+    expect(far.projectiles.filter((p) => p.moveId === 'fx_gun_mine')).toHaveLength(0);
+    // 再甩一次：地雷同一时间只有一颗
+    const two = fight(full(), 700);
+    run(two, qcb(IN.LK), 70);
+    two.fighters[0].x += 60 * SUB;
+    run(two, qcb(IN.LK), 70);
+    expect(two.projectiles.filter((p) => p.moveId === 'fx_gun_mine')).toHaveLength(1);
+  });
+
+  it('连射打中后按脚接甩弹匣：近距离四下连上，把人炸倒', () => {
+    const s = fight(full(), 120);
+    const inputs = [...qcf(IN.LP)];
+    for (let t = 3 + 26; t < 3 + 36; t++) inputs[t] = IN.LK;
+    const ev = run(s, inputs, 110);
+    expect(ev.filter((e) => e.kind === 'hit')).toHaveLength(4);
+    expect(s.fighters[1].combo).toBeGreaterThanOrEqual(0);
+    expect(s.fighters[1].hp).toBeLessThan(1000 - 22 - 22 - 26 - 30);
   });
 
   it('跳跃连射：跳起来斜向下打，打得到地上的人；刚起跳太低放不出来', () => {
@@ -157,6 +244,18 @@ describe('枪斗术：变形枪的外观', () => {
     const b = gunner();
     // 枪口离手腕多远（图上握把到枪口的距离 + 握把在手上的偏移）
     const reach: Record<string, number> = { sp_gun_burst: 38, sp_gun_snipe: 104, su_gun_laser: 75 };
+    // 重狙蓄满：放平的那一套姿势，枪口对着蓄满的出生点、枪口水平
+    {
+      const m = MOVES.sp_gun_snipe;
+      const frame = m.projectile!.frame;
+      const f = { ...createGame().fighters[0], state: 'attack' as const, move: { id: m.id, frame, contact: false, hit: false, armored: false } };
+      const fp = poseFighter(f, b, st, { clip: 'sp_gun_snipe_flat', frame });
+      const h = fp.sk.hand_R;
+      const a = (h.angle * Math.PI) / 180;
+      expect(Math.abs(h.x + Math.cos(a) * 104 + fp.px - m.charge!.aim!.x!)).toBeLessThan(30);
+      expect(Math.abs(fp.py - (h.y + Math.sin(a) * 104) - (m.charge!.aim!.y! + m.projectile!.h / 2))).toBeLessThan(30);
+      expect(Math.abs(h.angle)).toBeLessThan(12);
+    }
     for (const [id, len] of Object.entries(reach)) {
       const m = MOVES[id];
       const frame = m.projectile ? m.projectile.frame : m.startup - 1;

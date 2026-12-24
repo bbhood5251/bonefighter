@@ -9,7 +9,7 @@ import { openShareDialog } from '../account/ui';
 import { selectableKits } from '../data/kits';
 import { isAdmin } from '../account/admin';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
-import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, lockedCount, slotItems, stanceAllows, wearableItems } from '../equipment/registry';
+import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, lockedCount, slotItems, stanceAllows, wearSet, wearableItems, wearingSet } from '../equipment/registry';
 import { ownedIds, ownedLoadout } from '../equipment/inventory';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
@@ -162,6 +162,15 @@ export class LoadoutPanel {
         const slot = sel.dataset.slot as keyof Loadout;
         if (sel.value) this.loadouts[p][slot] = sel.value;
         else delete this.loadouts[p][slot];
+        // 换了躯体：它的绑定套装（脸、发型、拆出来的衣服）一起穿上
+        if (slot === 'skin' && sel.value) this.wearSetOf(p);
+        this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
+        this.render();
+      });
+    });
+    this.root.querySelectorAll<HTMLButtonElement>('button[data-set]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.wearSetOf(Number(btn.dataset.set) as 0 | 1);
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
         this.render();
       });
@@ -263,6 +272,17 @@ export class LoadoutPanel {
     this.root.querySelector('[data-act="close"]')!.addEventListener('click', () => this.handlers.onClose());
   }
 
+  /** 这一边能选到的装备（自己只列拥有的；站姿不让背的不算） */
+  private options(p: 0 | 1, slot: EquipSlot) {
+    return (p === 0 && !this.boss ? wearableItems(slot, false) : slotItems(slot, this.boss)).filter((it) => stanceAllows(it, this.stances[p]));
+  }
+
+  /** 穿上现在这个躯体的绑定套装（选不到的那几件跳过） */
+  private wearSetOf(p: 0 | 1): void {
+    const skin = findItem(this.loadouts[p].skin ?? '');
+    this.loadouts[p] = wearSet(this.loadouts[p], skin, (slot, id) => this.options(p, slot).some((it) => it.id === id));
+  }
+
   private column(p: 0 | 1): string {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
@@ -286,9 +306,20 @@ export class LoadoutPanel {
             : slot.id === 'skin'
               ? tr('躯体：脖子以下的身体（躯干、四肢的图），不带属性。跟着体型收细、跟着体格变宽，配哪种体型都行', 'Physique: the body below the neck (torso and limb art), no stats. Slims and widens with the Build, fits any Build')
               : '';
+      // 躯体带绑定套装、现在又没穿齐：给一个「穿回原配」
+      const skin = slot.id === 'skin' ? findItem(l.skin ?? '') : undefined;
+      const setBtn =
+        skin?.set && !wearingSet(l, skin)
+          ? `<button type="button" class="set-back" data-set="${p}" title="${esc(
+              tr('穿回这个躯体原配的：', "Put this physique's own set back on: ") +
+                Object.values(skin.set)
+                  .map((id) => findItem(id)?.name ?? id)
+                  .join(tr('、', ', ')),
+            )}">${tr('穿回原配', 'Wear its set')}</button>`
+          : '';
       return `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">${tr('— 无 —', '— None —')}</option>${opts}${
         locked ? `<option disabled>${tr(`还有 ${locked} 件没拿到 · 去爬塔`, `${locked} more to earn · climb the Tower`)}</option>` : ''
-      }</select></label>`;
+      }</select></label>${setBtn}`;
     }).join('');
     const stanceOpts = STANCES.map(
       (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,

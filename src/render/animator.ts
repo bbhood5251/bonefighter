@@ -35,7 +35,15 @@ function backFlip(clip: string, f: Fighter): string {
 export function animate(f: Fighter, walkRate: AnimRates, build: FighterBuild, swaps?: ClipSwaps, jumpClip?: string, walkClip = 'walk'): AnimFrame {
   const g = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: true });
   const a = (clip: string, frame: number): AnimFrame => ({ clip, frame, grounded: false });
-  const mv = (grounded: boolean): AnimFrame => ({ ...moveAnim(moveOf(build, f.move!.id), f.move!.frame, swaps), grounded, move: true });
+  const mv = (grounded: boolean): AnimFrame => {
+    const m = moveOf(build, f.move!.id);
+    const a = moveAnim(m, f.move!.frame, swaps);
+    // 蓄力带着姿势走的招（重狙压枪）：蓄了多少换成对应那一档的片段
+    const steps = clipMeta(a.clip).chargeSteps;
+    const n = f.move!.charge ?? 0;
+    const k = steps && m.charge && n > 0 ? Math.round((Math.min(n, m.charge.full) * steps) / m.charge.full) : 0;
+    return { ...a, ...(k > 0 ? { clip: `${a.clip}_c${k}` } : {}), grounded, move: true };
+  };
 
   switch (f.state) {
     case 'idle':

@@ -407,7 +407,17 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   gun_snipe: {
     name: 'Heavy Snipe',
     notation: '214P',
-    desc: 'Drop to one knee, unfold the gun into a long rifle, charge for half a second and fire one unblockable shot angled upward. The shot climbs: from far away it passes overhead, and crouching avoids it. The recoil slides you back',
+    desc: 'Drop to one knee and unfold the gun into a long rifle. Tap: fires angled upward as an anti-air, and can be blocked. Hold punch to charge: the muzzle slowly drops and damage rises; fully charged it fires level and cannot be blocked, but can be jumped. The recoil slides you back',
+  },
+  gun_mag: {
+    name: 'Mag Toss',
+    notation: '214K',
+    desc: 'Eject the magazine and fling it at the ground ahead: a hit explodes and knocks down; a miss leaves a mine where it lands (one at a time, launches whoever steps on it). Fast to throw, then a long reload',
+  },
+  gun_mag_chase: {
+    name: 'Mag Toss · Chase',
+    notation: 'K after Burst Fire',
+    desc: 'Follow-up: press kick after the third shot of Burst Fire. Up close the three shots link into the toss for a knockdown',
   },
   gun_air: {
     name: 'Leaping Burst',

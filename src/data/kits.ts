@@ -113,10 +113,10 @@ const KIT_LIST: Kit[] = [
   },
   {
     // 裁剪测试（本地试验）：设定图直接裁成位图拼的苍星枪手
-    id: 'azure_cut', name: '苍星枪手·裁剪', blurb: '连射',
-    stance: 'gunner', victory: 'spin', body: 'standard', tagline: '设定图直接裁剪拼出来的测试角色',
+    id: 'azure_cut', name: '苍星枪手·裁剪', blurb: '拍击、肘击、截腿、蹬开、低扫、连射、重狙、跳跃连射、聚能激光炮',
+    stance: 'gunner', victory: 'spin', body: 'lithe:95:95', tagline: '设定图直接裁剪拼出来的测试角色',
     colors: 'hair:dfe8f5,skin:f4d8c6,gi:e4e9f2,pants:1c2233,neon:3ad0fe',
-    loadout: { skin: 'gc_body', face: 'gc_face', hair: 'gc_hair', legs: 'gc_skirt' },
+    loadout: { skin: 'gc_body', face: 'gc_face', hair: 'gc_hair', head: 'gc_headset', torso: 'gc_jacket', back: 'gc_cell', arms: 'gc_terminal', hands: 'gc_gloves', legs: 'gc_kneepad', feet: 'gc_boots' },
   },
 ];
 

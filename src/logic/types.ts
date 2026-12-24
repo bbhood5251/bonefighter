@@ -190,6 +190,8 @@ export interface Projectile {
   boost?: number;
   /** 飞出去再飞回来的（projectile.back）：已经调头往回飞了 */
   ret?: boolean;
+  /** 蓄满了才放出来的（charge.aim，重狙）：这一发不能防御 */
+  charged?: boolean;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

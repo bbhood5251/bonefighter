@@ -36,7 +36,7 @@ export const EN_KITS: Record<string, En> = {
   },
   azure_cut: {
     name: 'Azure Star Gunner (Cutout)',
-    blurb: 'Burst Fire',
+    blurb: 'Slap, Elbow, Leg Check, Push Kick, Low Sweep, Burst Fire, Heavy Snipe, Jumping Burst, Focus Laser Cannon',
     tagline: 'Experimental character assembled from cropped bitmap art',
   },
   azure: {
