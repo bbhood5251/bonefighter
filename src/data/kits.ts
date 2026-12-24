@@ -130,8 +130,8 @@ const BOSS_LIST: Kit[] = [
   {
     // 巨型机甲：重型机体跳不起来、抓不动，靠部位上的周期招式压人（肩炮、导弹、喷火、喷气冲拳、护盾、霸体），每个部位打坏就少一招。
     // 肩炮打完散热 3 秒是主要的反打机会
-    id: 'colossus', name: '巨像 MK-Ⅸ', boss: true, blurb: '直拳、铁拳、前蹬、踩地震、腿部喷火、喷气冲拳、背部导弹、力场护盾、超载、全屏肩炮、装甲反冲',
-    stance: 'mech', victory: 'cross', stage: 'px_factory', body: 'standard:125:130', tagline: '超重的装甲巨像：跳不起来、打不出硬直，近身挨一下就上天。打一下就跑',
+    id: 'colossus', name: '巨像 MK-Ⅸ', boss: true, blurb: '直拳、铁拳、前蹬、踩地震、腿部喷火、喷气冲拳、火箭飞拳、磁力牵引、背部导弹、力场护盾、超载、全屏肩炮、装甲反冲',
+    stance: 'mech', victory: 'cross', stage: 'px_factory', body: 'standard:170:110:boss', tagline: '超重的装甲巨像：跳不起来、打不出硬直，近身挨一下就上天。打一下就跑',
     colors: 'skin:3a404c,gi:2b313b,pants:1f242c,neon:1fe4ff',
     loadout: { skin: 'pa_body', face: 'pa_face', head: 'mk_head', torso: 'mk_chest', back: 'mk_back', arms: 'mk_arms', hands: 'mk_hands', legs: 'mk_legs', feet: 'mk_feet' },
   },

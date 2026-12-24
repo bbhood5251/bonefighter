@@ -124,6 +124,8 @@ export const EN_EQUIPMENT: Record<string, En> = {
   mk_head: { name: 'Colossus · Command Pod' },
   mk_chest: { name: 'Colossus · Shield Core' },
   mk_back: { name: 'Colossus · Missile Pod' },
+  mk_core_emp: { name: 'Colossus · Pulse Core' },
+  mk_drone_bay: { name: 'Colossus · Drone Bay' },
   mk_arms: { name: 'Colossus · Thruster Arms' },
   mk_hands: { name: 'Colossus · Iron Fists' },
   mk_legs: { name: 'Colossus · Flame Legs' },

@@ -1,4 +1,5 @@
 import { overridesHash } from '../data/builtinOverrides';
+import { playerBody } from '../data/bodies';
 import { sanitizeRemoteMoves, type CustomMove } from '../data/customMoves';
 import { itemsBuild, sanitizeRemoteItems, usedCustomMoves } from '../equipment/registry';
 import { cleanColors } from '../render/colors';
@@ -119,7 +120,7 @@ export class Netplay {
       const stances: [string, string] = [cleanStance(this.localStance), cleanStance(m.stance)];
       const quick: [string[], string[]] = [cleanQuick(this.localQuick), cleanQuick(m.quick)];
       const wins: [string, string] = [cleanStance(this.localWin), cleanStance(m.win)];
-      const bodies: [string, string] = [cleanStance(this.localBody), cleanStance(m.body)];
+      const bodies: [string, string] = [playerBody(cleanStance(this.localBody)), playerBody(cleanStance(m.body))];
       const colors: [string, string] = [cleanColors(this.localColors), cleanColors(m.colors)];
       const prefs: [SkillPrefs, SkillPrefs] = [cleanPrefs(this.localPrefs), cleanPrefs(m.prefs)];
       // 战力上限：两边各自设的合起来（取更严的），谁超了都开不了局
@@ -137,7 +138,7 @@ export class Netplay {
     } else if (m.t === 'start' && this.role === 'guest') {
       const items: [EquipItem[], EquipItem[]] = [sanitizeRemoteItems(m.items[0]), sanitizeRemoteItems(m.items[1])];
       const moves: [CustomMove[], CustomMove[]] = [sanitizeRemoteMoves(m.moves?.[0]), sanitizeRemoteMoves(m.moves?.[1])];
-      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [cleanStance(m.bodies?.[0]), cleanStance(m.bodies?.[1])], [cleanColors(m.colors?.[0]), cleanColors(m.colors?.[1])], [cleanPrefs(m.prefs?.[0]), cleanPrefs(m.prefs?.[1])]);
+      this.begin(items, moves, [cleanStance(m.stances?.[0]), cleanStance(m.stances?.[1])], 1, [cleanQuick(m.quick?.[0]), cleanQuick(m.quick?.[1])], [cleanStance(m.wins?.[0]), cleanStance(m.wins?.[1])], [playerBody(cleanStance(m.bodies?.[0])), playerBody(cleanStance(m.bodies?.[1]))], [cleanColors(m.colors?.[0]), cleanColors(m.colors?.[1])], [cleanPrefs(m.prefs?.[0]), cleanPrefs(m.prefs?.[1])]);
     }
   }
 

@@ -367,6 +367,19 @@ function regenerate(s: GameState): void {
       f.haste = undefined;
       f.zap = undefined;
     }
+    if (f.magnet) {
+      // 磁力牵引：把对手往自己这边拉；贴到身边、自己被破甲 / 倒下、对手已经倒下就不拉
+      f.magnet--;
+      const d = s.fighters[1 - i];
+      if (s.phase === 'fight' && f.hp > 0 && d.hp > 0 && !f.armorBreak) {
+        const gap = Math.abs(d.x - f.x) - (s.builds[i].pushHalf + s.builds[1 - i].pushHalf + 16) * SUB;
+        if (gap > 0) {
+          d.x += Math.sign(f.x - d.x) * Math.min(f.magnetVx ?? 0, gap);
+          clampX(d, s.builds[1 - i]);
+        }
+      }
+      if (!f.magnet) f.magnetVx = undefined;
+    }
     if (f.overload && --f.overload === 0) {
       f.overloadPct = undefined;
       s.builds[i] = withWeight(s.builds[i], s.builds[i].stats.wgt);
@@ -535,6 +548,10 @@ function updateFighterCore(s: GameState, i: 0 | 1, canAct: boolean): void {
       }
       if (m.ironBody && mv.frame === m.ironBody.frame) f.ironBody = m.ironBody.life;
       if (m.overload && mv.frame === m.overload.frame) startOverload(s, i, m.overload);
+      if (m.magnet && mv.frame === m.magnet.frame) {
+        f.magnet = Math.max(1, m.magnet.life);
+        f.magnetVx = m.magnet.vx;
+      }
       if (m.awaken && mv.frame === m.awaken.frame) {
         f.awaken = Math.max(1, m.awaken.life);
         f.awakenCut = m.awaken.cut;
@@ -1684,13 +1701,49 @@ function center(o: WorldBox): { x: number; y: number } {
 
 /** 会和对方的飞行道具相撞抵消的（附带的小飞行道具不会） */
 function clashes(s: GameState, p: Projectile): boolean {
-  return !projMove(s, p).projectile?.free;
+  const pr = projMove(s, p).projectile;
+  return !pr?.free && !pr?.drone;
+}
+
+/** 浮游炮朝对手当时的位置打一发：速度按横竖距离之和摊开（整数，不开方） */
+function droneShot(s: GameState, p: Projectile, shot: string): void {
+  const sm = moveOf(s.builds[p.src ?? p.owner], shot);
+  const spr = sm?.projectile;
+  if (!spr) return;
+  const d = s.fighters[p.owner === 0 ? 1 : 0];
+  const dx = d.x - p.x;
+  const dy = d.y + 70 * SUB - p.y;
+  const n = Math.abs(dx) + Math.abs(dy) || 1;
+  const vy = Math.trunc((dy * spr.vx) / n);
+  s.projectiles.push({
+    owner: p.owner, moveId: shot, x: p.x, y: p.y,
+    vx: Math.trunc((dx * spr.vx) / n) || (dx >= 0 ? 1 : -1),
+    ...(vy ? { vy } : {}),
+    life: spr.life,
+    ...(p.src !== undefined ? { src: p.src } : {}),
+  });
 }
 
 function updateProjectiles(s: GameState): void {
-  for (const p of s.projectiles) {
+  for (const p of [...s.projectiles]) {
+    const pr0 = projMove(s, p).projectile;
+    // 浮游炮：停在原地，到点朝对手打一发
+    if (pr0?.drone) {
+      const age = pr0.life - p.life - pr0.drone.first;
+      if (s.phase === 'fight' && age >= 0 && age % pr0.drone.gap === 0 && age / pr0.drone.gap < pr0.drone.shots) droneShot(s, p, pr0.drone.shot);
+      p.life--;
+      continue;
+    }
+    // 飞出去再飞回来（火箭飞拳）：到点调头，回到主人身边就收回去
+    if (pr0?.back !== undefined) {
+      if (!p.ret && pr0.life - p.life >= pr0.back) {
+        p.ret = true;
+        p.vx = -p.vx;
+        p.dodged = false;
+      } else if (p.ret && (s.fighters[p.owner].x - p.x) * Math.sign(p.vx) <= 0) p.life = 0;
+    }
     // 到了最远距离就停住（波动剑的剑气）
-    const stop = projMove(s, p).projectile?.stop;
+    const stop = pr0?.stop;
     if (p.latch) {
       // 缠住对手（炎龙波）：贴着对手走，对手被托高就跟着往上；对手顿帧时不算间隔，免得一路下来升不高
       const t = s.fighters[p.owner === 0 ? 1 : 0];
@@ -1739,6 +1792,7 @@ function updateProjectiles(s: GameState): void {
       const d = s.fighters[di];
       if (p.dodged || p.cd) continue;
       const pm = projMove(s, p);
+      if (pm.projectile!.drone) continue;
       // 陷阱刚放下的一小会儿还没生效
       if (pm.projectile!.trap && pm.projectile!.life - p.life < (pm.projectile!.arm ?? 0)) continue;
       const box = projectileBox(s, p);
@@ -1809,7 +1863,7 @@ function updateProjectiles(s: GameState): void {
               p.latch = true;
               p.life = Math.max(p.life, (mh!.count - p.hit) * (mh!.gap + 8) + 4);
             }
-          } else if (pm.projectile!.free) p.dodged = true;
+          } else if (pm.projectile!.free || (pm.projectile!.back !== undefined && !p.ret)) p.dodged = true;
           else p.life = 0;
           break;
         }

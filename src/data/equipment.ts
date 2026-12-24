@@ -156,8 +156,11 @@ const BOSS_GEAR: EquipItem[] = [
     id: 'mk_head', name: '巨像·指挥舱', slot: 'head', stats: { str: 2, agi: -1, end: 6, wgt: 8 }, tags: ['boss', 'mech', 'metal', 'heavy'],
     parts: [head('mk_helm', [22, 42], true), part('torso', 'mk_cannon', [24, 63], { rotation: 90, layer: 'behind' })],
   },
-  { id: 'mk_chest', name: '巨像·护盾核心', slot: 'torso', stats: { str: 1, agi: -2, end: 12, wgt: 14 }, tags: ['boss', 'mech', 'metal', 'heavy'], parts: [torso('mk_chest', [29, 62])] },
-  { id: 'mk_back', name: '巨像·导弹舱', slot: 'back', stats: { str: 3, agi: -1, end: 3, wgt: 10 }, tags: ['boss', 'mech', 'metal', 'heavy'], parts: [back('mk_pod', [44, 20])] },
+  { id: 'mk_chest', name: '巨像·护盾核心', slot: 'torso', stats: { str: 1, agi: -2, end: 12, wgt: 14 }, tags: ['boss', 'mech', 'metal', 'heavy', 'barrier'], parts: [torso('mk_chest', [29, 62])] },
+  // 替换件：换掉护盾核心 / 导弹舱，周期技能跟着换（电磁脉冲 / 浮游炮）
+  { id: 'mk_core_emp', name: '巨像·脉冲核心', slot: 'torso', stats: { str: 3, agi: -2, end: 10, wgt: 14 }, tags: ['boss', 'mech', 'metal', 'heavy', 'emp'], parts: [torso('mk_emp', [29, 62])] },
+  { id: 'mk_back', name: '巨像·导弹舱', slot: 'back', stats: { str: 3, agi: -1, end: 3, wgt: 10 }, tags: ['boss', 'mech', 'metal', 'heavy', 'pod'], parts: [back('mk_pod', [44, 20])] },
+  { id: 'mk_drone_bay', name: '巨像·浮游炮舱', slot: 'back', stats: { str: 2, agi: 0, end: 3, wgt: 9 }, tags: ['boss', 'mech', 'metal', 'heavy', 'drone'], parts: [back('mk_bay', [44, 20])] },
   {
     id: 'mk_arms', name: '巨像·推进臂', slot: 'arms', stats: { str: 3, agi: 0, end: 5, wgt: 9 }, tags: ['boss', 'mech', 'metal', 'heavy'],
     parts: [pair('upper_arm_R', 'mk_pauldron', [10, 18]), { ...pair('forearm_R', 'mk_vambrace', [1, 11]), thrusters: [[6, 25]] }],

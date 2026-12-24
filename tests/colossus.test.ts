@@ -114,7 +114,7 @@ describe('巨像 MK-Ⅸ：重型机体', () => {
     // 别的站姿照样能跳
     const t = game(dummy());
     let air = false;
-    for (let n = 0; n < 30; n++) {
+    for (let n = 0; n < 60; n++) {
       step(t, [IN.UP, 0]);
       air ||= t.fighters[0].y > 0;
     }
@@ -336,7 +336,7 @@ describe('巨像 MK-Ⅸ：装甲机体（全程霸体）', () => {
       s.fighters[1].x = s.fighters[0].x + 70 * SUB;
       step(s, [btn, 0]);
       let air = false;
-      for (let n = 0; n < 30; n++) {
+      for (let n = 0; n < 60; n++) {
         step(s, [0, 0]);
         air ||= s.fighters[1].state === 'airHit';
       }
@@ -372,10 +372,9 @@ describe('巨像 MK-Ⅸ：装甲机体（全程霸体）', () => {
 
 describe('巨像 MK-Ⅸ：全屏肩炮', () => {
   /** 跑到肩炮开火，对手按着 inputs；返回对手挨了多少 */
-  function laser(id: 'mk_laser_hi' | 'mk_laser_lo', foe: number): { s: GameState; dmg: number } {
+  function laser(id: 'mk_laser_hi', foe: number): { s: GameState; dmg: number } {
     const b = only('mk_laser_hi');
     const s = game(b);
-    if (id === 'mk_laser_lo') s.fighters[0].cycleN = { mk_laser_hi: 1 };
     const hp0 = s.fighters[1].hp;
     expect(until(s, id, 2000, [0, foe])).toBeGreaterThan(0);
     const m = MOVES[id];
@@ -383,22 +382,26 @@ describe('巨像 MK-Ⅸ：全屏肩炮', () => {
     return { s, dmg: hp0 - s.fighters[1].hp };
   }
 
-  it('高位和低位轮着放', () => {
+  it('只有一种：每次都是从炮口打出来的高位粗光束（没有贴地的那一种）', () => {
     const s = game(only('mk_laser_hi'));
     expect(until(s, 'mk_laser_hi', 2000)).toBeGreaterThan(0);
-    expect(until(s, 'mk_laser_lo', 3000)).toBeGreaterThan(0);
     expect(until(s, 'mk_laser_hi', 3000)).toBeGreaterThan(0);
+    expect(MOVES.mk_laser_lo).toBeUndefined();
+    // 光束的中线在炮口的高度（放大后 200 像素上下），厚 200 像素左右，下沿在蹲着的人头顶上面
+    const hb = MOVES.mk_laser_hi.hitboxes[0];
+    expect((hb.y * 170) / 100).toBeGreaterThan(132);
+    expect((hb.h * 170) / 100).toBeGreaterThanOrEqual(180);
   });
 
-  it('全屏：站在场地另一头也打得到，防不住；高位蹲下就躲开', () => {
+  it('全屏：站在场地另一头也打得到，防不住、跳不过；蹲下就躲开', () => {
     const stand = laser('mk_laser_hi', 0);
     expect(stand.dmg).toBeGreaterThan(150);
     const block = laser('mk_laser_hi', IN.LEFT);
     expect(block.dmg).toBeGreaterThan(150);
     const duck = laser('mk_laser_hi', IN.DOWN);
     expect(duck.dmg).toBe(0);
-    // 低位蹲着躲不开
-    expect(laser('mk_laser_lo', IN.DOWN).dmg).toBeGreaterThan(150);
+    // 光束很高：一直跳也躲不开
+    expect(laser('mk_laser_hi', IN.UP).dmg).toBeGreaterThan(100);
   });
 
   it('打完散热：挨打伤害 ×1.5、能被投', () => {

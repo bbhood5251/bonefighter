@@ -84,7 +84,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame' | 'bullet' | 'slug';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame' | 'bullet' | 'slug' | 'fist' | 'drone' | 'bolt';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -123,7 +123,24 @@ export interface MoveData {
      * 第 k 个从 height + k × step 像素高处开始往下落（vy 写负的），碰到地面就没了。画面上落点先亮一个红圈（机甲的背部导弹）
      */
     rain?: { count: number; spread: number; height: number; step: number };
+    /**
+     * 飞出去再飞回来（机甲的火箭飞拳）：飞了 back 帧调头往回飞，回到主人身边就没了。
+     * 去的路上打中（或被防）不消失、接着飞，回来的路上还能再打一次（往主人那边带）
+     */
+    back?: number;
+    /**
+     * 浮游炮（机甲的浮游炮舱）：这个飞行道具自己没有判定、停在放出来的地方，从第 first 帧起每隔 gap 帧
+     * 朝对手当时的位置打一发 shot 那一招的飞行道具，一共 shots 发。不和别的飞行道具相撞
+     */
+    drone?: { first: number; gap: number; shots: number; shot: string };
   };
+  /**
+   * 磁力牵引（机甲）：第 frame 帧起 life 帧内，每帧把对手往自己这边拉 vx（子像素；贴到身边就不拉了）。
+   * 对手照常能走能跳，跑得比它快就拉不动。自己被破甲时停下
+   */
+  magnet?: { frame: number; life: number; vx: number };
+  /** 一圈往外炸的招（电磁脉冲）：前摇里画一个往里收的警示圈，出手时炸开。纯表现 */
+  pulse?: boolean;
   /**
    * 附加飞行道具：第 frame 帧（默认发生帧后 2 帧，拳头打出去之后）从这一招判定框的前端再放出 move 这一招的飞行道具（一般是 fx_ 开头、带 free 的）。
    * 伤害、硬直、段位、样子都看 move；位置贴着判定框前端、高度对准判定框中间。
@@ -757,47 +774,46 @@ const list: MoveData[] = [
   {
     // 直拳：机甲最快的普通技，用来拦人，但抬手看得清，打中把人打得飘起来
     id: 'mk_s_lp', name: '直拳', stance: 'stand', hitstop: 9, push: 900, anim: 's_lp_jab',
-    startup: 15, active: 3, recovery: 18,
-    hitboxes: [{ x: 44, y: 102, w: 48, h: 28 }],
-    hurtExtend: { x: 28, y: 104, w: 52, h: 24 },
-    damage: 60, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 500,
+    startup: 28, active: 3, recovery: 20,
+    hitboxes: [{ x: 30, y: 54, w: 40, h: 30 }],
+    hurtExtend: { x: 18, y: 56, w: 44, h: 24 },
+    damage: 110, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 900, launchVx: 500,
     sound: { swing: 'whoosh_heavy' },
   },
   {
     // 铁拳：整条胳膊往前轰出去，够得远，打中把人轰上天
     id: 'mk_s_hp', name: '铁拳', stance: 'stand', ...HEAVY, hitstop: 14, push: 1400, anim: 's_hp',
-    startup: 18, active: 4, recovery: 28,
-    hitboxes: [{ x: 52, y: 92, w: 58, h: 36 }],
-    hurtExtend: { x: 30, y: 94, w: 66, h: 30 },
-    damage: 145, hitstun: 0, blockstun: 19, level: 'mid', launch: true, launchVy: 1500, launchVx: 400,
+    startup: 40, active: 4, recovery: 30,
+    hitboxes: [{ x: 34, y: 44, w: 50, h: 38 }],
+    hurtExtend: { x: 18, y: 48, w: 56, h: 30 },
+    damage: 240, hitstun: 0, blockstun: 19, level: 'mid', launch: true, launchVy: 1500, launchVx: 400,
     sound: { swing: 'whoosh_heavy', hit: 'hit_heavy' },
   },
   {
     // 前蹬：一脚把贴身的人蹬飞出去
     id: 'mk_s_lk', name: '前蹬', stance: 'stand', hitstop: 9, push: 1300, anim: 's_lk_push',
-    startup: 17, active: 3, recovery: 20,
-    hitboxes: [{ x: 44, y: 44, w: 54, h: 30 }],
-    hurtExtend: { x: 20, y: 44, w: 60, h: 30 },
-    damage: 75, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 700, launchVx: 1100,
+    startup: 30, active: 3, recovery: 22,
+    hitboxes: [{ x: 32, y: 22, w: 46, h: 26 }],
+    hurtExtend: { x: 14, y: 22, w: 52, h: 26 },
+    damage: 130, hitstun: 0, blockstun: 14, level: 'mid', launch: true, launchVy: 700, launchVx: 1100,
   },
   {
     // 踩地震：一脚跺下去，脚前一片震起来，下段、击倒
     id: 'mk_s_hk', name: '踩地震', stance: 'stand', ...HEAVY, hitstop: 13, push: 900, anim: 's_lk_stamp',
-    startup: 22, active: 6, recovery: 30,
-    hitboxes: [{ x: 30, y: 0, w: 70, h: 30 }],
-    hurtExtend: { x: 14, y: 0, w: 60, h: 34 },
-    damage: 125, hitstun: 0, blockstun: 21, level: 'low', knockdown: true, sound: { hit: 'hit_heavy' },
+    startup: 44, active: 6, recovery: 32,
+    hitboxes: [{ x: 20, y: 0, w: 62, h: 22 }],
+    hurtExtend: { x: 10, y: 0, w: 52, h: 26 },
+    damage: 220, hitstun: 0, blockstun: 21, level: 'low', knockdown: true, sound: { hit: 'hit_heavy' },
   },
   {
     // 装甲反冲（防反）：防住的硬直里全身喷气，用肩膀把人轰开。专治贴着它压防御
     id: 'mk_repel', name: '装甲反冲', stance: 'stand', ...HEAVY, special: true, hitstop: 12, anim: 'cmd_shoulder',
     command: { dir: 6, button: 'HP' }, guardCancel: 500, guardLevels: ['high', 'mid'],
-    startup: 6, active: 4, recovery: 26,
-    invuln: [0, 9],
-    advance: { from: 0, to: 9, vx: 500 },
-    hitboxes: [{ x: 30, y: 70, w: 70, h: 70 }],
-    hurtExtend: { x: 10, y: 70, w: 56, h: 70 },
-    damage: 80, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 2000,
+    startup: 24, active: 4, recovery: 30,
+    advance: { from: 14, to: 27, vx: 500 },
+    hitboxes: [{ x: 20, y: 28, w: 58, h: 52 }],
+    hurtExtend: { x: 8, y: 28, w: 48, h: 52 },
+    damage: 200, hitstun: 0, blockstun: 14, level: 'mid', knockdown: true, push: 2000,
     sound: { swing: 'jump_jet', hit: 'hit_heavy' },
   },
   // ---------------- 机甲的周期招式（MoveData.cycle）：不用按键，到点自己出。每一招绑在一个部位上，那个部位打坏就没了
@@ -815,11 +831,11 @@ const list: MoveData[] = [
     // 喷气冲拳：手肘的喷口一喷，往前冲出约 300 像素一拳打过去。被防住收招很长，可以反击
     id: 'mk_jet', name: '喷气冲拳', stance: 'stand', ...HEAVY, push: 1400, anim: 'cmd_shoulder', faceFoe: true,
     cycle: { period: 360, first: 120 },
-    startup: 20, active: 12, recovery: 30,
-    advance: { from: 8, to: 31, vx: 1300 },
-    hitboxes: [{ x: 30, y: 70, w: 56, h: 70 }],
-    hurtExtend: { x: 10, y: 70, w: 56, h: 70 },
-    damage: 90, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, endOnContact: true,
+    startup: 36, active: 12, recovery: 34,
+    advance: { from: 24, to: 47, vx: 1300 },
+    hitboxes: [{ x: 22, y: 28, w: 46, h: 54 }],
+    hurtExtend: { x: 8, y: 28, w: 46, h: 54 },
+    damage: 150, hitstun: 0, blockstun: 16, level: 'mid', knockdown: true, endOnContact: true,
     sound: { swing: 'jump_jet', hit: 'hit_heavy' },
   },
   {
@@ -854,25 +870,61 @@ const list: MoveData[] = [
     damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
   },
   {
-    // 全屏肩炮（高位）：肩炮蓄力 1.5 秒（红色瞄准线），一道横穿全屏的激光打在站着的人头胸的高度，蹲下就躲开。
-    // 防不住；打完散热 3 秒：挨打伤害 ×1.5、能被投。和低位的轮着放
-    id: 'mk_laser_hi', name: '全屏肩炮', stance: 'stand', ...HEAVY, hitstop: 3, push: 0, anim: 'sp_shoulder_cannon', faceFoe: true,
-    cycle: { period: 1500, first: 900, alt: 'mk_laser_lo' },
-    startup: 90, active: 30, recovery: 180,
-    hitboxes: [{ x: 40, y: 112, w: 1400, h: 28 }],
-    multi: { count: 10, gap: 3, damage: 16, hitstop: 2 },
-    damage: 56, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
-    vent: { frames: [120, 299], pct: 150 },
+    // 火箭飞拳：拳头脱手飞出去约 400 像素再飞回来，去和回各有一次判定；回来那一下把人往机甲这边带。能防；手被打坏就没了
+    id: 'mk_rocket', name: '火箭飞拳', stance: 'stand', ...HEAVY, hitstop: 10, push: 700, anim: 's_hp', faceFoe: true,
+    cycle: { period: 540, first: 300 },
+    startup: 34, active: 1, recovery: 40,
+    hitboxes: [],
+    projectile: { frame: 33, x: 40, y: 56, w: 46, h: 34, vx: 1100, life: 80, look: 'fist', back: 34, always: true, unstoppable: true },
+    damage: 90, hitstun: 22, blockstun: 16, level: 'mid',
+    sound: { swing: 'jump_jet', projectile: 'projectile', hit: 'hit_heavy' },
+  },
+  {
+    // 磁力牵引：靴底的电磁铁开 2 秒，一直把对手往身边拉（每帧 2.4 像素，比走路慢一点、比跑慢得多）。专治一直躲在远处的；脚被打坏就没了
+    id: 'mk_magnet', name: '磁力牵引', stance: 'stand', ...LIGHT, anim: 'sp_parry',
+    cycle: { period: 840, first: 480 },
+    startup: 20, active: 1, recovery: 16,
+    hitboxes: [],
+    magnet: { frame: 19, life: 120, vx: 240 },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+  },
+  {
+    // 浮游炮：背上的舱放出一架无人机，停在头顶前面 5 秒，朝对手点射 4 发（每发都瞄当时的位置，一直走就打不中）
+    id: 'mk_drone', name: '浮游炮', stance: 'stand', ...LIGHT, anim: 'sp_shoulder_cannon',
+    cycle: { period: 960, first: 420 },
+    startup: 26, active: 1, recovery: 20,
+    hitboxes: [],
+    projectile: { frame: 25, x: 30, y: 150, w: 30, h: 18, vx: 0, life: 300, look: 'drone', always: true, drone: { first: 50, gap: 60, shots: 4, shot: 'fx_drone_shot' } },
+    damage: 0, hitstun: 0, blockstun: 0, level: 'mid',
+    sound: { projectile: 'projectile' },
+  },
+  {
+    id: 'fx_drone_shot', name: '浮游炮点射', stance: 'stand', ...LIGHT, hitstop: 6, push: 300,
+    startup: 1, active: 1, recovery: 1,
+    hitboxes: [],
+    projectile: { frame: 0, x: 0, y: 0, w: 22, h: 14, vx: 1000, life: 90, look: 'bolt', free: true },
+    damage: 45, hitstun: 16, blockstun: 10, level: 'mid',
     sound: { hit: 'hit_fire' },
   },
   {
-    // 全屏肩炮（低位）：激光贴着地扫过去，跳起来躲开。比高位短，伤害一样
-    id: 'mk_laser_lo', name: '全屏肩炮·低', stance: 'stand', ...HEAVY, hitstop: 3, push: 0, anim: 'sp_shoulder_cannon', faceFoe: true,
-    startup: 90, active: 18, recovery: 180,
-    hitboxes: [{ x: 40, y: 0, w: 1400, h: 36 }],
-    multi: { count: 6, gap: 3, damage: 25, hitstop: 2 },
-    damage: 75, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
-    vent: { frames: [108, 287], pct: 150 },
+    // 电磁脉冲：胸口的核心蓄 1 秒（脚下一个往里收的警示圈），然后身体四周炸开一圈，前后都打得到、打飞。离开圈就没事
+    id: 'mk_emp', name: '电磁脉冲', stance: 'stand', ...HEAVY, hitstop: 14, push: 1600, anim: 'sp_parry',
+    cycle: { period: 660, first: 360 },
+    startup: 60, active: 4, recovery: 40,
+    hitboxes: [{ x: -90, y: 0, w: 180, h: 110 }],
+    damage: 180, hitstun: 0, blockstun: 18, level: 'mid', launch: true, launchVy: 1400, launchVx: 900, pulse: true,
+    sound: { hit: 'hit_fire' },
+  },
+  {
+    // 全屏肩炮：肩炮蓄力 1.5 秒（炮口聚光 + 红色瞄准线），从炮口打出一道又粗又高的激光横穿全屏：站着、跳起来都躲不开，只有蹲下从底下躲。
+    // 防不住；打完散热 3 秒：挨打伤害 ×1.5、能被投
+    id: 'mk_laser_hi', name: '全屏肩炮', stance: 'stand', ...HEAVY, hitstop: 3, push: 0, anim: 'sp_shoulder_cannon', faceFoe: true,
+    cycle: { period: 1500, first: 900 },
+    startup: 90, active: 30, recovery: 180,
+    hitboxes: [{ x: 30, y: 82, w: 1000, h: 110 }],
+    multi: { count: 10, gap: 3, damage: 16, hitstop: 2 },
+    damage: 56, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
+    vent: { frames: [120, 299], pct: 150 },
     sound: { hit: 'hit_fire' },
   },
   // ---- 枪斗术的普通技：枪收着，手脚都是近身的体术。比空手道短、快、轻，没有霸体；远处全靠枪技 ----

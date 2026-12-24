@@ -43,6 +43,12 @@ export interface Body {
 /** 体格能调的范围（百分比）和每一档的步长 */
 export const FRAME_RANGE = { size: [80, 125], girth: [80, 130], step: 5 } as const;
 
+/**
+ * BOSS 专用的体格范围：规格最后带 `:boss` 的才认（如 'standard:170:120:boss'，只写在 data/kits.ts 的 BOSS 套装里）。
+ * 玩家自己存的、联机对面发来的体型一律过 playerBody 去掉这个标记，夹回 FRAME_RANGE
+ */
+export const BOSS_FRAME_RANGE = { size: [80, 200], girth: [80, 200] } as const;
+
 const std = { size: 100, girth: 100 };
 
 export const BODIES: readonly Body[] = [
@@ -77,8 +83,9 @@ const clampInt = (v: unknown, [lo, hi]: readonly [number, number]): number => {
  * 大个子更重、力气大一点、慢一点；胖的更重更耐打、慢一点；瘦小的反过来
  */
 export function frameStats(size: number, girth: number): Stats {
-  const ds = size - 100;
-  const dg = girth - 100;
+  // 属性只按玩家能调的范围算：BOSS 放得再大也只是样子和判定变大，强度不靠这个
+  const ds = Math.min(size, FRAME_RANGE.size[1]) - 100;
+  const dg = Math.min(girth, FRAME_RANGE.girth[1]) - 100;
   return {
     str: Math.trunc(ds / 10),
     agi: 0 - Math.trunc(ds / 10) - Math.trunc(dg / 10) || 0,
@@ -88,11 +95,19 @@ export function frameStats(size: number, girth: number): Stats {
 }
 
 /** 体型 id + 体格 → 体型规格 */
-export function bodySpec(base: string, size = 100, girth = 100): string {
+export function bodySpec(base: string, size = 100, girth = 100, boss = false): string {
   const b = BODIES.find((x) => x.id === base) ?? BODIES[0];
-  const s = clampInt(size, FRAME_RANGE.size);
-  const g = clampInt(girth, FRAME_RANGE.girth);
-  return s === 100 && g === 100 ? b.id : `${b.id}:${s}:${g}`;
+  const range = boss ? BOSS_FRAME_RANGE : FRAME_RANGE;
+  const s = clampInt(size, range.size);
+  const g = clampInt(girth, range.girth);
+  // 没超出玩家范围的就不带 :boss，和普通规格是同一个
+  const over = boss && (s > FRAME_RANGE.size[1] || g > FRAME_RANGE.girth[1] || s < FRAME_RANGE.size[0] || g < FRAME_RANGE.girth[0]);
+  return s === 100 && g === 100 ? b.id : `${b.id}:${s}:${g}${over ? ':boss' : ''}`;
+}
+
+/** 玩家用的体型规格：去掉 BOSS 标记，体格夹回玩家能调的范围（存档、联机对面发来的都过这里） */
+export function playerBody(id: unknown): string {
+  return bodyById(typeof id === 'string' ? id.split(':').slice(0, 3).join(':') : id).id;
 }
 
 const derived = new Map<string, Body>();
@@ -104,13 +119,13 @@ export function bodyById(id: unknown): Body {
   if (plain) return plain;
   const hit = derived.get(id);
   if (hit) return hit;
-  const [baseId, size, girth] = id.split(':');
+  const [baseId, size, girth, mark] = id.split(':');
   const base = BODIES.find((b) => b.id === baseId) ?? BODIES[0];
-  const spec = bodySpec(base.id, size === undefined ? 100 : Number(size), girth === undefined ? 100 : Number(girth));
+  const spec = bodySpec(base.id, size === undefined ? 100 : Number(size), girth === undefined ? 100 : Number(girth), mark === 'boss');
   if (spec === base.id) return base;
   let body = derived.get(spec);
   if (!body) {
-    const [, s, g] = spec.split(':').map(Number);
+    const [s, g] = spec.split(':').slice(1, 3).map(Number);
     const fs = frameStats(s, g);
     body = {
       ...base,
@@ -142,7 +157,7 @@ const KEY_BASE = 'bf.bodies';
 export function loadBodies(key: string = KEY_BASE): [string, string] {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? 'null');
-    if (Array.isArray(v) && v.length === 2) return [bodyById(v[0]).id, bodyById(v[1]).id];
+    if (Array.isArray(v) && v.length === 2) return [playerBody(v[0]), playerBody(v[1])];
   } catch {
     /* 用默认值 */
   }

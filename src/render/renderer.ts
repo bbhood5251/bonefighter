@@ -261,6 +261,8 @@ export class Renderer {
       if (f.move && f.state === 'attack' && moveOf(s.builds[i], f.move.id).beam) this.drawBeam(s, f, i as 0 | 1);
       if ((f.shield ?? 0) > 0) this.drawShield(s, f);
       if (s.builds[i].passives.includes('mech_armor') && f.state !== 'ko') this.drawArmorGauge(s, f, i as 0 | 1);
+      if (s.builds[i].passives.includes('mech_armor') && f.move && f.state === 'attack') this.drawWindup(s, f, i as 0 | 1);
+      if ((f.magnet ?? 0) > 0) this.drawMagnet(s, f, i as 0 | 1);
       if ((f.overload ?? 0) > 0) this.drawOverload(s, f);
       if ((f.awaken ?? 0) > 0 && f.zap) this.drawThunder(s, f);
     }
@@ -982,6 +984,7 @@ export class Renderer {
    * 判定帧画成一道粗激光（外面一层红、里面白芯）；之后散热的几帧机身上冒白汽
    */
   private drawBeam(s: GameState, f: Fighter, i: 0 | 1): void {
+    const BEAM_MUZZLE = 70;
     const ctx = this.ctx;
     const b = s.builds[i];
     const mv = f.move!;
@@ -989,7 +992,8 @@ export class Renderer {
     const hb = m.hitboxes[0];
     if (!hb) return;
     const w = worldBox(f, scaleBox(hb, b.sizePct));
-    const x0 = (f.facing > 0 ? w.x0 : w.x1) / SUB;
+    // 光束从炮口画起（判定框从身前就开始，贴身也打得到；炮口在身前 BEAM_MUZZLE 像素、判定框中线的高度）
+    const x0 = f.x / SUB + f.facing * BEAM_MUZZLE * (b.sizePct / 100);
     const x1 = (f.facing > 0 ? w.x1 : w.x0) / SUB;
     const cy = GROUND_Y - (w.y0 + w.y1) / 2 / SUB;
     const half = (w.y1 - w.y0) / SUB / 2;
@@ -1092,6 +1096,117 @@ export class Renderer {
    * 装甲机体的破甲槽：头顶一条小槽，挨的伤害攒进来（从黄到红），攒满就破甲。
    * 破甲中：槽变成倒计时，头顶闪「破甲」，身上冒火花
    */
+  /**
+   * 机甲出招的蓄力提示：前摇里出招的地方（判定框中间）一个越收越小、越来越亮的橙圈，头顶一个闪的「!」，
+   * 让人看得出它要出手、还有多久。带 pulse 的招（电磁脉冲）换成脚下一整圈，出手时炸开。肩炮有自己的瞄准线，不画
+   */
+  private drawWindup(s: GameState, f: Fighter, i: 0 | 1): void {
+    const ctx = this.ctx;
+    const b = s.builds[i];
+    const mv = f.move!;
+    const m = moveOf(b, mv.id);
+    if (m.beam || m.startup < 12) return;
+    const start = m.startup - 1;
+    const size = b.sizePct / 100;
+    const fx = f.x / SUB;
+    const fy = GROUND_Y - f.y / SUB;
+    const hb = m.hitboxes[0];
+    ctx.save();
+    if (m.pulse && hb) {
+      const R = (hb.w / 2) * size;
+      const H = hb.h * size;
+      if (mv.frame < start) {
+        const t = mv.frame / start;
+        // 地上的范围圈一直亮着，里面一个圈往里收
+        ctx.strokeStyle = `rgba(80,230,255,${0.35 + 0.45 * t})`;
+        ctx.fillStyle = `rgba(80,230,255,${0.06 + 0.1 * t})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy - 2, R, R * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (s.frame % (t > 0.7 ? 4 : 8) < (t > 0.7 ? 3 : 6)) {
+          ctx.beginPath();
+          ctx.ellipse(fx, fy - 2, R * (1 - t), R * 0.16 * (1 - t), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = `rgba(200,250,255,${0.3 + 0.6 * t})`;
+        ctx.beginPath();
+        ctx.arc(fx + f.facing * 10 * size, fy - 118 * size, 4 + t * 10, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (mv.frame < start + m.active + 6) {
+        const k = (mv.frame - start) / (m.active + 6);
+        ctx.strokeStyle = `rgba(160,245,255,${1 - k})`;
+        ctx.lineWidth = 10 * (1 - k) + 2;
+        ctx.beginPath();
+        ctx.ellipse(fx, fy - H / 2, R * (0.3 + 0.7 * k), (H / 2) * (0.3 + 0.7 * k), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (mv.frame >= start) {
+      ctx.restore();
+      return;
+    }
+    const t = mv.frame / start;
+    if (hb) {
+      const w = worldBox(f, scaleBox(hb, b.sizePct));
+      const cx = (w.x0 + w.x1) / 2 / SUB;
+      const cy = GROUND_Y - (w.y0 + w.y1) / 2 / SUB;
+      const r = 14 + (1 - t) * 30;
+      ctx.strokeStyle = `rgba(255,150,40,${0.35 + 0.6 * t})`;
+      ctx.lineWidth = 2 + t * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,190,80,${0.1 + 0.25 * t})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (s.frame % (t > 0.65 ? 4 : 10) < (t > 0.65 ? 3 : 7)) {
+      const top = fy - 196 * size;
+      ctx.font = 'bold 30px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#0b0a10';
+      ctx.strokeText('!', fx, top);
+      ctx.fillStyle = t > 0.65 ? '#ff4a30' : '#ffb21f';
+      ctx.fillText('!', fx, top);
+    }
+    ctx.restore();
+  }
+
+  /** 磁力牵引：从对手身上往机甲脚下一串往里走的青色弧线 */
+  private drawMagnet(s: GameState, f: Fighter, i: 0 | 1): void {
+    const ctx = this.ctx;
+    const d = s.fighters[1 - i];
+    const x0 = d.x / SUB;
+    const x1 = f.x / SUB;
+    const y = GROUND_Y - 6;
+    const fade = Math.min(1, (f.magnet ?? 0) / 20);
+    ctx.save();
+    ctx.strokeStyle = `rgba(90,230,255,${0.7 * fade})`;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let n = 0; n < 6; n++) {
+      const k = ((s.frame * 0.02 + n / 6) % 1 + 1) % 1;
+      const x = x0 + (x1 - x0) * k;
+      const r = 26 - k * 12;
+      const dir = Math.sign(x1 - x0) || 1;
+      ctx.beginPath();
+      ctx.arc(x - dir * r, y - 30, r + 30, dir > 0 ? -0.5 : Math.PI - 0.5, dir > 0 ? 0.5 : Math.PI + 0.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(90,230,255,${0.18 * fade})`;
+    ctx.beginPath();
+    ctx.ellipse(x1, GROUND_Y - 2, 70, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private drawArmorGauge(s: GameState, f: Fighter, i: 0 | 1): void {
     const ctx = this.ctx;
     const size = s.builds[i].sizePct ?? 100;
@@ -1220,6 +1335,87 @@ export class Renderer {
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+    }
+    if (pd?.look === 'fist' || pd?.look === 'drone' || pd?.look === 'bolt') {
+      const mx = (b.x0 + b.x1) / 2 / SUB;
+      const my = GROUND_Y - (b.y0 + b.y1) / 2 / SUB;
+      const W = (b.x1 - b.x0) / SUB;
+      const H = (b.y1 - b.y0) / SUB;
+      const dir = p.vx > 0 ? 1 : p.vx < 0 ? -1 : s.fighters[p.owner].facing;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.lineJoin = 'round';
+      if (pd.look === 'fist') {
+        // 火箭飞拳：方头铁拳，拳面一直朝外，尾巴（或回来时的拳面后头）一截火
+        const face = p.ret ? -dir : dir;
+        ctx.scale(face, 1);
+        ctx.fillStyle = `rgba(255,${150 + Math.round(Math.sin(s.frame * 1.5) * 50)},50,0.85)`;
+        ctx.beginPath();
+        ctx.moveTo(-W / 2, -H * 0.3);
+        ctx.lineTo(-W / 2 - W * (0.5 + 0.2 * Math.sin(s.frame * 1.9)) * (p.ret ? 0.4 : 1), 0);
+        ctx.lineTo(-W / 2, H * 0.3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#2b313b';
+        ctx.strokeStyle = '#0b0a10';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(-W / 2, -H * 0.36, W * 0.4, H * 0.72);
+        ctx.strokeRect(-W / 2, -H * 0.36, W * 0.4, H * 0.72);
+        ctx.fillStyle = '#7d8898';
+        ctx.fillRect(-W * 0.14, -H / 2, W * 0.64, H);
+        ctx.strokeRect(-W * 0.14, -H / 2, W * 0.64, H);
+        ctx.fillStyle = '#ffb21f';
+        ctx.fillRect(-W * 0.06, -H * 0.16, W * 0.26, H * 0.32);
+        ctx.lineWidth = 1.5;
+        for (let k = 1; k < 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.36, -H / 2 + (H * k) / 4);
+          ctx.lineTo(W / 2, -H / 2 + (H * k) / 4);
+          ctx.stroke();
+        }
+      } else if (pd.look === 'drone') {
+        // 浮游炮：扁的机身、一只红眼、底下一根炮管；上下轻轻浮动，快没了的时候闪
+        if (p.life > 40 || s.frame % 6 < 4) {
+          ctx.translate(0, Math.sin(s.frame * 0.12) * 4);
+          ctx.scale(dir, 1);
+          ctx.fillStyle = 'rgba(90,230,255,0.35)';
+          ctx.beginPath();
+          ctx.ellipse(0, H * 0.75, W * 0.3, 3 + Math.sin(s.frame * 0.9) * 1.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#5b6676';
+          ctx.strokeStyle = '#0b0a10';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, W / 2, H / 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#272d37';
+          ctx.fillRect(W * 0.1, H * 0.2, W * 0.5, H * 0.3);
+          ctx.strokeRect(W * 0.1, H * 0.2, W * 0.5, H * 0.3);
+          ctx.fillStyle = '#ff2a4a';
+          ctx.beginPath();
+          ctx.arc(W * 0.18, -H * 0.05, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // 点射：一小截红色的光弹，沿飞行方向斜着画
+        ctx.rotate(Math.atan2(-(p.vy ?? 0), p.vx));
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(255,60,80,0.45)';
+        ctx.lineWidth = H * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-W / 2, 0);
+        ctx.lineTo(W / 2, 0);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe6ea';
+        ctx.lineWidth = H * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(-W * 0.3, 0);
+        ctx.lineTo(W / 2, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
     }
     if (pd?.look === 'flame') {
       // 贴地火浪：一排上下窜的火舌，前面高、后面低，快没了的时候变矮

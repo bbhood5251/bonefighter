@@ -396,7 +396,7 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['ninja'] },
   },
   // 机甲站姿（巨像 MK-Ⅸ）：站立四个键换成机甲自己的招，没有蹲姿的招（蹲着按出来的还是站着那一招）；「重型机体」跳不起来。
-  // 机甲没有快招：通用的指令投、超必杀、当身、肩撞都学不会（那些规则上的 notStance），普通投也慢（mech_throw），最快的一下 14 帧
+  // 机甲没有快招：通用的指令投、超必杀、当身、肩撞都学不会（那些规则上的 notStance），普通投也慢（mech_throw）；每一招都有很长的霸体前摇（最快的直拳 28 帧），打中伤害很高
   {
     id: 'heavy_frame', name: '重型机体', kind: 'passive', grants: 'heavy_frame', notation: '被动',
     desc: '机甲站姿：太重了跳不起来（按上没反应）。带 BOSS 气场时还抓不动，只有肩炮打完散热的时候能投',
@@ -409,7 +409,7 @@ const RULES_ZH: SkillRule[] = [
   },
   {
     id: 'mech_repel', name: '装甲反冲', kind: 'move', grants: 'mk_repel', notation: '防御中 →P',
-    desc: '防反：防住上段或中段的硬直里，消耗半格能量，全身喷气把人轰开，击倒。起手无敌。穿满 5 件机甲装备才有，打不掉',
+    desc: '防反：防住上段或中段的硬直里，消耗半格能量，蓄半秒（霸体）再全身喷气把人轰开，伤害很高、击倒；看到它蓄力往后撤就躲得开。穿满 5 件机甲装备才有，打不掉',
     requires: { stance: ['mech'], tags: { mech: 5 } },
   },
   {
@@ -453,8 +453,8 @@ const RULES_ZH: SkillRule[] = [
     requires: { stance: ['mech'] },
   },
   {
-    id: 'mech_throw', name: '笨重', kind: 'modifier', modify: { targets: [], moves: ['throw_f', 'throw_b'], startup: 9 },
-    desc: '机甲站姿：抓人的动作慢，投技发生晚 9 帧，看到伸手能跳开',
+    id: 'mech_throw', name: '笨重', kind: 'modifier', modify: { targets: [], moves: ['throw_f', 'throw_b'], startup: 25, damage: 80 },
+    desc: '机甲站姿：抓人的动作慢，投技发生晚 25 帧（半秒才抓到），看到伸手能跳开；抓到了伤害 +80',
     requires: { stance: ['mech'] },
   },
   // 机甲的周期招式：不用按键，到点自己出（MoveData.cycle）。每一招绑在一个部位上（slotTags），那个部位打坏就没了；超载看全身件数，打不掉
@@ -471,16 +471,36 @@ const RULES_ZH: SkillRule[] = [
   {
     id: 'mech_missiles', name: '背部导弹', kind: 'move', grants: 'mk_missiles', notation: '自动 · 12 秒',
     desc: '周期：往天上打六枚导弹，落在对手周围，落点先亮红圈',
-    requires: { stance: ['mech'], slotTags: { back: ['mech'] } },
+    requires: { stance: ['mech'], slotTags: { back: ['pod'] } },
   },
   {
     id: 'mech_shield', name: '力场护盾', kind: 'move', grants: 'mk_shield', notation: '自动 · 15 秒',
     desc: '周期：张开 4 秒护盾，挨打只掉四分之一的血、不进硬直；挨满 6 下（重击算 2 下）就碎，碎了被震得站不稳',
-    requires: { stance: ['mech'], slotTags: { torso: ['mech'] } },
+    requires: { stance: ['mech'], slotTags: { torso: ['barrier'] } },
+  },
+  {
+    id: 'mech_rocket', name: '火箭飞拳', kind: 'move', grants: 'mk_rocket', notation: '自动 · 9 秒',
+    desc: '周期：拳头飞出去再飞回来，去和回各打一次，回来那一下把人往机甲这边带。能防',
+    requires: { stance: ['mech'], slotTags: { hands: ['mech'] } },
+  },
+  {
+    id: 'mech_magnet', name: '磁力牵引', kind: 'move', grants: 'mk_magnet', notation: '自动 · 14 秒',
+    desc: '周期：2 秒内一直把对手往身边拉，要往外跑才不会被拉到拳头底下',
+    requires: { stance: ['mech'], slotTags: { feet: ['mech'] } },
+  },
+  {
+    id: 'mech_drone', name: '浮游炮', kind: 'move', grants: 'mk_drone', notation: '自动 · 16 秒',
+    desc: '周期：放一架无人机悬停 5 秒，朝对手点射 4 发；每发瞄的是当时的位置，一直走就打不中。要背着浮游炮舱',
+    requires: { stance: ['mech'], slotTags: { back: ['drone'] } },
+  },
+  {
+    id: 'mech_emp', name: '电磁脉冲', kind: 'move', grants: 'mk_emp', notation: '自动 · 11 秒',
+    desc: '周期：蓄 1 秒后身体四周炸开一圈，前后都打得到、打飞。脚下的警示圈亮起来就离开。要穿着脉冲核心',
+    requires: { stance: ['mech'], slotTags: { torso: ['emp'] } },
   },
   {
     id: 'mech_laser', name: '全屏肩炮', kind: 'move', grants: 'mk_laser_hi', notation: '自动 · 25 秒',
-    desc: '周期：蓄力 1.5 秒后一道激光横穿全屏，防不住；高位（蹲下躲）和低位（跳起躲）轮着来。打完散热 3 秒：挨打伤害 ×1.5，能被投',
+    desc: '周期：蓄力 1.5 秒后从炮口打出一道又粗又高的激光横穿全屏，防不住、跳不过，只有蹲下躲。打完散热 3 秒：挨打伤害 ×1.5，能被投',
     requires: { stance: ['mech'], slotTags: { head: ['mech'] } },
   },
   {

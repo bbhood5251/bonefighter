@@ -131,6 +131,9 @@ export interface Fighter {
   /** 过载剩余帧（MoveData.overload）：期间移动速度按 overloadPct% 的重量算（build.ts withOverload），到 0 换回来 */
   overload?: number;
   overloadPct?: number;
+  /** 磁力牵引（MoveData.magnet）剩余帧：期间每帧把对手往自己这边拉 magnetVx 子像素 */
+  magnet?: number;
+  magnetVx?: number;
   /** 过载结束时各部位回复满耐久的百分之几（MoveData.overload.repair） */
   overloadRepair?: number;
   /** 变身（MoveData.awaken，誓言觉醒）剩余帧：期间招式少花 awakenCut 能量，普通技按 awakenMove 那一招的 normals 换 */
@@ -185,6 +188,8 @@ export interface Projectile {
   scale?: number;
   /** 伤害加成 %（回受：每吸收一下 +absorb.bonus%），不写 = 0 */
   boost?: number;
+  /** 飞出去再飞回来的（projectile.back）：已经调头往回飞了 */
+  ret?: boolean;
 }
 
 /** 本帧发生的事件，供表现层生成特效/音效；坐标为像素 */

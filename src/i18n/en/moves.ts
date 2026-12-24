@@ -181,7 +181,11 @@ export const EN_MOVES: Record<string, { name: string }> = {
   mk_missiles: { name: 'Back Missiles' },
   mk_shield: { name: 'Force Shield' },
   mk_overdrive: { name: 'Overdrive' },
+  mk_rocket: { name: 'Rocket Fist' },
+  mk_magnet: { name: 'Magnetic Pull' },
+  mk_drone: { name: 'Drone' },
+  fx_drone_shot: { name: 'Drone Shot' },
+  mk_emp: { name: 'EMP Burst' },
   mk_repel: { name: 'Armor Recoil' },
   mk_laser_hi: { name: 'Full-Screen Cannon' },
-  mk_laser_lo: { name: 'Full-Screen Cannon · Low' },
 };

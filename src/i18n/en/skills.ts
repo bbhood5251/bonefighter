@@ -741,7 +741,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   mech_repel: {
     name: 'Armor Recoil',
     notation: 'While blocking →P',
-    desc: 'Guard cancel: during blockstun from a high or mid attack, spends half a bar and blasts the attacker away with every jet. Invincible start, knocks down. Needs 5 mech pieces; cannot be broken off',
+    desc: 'Guard cancel: during blockstun from a high or mid attack, spends half a bar and blasts the attacker away with every jet. Armored half-second wind-up, huge damage, knocks down: back off when you see it charge. Needs 5 mech pieces; cannot be broken off',
   },
   st_mech_lp: { name: 'Straight Punch', desc: 'Mech stance: Standing LP becomes a straight punch, the mech\'s fastest normal, but the wind-up is easy to see. Launches on hit; long recovery when blocked' },
   st_mech_hp: { name: 'Iron Fist', desc: 'Mech stance: Standing HP becomes a full-arm Iron Fist that launches on hit for huge damage. Very slow, long recovery when blocked' },
@@ -751,7 +751,7 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
   st_mech_chp: { name: 'Iron Fist (Crouch)', desc: 'Mech stance: too heavy for quick crouching attacks. Crouching HP stands up and does Iron Fist' },
   st_mech_clk: { name: 'Front Kick (Crouch)', desc: 'Mech stance: too heavy for quick crouching attacks. Crouching LK stands up and does Front Kick' },
   st_mech_chk: { name: 'Ground Quake (Crouch)', desc: 'Mech stance: too heavy for quick crouching attacks. Crouching HK stands up and does Ground Quake' },
-  mech_throw: { name: 'Lumbering', desc: 'Mech stance: slow to grab. Throws come out 9 frames later, so you can jump away when it reaches' },
+  mech_throw: { name: 'Lumbering', desc: 'Mech stance: slow to grab. Throws come out 25 frames later (about half a second), so you can jump away when it reaches; a landed throw deals +80 damage' },
   mech_flame: {
     name: 'Leg Flamers',
     notation: 'Auto · 8 s',
@@ -772,10 +772,30 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     notation: 'Auto · 15 s',
     desc: 'Cycle: raises a shield for 4 seconds. Hits deal a quarter damage and cause no hitstun; after 6 hits (heavy hits count as 2) it shatters and the mech staggers',
   },
+  mech_rocket: {
+    name: 'Rocket Fist',
+    notation: 'Auto · 9 s',
+    desc: 'Cycle: the fist flies out and comes back, hitting once each way; the return hit drags you toward the mech. Can be blocked',
+  },
+  mech_magnet: {
+    name: 'Magnetic Pull',
+    notation: 'Auto · 14 s',
+    desc: 'Cycle: drags the opponent toward the mech for 2 seconds. Run away or you end up under its fists',
+  },
+  mech_drone: {
+    name: 'Drone',
+    notation: 'Auto · 16 s',
+    desc: 'Cycle: launches a drone that hovers for 5 seconds and fires 4 shots, each aimed at where you are at that moment: keep moving and they miss. Needs the Drone Bay',
+  },
+  mech_emp: {
+    name: 'EMP Burst',
+    notation: 'Auto · 11 s',
+    desc: 'Cycle: charges for 1 second, then bursts in a ring around the body, hitting both sides and launching. Leave the warning ring on the floor. Needs the Pulse Core',
+  },
   mech_laser: {
     name: 'Full-Screen Cannon',
     notation: 'Auto · 25 s',
-    desc: 'Cycle: after a 1.5 second charge a laser crosses the whole screen; it cannot be blocked. High (duck under it) and low (jump over it) alternate. Afterwards the mech vents for 3 seconds: it takes 1.5× damage and can be thrown',
+    desc: 'Cycle: after a 1.5 second charge a thick, tall laser fires from the shoulder cannon across the whole screen; it cannot be blocked or jumped over, only ducked under. Afterwards the mech vents for 3 seconds: it takes 1.5× damage and can be thrown',
   },
   mech_overdrive: {
     name: 'Overdrive',

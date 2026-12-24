@@ -104,6 +104,52 @@ function pod(q) {
     dot(41, 30, 1.3, EYE) + rivet(6, 30) + rivet(6, 50) + rivet(42, 50));
 }
 
+// ---------------------------------------------------------------- 身体（替换件）：脉冲核心。胸口一圈琥珀色的放电环，四根放电柱朝外
+function empCore(q) {
+  const cx = q ? 31 : 37;
+  const AMB = '#ffb21f';
+  return svg(58, 70, lg('m', PLATE_H, 'h') + lg('d', DARK),
+    P('M2 14 Q29 1 56 14 L52 56 Q29 66 6 56 Z', 'url(#m)') +
+    (q ? shade('M2 14 Q8 10.5 14 8.4 L14 61.5 Q9 59 6 56 Z', 0.28) : '') +
+    P('M14 6 Q29 -1 44 6 L42 15 Q29 10 16 15 Z', 'url(#d)', 1.3) +
+    // 放电柱：四根短柱从核心朝四角伸出去
+    [[-11, -10], [11, -10], [-11, 10], [11, 10]].map(([ax, ay]) => line(`M${cx + ax * 0.55} ${29 + ay * 0.55} L${cx + ax} ${29 + ay}`, '#2b313b', 3.2) + dot(cx + ax, 29 + ay, 1.5, AMB)).join('') +
+    // 放电环：厚框 + 两圈线圈 + 发光的芯
+    `<circle cx="${cx}" cy="29" r="10" fill="#2a303a" stroke="${O}" stroke-width="1.4"/>` +
+    `<circle cx="${cx}" cy="29" r="7.6" fill="none" stroke="${AMB}" stroke-width="1.6" stroke-dasharray="3 2"/>` +
+    `<circle cx="${cx}" cy="29" r="5" fill="#1c1204" stroke="${O}" stroke-width="0.9"/>` +
+    neon(`M${cx - 2.6} 26.4 L${cx + 0.8} 29 L${cx - 1.2} 29.6 L${cx + 2.6} 32`, AMB, '#fff3c4', 0.8) +
+    // 腹部：一排电容
+    P('M10 43 Q29 48 48 43 L47 55 Q29 60 12 55 Z', 'url(#d)', 1.1) +
+    [16, 23, 30, 37].map((x) => `<rect x="${x + (q ? -1 : 0)}" y="46.5" width="4.5" height="7.5" rx="1" fill="#39414d" stroke="${O}" stroke-width="0.8"/>` + line(`M${x + (q ? -1 : 0) + 1} 49 h2.5`, AMB, 0.9)).join('') +
+    hazard(7, 16, 3, 2.5, 3.5) +
+    hi('M7 20 Q5 34 8 46', 1, 0.45) +
+    rivet(10, 26) + rivet(10, 38) + rivet(50, 20) + rivet(48, 40));
+}
+
+// ---------------------------------------------------------------- 背（替换件）：浮游炮舱。一个敞口的机库，里面停着一架无人机，顶上一根指挥天线
+function droneBay(q) {
+  return svg(50, 62, lg('m', PLATE, 'h') + lg('d', DARK),
+    // 天线
+    line('M10 9 L7 1', '#3b4250', 1.6) + dot(7, 1.6, 1, CORE) +
+    // 舱体
+    P('M3 9 L44 8 Q48 9 48 14 L47 50 Q46 54 42 54 L6 55 Q2 54 2 50 Z', 'url(#m)') +
+    (q ? P('M44 9.5 L49.5 12 L49 50 L46 53 Z', '#3d4552', 1) : '') +
+    // 机库口：黑洞洞的开口 + 上下两道导轨
+    `<rect x="6" y="12" width="32" height="20" rx="2" fill="#0d1116" stroke="${O}" stroke-width="1.2"/>` +
+    line('M7 14.5 H37 M7 29.5 H37', '#3b4250', 1.1) +
+    // 停在里面的无人机：扁机身、红眼、炮管
+    `<ellipse cx="${q ? 21 : 22}" cy="22" rx="10" ry="4.6" fill="#6a7585" stroke="${O}" stroke-width="1.1"/>` +
+    `<rect x="${q ? 23 : 25}" y="24" width="9" height="2.6" fill="#272d37" stroke="${O}" stroke-width="0.7"/>` +
+    dot(q ? 25 : 27, 21, 1.5, EYE) +
+    neon('M8 34.5 H36', CORE, '#e6fdff', 0.8) +
+    hazard(6, 37, 5, 3, 3.5) +
+    // 散热口
+    `<rect x="9" y="43" width="26" height="8" rx="1.5" fill="#1d2129" stroke="${O}" stroke-width="1.1"/>` +
+    grille(11, 45.5, 22, 2, 3) +
+    dot(41, 30, 1.3, CORE) + rivet(6, 40) + rivet(42, 50) + rivet(42, 12));
+}
+
 // ---------------------------------------------------------------- 手臂：上臂一块厚肩甲；前臂一节炮筒似的护臂，肘后（左端下方）一个喷气口
 function pauldron(q) {
   return svg(44, 36, lg('m', PLATE) + lg('d', DARK),
@@ -182,6 +228,8 @@ add('mk_helm', helm);
 add('mk_cannon', cannon);
 add('mk_chest', chest);
 add('mk_pod', pod);
+add('mk_emp', empCore);
+add('mk_bay', droneBay);
 add('mk_pauldron', pauldron);
 add('mk_vambrace', vambrace);
 add('mk_fist', fist);
