@@ -218,7 +218,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <h3>${tr('图片脸', 'Photo Face')}<button data-photo-open>${tr('上传图片当脸', 'Upload a picture')}</button>${cover?.face ? `<button data-photo-clear>${tr('摘掉', 'Remove')}</button>` : ''}</h3>
       <p class="lk-tip">${tr('照片、表情包、随手画的都行：传上来拖一拖对到圈里，就是角色的头，还能把头放大。图只存在你的存档里，联机时会发给对手。', 'A photo, a meme, a doodle: upload it, drag it into the circle and it becomes the head — you can enlarge it too. The picture lives in your save and is sent to your opponent online.')}</p>
       <div data-photo-slot></div>
-      <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-180" max="180" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
+      <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-20" max="150" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('衣服 · 装备', 'Clothes · Gear')}<small>${tr('和对战页配装面板是同一份', 'Same as the Loadout panel')}</small></h3>
       ${gearRows()}
       <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。只能选背包里拥有的、初始装备和自己做的 ★ 装备，更多装备去爬塔拿。脸、发型、躯体只改样子，随便选，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. You can pick what is in your Inventory, the starter gear and gear you made yourself (★); climb the Tower to earn more. Face, Hair and Physique are looks only, always free, and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
