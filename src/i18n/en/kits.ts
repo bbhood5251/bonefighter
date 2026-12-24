@@ -34,6 +34,11 @@ export const EN_KITS: Record<string, En> = {
     blurb: 'Wheel Rush, Blade Wheel Kick, Spinning Palm, Ground Blade Flip, Air Blade Spin, Thunder Heel, Reading Palm, Afterimage Step, Thousand Blade Dance, Mikiri, Hawk Dive Kick',
     tagline: 'Cyborg on skates: reads you, slips past, spin-kicks',
   },
+  azure: {
+    name: 'Azure Star Gunner',
+    blurb: 'Slap, Elbow, Leg Check, Push Kick, Low Sweep, Burst Fire, Heavy Snipe, Jumping Burst, Focus Laser Cannon',
+    tagline: 'Girl with a morphing gun: burst pressure, a kneeling guard-breaking snipe, and a one-bar laser',
+  },
   blood: {
     name: 'Blood Claw',
     blurb: 'Lifesteal, Blood Kill, Pounce Strike, Combo Punch I · Combo Punch II · Sky Rend, Combo Punch III, Pouncing Claw, Double Jump',

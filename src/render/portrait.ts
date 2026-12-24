@@ -28,7 +28,7 @@ export function drawPortrait(canvas: HTMLCanvasElement, spec: PortraitSpec): Pro
   const paint = () => paintPortrait(canvas, spec);
   paint();
   const art = itemsArt(items);
-  const srcs = [...items.flatMap((it) => [...it.parts, ...(it.wield ?? [])].map((p) => p.image)), ...(art ? [art] : [])];
+  const srcs = [...items.flatMap((it) => [...it.parts, ...(it.wield ?? []), ...Object.values(it.forms ?? {}).flat()].map((p) => p.image)), ...(art ? [art] : [])];
   return preloadImages(srcs).then(paint, paint);
 }
 

@@ -105,6 +105,16 @@ export const COMMENTARY: Readonly<Record<string, KitCommentary>> = {
       ['{st_taichi_lk} 贴身顶出去，能接重拳、重脚。', '{st_taichi_lk} hits up close and links into HP or HK.'],
     ],
   },
+  azure: {
+    trait: ['中远距离用变形枪压制，近身只有几下体术，血也薄。', 'Controls mid and long range with a morphing gun; up close she has only a few strikes, and little Health.'],
+    combos: [
+      ['{st_gunner_hp} 打中后取消接 {gun_burst+}，三发子弹把人推回中距离。', 'Cancel a landed {st_gunner_hp} into {gun_burst+}: three rounds push them back to mid range.'],
+      ['对手爱防御？{gun_snipe+} 蹲下蓄半秒，防不住，开火后自己往后滑开。', 'Opponent turtling? {gun_snipe+} kneels and charges half a second, cannot be blocked, and the recoil slides you back.'],
+      ['跳起来 {gun_air+}，斜向下三发，压住想冲过来的对手。', 'Jump and fire {gun_air+}: three rounds angled down to pin a rushing opponent.'],
+      ['攒满一格就 {gun_laser+}：全屏光束，打完要散热，别在近处乱放。', 'With one bar, {gun_laser+}: a full-screen beam. It vents afterwards, so do not fire it up close.'],
+      ['被贴身了先用 {st_gunner_hk} 把人蹬开，再开枪。', 'Crowded? Shove them off with {st_gunner_hk} first, then shoot.'],
+    ],
+  },
   ma_dashuai: {
     combos: [
       ['{sibian+} 打中后直接取消接 {wubian+}。', 'Cancel a landed {sibian+} straight into {wubian+}.'],

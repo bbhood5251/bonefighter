@@ -147,6 +147,18 @@ export const STANCES: readonly Stance[] = [
     crouch: { ...REF_POSES.crouch, upper_arm_R: 125, forearm_R: -60, upper_arm_L: 135, forearm_L: -70 },
     idleRate: 0.4, idleAmp: 0.5, yaw: 30,
   }),
+  stance({
+    // 枪斗术：枪收在大腿枪套里，平时空着手。立身侧站，近侧的手垂在枪套旁边随时拔枪，远侧的手立掌护在身前；
+    // 放枪技时才拔枪（equipment/registry.ts 的 stanceLook 给这个站姿挂上变形枪）
+    id: 'gunner', name: tr('枪斗术', 'Gun Kata'),
+    desc: tr('立身侧站，枪收在大腿枪套里，手悬在枪套旁，放技能才拔枪', 'Upright and side-on, gun holstered on the thigh, hand hovering by it; drawn only for skills'),
+    guard: {
+      ...G, torso: -86, neck: -4,
+      upper_arm_R: 168, forearm_R: -26, hand_R: 10, upper_arm_L: 132, forearm_L: -112, hand_L: 0,
+      ...legs(66, 22, 108, 12),
+    },
+    idleRate: 1.1, idleAmp: 0.7, yaw: 26,
+  }),
 ];
 
 export const DEFAULT_STANCE = 'karate';

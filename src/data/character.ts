@@ -143,6 +143,12 @@ export const STANCE_FRAMES: Record<string, StanceFrame> = {
     crouch: [{ x: -26, y: 0, w: 60, h: 92 }, { x: 14, y: 92, w: 28, h: 28 }],
     pushHalfWidth: 26, pushHeight: 142,
   },
+  // 枪斗术：立身侧站，比空手道略高略窄，头在正上方
+  gunner: {
+    stand: [{ x: -19, y: 0, w: 42, h: 132 }, { x: -9, y: 132, w: 25, h: 33 }],
+    crouch: [{ x: -22, y: 0, w: 60, h: 96 }, { x: 14, y: 96, w: 25, h: 28 }],
+    pushHalfWidth: 23, pushHeight: 143,
+  },
   // 太极：身子立得直、头不前探，和空手道差不多高，头框在正上方
   taichi: {
     stand: [{ x: -20, y: 0, w: 44, h: 131 }, { x: -12, y: 131, w: 25, h: 33 }],

@@ -117,6 +117,7 @@ description: 给 Bone Fighter 设计技能：招式帧数据（MoveData）、技
 - `parry: [from, to]`：当身。`parryLevels` 只接某些段位（`['low']` = 截下段）；`parryCounter: '<招式 id>'` 接住后直接开始这招（不需要解锁，不能是当身/超必杀）。对手吃 `CHAR.parryStun`(26) 帧硬直，反击发生 + 顿帧要在这之内。
 - `guardCancel: 500`：防反，只能在防御硬直里用，扣这么多能量（500 = 半格）。`guardLevels: ['high', 'mid']` 限定能化解的段位（防住的攻击段位记在 `Fighter.blockedLevel`），内置防反 `gc_repel` 就这样：要背着盾（`slotTags: { back: ['shield'] }`），防住下段时用不出来。进 `build.guards`，不进 `specials` / `commands`，所以和平时的同输入招式不冲突。打中不攒能量。
 - 其他机制：`projectile`（飞行道具，同时只能一发）、`invuln: [from, to]`、`advance`（前冲）、`armor`（配合霸体被动）、`grab`（投技）、`dive`（空中下冲）、`parry`（当身）、`wield`/`weapon`（手持武器）。
+- 变形枪（枪斗术站姿 `gunner`）：站姿自带一把没有属性的枪（`MORPH_GUN`，`registry.ts` 的 `stanceLook` 总给挂上），平时在大腿枪套里；枪技写 `wield: true` 才拔到手上，`wieldForm: 'rifle' | 'cannon'` 选形态（装备的 `EquipItem.forms`，不写 = 手枪）。子弹用 `projectile.look: 'bullet' | 'slug'`，往上斜着打写正的 `vy`；青色光束写 `beam: 'cyan'`。枪技的片段整身直接取值（`override: WHOLE`），用 `yaw`、`_len`、`_dep` 做转身、伸缩、纵深；改了姿势后 `tests/gunner.test.ts` 会检查开火那一帧枪口和子弹出生点、弹道方向对得上。
 - `anim`：借用现有动画片段（按帧数据自动拉伸），不写就用与招式同名的片段。
 - `sound: { swing, hit, projectile }`：招式自带声音，优先级低于装备。
 

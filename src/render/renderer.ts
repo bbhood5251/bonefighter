@@ -205,7 +205,7 @@ export class Renderer {
   draw(s: GameState, fx: Fx, ui: UiState, looks: readonly [FighterLook, FighterLook]): void {
     if (this.lastLooks !== looks) {
       // 换了人 / 换了装：提前告诉 3D 画法要用哪些模型（平时的一身，和武器拿在手上的那一身）
-      for (const l of looks) for (const v of [l.equip, l.wield.hand_R, l.wield.hand_L]) prepareFighter(v, { body: l.body });
+      for (const l of looks) for (const v of [l.equip, l.wield.hand_R, l.wield.hand_L, ...Object.values(l.forms ?? {}).map((x) => x.hand_R)]) prepareFighter(v, { body: l.body });
     }
     this.lastLooks = looks;
     // 超级破坏：定格和慢动作期间画的是存下来的、稍早一点的状态
@@ -995,6 +995,9 @@ export class Renderer {
     const half = (w.y1 - w.y0) / SUB / 2;
     const start = m.startup - 1;
     const end = start + m.active;
+    // 青色的是玩家的聚能激光炮，红的是机甲的肩炮
+    const cyan = m.beam === 'cyan';
+    const tint = (red: string, blue: string): string => (cyan ? blue : red);
     ctx.save();
     ctx.lineCap = 'round';
     if (mv.frame < start) {
@@ -1002,7 +1005,7 @@ export class Renderer {
       // 瞄准线：越到后面越亮、闪得越快
       if (s.frame % (t > 0.7 ? 4 : 8) < (t > 0.7 ? 3 : 6)) {
         ctx.setLineDash([10, 8]);
-        ctx.strokeStyle = `rgba(255,60,80,${0.35 + 0.5 * t})`;
+        ctx.strokeStyle = `rgba(${tint('255,60,80', '70,215,255')},${0.35 + 0.5 * t})`;
         ctx.lineWidth = 1.5 + t * 1.5;
         ctx.beginPath();
         ctx.moveTo(x0, cy);
@@ -1012,19 +1015,19 @@ export class Renderer {
       }
       // 炮口聚光
       const r = 4 + t * 12;
-      ctx.fillStyle = `rgba(255,80,100,${0.25 + 0.3 * t})`;
+      ctx.fillStyle = `rgba(${tint('255,80,100', '90,225,255')},${0.25 + 0.3 * t})`;
       ctx.beginPath();
       ctx.arc(x0, cy, r * 1.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = `rgba(255,230,235,${0.5 + 0.5 * t})`;
+      ctx.fillStyle = `rgba(${tint('255,230,235', '230,250,255')},${0.5 + 0.5 * t})`;
       ctx.beginPath();
       ctx.arc(x0, cy, r * 0.6, 0, Math.PI * 2);
       ctx.fill();
     } else if (mv.frame < end) {
       const wob = 1 + Math.sin(s.frame * 1.7) * 0.12;
       const layers: [string, number][] = [
-        ['rgba(255,40,70,0.25)', half * 2.6 * wob],
-        ['rgba(255,70,90,0.7)', half * 1.5 * wob],
+        [`rgba(${tint('255,40,70', '50,200,255')},0.25)`, half * 2.6 * wob],
+        [`rgba(${tint('255,70,90', '90,225,255')},0.7)`, half * 1.5 * wob],
         ['rgba(255,240,245,1)', half * 0.55],
       ];
       for (const [color, width] of layers) {
@@ -1325,6 +1328,36 @@ export class Renderer {
         ctx.moveTo(sx, cy + oy);
         ctx.lineTo(sx + dir * len * 0.5, cy + oy * 1.3);
         ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (pd?.look === 'bullet' || pd?.look === 'slug') {
+      // 子弹：沿飞行方向的一道曳光（外面一层属性色、里面白芯）。slug = 重狙的大口径弹，青色、粗一些、弹头一圈激波
+      const slug = pd.look === 'slug';
+      const ang = Math.atan2(-(p.vy ?? 0), p.vx);
+      const L = (slug ? 70 : 34);
+      const color = slug ? '80,225,255' : '255,150,60';
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.lineCap = 'round';
+      for (const [a, w] of [[0.22, slug ? 11 : 6], [0.6, slug ? 6 : 3.4], [1, slug ? 2.6 : 1.5]] as const) {
+        ctx.strokeStyle = a === 1 ? 'rgba(255,255,255,0.95)' : `rgba(${color},${a})`;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(-L, 0);
+        ctx.lineTo(8, 0);
+        ctx.stroke();
+      }
+      if (slug) {
+        ctx.strokeStyle = `rgba(${color},0.7)`;
+        ctx.lineWidth = 1.5;
+        for (const r of [9, 15]) {
+          ctx.beginPath();
+          ctx.ellipse(-r * 1.4, 0, 3, r, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       }
       ctx.restore();
       return;
@@ -1996,7 +2029,10 @@ function equipFor(f: Fighter, b: FighterBuild, look: FighterLook) {
   // 被动「格挡」：防御的时候盾挂到手上
   if (f.state === 'blockstun' && b.passives.includes('shield_guard')) return look.wield.hand_R;
   if (!f.move || !moveOf(b, f.move.id).wield) return look.equip;
-  return look.wield[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
+  // 变形枪：招式点名了形态（长狙、炮）就用那一套
+  const form = moveOf(b, f.move.id).wieldForm;
+  const held = (form && look.forms?.[form]) || look.wield;
+  return held[clipMeta(moveAnim(moveOf(b, f.move.id), 0, look.stance.clips).clip).strike === 'arm_L' ? 'hand_L' : 'hand_R'];
 }
 
 /** 整数哈希（画电光用：同一帧同一个种子画出来一样，不闪得乱七八糟） */

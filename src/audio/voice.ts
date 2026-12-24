@@ -34,7 +34,7 @@ export interface VoiceItem {
 /** 内置的脸是男是女（男女主要看脸，见 equipment/types.ts）；没穿这些脸的看体型 */
 const FACE_FEMALE: Record<string, boolean> = {
   fl_face: false, nj_face: false, jg_face: false, bw_face: false, pa_face: false, bl_face: false, hy_face: false,
-  mb_face: true, ex_face: true, cm_face: true,
+  mb_face: true, ex_face: true, cm_face: true, gs_face: true,
 };
 /** 上了年纪的脸：声音低一点、哑一点 */
 const FACE_OLD: ReadonlySet<string> = new Set(['bw_face']);

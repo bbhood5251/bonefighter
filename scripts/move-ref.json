@@ -618,6 +618,120 @@
    "knockdown"
   ]
  },
+ "s_lp_gunner": {
+  "name": "拍击",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 4,
+  "active": 3,
+  "recovery": 6,
+  "damage": 26,
+  "level": "mid"
+ },
+ "s_hp_gunner": {
+  "name": "肘击",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 7,
+  "active": 3,
+  "recovery": 14,
+  "damage": 74,
+  "level": "mid"
+ },
+ "s_lk_gunner": {
+  "name": "截腿",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 5,
+  "active": 3,
+  "recovery": 9,
+  "damage": 30,
+  "level": "mid"
+ },
+ "s_hk_gunner": {
+  "name": "蹬开",
+  "stance": "stand",
+  "kind": "normal",
+  "startup": 10,
+  "active": 3,
+  "recovery": 18,
+  "damage": 78,
+  "level": "mid"
+ },
+ "c_hk_gunner": {
+  "name": "低扫",
+  "stance": "crouch",
+  "kind": "normal",
+  "startup": 9,
+  "active": 4,
+  "recovery": 22,
+  "damage": 80,
+  "level": "low",
+  "flags": [
+   "knockdown"
+  ]
+ },
+ "sp_gun_burst": {
+  "name": "连射",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 12,
+  "active": 1,
+  "recovery": 30,
+  "damage": 26,
+  "level": "mid",
+  "input": "236P",
+  "flags": [
+   "projectile",
+   "weapon"
+  ]
+ },
+ "sp_gun_snipe": {
+  "name": "重狙",
+  "stance": "stand",
+  "kind": "special",
+  "startup": 30,
+  "active": 1,
+  "recovery": 34,
+  "damage": 110,
+  "level": "mid",
+  "input": "214P",
+  "flags": [
+   "projectile",
+   "knockdown",
+   "weapon"
+  ]
+ },
+ "sp_gun_air": {
+  "name": "跳跃连射",
+  "stance": "air",
+  "kind": "special",
+  "startup": 8,
+  "active": 1,
+  "recovery": 20,
+  "damage": 24,
+  "level": "mid",
+  "input": "236P",
+  "flags": [
+   "projectile",
+   "weapon"
+  ]
+ },
+ "su_gun_laser": {
+  "name": "聚能激光炮",
+  "stance": "stand",
+  "kind": "super",
+  "startup": 26,
+  "active": 24,
+  "recovery": 50,
+  "damage": 66,
+  "level": "mid",
+  "input": "236236P",
+  "flags": [
+   "knockdown",
+   "weapon"
+  ]
+ },
  "s_lp_waltz": {
   "name": "探掌",
   "stance": "stand",

@@ -104,6 +104,13 @@ const KIT_LIST: Kit[] = [
     colors: 'hair:1c1a18,skin:e2bd9c,gi:2a2c33,pants:ece6da,neon:d8d2c4',
     loadout: { skin: 'hy_body', face: 'hy_face', hair: 'hy_hair', torso: 'hy_jacket', arms: 'hy_sleeves', legs: 'hy_pants', feet: 'hy_shoes' },
   },
+  {
+    // 苍星枪手：二游式的少女枪手，枪斗术的配套。敏高、带科技、力和耐低：中远距离用变形枪压制，近身只有几下体术
+    id: 'azure', name: '苍星枪手', blurb: '拍击、肘击、截腿、蹬开、低扫、连射、重狙、跳跃连射、聚能激光炮',
+    stance: 'gunner', victory: 'spin', body: 'lithe:95:95', tagline: '变形枪少女：连射压制、蹲伏重狙破防，攒满一格轰一炮激光',
+    colors: 'hair:dfe8f5,skin:f4d8c6,gi:e4e9f2,pants:1c2233,neon:3ad0ff',
+    loadout: { skin: 'gs_body', face: 'gs_face', hair: 'gs_hair', head: 'gs_headset', torso: 'gs_jacket', back: 'gs_cell', arms: 'gs_terminal', hands: 'gs_gloves', legs: 'gs_kneepad', feet: 'gs_boots' },
+  },
 ];
 
 /**

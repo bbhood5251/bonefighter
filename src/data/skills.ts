@@ -488,6 +488,52 @@ const RULES_ZH: SkillRule[] = [
     desc: '周期：推进器超载 5 秒，移动速度 +40%，追着人打。穿满 5 件机甲装备才有，打不掉',
     requires: { stance: ['mech'], tags: { mech: 5 } },
   },
+  // ---- 枪斗术：站姿自带一把变形枪（大腿枪套），枪技看敏捷和科技。排在通用的 236P / 236236P 前面，这个站姿下指令归枪 ----
+  {
+    id: 'gun_laser', name: '聚能激光炮', kind: 'move', grants: 'su_gun_laser', notation: '236236P',
+    desc: '一格能量：枪变成炮形态，蓄力后一道光束横穿全屏连打八下。防得住；打完散热，那段时间挨打更疼',
+    requires: { stance: ['gunner'], stats: { agi: 18, tech: 4 } },
+  },
+  {
+    id: 'st_gunner_lp', name: '拍击', kind: 'normal', grants: 's_lp_gunner', replaces: 'stand.LP',
+    desc: '枪斗术站姿：站轻拳变成前手一拍，收招快一帧，近一点、轻一点',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'st_gunner_hp', name: '肘击', kind: 'normal', grants: 's_hp_gunner', replaces: 'stand.HP',
+    desc: '枪斗术站姿：站重拳变成贴身的一肘：快、近、轻，没有霸体，能接枪技',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'st_gunner_lk', name: '截腿', kind: 'normal', grants: 's_lk_gunner', replaces: 'stand.LK',
+    desc: '枪斗术站姿：站轻脚变成踢小腿的截腿，只接得上肘击',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'st_gunner_hk', name: '蹬开', kind: 'normal', grants: 's_hk_gunner', replaces: 'stand.HK',
+    desc: '枪斗术站姿：站重脚变成一脚把人蹬远，伤害低，给自己腾出开枪的距离',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'st_gunner_chk', name: '低扫', kind: 'normal', grants: 'c_hk_gunner', replaces: 'crouch.HK',
+    desc: '枪斗术站姿：下重脚短一点、轻一点',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'gun_burst', name: '连射', kind: 'move', grants: 'sp_gun_burst', notation: '236P',
+    desc: '拔枪三连发：子弹快、伤害低，中远距离压制。收招长，被跳过来就挨打。枪斗术站姿自带',
+    requires: { stance: ['gunner'] },
+  },
+  {
+    id: 'gun_snipe', name: '重狙', kind: 'move', grants: 'sp_gun_snipe', notation: '214P',
+    desc: '单膝蹲下、枪展开成长狙，蓄半秒斜向上打一发，防不住。弹道往上走：离远了从头顶飞过，蹲下也能躲。开火后往后滑开',
+    requires: { stance: ['gunner'], stats: { agi: 16, tech: 2 } },
+  },
+  {
+    id: 'gun_air', name: '跳跃连射', kind: 'move', grants: 'sp_gun_air', notation: '空中 236P',
+    desc: '空中身体前屈，斜向下扫三发，压住地上的对手。要跳得够高',
+    requires: { stance: ['gunner'], stats: { agi: 18 } },
+  },
   {
     id: 'st_heavy_lp', name: '锤击', kind: 'normal', grants: 's_lp_heavy', replaces: 'stand.LP',
     desc: '重装站姿：站轻拳变成锤击：轻拳里最慢最疼的，只接得上重拳',

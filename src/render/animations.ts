@@ -71,6 +71,47 @@ const JUMP: Pose = {
   thigh_L: 35, shin_L: 100, foot_L: -135,
 };
 
+// 枪斗术枪技的几个基本姿势（片段在 CLIPS 里的 sp_gun_* / su_gun_laser）
+/** 拔枪：近侧的手从枪套提到腰前，小臂朝镜头收着 */
+const GUN_DRAW: Pose = {
+  ...GUARD, torso: -80, neck: -6,
+  upper_arm_R: 138, forearm_R: -64, hand_R: 6, forearm_R_dep: 30,
+  upper_arm_L: 150, forearm_L: -96, hand_L: -10,
+  ...legs(62, 28, 110, 14), yaw: 8,
+};
+/** 单手平举：压低重心、身子再转开一些，持枪的手臂送出去（拉长），另一只手甩到身后 */
+const GUN_LEVEL: Pose = {
+  ...GUARD, torso: -88, neck: -2, torso_len: 1.04,
+  upper_arm_R: 113, forearm_R: -25, hand_R: 0, upper_arm_R_len: 1.08, forearm_R_len: 1.14,
+  upper_arm_L: 206, forearm_L: -46, hand_L: 0, upper_arm_L_dep: -40,
+  ...legs(44, 46, 122, 22), yaw: 18,
+};
+/** 平举开火的后坐：手腕往上跳、手臂缩一点 */
+const GUN_KICK: Pose = { ...GUN_LEVEL, torso: -91, upper_arm_R: 110, forearm_R: -28, hand_R: -10, upper_arm_R_len: 1.02, forearm_R_len: 1.02, rootX: -2 };
+/** 单膝蹲伏端长狙：枪口斜向上约 20 度 */
+const GUN_KNEEL: Pose = {
+  ...GUARD, torso: -62, neck: -26, torso_len: 0.92,
+  upper_arm_R: 62, forearm_R: -20, hand_R: 0, forearm_R_dep: 20,
+  upper_arm_L: 100, forearm_L: -86, hand_L: -10, upper_arm_L_dep: -25,
+  thigh_R: 4, shin_R: 86, foot_R: -90, thigh_L: 116, shin_L: 56, foot_L: 8, yaw: 4,
+};
+/** 空中前屈：上身压过膝盖，枪斜向下约 40 度，腿收在身下 */
+const GUN_DIVE: Pose = {
+  ...GUARD, torso: -46, neck: 30, torso_len: 0.94,
+  upper_arm_R: 82, forearm_R: 6, hand_R: 0, upper_arm_R_len: 1.06, forearm_R_len: 1.12,
+  upper_arm_L: 200, forearm_L: -50, hand_L: 0, upper_arm_L_dep: 30,
+  thigh_R: 22, shin_R: 104, foot_R: -50, thigh_R_dep: 25,
+  thigh_L: 78, shin_L: 74, foot_L: -40, thigh_L_dep: -20, yaw: 8,
+};
+const GUN_DIVE_KICK: Pose = { ...GUN_DIVE, torso: -50, upper_arm_R: 76, forearm_R: 2, hand_R: -8, upper_arm_R_len: 1, forearm_R_len: 1.02 };
+/** 端炮：炮在腰前，身子半转向镜头、压低，后腿撑长 */
+const GUN_BRACE: Pose = {
+  ...GUARD, torso: -78, neck: -8, torso_len: 0.9,
+  upper_arm_R: 110, forearm_R: -32, hand_R: 0, forearm_R_dep: 15,
+  upper_arm_L: 150, forearm_L: -100, hand_L: -8, upper_arm_L_dep: -30,
+  ...legs(34, 56, 130, 20), thigh_L_len: 1.08, shin_L_len: 1.1, thigh_R_dep: 20, yaw: 10,
+};
+
 const DOWN: Pose = {
   pelvis: 0, torso: 180, neck: -5, head: -5, rootX: 0,
   // 近侧的手臂平放在身边（不能往下垂：整个人按最低点贴地，手垂下去身体和腿就悬空了）
@@ -1350,6 +1391,51 @@ export const CLIPS: Record<string, Clip> = {
     [37, GUARD],
   ]),
   /** 手里剑：后手抬到耳边，拧身甩出去，手停在前面（判定帧 7 出手） */
+  // ---- 枪斗术的枪技：整身直接取值（和站姿无关），多用转身（yaw）、伸缩（_len）、纵深（_dep） ----
+  /** 连射：拔枪 → 身子转开、单手平举，每发打完手腕往上跳一下（第 11、17、23 帧出弹） */
+  sp_gun_burst: clip(42, false, [
+    [0, GUARD],
+    [4, GUN_DRAW, 'out'],
+    [9, GUN_LEVEL, 'in'],
+    [11, GUN_LEVEL], [13, GUN_KICK], [15, GUN_LEVEL], [17, GUN_LEVEL], [19, GUN_KICK], [21, GUN_LEVEL], [23, GUN_LEVEL], [25, GUN_KICK], [28, GUN_LEVEL],
+    [34, GUN_DRAW],
+    [42, GUARD],
+  ]),
+  /** 重狙：单膝蹲下、长狙斜向上，压着身子蓄力（第 29 帧开火），后坐把上身顶起来、手臂缩回去 */
+  sp_gun_snipe: clip(64, false, [
+    [0, GUARD],
+    [6, { ...GUN_DRAW, torso: -70, ...legs(30, 60, 112, 40) }, 'out'],
+    [12, GUN_KNEEL, 'out'],
+    [28, { ...GUN_KNEEL, torso: -60, torso_len: 0.88, upper_arm_R_len: 1.04, forearm_R_len: 1.06 }],
+    [30, {
+      ...GUN_KNEEL, torso: -78, neck: -14, rootX: -10, torso_len: 1.02, thigh_R: 12, shin_R: 80,
+      upper_arm_R: 64, forearm_R: -24, hand_R: -4, upper_arm_R_len: 0.88, forearm_R_len: 0.88, yaw: -4,
+    }, 'in'],
+    [38, { ...GUN_KNEEL, rootX: -6 }, 'out'],
+    [52, { ...GUN_DRAW, torso: -76, ...legs(40, 50, 112, 30) }],
+    [64, GUARD],
+  ]),
+  /** 跳跃连射：空中身体前屈、收腿，越过膝盖斜向下打（第 7、12、17 帧出弹） */
+  sp_gun_air: clip(28, false, [
+    [0, JUMP],
+    [3, { ...JUMP, torso: -70, upper_arm_R: 138, forearm_R: -64, hand_R: 6, upper_arm_L: 150, forearm_L: -96 }, 'out'],
+    [7, GUN_DIVE, 'in'],
+    [9, GUN_DIVE_KICK], [12, GUN_DIVE], [14, GUN_DIVE_KICK], [17, GUN_DIVE], [19, GUN_DIVE_KICK],
+    [23, GUN_DIVE],
+    [28, JUMP],
+  ]),
+  /** 聚能激光炮：炮端在腰间，身子半转向镜头、后腿撑长顶住后坐；第 25~48 帧出光束，之后垂着炮散热 */
+  su_gun_laser: clip(99, false, [
+    [0, GUARD],
+    [6, GUN_DRAW, 'out'],
+    [14, GUN_BRACE, 'out'],
+    [24, { ...GUN_BRACE, torso: -74, torso_len: 0.85 }],
+    [26, { ...GUN_BRACE, torso: -86, rootX: -6, torso_len: 0.95, upper_arm_R_len: 0.9, forearm_R_len: 0.92 }, 'in'],
+    [48, { ...GUN_BRACE, torso: -84, rootX: -8, torso_len: 0.95, upper_arm_R_len: 0.92, forearm_R_len: 0.94 }],
+    [60, { ...GUN_BRACE, torso: -64, neck: 8, upper_arm_R: 128, forearm_R: -30, torso_len: 0.96, yaw: 4 }, 'out'],
+    [88, { ...GUN_BRACE, torso: -66, neck: 8, upper_arm_R: 130, forearm_R: -30, torso_len: 0.96, yaw: 2 }],
+    [99, GUARD],
+  ]),
   sp_shuriken: clip(28, false, [
     [0, GUARD],
     [5, { ...GUARD, torso: -96, upper_arm_R: 215, forearm_R: -75, hand_R: -40, upper_arm_L: 125, forearm_L: -60, yaw: 12, rootX: -3 }],
@@ -2626,6 +2712,11 @@ export const CLIP_META: Record<string, ClipMeta> = {
   thrown: { ref: 'stand', override: ARMS },
   sp_fireball: { ref: 'stand', override: ARMS },
   sp_shoulder_cannon: { ref: 'stand', override: ARMS },
+  // 枪技：整身直接取值，起手和收招的几帧接回各自的站姿
+  sp_gun_burst: { ref: 'stand', override: WHOLE, overrideIn: [0, 4, 34, 42] },
+  sp_gun_snipe: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 52, 64] },
+  sp_gun_air: { ref: 'stand', override: WHOLE, overrideIn: [0, 3, 23, 28] },
+  su_gun_laser: { ref: 'stand', override: WHOLE, overrideIn: [0, 6, 88, 99] },
   sp_shuriken: { ref: 'stand', override: ARMS },
   s_hp_palm: { ref: 'stand', strike: 'arm_L', override: ARMS, overrideIn: [0, 2, 14, 22], timing: 's_hp_ninja' },
   s_hk_whirl: { ref: 'stand', strike: 'leg_R', timing: 's_hk_ninja' },

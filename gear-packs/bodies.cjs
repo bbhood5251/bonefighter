@@ -105,6 +105,16 @@ const CHARS = {
     pants: '#ece6da', trim: '#2a2c33', belt: '#1c1a18', buckle: '#d8d2c4', shin: 'plain', foot: '#1c1a18',
     art: { bg: ['#08080a', '#22232a', '#6b6a66'], aura: ['#f4f1ea', '#2a2a30'] },
   },
+  // 苍星枪手：二游式的少女枪手。白皙，大眼睛，藏青紧身衣露肩，短裤配过膝袜（中间露一截腿）
+  gs: {
+    female: true, anime: true,
+    skin: ['#fde9dc', '#f4d8c6', '#cfa890'], muscle: '#c79f8a', eye: '#3ad0ff', brow: '#8fa3c4',
+    top: 'suit', suit: '#1c2233', seam: '#3ad0ff', sleeve: 'none', band: '#3ad0ff', hand: 'bare',
+    pants: '#1c2233', trim: '#3ad0ff', belt: '#e4e9f2', buckle: '#ffb21f', shin: 'plain', foot: '#e4e9f2',
+    legs: 'zettai', sock: '#1c2233',
+    mark: (q) => (q ? '<ellipse cx="25.6" cy="29.4" rx="2.2" ry="1.1" fill="#ff8fa3" opacity="0.5"/><ellipse cx="37.4" cy="29.4" rx="1.6" ry="1" fill="#ff8fa3" opacity="0.5"/>' : '<ellipse cx="31.6" cy="29.2" rx="2.2" ry="1.1" fill="#ff8fa3" opacity="0.5"/>'),
+    art: { bg: ['#060a16', '#16284a', '#3a78b8'], aura: ['#3ad0ff', '#10224a'], head: ['gs_headset_q', 25, 38], torso: ['gs_jacket_q', 26, 56] },
+  },
 };
 
 // ---------------------------------------------------------------- 发型（没有的：头发是头部装备，或者剃了光头）
@@ -158,6 +168,20 @@ const HAIRS = {
       line('M27 12 Q24 30 20 56 Q17 68 13 76 M33 9 Q29 30 27 56 Q26 68 22 76', '#b9b9b9', 0.9) +
       (q ? P('M49 14 L56 10 L58 18 L54 16.6 Z', '#f2f2f2', 1) + shade('M21 24 Q21 12 29 6 Q25 22 22 44 Q19 62 12 77 L5 80 Q11 68 14 56 Q20 40 21 24 Z', 0.16) : ''),
   },
+  // 苍星：银白渐变到天蓝的高马尾，齐眉的刘海、鬓发、一根呆毛，系一个蓝色蝴蝶结（画布往上往下都加长）
+  gs: {
+    size: [64, 102], pivot: [44, 44], sway: 0.5, defs: lg('gh', [[0, '#f6f9fd'], [0.5, '#d3dcec'], [0.8, '#7fd6f5'], [1, '#2aa8e8']]),
+    side: (q) => '<g transform="translate(0 8)">' +
+      P('M31 7 Q22 1 14 8 Q6 17 8 34 Q10 50 6 66 Q4 76 1 84 L9 80 L10 91 L17 80 Q23 62 22 44 Q21 28 26 20 Q30 14 31 7 Z', 'url(#gh)', 1.4) +
+      line('M22 8 Q12 18 14 36 Q16 52 12 68 Q10 76 8 82 M26 14 Q18 26 19 44 Q20 60 16 76', '#9fb0c8', 0.9) +
+      P('M57.5 17 Q59 7 50 3.6 Q38 0.6 29 6 Q22 11 22.5 22 Q23 29 26 34 L28.5 28 Q30 22 33 19 L35 16.5 Q37 26 39.5 39 L42 30 Q43 22 42.5 15.5 L46 20.6 L48 14.5 L51.5 19 L53.5 14.5 L56 19.5 Z', 'url(#gh)', 1.4) +
+      line('M30 9 Q40 4 52 8', '#ffffff', 1.1, 'opacity="0.9"') + line('M27 14 Q25 22 27.6 30 M37.4 19 Q38.6 28 39.6 35', '#9fb0c8', 0.8) +
+      P('M44 4.6 Q44 -3.6 52 -5.2 Q47.6 -1.6 48 4.2 Z', '#f6f9fd', 1.1) +
+      P('M26.4 2.4 L30.6 7 L26.4 11.4 Z', '#3ad0ff', 1) + P('M34.8 2.4 L30.6 7 L34.8 11.4 Z', '#3ad0ff', 1) + `<circle cx="30.6" cy="7" r="1.5" fill="#e9fbff" stroke="${O}" stroke-width="0.8"/>` +
+      line('M43.6 8.4 L46.6 11.4 M46.6 8.4 L43.6 11.4', '#3ad0ff', 1.3) +
+      (q ? P('M54.5 15 L58.5 16.5 Q59.6 26 58 35 L56 27 Z', 'url(#gh)', 1.1) + shade('M22.5 22 Q22 11 29 6 Q25.6 16 27 30 L26 34 Q23 29 22.5 22 Z', 0.16) : '') +
+      '</g>',
+  },
 };
 
 // ---------------------------------------------------------------- 头（带一截脖子）
@@ -168,11 +192,16 @@ const MOUTH = '#5a1410';
 function headParts(c) {
   const [, , skinD] = c.skin;
   const neck = P('M20.5 33 L30.5 34.5 L31 45.5 L20 45.5 Z', c.sleeve === 'long' || c.top === 'suit' ? c.suit : skinD, 1.4);
-  const eye = (x, y, rx = 2.6, ry = 1.9) =>
+  const animeEye = (x, y, rx, ry) =>
+    `<ellipse cx="${x}" cy="${y + 0.5}" rx="${rx + 0.4}" ry="${ry * 1.6}" fill="#fff" stroke="${O}" stroke-width="0.8"/>` +
+    `<ellipse cx="${x + rx * 0.3}" cy="${y + 0.7}" rx="${rx * 0.72}" ry="${ry * 1.35}" fill="${c.eye}"/><ellipse cx="${x + rx * 0.3}" cy="${y + 0.1}" rx="${rx * 0.72}" ry="${ry * 0.75}" fill="${dark(c.eye, 0.5)}" opacity="0.75"/>` +
+    `<ellipse cx="${x + rx * 0.3}" cy="${y + 0.8}" rx="${rx * 0.3}" ry="${ry * 0.6}" fill="${O}"/><circle cx="${x - rx * 0.1}" cy="${y - ry * 0.5}" r="0.75" fill="#fff"/>` +
+    line(`M${x - rx - 0.8} ${y - ry * 1.05 + 0.5} Q${x} ${y - ry * 1.9 + 0.5} ${x + rx + 0.9} ${y - ry * 1.0 + 0.5}`, O, 1.3);
+  const eye = (x, y, rx = 2.6, ry = 1.9) => c.anime ? animeEye(x, y, rx, ry) :
     `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#fff" stroke="${O}" stroke-width="0.8"/>` +
     `<circle cx="${x + rx * 0.3}" cy="${y}" r="${Math.min(ry, 1.3)}" fill="${c.eye}"/><circle cx="${x + rx * 0.3}" cy="${y}" r="0.6" fill="${O}"/>`;
-  const brow = (d) => line(d, c.brow, 1.9) ;
-  const lash = c.female ? line('M31.2 22.2 L36.8 21.8', O, 1) : '';
+  const brow = (d) => (c.anime ? `<g transform="translate(0 -2.4)">${line(d, c.brow, 1.1)}</g>` : line(d, c.brow, 1.9));
+  const lash = c.female && !c.anime ? line('M31.2 22.2 L36.8 21.8', O, 1) : '';
   const m = (s) => (c.mask ? '' : s);
   const faces = {
     idle: eye(34, 23.6) + lash + brow('M30.5 20.2 L37.6 19.4') + m(line('M34.6 32.4 L38.8 32', O, 1.1)),
@@ -265,7 +294,14 @@ function limbs(c) {
   // 腿
   const tw = 9.4 * k;
   const pd = dark(c.pants);
-  const thigh = (dy) =>
+  // 短裤配过膝袜：大腿根是短裤，中间露一截腿，膝盖上面起是袜子
+  const zettai = () =>
+    P(cap(7, 48.5, 12, tw, 7), 'url(#sk)') + under(7, 48.5, 12, tw) +
+    P(`M7 ${12 - tw} L19 ${12 - tw + 0.3} L20.5 ${12 + tw - 0.3} L7 ${12 + tw} Q0 ${12 + tw - 0.4} 0 12 Q0 ${12 - tw + 0.4} 7 ${12 - tw} Z`, c.pants, 1.3) +
+    line(`M18 ${12 - tw + 1} L19.4 ${12 + tw - 1}`, c.trim, 1, 'opacity="0.9"') +
+    P(`M31 ${12 - tw + 0.5} L41.5 ${12 - tw + 0.6} Q48.5 ${12 - tw + 1} 48.5 12 Q48.5 ${12 + tw - 1} 41.5 ${12 + tw - 0.6} L31 ${12 + tw - 0.5} Z`, c.sock, 1.3) +
+    line(`M33 ${12 - tw + 1.2} V${12 + tw - 1.2}`, c.trim, 1.5, 'opacity="0.9"');
+  const thigh = (dy) => c.legs === 'zettai' ? zettai() :
     P(cap(7, 48.5, 12, tw, 7), c.pants) + under(7, 48.5, 12, tw) +
     line(`M14 ${12 - tw + 2.6 + dy} Q18.4 12 13.6 ${12 + tw - 2.4 + dy} M28 ${12 - tw + 3 + dy} Q31 12 27.6 ${12 + tw - 2 + dy}`, pd, 1) +
     line(`M8 ${12 - tw + 3 + dy} L41 ${12 - tw + 4.2 + dy}`, c.trim, 1.1, 'opacity="0.9"');
@@ -277,7 +313,7 @@ function limbs(c) {
     wrapLines([`M33 ${10 - sw + 1} L32.4 ${10 + sw - 1}`, `M36.4 ${10 - sw + 1.4} L35.8 ${10 + sw - 1.4}`, `M39.8 ${10 - sw + 1.8} L39.2 ${10 + sw - 1.8}`, `M43 ${10 - sw + 3} L42.6 ${10 + sw - 3}`], wrapD);
   const hem = c.shin === 'hem' ? P(`M21 ${10 - sw + 0.5} L25.4 6.4 L22.6 10 L25.4 13.6 L21 ${10 + sw - 0.5} L30 ${10 + sw - 0.7} L30 ${10 - sw + 0.8} Z`, c.trim, 0.8) : '';
   const shin = (dy) =>
-    P(cap(5, 46, 10, sw, 6), c.pants) + under(5, 46, 10, sw) + line(`M11 ${10 - sw + 2 + dy} Q14 10 10.6 ${10 + sw - 1.4 + dy}`, pd, 1) +
+    P(cap(5, 46, 10, sw, 6), c.sock ?? c.pants) + under(5, 46, 10, sw) + line(`M11 ${10 - sw + 2 + dy} Q14 10 10.6 ${10 + sw - 1.4 + dy}`, c.sock ? dark(c.sock) : pd, 1) +
     (c.shin === 'plain' ? line(`M8 ${10 - sw + 2.6 + dy} L42 ${10 - sw + 3.6 + dy}`, c.trim, 1, 'opacity="0.8"') : '') + hem + ankle;
   const FOOT = 'M4 8 L13 8 L24.5 13.5 Q28.5 16.5 27.5 20.5 L4 20.5 Z';
   const shoe = c.foot !== 'wrap';
@@ -337,7 +373,7 @@ function build(gear = {}) {
       [`${key}_upper_arm`]: svg(38, 32, defs, L.upper(0)), [`${key}_upper_arm_q`]: svg(38, 32, defs, L.upper(-1.5)),
       [`${key}_forearm`]: svg(28, 18, defs, L.fore(0)), [`${key}_forearm_q`]: svg(28, 18, defs, L.fore(1.2)),
       [`${key}_hand`]: svg(24, 20, defs, L.hand(false)), [`${key}_hand_q`]: svg(24, 20, defs, L.hand(true)),
-      [`${key}_thigh`]: svg(50, 24, '', L.thigh(0)), [`${key}_thigh_q`]: svg(50, 24, '', L.thigh(1.2)),
+      [`${key}_thigh`]: svg(50, 24, c.legs ? defs : '', L.thigh(0)), [`${key}_thigh_q`]: svg(50, 24, c.legs ? defs : '', L.thigh(1.2)),
       [`${key}_shin`]: svg(50, 20, '', L.shin(0)), [`${key}_shin_q`]: svg(50, 20, '', L.shin(1)),
       [`${key}_foot`]: svg(30, 22, defs, L.foot(false)), [`${key}_foot_q`]: svg(30, 22, defs, L.foot(true)),
       [`${key}_art`]: portrait(c, key, { torsoQ, headQ: h.quarter }, gear),

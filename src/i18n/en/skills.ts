@@ -374,6 +374,46 @@ export const EN_SKILLS: Record<string, { name?: string; desc?: string; notation?
     name: 'Shuriken',
     desc: 'Flick out a shuriken: fast and long-range, low damage, short recovery. Bound to the hands: lost if the Gale Gloves break',
   },
+  st_gunner_lp: {
+    name: 'Slap',
+    desc: 'Gun Kata stance: standing LP becomes a quick lead-hand slap, one frame less recovery, shorter and lighter',
+  },
+  st_gunner_hp: {
+    name: 'Elbow',
+    desc: 'Gun Kata stance: standing HP becomes a close elbow: fast, short and light, no armor, cancels into gun skills',
+  },
+  st_gunner_lk: {
+    name: 'Shin Check',
+    desc: 'Gun Kata stance: standing LK becomes a kick to the shin that only links into the elbow',
+  },
+  st_gunner_hk: {
+    name: 'Push Kick',
+    desc: 'Gun Kata stance: standing HK shoves the opponent far away for low damage, making room to shoot',
+  },
+  st_gunner_chk: {
+    name: 'Low Sweep',
+    desc: 'Gun Kata stance: crouching HK is a little shorter and lighter',
+  },
+  gun_laser: {
+    name: 'Focus Laser Cannon',
+    notation: '236236P',
+    desc: 'One bar: the gun turns into a cannon and, after a charge, fires a beam across the whole screen for eight hits. It can be blocked; afterwards the gun vents and you take more damage',
+  },
+  gun_burst: {
+    name: 'Burst Fire',
+    notation: '236P',
+    desc: 'Draw and fire three shots: fast bullets, low damage, pressure from mid to long range. Long recovery, so a jump-in punishes it. Comes with the Gun Kata stance',
+  },
+  gun_snipe: {
+    name: 'Heavy Snipe',
+    notation: '214P',
+    desc: 'Drop to one knee, unfold the gun into a long rifle, charge for half a second and fire one unblockable shot angled upward. The shot climbs: from far away it passes overhead, and crouching avoids it. The recoil slides you back',
+  },
+  gun_air: {
+    name: 'Leaping Burst',
+    notation: 'Air 236P',
+    desc: 'Fold forward in the air and fire three shots diagonally down to pin a grounded opponent. Needs enough height',
+  },
   shuriken_air: {
     name: 'Air Shuriken',
     notation: 'Air 214P',

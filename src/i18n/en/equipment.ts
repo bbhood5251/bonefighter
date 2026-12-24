@@ -75,6 +75,16 @@ export const EN_EQUIPMENT: Record<string, En> = {
   pa_jetgreaves: { name: 'Jet Greaves' },
 
   // 铁舞竞速义体
+  gs_body: { name: 'Azure Star · Combat Suit' },
+  gs_face: { name: 'Azure Star · Cyan Eyes' },
+  gs_hair: { name: 'Azure Star · Silver-Blue Ponytail' },
+  gs_headset: { name: 'Beacon Headset' },
+  gs_jacket: { name: 'Azure Star Cropped Jacket' },
+  gs_cell: { name: 'Power Cell Pack' },
+  gs_terminal: { name: 'Wrist Terminal' },
+  gs_gloves: { name: 'Shooter Gloves' },
+  gs_kneepad: { name: 'Tactical Knee Guards' },
+  gs_boots: { name: 'Lightstep Boots' },
   mb_visor: { name: 'Racing Visor Helm' },
   mb_suit: { name: 'Racing Cyber-Body' },
   mb_blades: { name: 'Wrist Blades' },

@@ -124,6 +124,9 @@ const COSMETICS: EquipItem[] = [
   bodySkin('hy', '混元·太极拳手'),
   faceOf('hy', '混元·清眉'),
   hairStyle('hy', '混元·发髻', [32, 52]),
+  bodySkin('gs', '苍星·作战服'),
+  faceOf('gs', '苍星·碧瞳'),
+  hairStyle('gs', '苍星·银蓝马尾', [44, 44], 0.5),
 ];
 
 /**
@@ -214,7 +217,7 @@ const ITEMS: EquipItem[] = [
   },
 
   { id: 'bracer_iron', name: '铁护腕', slot: 'arms', stats: { str: 1, agi: 0, end: 4, wgt: 4 }, tags: ['metal'], parts: [pair('forearm_R', 'bracer_iron', [1, 9])] },
-  { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
+  { id: 'neuro_bracer', name: '神经臂环', slot: 'arms', stats: { str: 1, agi: 2, end: 0, wgt: 1, tech: 2 }, tags: ['tech'], parts: [pair('forearm_R', 'neuro_bracer', [1, 9])] },
   { id: 'bracer_flame', name: '火焰护臂', slot: 'arms', stats: { str: 3, agi: 0, end: 1, wgt: 2, mag: 1 }, tags: ['fire'], parts: [pair('forearm_R', 'bracer_flame', [1, 16])] },
 
   { id: 'gauntlet_iron', name: '铁拳套', slot: 'hands', stats: { str: 6, agi: -1, end: 1, wgt: 5 }, tags: ['metal', 'fist'], parts: [pair('hand_R', 'gauntlet_iron', [4, 10])] },
@@ -263,6 +266,14 @@ const ITEMS: EquipItem[] = [
   // ---------------- 绯红法师：火系远程法师（火 ×5、布 ×3）。全套力 8、敏 11、耐 18、重 23、魔 30。
   // 高魔高火、低力低敏：魔法招式（波动、炎柱、地雷、炎缚、炎弹、炎龙波）的伤害看魔，拳脚很软、跑得也不快。
   // 和炎拳（魔 14、力 23）的区别就在这：炎拳凑得齐火的件数但魔不够，拿不到炎柱、地雷、护盾、瞬身、炎缚
+  // 苍星枪手（枪斗术的配套）：轻、敏高、带科技，几乎不加力和耐。全套敏 15、科技 5，够开重狙和聚能激光炮
+  { id: 'gs_headset', name: '信标耳机', slot: 'head', stats: { str: 0, agi: 2, end: 0, wgt: 1, tech: 1 }, tags: ['tech'], parts: [head('gs_headset', [25, 38])] },
+  { id: 'gs_jacket', name: '苍星短外套', slot: 'torso', stats: { str: 0, agi: 2, end: 3, wgt: 3 }, tags: ['cloth'], parts: [torso('gs_jacket', [26, 56])] },
+  { id: 'gs_cell', name: '聚能电池匣', slot: 'back', stats: { str: 0, agi: 1, end: 0, wgt: 3, tech: 2 }, tags: [], parts: [back('gs_cell', [32, 14])] },
+  { id: 'gs_terminal', name: '腕载终端', slot: 'arms', stats: { str: 0, agi: 2, end: 0, wgt: 1, tech: 1 }, tags: ['tech'], parts: [pair('forearm_R', 'gs_terminal', [1, 9])] },
+  { id: 'gs_gloves', name: '射手手套', slot: 'hands', stats: { str: 1, agi: 2, end: 0, wgt: 1 }, tags: [], parts: [pair('hand_R', 'gs_gloves', [4, 10])] },
+  { id: 'gs_kneepad', name: '战术护膝', slot: 'legs', stats: { str: 0, agi: 3, end: 1, wgt: 2, tech: 1 }, tags: [], parts: [pair('shin_R', 'gs_kneepad', [4, 10])] },
+  { id: 'gs_boots', name: '轻跃战靴', slot: 'feet', stats: { str: 0, agi: 3, end: 0, wgt: 2 }, tags: [], parts: [pair('foot_R', 'gs_boots', [8, 15])] },
   { id: 'cm_hair', name: '绯红法师·炎发', slot: 'head', stats: { str: 0, agi: 0, end: 0, wgt: 1, mag: 4 }, tags: ['fire'], parts: [head('cm_hair', [25, 38], true)] },
   {
     id: 'cm_tunic', name: '绯红法师·短衣', slot: 'torso', stats: { str: -1, agi: 0, end: 3, wgt: 3, mag: 3 }, tags: ['fire', 'cloth'],
@@ -312,6 +323,22 @@ export const PLAIN_SWORD: EquipItem = {
   id: 'sword_plain', name: tr('无名剑', 'Plain Sword'), slot: 'back', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [],
   parts: [back('sword_back', [11, 50], -118, [-4, 16])],
   wield: [part('hand', 'sword_back', [11, 12], { rotation: -90, offset: [4, 0], scale: 0.85, layer: 'front' })],
+};
+
+/**
+ * 枪斗术站姿自带的变形枪：没有属性、没有标签，纯外观，不进构成（equipment/registry.ts 的 stanceLook 总给这个站姿挂上）。
+ * 平时插在近侧大腿的枪套里；放枪技（招式带 wield）时拔到手上，招式的 wieldForm 决定是手枪、长狙还是炮
+ */
+const HOLSTER: [number, number] = [-6, 11];
+const gunHeld = (name: string, pivot: [number, number]): EquipPart[] => [
+  part('thigh_R', 'gun_holster_empty', HOLSTER),
+  part('hand', name, pivot, { offset: [5, 0], layer: 'front', ...(name === 'gun_pistol' ? { scale: 1.3 } : {}) }),
+];
+export const MORPH_GUN: EquipItem = {
+  id: 'gun_morph', name: tr('变形枪', 'Morph Gun'), slot: 'legs', stats: { str: 0, agi: 0, end: 0, wgt: 0 }, tags: [],
+  parts: [part('thigh_R', 'gun_holster', HOLSTER)],
+  wield: gunHeld('gun_pistol', [8, 8]),
+  forms: { rifle: gunHeld('gun_rifle', [31, 17]), cannon: gunHeld('gun_cannon', [35, 17]) },
 };
 
 /** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */

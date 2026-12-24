@@ -84,7 +84,7 @@ export interface MoveData {
   command?: { dir: number; button: ButtonName };
   /** 在 frame 帧生成飞行道具；x/y 为生成点（相对脚底），w/h 为判定尺寸，均为像素 */
   projectile?: {
-    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame';
+    frame: number; x: number; y: number; w: number; h: number; vx: number; life: number; look?: 'orb' | 'blade' | 'mine' | 'star' | 'gust' | 'missile' | 'wave' | 'dragon' | 'qi' | 'flame' | 'bullet' | 'slug';
     /**
      * 附带的小飞行道具（腕炮的喷射之类，见 extraShot）：不占「场上只能有一个自己的飞行道具」的名额，
      * 也不和别的飞行道具相撞抵消
@@ -204,7 +204,7 @@ export interface MoveData {
   /** 散热破绽：这几帧挨打伤害 × pct%，带 BOSS 气场的「重型机体」也能被投（机甲的肩炮打完） */
   vent?: { frames: [number, number]; pct: number };
   /** 光束：判定框画成一道光，发生前画瞄准线（纯表现，机甲的肩炮） */
-  beam?: boolean;
+  beam?: boolean | 'cyan';
   /** 这几帧角色不画出来（瞬移），纯表现 */
   vanish?: [number, number];
   /** 无敌帧区间 [from, to]（含） */
@@ -222,6 +222,8 @@ export interface MoveData {
   weaponDir?: number;
   /** 出招期间把装备的「手持」部件画在出招的手上（例如背上的剑拔到手里） */
   wield?: boolean;
+  /** 手持的形态（装备的 EquipItem.forms 里的名字，变形枪的 'rifle' / 'cannon'）：不写 = 装备平常的手持样子。纯表现 */
+  wieldForm?: string;
   /**
    * 投技：判定生效期间，对手脚底中心在 range 像素以内、站在地上、处于可被投的状态（没在硬直/倒地/无敌）就抓住。
    * back = 后投，投完双方交换位置。投技不能被防御，只能拆（被抓后 CHAR.throwTech 帧内按投技）
@@ -871,6 +873,97 @@ const list: MoveData[] = [
     multi: { count: 6, gap: 3, damage: 25, hitstop: 2 },
     damage: 75, hitstun: 0, blockstun: 0, level: 'mid', knockdown: true, unblockable: true, beam: true,
     vent: { frames: [108, 287], pct: 150 },
+    sound: { hit: 'hit_fire' },
+  },
+  // ---- 枪斗术的普通技：枪收着，手脚都是近身的体术。比空手道短、快、轻，没有霸体；远处全靠枪技 ----
+  {
+    // 拍击：前手往外一拍，快、短
+    id: 's_lp_gunner', name: '拍击', stance: 'stand', ...LIGHT, anim: 's_lp',
+    startup: 4, active: 3, recovery: 6,
+    hitboxes: [{ x: 42, y: 104, w: 34, h: 26 }],
+    hurtExtend: { x: 28, y: 106, w: 42, h: 22 },
+    damage: 26, hitstun: 13, blockstun: 10, level: 'mid',
+    cancelInto: ['stand.LP', 'crouch.LP', 'stand.HP', 'stand.HK'], specialCancel: true,
+  },
+  {
+    // 肘击：贴身的一肘，比站重拳快、近、轻，能接枪技
+    id: 's_hp_gunner', name: '肘击', stance: 'stand', ...HEAVY, hitstop: 9, anim: 's_hp',
+    startup: 7, active: 3, recovery: 14,
+    hitboxes: [{ x: 50, y: 96, w: 42, h: 28 }],
+    hurtExtend: { x: 30, y: 96, w: 50, h: 28 },
+    damage: 74, hitstun: 20, blockstun: 16, level: 'mid', specialCancel: true,
+  },
+  {
+    // 截腿：踢小腿，只接得上肘击
+    id: 's_lk_gunner', name: '截腿', stance: 'stand', ...LIGHT, anim: 's_lk',
+    startup: 5, active: 3, recovery: 9,
+    hitboxes: [{ x: 46, y: 36, w: 46, h: 28 }],
+    hurtExtend: { x: 20, y: 38, w: 56, h: 30 },
+    damage: 30, hitstun: 14, blockstun: 11, level: 'mid',
+    cancelInto: ['stand.HP'], specialCancel: true,
+  },
+  {
+    // 蹬开：一脚把人蹬远，伤害低、推得远，给自己腾出开枪的距离
+    id: 's_hk_gunner', name: '蹬开', stance: 'stand', ...HEAVY, hitstop: 9, push: 1150, anim: 's_hk',
+    startup: 10, active: 3, recovery: 18,
+    hitboxes: [{ x: 44, y: 112, w: 42, h: 44 }],
+    hurtExtend: { x: 16, y: 84, w: 54, h: 56 },
+    damage: 78, hitstun: 20, blockstun: 16, level: 'mid',
+  },
+  {
+    // 低扫：比扫堂腿短一点、轻一点
+    id: 'c_hk_gunner', name: '低扫', stance: 'crouch', ...HEAVY, anim: 'c_hk',
+    startup: 9, active: 4, recovery: 22,
+    hitboxes: [{ x: 46, y: 0, w: 50, h: 22 }],
+    hurtExtend: { x: 20, y: 0, w: 64, h: 26 },
+    damage: 80, hitstun: 0, blockstun: 14, level: 'low', knockdown: true,
+  },
+  // ---- 枪斗术（gunner 站姿）：枪平时收在大腿枪套里，放这几招才拔出来，一把枪变三种形态 ----
+  {
+    // 连射：拔枪单手平举三连发。子弹快、每发伤害低，中远距离压制；收招长，被跳过来就挨打
+    id: 'sp_gun_burst', name: '连射', stance: 'stand', ...LIGHT, special: true, wield: true,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 12, active: 1, recovery: 30,
+    hitboxes: [],
+    projectile: { frame: 11, x: 86, y: 104, w: 24, h: 10, vx: 1500, life: 50, look: 'bullet', volley: { count: 3, gap: 6, damage: 22, hitstun: 12 } },
+    damage: 26, hitstun: 16, blockstun: 10, level: 'mid', hitstop: 5,
+    sound: { projectile: 'projectile' },
+  },
+  {
+    // 重狙：单膝蹲下、枪展开成长狙，蓄半秒后斜向上打一发，防不住（破防）。
+    // 弹道往上走：中近距离打站着的人和跳起来的人，离远了从头顶飞过去，蹲下、前冲都能躲。开火后被后坐力推着往后滑一段
+    id: 'sp_gun_snipe', name: '重狙', stance: 'stand', ...HEAVY, special: true, wield: true, wieldForm: 'rifle',
+    motion: { input: '214', button: 'P', window: 12 },
+    startup: 30, active: 1, recovery: 34,
+    hitboxes: [],
+    projectile: { frame: 29, x: 160, y: 104, w: 30, h: 12, vx: 2200, vy: 620, life: 40, look: 'slug', pierce: true },
+    advance: { from: 30, to: 44, vx: -600 },
+    damage: 110, hitstun: 0, blockstun: 0, level: 'mid', hitstop: 12, knockdown: true, unblockable: true,
+    sound: { projectile: 'projectile' },
+  },
+  {
+    // 跳跃连射：空中身体前屈，越过膝盖斜向下扫三发，落地就没了。跳得够高才放得出来
+    id: 'sp_gun_air', name: '跳跃连射', stance: 'air', ...LIGHT, special: true, wield: true,
+    motion: { input: '236', button: 'P', window: 12 },
+    startup: 8, active: 1, recovery: 20,
+    hitboxes: [],
+    projectile: { frame: 7, x: 56, y: 44, w: 22, h: 10, vx: 1300, vy: -1100, life: 50, look: 'bullet', volley: { count: 3, gap: 5, damage: 20, hitstun: 12 } },
+    minHeight: 60,
+    damage: 24, hitstun: 15, blockstun: 9, level: 'mid', hitstop: 5,
+    sound: { projectile: 'projectile' },
+  },
+  {
+    // 聚能激光炮（1 格能量）：枪变成炮，蓄力后一道光束横穿全屏打八下。防得住；打完散热，那段时间挨打伤害 ×1.3
+    // 7×22 + 66 = 220
+    id: 'su_gun_laser', name: '聚能激光炮', stance: 'stand', ...HEAVY, special: true, super: 1, hitstop: 14, push: 600, wield: true, wieldForm: 'cannon',
+    motion: { input: '236236', button: 'P', window: 28 },
+    startup: 26, active: 24, recovery: 50,
+    invuln: [0, 6],
+    hitboxes: [{ x: 126, y: 84, w: 1300, h: 30 }],
+    multi: { count: 8, gap: 3, damage: 22, hitstop: 2 },
+    advance: { from: 26, to: 50, vx: -150 },
+    damage: 66, hitstun: 0, blockstun: 20, level: 'mid', knockdown: true, beam: 'cyan',
+    vent: { frames: [50, 98], pct: 130 },
     sound: { hit: 'hit_fire' },
   },
   {

@@ -3,7 +3,7 @@ import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { sanitizeSounds } from '../audio/presets';
 import { customRule, sanitizeCustomMove, type CustomMove } from '../data/customMoves';
 import { activeScriptRules } from '../data/scriptSkills';
-import { BUILTIN_ITEMS, PLAIN_SWORD } from '../data/equipment';
+import { BUILTIN_ITEMS, MORPH_GUN, PLAIN_SWORD } from '../data/equipment';
 import { SKILL_RULES, type SkillRule } from '../data/skills';
 import { BASE_STATS, addStats, computeBuild, type FighterBuild, type Stats } from '../logic/build';
 import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
@@ -179,7 +179,9 @@ export function stanceGear(items: readonly EquipItem[], stance?: string): EquipI
 export function stanceLook(items: readonly EquipItem[], stance?: string): EquipItem[] {
   const out = stanceGear(items, stance);
   const rule = stance ? STANCE_BACK[stance] : undefined;
-  return rule && !out.some((it) => it.slot === 'back') ? [...out, rule.fallback] : out;
+  // 枪斗术：大腿上总挂着枪套和变形枪（没有属性，只进外观；放枪技时拔到手上）
+  const extra = stance === 'gunner' ? [MORPH_GUN] : [];
+  return rule && !out.some((it) => it.slot === 'back') ? [...out, rule.fallback, ...extra] : [...out, ...extra];
 }
 
 export function loadoutItems(l: Loadout): EquipItem[] {
@@ -449,7 +451,7 @@ export function mirrorSlot(slot: string): string | null {
  * 把装备展开为「骨骼插槽 → 图片列表」，对称部件复制到另一侧。
  * 给出 wieldHand 时，有手持形态的装备改用 wield 部件，slot 'hand' 换成这只手。
  */
-export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHand): EquipView {
+export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHand, form?: string): EquipView {
   const view: EquipView = {};
   const add = (slot: string, p: EquipPart) => {
     (view[slot] ??= { behind: [], under: [], body: [], over: [], front: [] })[p.layer].push({ ...p, slot });
@@ -459,7 +461,8 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
   // 另外选了脸：躯体自带的头（老的方案包里头和身体是一件）就不画了
   const hasFace = items.some((it) => it.slot === 'face' && it.parts.some((p) => p.slot === 'head' && p.layer === 'body'));
   for (const it of [...items].sort((a, b) => rank(a) - rank(b))) {
-    const base = wieldHand && it.wield ? it.wield.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
+    const held = (form && it.forms?.[form]) || it.wield;
+    const base = wieldHand && held ? held.map((p) => (p.slot === 'hand' ? { ...p, slot: wieldHand } : p)) : it.parts;
     const src = hasFace && it.slot === 'skin' ? base.filter((p) => !(p.slot === 'head' && p.layer === 'body')) : base;
     // 发型的部件标上 hair：戴了罩住整个头的头盔时 rig 不画它们
     // 装备按主属性标上描边的颜色（外观不描）
@@ -502,8 +505,12 @@ export function withoutBossGear(l: Loadout): Loadout {
 /** stance 给了就按站姿处理背部（stanceLook）：剑客低架背上不是剑的不画，空着画一把没有属性的剑 */
 export function buildEquipViews(items: readonly EquipItem[], stance?: string): EquipViews {
   if (stance !== undefined) items = stanceLook(items, stance);
+  const forms = [...new Set(items.flatMap((it) => Object.keys(it.forms ?? {})))];
   return {
     equip: buildEquipView(items),
     wield: { hand_R: buildEquipView(items, 'hand_R'), hand_L: buildEquipView(items, 'hand_L') },
+    ...(forms.length
+      ? { forms: Object.fromEntries(forms.map((f) => [f, { hand_R: buildEquipView(items, 'hand_R', f), hand_L: buildEquipView(items, 'hand_L', f) }])) }
+      : {}),
   };
 }

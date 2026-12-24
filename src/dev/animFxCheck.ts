@@ -1,5 +1,6 @@
 import { bodyById } from '../data/bodies';
 import { KITS } from '../data/kits';
+import { MOVES } from '../data/moves';
 import { buildEquipViews, loadoutBuild, loadoutItems } from '../equipment/registry';
 import { createGame } from '../logic/sim';
 import { CLIPS, CLIP_META, REF_POSES, type Limb } from '../render/animations';
@@ -17,7 +18,7 @@ import { stanceById } from '../render/stances';
 // 开发用的对比页（animfx.html，不进正式构建）：同一招「改前」和「改后」上下摆着看。
 // 改后 = 插值方式 + 伸缩 + 纵深角 + 涂抹帧，可以在页面上分别开关。伸缩、纵深角写在姿势里（骨骼名_len / 骨骼名_dep）。
 // 每一招左边一格循环播，右边是出招前后几帧的定格；左边格子底下的线是出招那只手 / 脚的末端离起点多远（越陡越快）。
-// 参数：?kit=exorcist&clip=s_hp,s_hk&zoom=1.2&3d=1&yaw=40（yaw = 整个人再多转这么多度，看纵深角用）
+// 参数：?kit=exorcist&clip=s_hp,s_hk&zoom=1.2&3d=1&yaw=40（yaw = 整个人再多转这么多度，看纵深角用）&stance=gunner（不写用这套配装自己的站姿）
 
 const q = new URLSearchParams(location.search);
 const kit = KITS.find((k) => k.id === (q.get('kit') ?? 'exorcist'))!;
@@ -100,7 +101,7 @@ if (STRIP) {
 }
 const ids = STRIP ? Object.keys(SAMPLES) : (q.get('clip') ?? 's_hp,s_hk,sp_wave_sword').split(',').filter((c) => SAMPLES[c]);
 
-const stance = stanceById(kit.stance ?? 'karate');
+const stance = stanceById(q.get('stance') ?? kit.stance ?? 'karate');
 const build = loadoutBuild(kit.loadout, undefined, stance.id, kit.body);
 const views = buildEquipViews(loadoutItems(kit.loadout), stance.id);
 const pal = paletteFor(0, kit.colors);
@@ -155,13 +156,18 @@ interface Posed {
 
 function posed(id: string, after: boolean, frame: number): Posed {
   const p = poseFighter(fighter, build, stance, { clip: after ? `fx:${id}` : id, frame });
-  return { pose: p.pose, sk: p.sk, px: p.px, py: p.py, yaw: p.yaw + YAW };
+  // 空中的招（片段没有地面可踩）抬到跳跃的高度看
+  const air = MOVES[id]?.stance === 'air' ? 70 : 0;
+  return { pose: p.pose, sk: p.sk, px: p.px, py: p.py + air, yaw: p.yaw + YAW };
 }
 
 let tick = 0;
 
 function figure(c: CanvasRenderingContext2D, id: string, p: Posed, x: number, ground: number): void {
-  const equip = SAMPLES[id].wield ? views.wield[SAMPLES[id].limb === 'arm_L' ? 'hand_L' : 'hand_R'] : views.equip;
+  // 变形枪：招式点名了手持形态就用那一套
+  const form = MOVES[id]?.wieldForm;
+  const held = (form && views.forms?.[form]) || views.wield;
+  const equip = SAMPLES[id].wield ? held[SAMPLES[id].limb === 'arm_L' ? 'hand_L' : 'hand_R'] : views.equip;
   const opts = { yaw: p.yaw, body, rim: RIM_REST, tick, wind: [-0.2, 0] as [number, number] };
   c.save();
   c.translate(x, ground);

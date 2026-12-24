@@ -256,6 +256,8 @@ export const STARTERS: Readonly<Record<string, { item: string; skills: readonly 
   ironwaltz: { item: 'mb_skates', skills: ['flipblade'] },
   // 太极：掌甲 + 见势掌（读招卸力、还一记震掌），借力打力
   taichi: { item: 'mb_knuckles', skills: ['readpalm'] },
+  // 枪斗术：战术目镜 + 重狙（连射本来就人人都有），远处点人
+  gunner: { item: 'tac_visor', skills: ['gun_snipe'] },
 };
 
 /** 横板过关能选的站姿：有绑定装备的那些。机甲（巨像 BOSS 的站姿）跳不起来、上不了平台，不放进来 */

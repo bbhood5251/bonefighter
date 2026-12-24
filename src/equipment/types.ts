@@ -178,6 +178,10 @@ export interface EquipItem {
    */
   wield?: EquipPart[];
   /**
+   * 手持形态的变体（变形枪：步枪、炮）：招式写了 wieldForm 时，用这里同名的一组部件代替 wield。纯表现
+   */
+  forms?: Record<string, EquipPart[]>;
+  /**
    * 助力（%）：穿着它时，全身**其他**装备的重量合计减这么多（向零取整，只减正的重量）。
    * 动力背包靠它：本身很重，背在一身重甲上反而更轻，背在轻装上只会更重。多件带助力时取最大的一件
    */
@@ -225,4 +229,6 @@ export type WieldHand = 'hand_R' | 'hand_L';
 export interface EquipViews {
   equip: EquipView;
   wield: Record<WieldHand, EquipView>;
+  /** 手持形态的变体（EquipItem.forms）：形态名 → 两只手各一份。没有装备带变体时不写 */
+  forms?: Record<string, Record<WieldHand, EquipView>>;
 }

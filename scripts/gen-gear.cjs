@@ -1016,9 +1016,146 @@ Object.assign(items, require('../gear-packs/taichi.cjs').art);
 // 巨像 MK-Ⅸ（巨型机甲 BOSS），原创设计，图在 gear-packs/mech.cjs
 Object.assign(items, require('../gear-packs/mech.cjs').art);
 
+
+// ================= 苍星枪手（二游式的少女枪手：白色短外套 + 藏青 + 天蓝灯线，一点琥珀色点缀）=================
+{
+  const SKY = '#3ad0ff';
+  const CORE = '#e9fbff';
+  const defs = lg('w', [[0, '#ffffff'], [0.5, '#e4e9f2'], [1, '#9aa6bb']]) + lg('n', [[0, '#34405e'], [1, '#141a2b']]);
+  const sky = (d, w = 0.7) => neon(d, SKY, CORE, w);
+  // 信标耳机：罩耳的耳机 + 往后上方翘的一片天线（机械兽耳），一根小话筒。不盖头发
+  items.gs_headset = svg(50, 50, defs,
+    line('M20 24 Q17 8 28 6.4', O, 4) + line('M20 24 Q17 8 28 6.4', '#e4e9f2', 2) +
+    P('M15 22 L10 3 L22 15 Z', 'url(#w)', 1.3) + sky('M14.6 17 L12.2 7.4', 0.6) +
+    line('M23 30 Q30 35.6 36 33.6', '#141a2b', 1.4) + dot(36.6, 33.5, 0.8, SKY) +
+    `<circle cx="21.5" cy="26" r="5.4" fill="url(#n)" stroke="${O}" stroke-width="1.4"/><circle cx="21.5" cy="26" r="3.4" fill="none" stroke="#e4e9f2" stroke-width="1"/>` + dot(21.5, 26, 1.5, SKY));
+  items.gs_headset_q = svg(50, 50, defs,
+    P('M39.4 13 L43.4 3 L42 16 Z', 'url(#n)', 1) +
+    line('M14 24 Q13 8 26 6', O, 4) + line('M14 24 Q13 8 26 6', '#e4e9f2', 2) +
+    P('M9.6 22 L6 3 L17 15 Z', 'url(#w)', 1.3) + sky('M9.8 17 L8 7.4', 0.6) +
+    line('M16 30 Q24 37.4 31 35.4', '#141a2b', 1.4) + dot(31.6, 35.2, 0.8, SKY) +
+    `<ellipse cx="14.6" cy="26" rx="4.4" ry="5.4" fill="url(#n)" stroke="${O}" stroke-width="1.4"/><ellipse cx="14.6" cy="26" rx="2.6" ry="3.4" fill="none" stroke="#e4e9f2" stroke-width="1"/>` + dot(14.6, 26, 1.4, SKY));
+
+  // 苍星短外套：只到腰上面的白色短外套，藏青的翻领和下摆，胸前一条琥珀色短领带
+  const JK = 'M10 17 Q15 8.5 26 8.5 Q39 8.5 46 14.5 Q47.5 26 45.5 36 L45 43 L11 43 L10.4 36 Q8 26 10 17 Z';
+  const HEM = P('M10.6 38.6 L45.2 38.6 L45 43 L11 43 Z', 'url(#n)', 1.1) + sky('M12.4 40.8 L43.6 40.8', 0.6);
+  items.gs_jacket = svg(52, 68, defs,
+    P(JK, 'url(#w)') + shadeQ('M10 17 Q12 12 16 10 Q13.6 26 15 43 L11 43 L10.4 36 Q8 26 10 17 Z', 0.15) + HEM +
+    P('M19 8 L34 8 L37 14 L30 18 L22 15 Z', 'url(#n)', 1.2) + line('M22.6 13.6 L30 16.4 L35.4 13.4', SKY, 0.8) +
+    line('M41.6 12.6 Q44 26 42.6 38.4', O, 0.9) + line('M39.6 13 Q42 26 40.6 38.4', SKY, 0.9) +
+    P('M36 14.4 L40.6 13.4 L42 23 L39.6 26.6 L37 23 Z', AMBER, 1) +
+    `<rect x="19" y="20" width="8" height="5.6" rx="0.8" fill="url(#n)" stroke="${O}" stroke-width="0.9"/>` + dot(23, 22.8, 0.9, SKY) +
+    line('M21 31.6 L31 32.2', '#9aa6bb', 0.9));
+  items.gs_jacket_q = svg(52, 68, defs,
+    P(JK, 'url(#w)') + shadeQ('M10 17 Q12 12 16 10 Q14 26 16 43 L11 43 L10.4 36 Q8 26 10 17 Z', 0.22) + HEM +
+    P('M18 8 L36 8 L37.6 14 L30.6 19.6 L24 14.6 Z', 'url(#n)', 1.2) + line('M24.6 13.4 L30.6 17.8 L36.2 13.4', SKY, 0.8) +
+    line('M30.6 19.6 L30 38.4', O, 0.9) + line('M28.6 20.6 L28 38.4 M32.6 20.6 L32 38.4', SKY, 0.8) +
+    P('M28.6 16 L32.6 16 L33.4 26 L30.6 29.6 L27.8 26 Z', AMBER, 1) +
+    `<rect x="15" y="20" width="8" height="5.6" rx="0.8" fill="url(#n)" stroke="${O}" stroke-width="0.9"/>` + dot(19, 22.8, 0.9, SKY) +
+    line('M16 32 L24 32.6 M36 32.6 L43 32', '#9aa6bb', 0.9));
+
+  // 聚能电池匣：挂在后腰的小匣子，中间一格发光的电池，下面两片稳定翼
+  const CELL = (q) =>
+    P('M10 3 L22 2 L22 8 L10 9 Z', 'url(#n)', 1.1) +
+    P('M4 8 L28 6 Q32 7 32 11 L31 34 Q30 38 26 38 L7 39 Q3 38 3 34 Z', 'url(#w)') +
+    (q ? P('M28.6 7 L34.6 10 L33.6 35 L28.6 37.6 Z', 'url(#n)', 1) + shadeQ('M4 8 L8 7.6 L8.6 38.8 L7 39 Q3 38 3 34 Z', 0.2) : '') +
+    `<rect x="${q ? 9 : 10}" y="13" width="12" height="18" rx="2" fill="#12304a" stroke="${O}" stroke-width="1.1"/>` + neon(q ? 'M15 16.4 V27.6' : 'M16 16.4 V27.6', SKY, CORE, 1.5) +
+    P('M5 38.4 L13 38 L9 49 L4 46 Z', 'url(#n)', 1.1) + P('M17 38 L25 37.6 L24 46 L19 49 Z', 'url(#n)', 1.1) +
+    sky('M7 40.6 L7.6 45.6 M21 40.4 L21.4 45.6', 0.5) + dot(27, 11.4, 0.9, AMBER) + rivet(6.6, 11.6) + rivet(6.6, 34.6);
+  items.gs_cell = svg(36, 50, defs, CELL(false));
+  items.gs_cell_q = svg(36, 50, defs, CELL(true));
+
+  // 腕载终端：白色护臂上嵌一块小屏幕
+  const TERM = (q) =>
+    P('M3 3 L25 2.5 L25 15.5 L3 15 Z', 'url(#w)') + (q ? shadeQ('M3 12 L25 12.4 L25 15.5 L3 15 Z') : '') +
+    P('M2.4 2.6 L6 2.5 L6 15.4 L2.4 15.2 Z', 'url(#n)', 1) + P('M22 2.4 L25.6 2.3 L25.6 15.7 L22 15.6 Z', 'url(#n)', 1) +
+    `<rect x="9" y="${q ? 5.6 : 4.4}" width="11" height="6" rx="0.8" fill="#0e2233" stroke="${O}" stroke-width="0.8"/>` +
+    sky(q ? 'M10.6 7.8 L18.4 7.8' : 'M10.6 6.6 L18.4 6.6', 0.6) + line(q ? 'M10.6 9.8 L15 9.8' : 'M10.6 8.6 L15 8.6', SKY, 0.6) +
+    line(q ? 'M8 3.8 L11.6 3.8' : 'M8 13 L11.6 13', AMBER, 1.2);
+  items.gs_terminal = svg(28, 18, defs, TERM(false));
+  items.gs_terminal_q = svg(28, 18, defs, TERM(true));
+
+  // 射手手套：藏青的半指手套，手背一块白色护片
+  const GLOVE = (q) =>
+    P('M1 4.5 L8 4 L8 16 L1 15.5 Z', 'url(#w)', 1.2) +
+    P('M7 3 L18 3.2 Q22.6 4 22.6 7 L22.6 13.5 Q22.6 16.4 18 16.8 L7 17 Z', 'url(#n)', 1.4) +
+    (q ? P('M12 4.4 L20 5 L20 15 L12 15.6 Z', 'url(#w)', 1) + line('M14.6 5 V15.2 M17.4 5.2 V15', '#9aa6bb', 0.7) + shadeQ('M7 14 L22.4 13.6 Q22.4 16.4 18 16.8 L7 17 Z', 0.22)
+      : P('M14 4.6 L19.6 5 L19.6 15 L14 15.4 Z', 'url(#w)', 1) + line('M16.8 5.2 V15', '#9aa6bb', 0.7)) +
+    dot(q ? 9.6 : 11, 10, 1, SKY);
+  items.gs_gloves = svg(24, 20, defs, GLOVE(false));
+  items.gs_gloves_q = svg(24, 20, defs, GLOVE(true));
+
+  // 战术护膝：白色护膝 + 小腿正面一片护板，两根绑带
+  const KNEE = (q) =>
+    P(q ? 'M12 4.6 Q24 2.6 37 5 L37 12 L12 12 Z' : 'M12 5 Q24 3 37 5.5 L37 10 L12 10 Z', 'url(#w)', 1.2) +
+    P('M16 4.4 L19 4.2 L19 16 L16 16.2 Z', 'url(#n)', 0.9) + P('M30 4.6 L33 4.8 L33 15.8 L30 16 Z', 'url(#n)', 0.9) +
+    sky(q ? 'M13 9 L36 9.4' : 'M13 7.6 L36 8', 0.6) +
+    P(q ? 'M1 2.4 Q8 -0.4 12 4.4 L12 15.6 Q8 20 1 17.4 Z' : 'M1 3 Q7 0.5 11 4.5 L11 15.5 Q7 19.5 1 17 Z', 'url(#w)', 1.2) + dot(6, q ? 11 : 10, 1.1, SKY) +
+    (q ? shadeQ('M1 14 Q7 17 12 14 L12 15.6 Q8 20 1 17.4 Z', 0.2) : '');
+  items.gs_kneepad = svg(44, 20, defs, KNEE(false));
+  items.gs_kneepad_q = svg(44, 20, defs, KNEE(true));
+
+  // 轻跃战靴：白色高帮运动靴，藏青的靴口和鞋头，鞋底一道蓝光
+  items.gs_boots = svg(30, 22, defs,
+    P('M3.5 3 L14 3 L15 10.5 L24.5 12 Q28.6 13 28 18 L3.5 18 Z', 'url(#w)') +
+    P('M20 11.4 L24.5 12 Q28.6 13 28 18 L19 18 Z', 'url(#n)', 1.1) + P('M3 2 L14.6 2 L14.8 5.6 L3 5.6 Z', 'url(#n)', 1.1) +
+    P('M3 18 L28.5 18 L28.5 21 L3 21 Z', '#10131c', 1.2) + sky('M5 19.5 L26 19.5', 0.6) +
+    line('M15.6 11.4 L13 8.4 M18 12 L15.4 9', '#34405e', 1) + P('M4.6 8 L7.6 8 L7.6 12 L4.6 12 Z', AMBER, 0.8));
+  items.gs_boots_q = svg(30, 22, defs,
+    P('M3.5 3 L15 3 L16 10 L21 11 Q26.6 12 26 18 L3.5 18 Z', 'url(#w)') +
+    P('M17 10.4 L21 11 Q26.6 12 26 18 L17 18 Q15.6 14 17 10.4 Z', 'url(#n)', 1.1) + P('M3 2 L15.6 2 L15.8 5.6 L3 5.6 Z', 'url(#n)', 1.1) +
+    P('M3 18 L26.5 18 Q27 20 26 21 L3 21 Z', '#10131c', 1.2) + sky('M5 19.5 L24 19.5', 0.6) +
+    line('M13.6 10.6 L11.6 8 M10.4 10.4 L8.6 8', '#34405e', 1) + P('M4.6 8.4 L7 8.4 L7 12 L4.6 12 Z', AMBER, 0.8));
+}
+
 // ================= 九套套装的身体外观、发型、表情和立绘（<前缀>_*）=================
 // 原创设计，画法和每套的配置在 gear-packs/bodies.cjs。立绘里要叠上每套的头部 / 身体装备，所以放在最后、把已经画好的图传进去
 Object.assign(items, require('../gear-packs/bodies.cjs').build(items));
+
+// ================= 变形枪（枪斗术站姿自带，gun_*）=================
+// 一把枪三种形态：手枪 / 长狙 / 炮，平时插在大腿枪套里。白色枪身、深蓝部件、青色光条。
+// 手持的三张图握把在同一个位置（挂点），枪口朝右；武器转身时样子不变，45 度图和侧面图一样
+{
+  const SHELL = [[0, '#ffffff'], [0.6, '#dfe5f0'], [1, '#aab4c6']];
+  const NAVY = [[0, '#3a4668'], [1, '#1c2338']];
+  const GRIP = [[0, '#4a5268'], [1, '#232838']];
+  const defs = lg('s', SHELL) + lg('n', NAVY) + lg('g', GRIP);
+  const HOT = '#ff8a3a';
+  // 枪套：贴在大腿外侧，左端朝胯。带子绕大腿一圈，套口朝胯
+  const strap = P('M4 1.5 L10 1.5 L10 20.5 L4 20.5 Z', 'url(#n)', 1.3) + P('M22 3 L27 3 L27 19 L22 19 Z', 'url(#n)', 1.3) + rivet(7, 5) + rivet(24.5, 6);
+  const sleeve = P('M8 5 L30 6.5 L31 15 L9 17 Z', 'url(#g)') + line('M11 8 L28 9', '#6a7490', 0.9) + neon('M13 13.5 L27 13', CYAN, '#e9fbff', 0.7);
+  const holstered = P('M2 4 L9 5 L9 12 L5 12.5 L2 18 L-1 17 L1 11 Z'.replace('-1', '0'), 'url(#s)', 1.3) + line('M3 6 L8 6.6', '#1c2338', 1.2);
+  items.gun_holster = svg(32, 22, defs, strap + holstered + sleeve);
+  items.gun_holster_empty = svg(32, 22, defs, strap + sleeve + line('M9 6.5 L9 15.5', O, 2));
+  // 手枪：握把顶端在 (8, 8)
+  items.gun_pistol = svg(36, 24, defs,
+    P('M4 10 L1 21 L9 22 L12 11 Z', 'url(#g)') +
+    P('M2 2 L32 2 L34 5 L34 10 L2 11 Z', 'url(#s)') +
+    P('M16 2 L28 2 L28 6 L16 6 Z', 'url(#n)', 1.2) +
+    line('M12 11 Q15 16 10 16', O, 1.3) +
+    neon('M6 7.5 L30 7.5', CYAN, '#e9fbff', 0.8) + rivet(5, 14));
+  // 长狙：枪管和枪托展开，上面一个瞄准镜。握把顶端在 (31, 17)
+  items.gun_rifle = svg(132, 36, defs,
+    P('M27 19 L23 31 L31 32 L35 20 Z', 'url(#g)') +
+    P('M1 13 L19 10 L23 20 L3 25 Z', 'url(#s)') + P('M3 15 L9 14 L11 23 L4 24.5 Z', 'url(#n)', 1.2) +
+    P('M21 10 L65 10 L67 20 L21 21 Z', 'url(#s)') +
+    P('M65 12 L123 13 L123 17 L65 18 Z', 'url(#n)') +
+    P('M117 10 L130 10 L130 20 L117 20 Z', 'url(#g)') + line('M121 10 V20 M125 10 V20', O, 1) +
+    P('M33 1 L61 1 L63 8 L31 8 Z', 'url(#n)') + P('M40 8 L44 8 L44 10 L40 10 Z M52 8 L56 8 L56 10 L52 10 Z', 'url(#g)', 1) +
+    dot(61, 4.5, 1.6, HOT) +
+    P('M70 18 L74 18 L72 27 L69 27 Z', 'url(#g)', 1.2) +
+    neon('M31 15 L115 15', CYAN, '#e9fbff', 0.9) + rivet(26, 15) + rivet(60, 17.5));
+  // 炮：粗短的炮身，中间一颗聚能核，前面上下两片导轨。握把顶端在 (35, 17)
+  items.gun_cannon = svg(110, 36, defs + rg('c', [[0, '#ffffff'], [0.35, CYAN, 0.95], [1, CYAN, 0]]),
+    P('M31 19 L27 31 L35 32 L39 20 Z', 'url(#g)') +
+    P('M1 9 L25 5 L27 23 L5 29 Z', 'url(#s)') + P('M4 12 L12 10.5 L13 25 L6 27 Z', 'url(#n)', 1.2) +
+    P('M23 3 L75 1 L79 27 L23 25 Z', 'url(#s)') +
+    P('M75 3 L105 5 L105 12 L75 12 Z', 'url(#n)') + P('M75 18 L105 17 L105 25 L75 26 Z', 'url(#n)') +
+    line('M83 4 V12 M93 5 V12 M83 18 V26 M93 17.5 V25.5', O, 1) +
+    `<circle cx="49" cy="14" r="12" fill="url(#c)"/>` + `<circle cx="49" cy="14" r="7.5" fill="#12304a" stroke="${O}" stroke-width="1.4"/>` + dot(49, 14, 3.2, CYAN) +
+    neon('M77 15 L105 15', CYAN, '#e9fbff', 1.4) + neon('M27 22 L71 23', CYAN, '#e9fbff', 0.7) + rivet(28, 7) + rivet(70, 5));
+  for (const k of ['gun_holster', 'gun_holster_empty', 'gun_pistol', 'gun_rifle', 'gun_cannon']) items[`${k}_q`] = items[k];
+}
 
 let n = 0;
 for (const [name, text] of Object.entries(items)) {
