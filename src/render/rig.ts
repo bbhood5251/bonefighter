@@ -303,7 +303,11 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   // 跟着大腿摆：绕骨骼的起点（胯关节）在屏幕上转
   if (swing) ctx.rotate(swing * RAD);
   ctx.rotate(b.angle * RAD);
-  if ('along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
+  // 鞋朝镜头转过来：不整只压扁，分层缩（见 footTaper）。记下骨骼坐标系，画的时候一层层来
+  const taper = 'along' in b && b.along < 1 && /^foot_/.test(p.slot) && typeof ctx.getTransform === 'function' && typeof DOMMatrix !== 'undefined';
+  if (taper) ctx.scale(1, (b as BoneView).lateral);
+  const boneM = taper ? ctx.getTransform() : null;
+  if (!taper && 'along' in b && (b.along !== 1 || b.lateral !== 1)) ctx.scale(b.along, b.lateral);
   // 竖着画的躯干图（旋转 ±90°）按行收腰；别的摆法就整件等比收
   const waist = !!fit.waist && Math.abs(Math.abs(p.rotation) - 90) < 1;
   if (!waist && fit !== NO_FIT) ctx.scale(fit.along, fit.across);
@@ -338,7 +342,22 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   }
   // 画一张和这个部件对齐的图：sw × sh 是它的大小（图片像素），pv 是它的挂点。描边图比原图四周多一圈，所以单独给
   const blit = (s: CanvasImageSource & { width: number }, sw: number, sh: number, pv: readonly [number, number]) => {
-    if (waist) {
+    if (boneM) {
+      // 从骨骼坐标系到图片坐标系的那一段变换；每一层：回到骨骼坐标系 → 只留这一层 → 沿脚的方向缩 → 接着画图
+      const rest = boneM.inverse().multiply(ctx.getTransform());
+      const along = (b as BoneView).along;
+      for (const [y0, y1] of FOOT_BANDS) {
+        ctx.save();
+        ctx.setTransform(boneM);
+        ctx.beginPath();
+        ctx.rect(-400, y0, 800, y1 - y0 + 0.2);
+        ctx.clip();
+        ctx.scale(footTaper((Math.max(y0, FOOT_TOP_Y) + Math.min(y1, FOOT_SOLE_Y)) / 2, along), 1);
+        ctx.transform(rest.a, rest.b, rest.c, rest.d, rest.e, rest.f);
+        ctx.drawImage(s, -pv[0], -pv[1], sw, sh);
+        ctx.restore();
+      }
+    } else if (waist) {
       // 图上 y 小的是肩、挂点那一行是腰。每 2 行一条，各自绕挂点的 x 收窄；多画半个像素盖住接缝
       const up = p.rotation > 0 ? 1 : -1;
       const res = ('naturalWidth' in s ? (s as HTMLImageElement).naturalWidth : s.width) / sw;
@@ -364,6 +383,23 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   blit(src, w, h, pivot);
   ctx.restore();
 }
+
+/**
+ * 鞋朝镜头转过来时不能整只一起压扁（会成一根细条）：鞋筒套在脚踝上，是个圆筒，从哪边看都一样宽；
+ * 变短的是往前伸的鞋底和鞋头。所以按高度分层：脚踝以上不缩，越往鞋底缩得越多，鞋底最短缩到 FOOT_SOLE_MIN（一只鞋正面的宽度）。
+ * y 是骨骼坐标里垂直于脚的方向（负 = 往小腿那边），along 是这根骨骼整体该缩多少。
+ */
+const FOOT_TOP_Y = -5;
+const FOOT_SOLE_Y = 5;
+const FOOT_SOLE_MIN = 0.45;
+export function footTaper(y: number, along: number): number {
+  if (along >= 1) return along;
+  const sole = Math.max(along, FOOT_SOLE_MIN);
+  const t = Math.min(1, Math.max(0, (y - FOOT_TOP_Y) / (FOOT_SOLE_Y - FOOT_TOP_Y)));
+  return 1 + (sole - 1) * t;
+}
+/** 分层画的每一层：[y0, y1]，上下两头各一大块，中间半个单位一层 */
+const FOOT_BANDS: readonly (readonly [number, number])[] = [[-400, FOOT_TOP_Y], ...Array.from({ length: (FOOT_SOLE_Y - FOOT_TOP_Y) * 2 }, (_, i) => [FOOT_TOP_Y + i / 2, FOOT_TOP_Y + (i + 1) / 2] as const), [FOOT_SOLE_Y, 400]];
 
 /** 动图不写 fps 时每秒几帧 */
 export const DEFAULT_FPS = 8;
