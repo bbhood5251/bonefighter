@@ -1,4 +1,4 @@
-import { CLIPS, REF_POSES, angleDiff } from '../render/animations';
+import { CLIPS, REF_POSES, angleDiff, sampleClip, type Clip, type Ease } from '../render/animations';
 import { BONES, MAX_DEPTH, depKey, isShapeKey, lenKey, lowestPoint, projectSkeleton, solvePose, yawView, type Pose, type SolvedSkeleton } from '../render/skeleton';
 import { stancePose, stanceTurn, type Stance } from '../render/stances';
 import { tr } from '../i18n/lang';
@@ -6,6 +6,8 @@ import { tr } from '../i18n/lang';
 // 临时的「摆姿势」模式（自定义角色面板里打开）：把预览角色定住放大，手动调每根骨骼的角度、在画布上拖关节，
 // 截图当技能关键帧的参考，并能把姿势按动画代码的格式（骨骼名 → 局部角度）复制出来。纯外观，不碰 src/logic。
 // 角度约定同 render/skeleton.ts：0 = 朝前，正数往下转，子骨骼角度 = 父骨骼 + 局部角度。_R = 靠镜头一侧。
+// 「动作序列」：把摆好的姿势一个个存成关键帧（帧号 + 怎么走到这一帧），在画面上循环预览、拖着看每一帧，
+// 再按 animations.ts 里 clip(...) 的写法整段复制出来。
 // 选中的骨骼还能调「伸缩」（长度乘多少）和「纵深角」（朝镜头倾斜多少度），存在姿势里的 骨骼名_len / 骨骼名_dep。
 
 /** 能调的骨骼（back 是挂背后装备用的，不摆） */
@@ -58,7 +60,41 @@ const shaped = (pose: Pose, bone: string): boolean => (pose[lenKey(bone)] ?? 1) 
 
 const STORE_KEY = 'bf.poseMode';
 
+/** 动作序列里的一个关键帧：姿势是这个站姿下的绝对角度（和正在摆的姿势一样） */
+export interface PoseKey {
+  f: number;
+  pose: Pose;
+  ease?: Ease;
+}
+
+/** 怎么走到这一帧（同 animations.ts 的 Ease） */
+const EASES: { id: Ease; name: () => string }[] = [
+  { id: 'smooth', name: () => tr('缓入缓出（默认）', 'Ease in-out (default)') },
+  { id: 'linear', name: () => tr('匀速', 'Linear') },
+  { id: 'in', name: () => tr('慢起，最后猛地到位（出招）', 'Slow start, snaps in at the end (strikes)') },
+  { id: 'out', name: () => tr('一下出去，慢慢停住（蓄力、收招）', 'Fast start, settles (wind-up, recovery)') },
+  { id: 'hold', name: () => tr('停在上一个姿势，到这一帧直接跳', 'Hold the previous pose, jump on this frame') },
+  { id: 'over', name: () => tr('冲过头一点再弹回来', 'Overshoot and spring back') },
+];
+const isEase = (v: unknown): v is Ease => EASES.some((e) => e.id === v);
+/** 序列最长到第几帧 */
+const MAX_FRAME = 600;
+/** 预览播完以后停多少帧再从头播 */
+const PREVIEW_REST = 24;
+
+/** 关键帧序列当成一个片段（长度 = 最后一个关键帧的帧号） */
+export function keysClip(keys: readonly PoseKey[]): Clip {
+  return { length: keys.length ? keys[keys.length - 1].f : 0, loop: false, keys: keys.map((k) => ({ ...k })) };
+}
+
+/** 整段按 animations.ts 的写法输出：clip(长度, false, [[帧号, 姿势, 走法], ...])。conv = 每个姿势先怎么换算（换成空手道基准的增量） */
+export function clipCode(keys: readonly PoseKey[], conv: (p: Pose) => Pose = (p) => p): string {
+  const rows = keys.map((k) => `  [${k.f}, ${poseJson(conv(k.pose))}${k.ease && k.ease !== 'smooth' ? `, '${k.ease}'` : ''}],`);
+  return `clip(${keys.length ? keys[keys.length - 1].f : 0}, false, [\n${rows.join('\n')}\n]),`;
+}
+
 interface Saved {
+  keys?: PoseKey[];
   pose: Pose;
   sel: string;
   gear: boolean;
@@ -191,6 +227,15 @@ const STYLE = `
 #look .ps-bone.shaped > span::after { content: ' ●'; color: #ffd35a; font-size: 9px; }
 #look .ps-shape { border: 1px solid #343849; border-radius: 8px; padding: 4px 6px 6px; margin: 6px 0; }
 #look .ps-shape b { color: #ffd35a; font-weight: 600; }
+#look .ps-keys { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; min-height: 26px; }
+#look .ps-keys .ps-key { display: inline-flex; border: 1px solid #454a5c; border-radius: 6px; overflow: hidden; }
+#look .ps-keys .ps-key.on { border-color: #ffd35a; }
+#look .ps-keys button { border: 0; border-radius: 0; margin: 0; padding: 2px 7px; background: #1c1e29; color: #e6e8f0; font-size: 12px; cursor: pointer; }
+#look .ps-keys .ps-key.on button[data-kf] { background: rgba(255, 211, 90, 0.2); }
+#look .ps-keys button[data-kf-del] { color: #9aa0b4; padding: 2px 5px; border-left: 1px solid #343849; }
+#look .ps-keys i { color: #7d8398; font-style: normal; font-size: 12px; align-self: center; }
+#look .ps-ease { flex: 1; min-width: 0; background: #1c1e29; color: #fff; border: 1px solid #454a5c; border-radius: 6px; padding: 2px 4px; }
+#look .ps-scrub { flex: 1; }
 #look .ps-msg { color: #7ee2a0; font-size: 12px; margin-left: 6px; }
 body.posing #now { display: none; }
 #look .ps-frame { width: 56px; flex: none; background: #1c1e29; color: #fff; border: 1px solid #454a5c; border-radius: 6px; padding: 2px 4px; }
@@ -215,15 +260,32 @@ export function createPoseMode(onChange: () => void): PoseMode {
   let drag: string | null = null;
   let clipName = 'idle';
   let clipFrame = 0;
+  // 动作序列
+  let keys: PoseKey[] = (Array.isArray(saved.keys) ? saved.keys : [])
+    .filter((k) => k && Number.isFinite(k.f) && k.pose && typeof k.pose === 'object')
+    .map((k) => ({ f: k.f, pose: { ...k.pose }, ...(isEase(k.ease) && k.ease !== 'smooth' ? { ease: k.ease } : {}) }))
+    .sort((a, b) => a.f - b.f);
+  /** 「存为关键帧」要存到第几帧、怎么走到这一帧 */
+  let kfFrame = 0;
+  let kfEase: Ease = 'smooth';
+  /** 预览：循环播（从什么时候开始、放慢几倍），或者拖到某一帧定住。都没有 = 画正在摆的姿势 */
+  let playFrom: number | null = null;
+  let playSlow = 1;
+  let scrub: number | null = null;
 
   const save = (): void => {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ pose, sel, gear, bg, joints } satisfies Saved));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ pose, sel, gear, bg, joints, keys } satisfies Saved));
     } catch {
       /* 存不了就算了 */
     }
   };
-  const changed = (): void => {
+  /** keepPreview：这次改的是预览本身（播放、拖帧）；别的改动一律回到正在摆的姿势 */
+  const changed = (keepPreview = false): void => {
+    if (!keepPreview) {
+      playFrom = null;
+      scrub = null;
+    }
     save();
     sync();
     onChange();
@@ -266,6 +328,13 @@ export function createPoseMode(onChange: () => void): PoseMode {
       ${group(tr('远侧腿（_L）', 'Far leg (_L)'), ['thigh_L', 'shin_L', 'foot_L'])}
       <div class="ps-group">${tr('整体', 'Whole')}</div>
       ${EXTRAS.map((e) => row(e.key, e.name(), e.min, e.max)).join('')}
+      <h3>${tr('动作序列', 'Sequence')}<small>${tr('把摆好的姿势存成关键帧，预览整个动作', 'Store poses as keyframes and preview the whole move')}</small></h3>
+      <div class="lk-row"><span>${tr('帧号', 'Frame')}</span><input class="ps-frame" type="number" data-kf-frame min="0" max="${MAX_FRAME}" step="1"><button data-kf-store title="${tr('把现在的姿势存成这一帧的关键帧（这一帧已经有了就替换）', 'Store the current pose as the keyframe on this frame (replaces one already there)')}">${tr('存为关键帧', 'Store keyframe')}</button></div>
+      <div class="lk-row"><span title="${tr('从上一个关键帧到这一帧怎么走', 'How the motion gets from the previous keyframe to this one')}">${tr('走法', 'Easing')}</span><select class="ps-ease" data-kf-ease>${EASES.map((e) => `<option value="${e.id}">${e.name()}</option>`).join('')}</select></div>
+      <div class="ps-keys" data-kf-list></div>
+      <div class="lk-row"><span>${tr('预览', 'Preview')}</span><div class="lk-chips"><button data-kf-play="1">${tr('原速', '1×')}</button><button data-kf-play="2">1/2</button><button data-kf-play="4">1/4</button><button data-kf-play="12">1/12</button><button data-kf-stop>${tr('停', 'Stop')}</button></div></div>
+      <div class="lk-row"><span>${tr('拖着看', 'Scrub')}</span><input class="ps-scrub" type="range" data-kf-scrub min="0" max="0" step="1" value="0"><span data-kf-at style="width:auto"></span></div>
+      <div class="lk-chips"><button data-kf-load title="${tr('把上面「动作帧」里选的片段的所有关键帧载入进来（会替换现在的序列）', 'Load every keyframe of the clip chosen under “Clip frame” above (replaces the current sequence)')}">${tr('载入选中的片段', 'Load the chosen clip')}</button><button data-kf-copy="karate" title="${tr('整段按 animations.ts 的 clip(...) 写法复制，姿势换算成空手道基准的增量（大多数片段的写法）', 'Copy the whole sequence as clip(...) code for animations.ts, poses converted to Karate-based (how most clips are written)')}">${tr('复制片段代码（空手道基准）', 'Copy clip code (Karate-based)')}</button><button data-kf-copy="abs" title="${tr('姿势用这个站姿下的绝对角度（片段标了直接取值的骨骼用这个）', 'Poses as absolute angles in this stance (for bones a clip overrides directly)')}">${tr('复制片段代码（绝对角度）', 'Copy clip code (absolute)')}</button><button data-kf-clear>${tr('清空序列', 'Clear sequence')}</button></div>
       <h3>${tr('复制姿势', 'Copy pose')}<span class="ps-msg" data-msg></span></h3>
       <div class="lk-chips"><button data-copy="abs" title="${tr('这个站姿下的绝对局部角度', 'Absolute local angles in this stance')}">${tr('复制姿势 JSON', 'Copy pose JSON')}</button><button data-copy="karate" title="${tr('换算成以空手道站姿为基准的增量片段关键帧（animations.ts 里大多数片段的写法）', 'Converted to a keyframe for additive clips, relative to the Karate guard (how most clips in animations.ts are written)')}">${tr('复制为片段关键帧（空手道基准）', 'Copy as clip keyframe (Karate-based)')}</button></div>
       <textarea class="ps-json" data-json readonly></textarea>
@@ -301,6 +370,79 @@ export function createPoseMode(onChange: () => void): PoseMode {
         changed();
       }),
     );
+    // ---- 动作序列
+    const kfFrameInp = el.querySelector<HTMLInputElement>('[data-kf-frame]')!;
+    kfFrameInp.addEventListener('input', () => {
+      const v = Math.round(Number(kfFrameInp.value));
+      if (Number.isFinite(v)) kfFrame = Math.min(MAX_FRAME, Math.max(0, v));
+      sync();
+    });
+    const kfEaseSel = el.querySelector<HTMLSelectElement>('[data-kf-ease]')!;
+    kfEaseSel.addEventListener('change', () => {
+      if (!isEase(kfEaseSel.value)) return;
+      kfEase = kfEaseSel.value;
+      // 这一帧已经是关键帧：直接改它的走法，不用再点一次「存」
+      const at = keys.find((k) => k.f === kfFrame);
+      if (at) {
+        if (kfEase === 'smooth') delete at.ease;
+        else at.ease = kfEase;
+      }
+      changed(true);
+    });
+    el.querySelector('[data-kf-store]')!.addEventListener('click', () => {
+      const key: PoseKey = { f: kfFrame, pose: { ...pose }, ...(kfEase !== 'smooth' ? { ease: kfEase } : {}) };
+      keys = [...keys.filter((k) => k.f !== kfFrame), key].sort((a, b) => a.f - b.f);
+      changed();
+    });
+    el.querySelector<HTMLElement>('[data-kf-list]')!.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-kf], [data-kf-del]');
+      if (!t) return;
+      if (t.dataset.kfDel !== undefined) {
+        keys = keys.filter((_, i) => i !== Number(t.dataset.kfDel));
+      } else {
+        // 点一个关键帧：把它的姿势拿出来接着摆，帧号和走法也跟过来
+        const k = keys[Number(t.dataset.kf)];
+        if (!k) return;
+        pose = { ...k.pose };
+        kfFrame = k.f;
+        kfEase = k.ease ?? 'smooth';
+      }
+      changed();
+    });
+    el.querySelectorAll<HTMLElement>('[data-kf-play]').forEach((b) =>
+      b.addEventListener('click', () => {
+        if (keys.length < 2) return;
+        playSlow = Number(b.dataset.kfPlay) || 1;
+        playFrom = performance.now();
+        scrub = null;
+        changed(true);
+      }),
+    );
+    el.querySelector('[data-kf-stop]')!.addEventListener('click', () => changed());
+    const scrubInp = el.querySelector<HTMLInputElement>('[data-kf-scrub]')!;
+    scrubInp.addEventListener('input', () => {
+      if (keys.length < 2) return;
+      scrub = Number(scrubInp.value);
+      playFrom = null;
+      changed(true);
+    });
+    el.querySelector('[data-kf-load]')!.addEventListener('click', () => {
+      const name = el.querySelector<HTMLSelectElement>('[data-clip]')!.value;
+      const c = CLIPS[name];
+      if (!stance || !c) return;
+      const st = stance;
+      keys = c.keys.map((k) => ({ f: k.f, pose: fromStance(stancePose(st, name, k.f)), ...(k.ease && k.ease !== 'smooth' ? { ease: k.ease } : {}) }));
+      if (keys[0]) {
+        pose = { ...keys[0].pose };
+        kfFrame = keys[0].f;
+        kfEase = keys[0].ease ?? 'smooth';
+      }
+      changed();
+    });
+    el.querySelector('[data-kf-clear]')!.addEventListener('click', () => {
+      keys = [];
+      changed();
+    });
     el.querySelector('[data-shape-clear]')!.addEventListener('click', () => {
       pose = Object.fromEntries(Object.entries(pose).filter(([k]) => !isShapeKey(k)));
       changed();
@@ -360,11 +502,15 @@ export function createPoseMode(onChange: () => void): PoseMode {
       changed();
     });
     const msg = el.querySelector<HTMLElement>('[data-msg]')!;
-    el.querySelectorAll<HTMLElement>('[data-copy]').forEach((b) =>
+    el.querySelectorAll<HTMLElement>('[data-copy], [data-kf-copy]').forEach((b) =>
       b.addEventListener('click', () => {
         if (!stance) return;
-        const absolute = b.dataset.copy === 'abs';
-        const text = poseJson(absolute ? pose : toKarateFrame(pose, stance));
+        const st = stance;
+        const whole = b.dataset.kfCopy !== undefined;
+        if (whole && !keys.length) return;
+        const absolute = (b.dataset.copy ?? b.dataset.kfCopy) === 'abs';
+        const conv = (p: Pose): Pose => (absolute ? p : toKarateFrame(p, st));
+        const text = whole ? clipCode(keys, conv) : poseJson(conv(pose));
         const done = (ok: boolean) => {
           msg.textContent = ok ? tr('已复制', 'Copied') : tr('复制不了，请在下面的框里手动复制', 'Copy failed; copy it from the box below');
           setTimeout(() => (msg.textContent = ''), 1800);
@@ -411,6 +557,27 @@ export function createPoseMode(onChange: () => void): PoseMode {
     el.querySelectorAll<HTMLElement>('[data-bg]').forEach((b) => b.classList.toggle('on', b.dataset.bg === bg));
     el.querySelector('[data-gear]')?.classList.toggle('on', gear);
     el.querySelector('[data-joints]')?.classList.toggle('on', joints);
+    // 动作序列
+    const kfFrameInp = el.querySelector<HTMLInputElement>('[data-kf-frame]');
+    if (kfFrameInp && document.activeElement !== kfFrameInp) kfFrameInp.value = String(kfFrame);
+    const kfEaseSel = el.querySelector<HTMLSelectElement>('[data-kf-ease]');
+    if (kfEaseSel) kfEaseSel.value = kfEase;
+    const list = el.querySelector<HTMLElement>('[data-kf-list]');
+    if (list) {
+      list.innerHTML = keys.length
+        ? keys.map((k, i) => `<span class="ps-key${k.f === kfFrame ? ' on' : ''}"><button data-kf="${i}" title="${EASES.find((e) => e.id === (k.ease ?? 'smooth'))!.name()}">#${k.f}${k.ease && k.ease !== 'smooth' ? ` ${k.ease}` : ''}</button><button data-kf-del="${i}" title="${tr('删掉这个关键帧', 'Delete this keyframe')}">×</button></span>`).join('')
+        : `<i>${tr('还没有关键帧：摆好姿势，填帧号，点「存为关键帧」', 'No keyframes yet: pose the fighter, set a frame, press “Store keyframe”')}</i>`;
+    }
+    const last = keys.length ? keys[keys.length - 1].f : 0;
+    const scrubInp = el.querySelector<HTMLInputElement>('[data-kf-scrub]');
+    if (scrubInp) {
+      scrubInp.max = String(last);
+      scrubInp.disabled = keys.length < 2;
+      if (document.activeElement !== scrubInp || scrub === null) scrubInp.value = String(scrub ?? Math.min(kfFrame, last));
+    }
+    const at = el.querySelector<HTMLElement>('[data-kf-at]');
+    if (at) at.textContent = scrub !== null ? `#${scrub}` : playFrom !== null ? tr('播放中', 'Playing') : '';
+    el.querySelectorAll<HTMLElement>('[data-kf-play]').forEach((b) => b.classList.toggle('on', playFrom !== null && Number(b.dataset.kfPlay) === playSlow));
     const ta = el.querySelector<HTMLTextAreaElement>('[data-json]');
     // 框里显示的是绝对角度；刚按过「复制为片段关键帧」时显示的是换算后的，改了姿势再换回来
     if (ta) ta.value = poseJson(pose);
@@ -427,7 +594,16 @@ export function createPoseMode(onChange: () => void): PoseMode {
   };
   window.addEventListener('keydown', onKey);
 
+  /** 画面上现在该画哪个姿势：预览着就是序列里那一帧，不然是正在摆的 */
+  const shown = (): Pose => {
+    if (keys.length < 2 || (playFrom === null && scrub === null)) return pose;
+    const c = keysClip(keys);
+    const t = scrub ?? Math.min(c.length, (((performance.now() - playFrom!) * 0.06) / playSlow) % (c.length + PREVIEW_REST));
+    return sampleClip(c, t);
+  };
+
   const view = (): PoseView => {
+    const pose = shown();
     const sk = solvePose(pose);
     const st = stance;
     return {
