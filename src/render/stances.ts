@@ -1,4 +1,4 @@
-import { CLIPS, REF_POSES, TAICHI_GUARD, angleDiff, clipMeta, legs, lerpAngle, sampleClip } from './animations';
+import { CLIPS, REF_POSES, TAICHI_GUARD, angleDiff, clipMeta, legs, lerpAngle, sampleClip, strikeLimb } from './animations';
 import { limitJoints } from './ik';
 import { BONES, isShapeKey, type Pose } from './skeleton';
 import { tr } from '../i18n/lang';
@@ -155,9 +155,11 @@ export const STANCES: readonly Stance[] = [
     id: 'gunner', name: tr('枪斗术', 'Gun Kata'),
     desc: tr('立身侧站，枪收在大腿枪套里，手悬在枪套旁，放技能才拔枪', 'Upright and side-on, gun holstered on the thigh, hand hovering by it; drawn only for skills'),
     guard: {
-      ...G, torso: -86, neck: -4,
-      upper_arm_R: 168, forearm_R: -26, hand_R: 10, upper_arm_L: 132, forearm_L: -112, hand_L: 0,
-      ...legs(66, 22, 108, 12),
+      // 摆姿势工具里调的关键帧：两只手都收在身后一侧，前臂、远侧的手缩短一些（原来的手臂显得过长）
+      ...G, torso: -86, neck: -4, head: 0,
+      upper_arm_R: -157, forearm_R: -73, hand_R: 10, upper_arm_L: -173, forearm_L: -112, hand_L: 0,
+      thigh_R: 66, shin_R: 22, foot_R: -88, thigh_L: 108, shin_L: 12, foot_L: -120,
+      forearm_R_len: 0.74, forearm_L_len: 0.74, hand_L_len: 0.84,
     },
     idleRate: 1.1, idleAmp: 0.7, yaw: 26,
   }),
@@ -213,11 +215,11 @@ export function stancePose(st: Stance, clipName: string, frame: number): Pose {
     const [a, b, c, d] = meta.overrideIn;
     ow = Math.min(1, Math.max(0, (t - a) / (b - a)), Math.max(0, (d - t) / (d - c)));
   }
-  return limitJoints(additive(st, raw, meta.ref, amp, meta.override, ow));
+  return limitJoints(additive(st, raw, meta.ref, amp, meta.override, ow, strikeLimb(meta, t)));
 }
 
 /** ow：override 骨骼直接取值的权重（0 = 和其他骨骼一样做增量） */
-function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, override?: readonly string[], ow = 1): Pose {
+function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, override?: readonly string[], ow = 1, strike?: string): Pose {
   const base = ref === 'stand' ? st.guard : st.crouch;
   const refPose = REF_POSES[ref];
   const out: Pose = { rootX: (raw.rootX ?? 0) * amp, rootY: (raw.rootY ?? 0) * amp };
@@ -233,6 +235,17 @@ function additive(st: Stance, raw: Pose, ref: 'stand' | 'crouch', amp: number, o
     }
     const add = (base[n] ?? 0) + amp * angleDiff(refPose[n] ?? 0, r);
     out[n] = override?.includes(n) ? (ow >= 1 ? r : lerpAngle(add, r, ow)) : add;
+  }
+  // 站姿自己写的骨骼长度（枪斗术把前臂缩短）：乘到片段的伸缩上；片段直接取值的骨骼（枪技的整身姿势）按权重淡出，
+  // 所以枪技里手臂还是片段写的长度（枪口位置对得上弹道）。出招的那只手 / 脚也用原长（够得着判定框）
+  const side = strike?.slice(-2);
+  const limb = strike?.startsWith('arm') ? ['upper_arm', 'forearm', 'hand'] : ['thigh', 'shin', 'foot'];
+  for (const k in st.guard) {
+    if (!k.endsWith('_len')) continue;
+    const bone = k.slice(0, -4);
+    if (side && bone.endsWith(side) && limb.includes(bone.slice(0, -2))) continue;
+    const w = override?.includes(bone) ? ow : 0;
+    out[k] = (out[k] ?? 1) * (1 + (st.guard[k]! - 1) * (1 - w));
   }
   return out;
 }

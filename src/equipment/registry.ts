@@ -10,7 +10,7 @@ import { GEAR_SLOTS, gearDurability, type GearInputs } from '../logic/gear';
 import { bodyById, bodyStats } from '../data/bodies';
 import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
-import { canWear, ownedIds, ownedLoadout, ownedTieredItems, STARTER_LOADOUT } from './inventory';
+import { ownedTieredItems, replaceMissing, STARTER_LOADOUT } from './inventory';
 import { rimColor } from './rim';
 import { BOSS_TAG, COSMETIC_SLOTS, EQUIP_SLOTS, isBossItem, MOODS, PART_SHAPES, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
@@ -124,6 +124,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     ...(faces(p.faces) ? { faces: faces(p.faces) } : {}),
     ...(shapes(p.shapes) ? { shapes: shapes(p.shapes) } : {}),
     ...(typeof p.imageIn === 'string' && p.imageIn ? { imageIn: p.imageIn } : {}),
+    ...(typeof p.cover === 'string' && p.cover ? { cover: p.cover, ...(p.coverAll ? { coverAll: true } : {}) } : {}),
     ...(typeof p.image45In === 'string' && p.image45In ? { image45In: p.image45In } : {}),
     ...(typeof p.damaged === 'string' && p.damaged ? { damaged: p.damaged } : {}),
     ...(typeof p.broken === 'string' && p.broken ? { broken: p.broken } : {}),
@@ -406,7 +407,7 @@ export function loadoutBuild(l: Loadout, quick?: readonly string[], stance?: str
   return itemsBuild(loadoutItems(l), undefined, quick, stance, body, prefs);
 }
 
-const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.svg|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;
+const SAFE_IMAGE = /^(data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+|\/equipment\/[\w-]+\.(svg|png)|\/gear-assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(svg|png|webp)|\/api\/assets\/[a-z][a-z0-9_]*\/(side|quarter)\.(png|webp)(\?v=\d+)?)$/;
 const VALID_SLOTS = new Set(['head', 'torso', 'back', 'arms', 'hands', 'legs', 'feet', 'face', 'hair', 'skin']);
 
 /**
@@ -446,6 +447,16 @@ function safe45(part: EquipPart): EquipPart {
     const ok = Object.fromEntries(Object.entries(p.faces).filter(([, url]) => SAFE_IMAGE.test(url)));
     const { faces: _faces, ...rest } = p;
     p = Object.keys(ok).length ? { ...rest, faces: ok } : rest;
+  }
+  if (p.faces45) {
+    const ok = Object.fromEntries(Object.entries(p.faces45).filter(([, url]) => SAFE_IMAGE.test(url)));
+    const { faces45: _faces45, ...rest } = p;
+    p = Object.keys(ok).length ? { ...rest, faces45: ok } : rest;
+  }
+  // 轮廓图（裁躯体用）：不合格的去掉（躯体就不裁了）
+  if (p.cover && !SAFE_IMAGE.test(p.cover)) {
+    const { cover: _cover, coverAll: _all, ...rest } = p;
+    p = rest;
   }
   // 内侧图：不合格的去掉（退回两侧都用外侧图）
   if ((p.imageIn && !SAFE_IMAGE.test(p.imageIn)) || (p.image45In && !SAFE_IMAGE.test(p.image45In))) {
@@ -489,10 +500,9 @@ export const DEFAULT_LOADOUTS: [Loadout, Loadout] = [
 export function loadLoadouts(allowBoss = false): [Loadout, Loadout] {
   const v = readJson<[Loadout, Loadout] | null>(LOADOUT_KEY, null);
   if (!Array.isArray(v) || v.length !== 2) return structuredClone(DEFAULT_LOADOUTS);
-  // 管理员调试时、训练场里（allowBoss）可以穿 BOSS 装备、没拥有的装备；别的模式下存档里的一律去掉，
-  // 自己（P1）没拥有的装备换回初始装备（equipment/inventory.ts）
+  // 管理员调试时、训练场里（allowBoss）可以穿 BOSS 装备；别的模式下存档里的一律去掉
   if (isAdmin() || allowBoss) return v;
-  return [ownedLoadout(withoutBossGear(v[0] ?? {}), ownedIds(), findItem), withoutBossGear(v[1] ?? {})];
+  return [withoutBossGear(replaceMissing(v[0] ?? {}, findItem)), withoutBossGear(replaceMissing(v[1] ?? {}, findItem))];
 }
 
 export function saveLoadouts(l: [Loadout, Loadout]): void {
@@ -539,20 +549,6 @@ export function buildEquipView(items: readonly EquipItem[], wieldHand?: WieldHan
 /** 玩家能选的这个部位的装备（BOSS 装备不列；管理员调试用，也列出来） */
 export function slotItems(slot: EquipSlot, admin = isAdmin()): EquipItem[] {
   return getAllItems().filter((it) => it.slot === slot && (admin || !isBossItem(it)));
-}
-
-/** 自己（P1）的配装里这个部位能选的：拥有的 + 初始装备 + 自己做的 + 外观。all = 不限（管理员、训练场） */
-export function wearableItems(slot: EquipSlot, all = isAdmin()): EquipItem[] {
-  const list = slotItems(slot, all);
-  if (all) return list;
-  const owned = ownedIds();
-  return list.filter((it) => canWear(it, owned));
-}
-
-/** 这个部位还有几件没拥有的（提示「去爬塔」用） */
-export function lockedCount(slot: EquipSlot): number {
-  const owned = ownedIds();
-  return slotItems(slot, false).filter((it) => !it.custom && !canWear(it, owned)).length;
 }
 
 /** 去掉配装里的 BOSS 装备：玩家的配装（存档、分享来的）不能穿 */

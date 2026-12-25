@@ -9,8 +9,8 @@ import { openShareDialog } from '../account/ui';
 import { selectableKits } from '../data/kits';
 import { isAdmin } from '../account/admin';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
-import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, lockedCount, slotItems, stanceAllows, wearSet, wearableItems, wearingSet } from '../equipment/registry';
-import { ownedIds, ownedLoadout } from '../equipment/inventory';
+import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems, stanceAllows, wearSet, wearingSet } from '../equipment/registry';
+import { isStarred } from '../equipment/inventory';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -180,8 +180,7 @@ export class LoadoutPanel {
         const kit = selectableKits(this.boss).find((k) => k.id === sel.value);
         if (!kit) return;
         const p = Number(sel.dataset.kit);
-        // 自己（P1）只能穿拥有的：套装里没拿到的那几件换回初始装备 / 空着
-        this.loadouts[p] = p === 0 && !this.boss ? ownedLoadout(kit.loadout, ownedIds(), findItem) : structuredClone(kit.loadout);
+        this.loadouts[p] = structuredClone(kit.loadout);
         // 套装自带站姿（大师马是太极）：一起换上
         if (kit.stance) this.stances[Number(sel.dataset.kit)] = kit.stance;
         this.handlers.onPreview(structuredClone(this.loadouts), [...this.stances]);
@@ -272,9 +271,9 @@ export class LoadoutPanel {
     this.root.querySelector('[data-act="close"]')!.addEventListener('click', () => this.handlers.onClose());
   }
 
-  /** 这一边能选到的装备（自己只列拥有的；站姿不让背的不算） */
+  /** 这一边能选到的装备（站姿不让背的不算） */
   private options(p: 0 | 1, slot: EquipSlot) {
-    return (p === 0 && !this.boss ? wearableItems(slot, false) : slotItems(slot, this.boss)).filter((it) => stanceAllows(it, this.stances[p]));
+    return slotItems(slot, this.boss).filter((it) => stanceAllows(it, this.stances[p]));
   }
 
   /** 穿上现在这个躯体的绑定套装（选不到的那几件跳过） */
@@ -287,14 +286,11 @@ export class LoadoutPanel {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
       // 剑客低架的背部只列剑（stanceAllows）
-      // 自己（P1）只列拥有的（equipment/inventory.ts）；P2 和训练场、管理员不限
-      const mine = p === 0 && !this.boss;
-      const locked = mine && !COSMETIC_SLOTS.has(slot.id) ? lockedCount(slot.id) : 0;
-      const opts = (mine ? wearableItems(slot.id, false) : slotItems(slot.id, this.boss))
+      const opts = slotItems(slot.id, this.boss)
         .filter((it) => stanceAllows(it, this.stances[p]))
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
-          return `<option value="${esc(it.id)}"${sel}>${it.custom ? '★ ' : ''}${esc(it.name)}${COSMETIC_SLOTS.has(slot.id) ? '' : `　${statLine(it.stats)}${it.carry ? tr(` 助力${it.carry}%`, ` Carry ${it.carry}%`) : ''}`}</option>`;
+          return `<option value="${esc(it.id)}"${sel}>${isStarred(it) ? '★ ' : ''}${esc(it.name)}${COSMETIC_SLOTS.has(slot.id) ? '' : `　${statLine(it.stats)}${it.carry ? tr(` 助力${it.carry}%`, ` Carry ${it.carry}%`) : ''}`}</option>`;
         })
         .join('');
       // 外观部位：只改样子。没有内置的，从素材工作台导入方案包，或者在装备编辑器里自己做
@@ -317,9 +313,7 @@ export class LoadoutPanel {
                   .join(tr('、', ', ')),
             )}">${tr('穿回原配', 'Wear its set')}</button>`
           : '';
-      return `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">${tr('— 无 —', '— None —')}</option>${opts}${
-        locked ? `<option disabled>${tr(`还有 ${locked} 件没拿到 · 去爬塔`, `${locked} more to earn · climb the Tower`)}</option>` : ''
-      }</select></label>${setBtn}`;
+      return `<label${tip ? ` title="${esc(tip)}"` : ''}><span>${slot.name}</span><select data-p="${p}" data-slot="${slot.id}"><option value="">${tr('— 无 —', '— None —')}</option>${opts}</select></label>${setBtn}`;
     }).join('');
     const stanceOpts = STANCES.map(
       (s) => `<option value="${s.id}" title="${esc(s.desc)}"${s.id === this.stances[p] ? ' selected' : ''}>${esc(s.name)}</option>`,

@@ -364,6 +364,8 @@ export interface MoveData {
    * 蓄力：招式到第 at 帧时还按着出招的键（搓招按 P 就是任意拳，技能键使出的看技能键），就停在这一帧蓄力，
    * 松开才接着往下放；蓄满 full 帧自动放出。蓄满的这一招不能防御，伤害多 damage
    */
+  /** 一键连招收尾不选这一招（重狙：不蓄力是往上打的对空，连段里打不到地上的人） */
+  noAuto?: boolean;
   charge?: {
     at: number; full: number; damage: number;
     /**
@@ -1013,7 +1015,7 @@ const list: MoveData[] = [
     hitboxes: [],
     projectile: { frame: 13, x: SNIPE_UP.x, y: SNIPE_UP.y, w: 30, h: 12, vx: 1900, vy: 1500, life: 40, look: 'slug', pierce: true },
     charge: { at: 11, full: 36, damage: 50, aim: { vy: 0, x: SNIPE_FLAT.x, y: SNIPE_FLAT.y } },
-    advance: { from: 14, to: 28, vx: -600 },
+    advance: { from: 14, to: 28, vx: -600 }, noAuto: true,
     damage: 70, hitstun: 0, blockstun: 16, level: 'mid', hitstop: 12, knockdown: true,
     sound: { projectile: 'projectile' },
   },

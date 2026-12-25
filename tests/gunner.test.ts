@@ -239,6 +239,18 @@ describe('枪斗术：变形枪的外观', () => {
     expect(MOVES.su_gun_laser.wieldForm).toBe('cannon');
   });
 
+  it('一键连招（连按重拳）不拿重狙收尾：不蓄力是往上打的，连不上', () => {
+    const s = fight(full(), 60);
+    const used = new Set<string>();
+    for (let t = 0; t < 260; t++) {
+      step(s, [t % 6 === 0 ? IN.HP : 0, 0]);
+      if (s.fighters[0].move) used.add(s.fighters[0].move.id);
+    }
+    expect(used.has('sp_gun_snipe')).toBe(false);
+    expect(used.size).toBeGreaterThan(1);
+    expect(MOVES.sp_gun_snipe.noAuto).toBe(true);
+  });
+
   it('开火那一帧，枪口和子弹 / 光束出来的地方对得上（差不到 30 像素），枪口方向和弹道一致', () => {
     const st = stanceById('gunner');
     const b = gunner();

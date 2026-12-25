@@ -305,7 +305,8 @@ describe('装备卡片', () => {
 const BODY_BONES = SKIN_BONES.filter((b) => b !== 'head');
 
 describe('九套套装都重做过', () => {
-  it('每套都有自己的躯体（八段）和脸（四张表情、立绘）；体型规格写法规范；外观不改属性', async () => {
+  // 躯体只有三类：炎拳的矢量躯体、素体·女、素体·男（位图）。各套按性别穿素体，脸还是各自的
+  it('每套都穿着三类躯体之一，有自己的脸（四张表情、立绘）；体型规格写法规范；外观不改属性', async () => {
     const { KITS, kitLook } = await import('../src/data/kits');
     const { itemsArt, loadoutItems, loadoutStats } = await import('../src/equipment/registry');
     const { bodySpec } = await import('../src/data/bodies');
@@ -317,8 +318,11 @@ describe('九套套装都重做过', () => {
       const skinItem = items.find((i) => i.slot === 'skin')!;
       const face = items.find((i) => i.slot === 'face')!;
       expect(skinItem && face, kit.id).toBeTruthy();
-      seen.add(skinItem.id).add(face.id);
-      expect(skinItem.parts.map((p) => p.slot), kit.id).toEqual(BODY_BONES);
+      seen.add(face.id);
+      expect(['fl_body', 'gc_base', 'gm_base'], kit.id).toContain(skinItem.id);
+      expect(skinItem.id === 'fl_body', kit.id).toBe(kit.id === 'flame');
+      // 八段都有图（位图素体的躯干多一张垫在后面的脖子）
+      expect([...new Set(skinItem.parts.map((p) => p.slot))], kit.id).toEqual(BODY_BONES);
       expect(skinItem.parts.every((p) => p.layer === 'body'), kit.id).toBe(true);
       expect(skinItem.parts.filter((p) => p.symmetric).map((p) => p.slot), kit.id).toEqual(BODY_BONES.filter((b) => b.endsWith('_R')));
       expect(face.parts.map((p) => [p.slot, p.layer]), kit.id).toEqual([['head', 'body']]);
@@ -332,11 +336,11 @@ describe('九套套装都重做过', () => {
       expect(loadoutStats(kit.loadout, kitLook(kit).body), kit.id).toEqual(loadoutStats(gearOnly, kitLook(kit).body));
       // 联机发得过去
       const sent = sanitizeRemoteItems(items);
-      expect(sent.find((i) => i.slot === 'skin')!.parts.length, kit.id).toBe(8);
+      expect(sent.find((i) => i.slot === 'skin')!.parts.length, kit.id).toBe(skinItem.parts.length);
       expect(sent.find((i) => i.slot === 'face')!.parts[0].faces, kit.id).toEqual(face.parts[0].faces);
       expect(sent.find((i) => i.slot === 'face')!.art, kit.id).toBe(face.art);
     }
-    expect(seen.size).toBe(kits.length * 2);
+    expect(seen.size).toBe(kits.length);
   });
 
   it('炎拳：头发会飘，头冠画在头发上面（不管配装里写的先后）', async () => {

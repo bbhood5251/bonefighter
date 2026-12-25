@@ -1,7 +1,7 @@
 import { type DataKey, dataKey, noteLocalChange } from '../account/session';
 import { BUILTIN_ITEMS } from '../data/equipment';
 import { toEquip } from '../tower/run';
-import { COSMETIC_SLOTS, type EquipItem, type EquipSlot, type Loadout } from './types';
+import type { EquipItem, EquipSlot, Loadout } from './types';
 
 // 背包：玩家拥有的装备。现在只有爬塔（一局结束时把这一局拿到的装备放进来），以后别的玩法也往这里加（source 区分来源）。
 // 登录后跟着账户同步（account/session 的 DATA_KEYS）。
@@ -9,14 +9,12 @@ import { COSMETIC_SLOTS, type EquipItem, type EquipSlot, type Loadout } from './
 // 一件拥有的装备 = 内置装备 + 强化阶数。0 阶就是那件内置装备本身（id 一样）；强化过的是单独一件（id = own_<内置id>_t<阶>），
 // 属性照爬塔里的算（tower/run.ts 的 tierBonus），所有模式都这样穿。同一件同一阶拿到多次只记一条，count 加一。
 //
-// 自己的配装（P1）里 7 个装备部位只能穿：拥有的 + 初始装备（STARTER_LOADOUT）+ 自己做的 ★ 装备；脸、发型、躯体随便选。
-// 管理员和训练场不限。
+// 内置装备谁都能直接选（BOSS 装备除外）；强化过的（★）只有爬塔拿到了才有，拿到后所有配装里都能选。
 
 const KEY: DataKey = 'bf.inventory';
 
-/** 新玩家一开始就有的装备（也是 P1 的默认配装） */
+/** P1 的默认配装 */
 export const STARTER_LOADOUT: Loadout = { hands: 'gauntlet_flame', head: 'crown_flame', feet: 'boots_wind' };
-const STARTER_IDS: ReadonlySet<string> = new Set(Object.values(STARTER_LOADOUT));
 
 /** 装备从哪来：tower = 爬塔。以后加别的来源往这里加（存档里认不得的来源原样留着） */
 export type OwnedSource = 'tower' | (string & {});
@@ -116,30 +114,17 @@ export function ownedTieredItems(): EquipItem[] {
   return cacheItems;
 }
 
-export function ownedIds(list: readonly OwnedItem[] = loadInventory()): Set<string> {
-  return new Set(list.map((o) => o.id));
+/** 名字前面要不要标 ★：自己做的装备、爬塔拿到的强化装备 */
+export function isStarred(it: Pick<EquipItem, 'id' | 'custom'>): boolean {
+  return !!it.custom || it.id.startsWith('own_');
 }
 
-/** 不用拥有也能穿的：外观部位、自己做的 ★ 装备、初始装备 */
-export function isFreeItem(it: Pick<EquipItem, 'id' | 'slot' | 'custom'>): boolean {
-  return COSMETIC_SLOTS.has(it.slot) || !!it.custom || STARTER_IDS.has(it.id);
-}
-
-export function canWear(it: Pick<EquipItem, 'id' | 'slot' | 'custom'>, owned: ReadonlySet<string>): boolean {
-  return isFreeItem(it) || owned.has(it.id);
-}
-
-/**
- * 把配装里穿不了的换掉：换回这个部位的初始装备，没有就空着。
- * 背包里强化过的那件（own_…）不在了就找不到，也算穿不了；别的找不到的 id 原样留着（交给别处处理坏数据）
- */
-export function ownedLoadout(l: Loadout, owned: ReadonlySet<string>, find: (id: string) => EquipItem | undefined): Loadout {
+/** 配装里的强化装备（own_…）不在背包里了（比如换了账户）：换回没强化的那件。别的 id 原样留着 */
+export function replaceMissing(l: Loadout, find: (id: string) => EquipItem | undefined): Loadout {
   const out: Loadout = {};
   for (const [slot, id] of Object.entries(l) as [EquipSlot, string][]) {
     if (!id) continue;
-    const it = find(id);
-    if (it ? canWear(it, owned) : !id.startsWith('own_')) out[slot] = id;
-    else if (STARTER_LOADOUT[slot]) out[slot] = STARTER_LOADOUT[slot];
+    out[slot] = find(id) ? id : id.replace(/^own_(.+)_t\d+$/, '$1');
   }
   return out;
 }

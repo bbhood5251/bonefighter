@@ -93,38 +93,28 @@ function hairStyle(k: string, name: string, pivot: [number, number], sway = 0): 
 }
 
 /**
- * 外观部位（只改样子，不带属性和标签）：十套玩家套装各有自己的躯体和脸，有的还有发型
+ * 外观部位（只改样子，不带属性和标签）：各套玩家套装有自己的脸，有的还有发型；躯体只有三类——炎拳的（矢量）、素体·女、素体·男（位图，见 CUT_BASE / CUT_MALE）
  * （驱魔士、法师的头发是她们的头部装备；动力甲的驾驶员剃了光头）
  */
 const COSMETICS: EquipItem[] = [
   bodySkin('fl', '炎拳·武者之躯'),
   faceOf('fl', '炎拳·火纹脸'),
   hairStyle('fl', '炎拳·烈焰发', [32, 52], 0.3),
-  bodySkin('nj', '忍者·夜行衣'),
   faceOf('nj', '忍者·蒙面'),
   hairStyle('nj', '忍者·短刺头', [32, 52], 0.15),
-  bodySkin('jg', '重装·壮汉'),
   faceOf('jg', '重装·络腮胡'),
   hairStyle('jg', '重装·寸头', [32, 52]),
-  bodySkin('bw', '盾卫·老兵'),
   faceOf('bw', '盾卫·白胡子'),
   hairStyle('bw', '盾卫·花白短发', [32, 52]),
-  bodySkin('pa', '动力甲·驾驶员'),
   faceOf('pa', '动力甲·条码纹'),
-  bodySkin('mb', '铁舞·竞速服'),
   faceOf('mb', '铁舞·少女'),
   hairStyle('mb', '铁舞·品红短发', [32, 52], 0.25),
-  bodySkin('bl', '血爪·苍白之躯'),
   faceOf('bl', '血爪·血痕'),
   hairStyle('bl', '血爪·白色长发', [44, 36], 0.5),
-  modeled(bodySkin('ex', '驱魔士·内衬'), EX_3D, ['ex_torso', 'ex_pelvis', 'ex_upper_arm', 'ex_forearm', 'ex_hand', 'ex_thigh_skin', 'ex_shin', 'ex_foot']),
   modeled(faceOf('ex', '驱魔士·蓝瞳'), EX_3D, ['ex_head']),
-  bodySkin('cm', '法师·贴身短衣'),
   faceOf('cm', '法师·琥珀瞳'),
-  bodySkin('hy', '混元·太极拳手'),
   faceOf('hy', '混元·清眉'),
   hairStyle('hy', '混元·发髻', [32, 52]),
-  bodySkin('gs', '苍星·作战服'),
   faceOf('gs', '苍星·碧瞳'),
   hairStyle('gs', '苍星·银蓝马尾', [44, 44], 0.5),
 ];
@@ -150,29 +140,18 @@ const COSMETICS: EquipItem[] = [
  * 图由 scratchpad 里的 cut.py 从设定图裁出来（每个游戏像素 4 个像素），挂点是图片像素
  */
 const CUT_TEST: EquipItem[] = [
-  // set = 绑定套装：这个躯体原配的脸、发型和七个部位的装备
-  { id: 'gc_body', name: '苍星·裁剪躯体', slot: 'skin', stats: NO_STATS, tags: [], set: { face: 'gc_face', hair: 'gc_hair', head: 'gc_headset', torso: 'gc_jacket', back: 'gc_cell', arms: 'gc_terminal', hands: 'gc_gloves', legs: 'gc_kneepad', feet: 'gc_boots' }, parts: [
-    { slot: 'torso', image: '/equipment/gc_torso.png', image45: '/equipment/gc_torso.png', pivot: [61,199], offset: [0, 0], scale: 0.25, layer: 'body', rim: '#3ad0ff', rotation: 90 },
-    { slot: 'pelvis', image: '/equipment/gc_pelvis.png', image45: '/equipment/gc_pelvis.png', pivot: [69,40], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff' },
-    { slot: 'upper_arm_R', image: '/equipment/gc_upper_arm.png', image45: '/equipment/gc_upper_arm.png', pivot: [66,47], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
-    { slot: 'forearm_R', image: '/equipment/gc_forearm.png', image45: '/equipment/gc_forearm.png', pivot: [17,26], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
-    { slot: 'hand_R', image: '/equipment/gc_hand.png', image45: '/equipment/gc_hand_q.png', pivot: [13,27], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true, imageIn: '/equipment/gc_hand_grip.png', shapes: { open: { image: '/equipment/gc_hand_open.png', imageIn: '/equipment/gc_hand_open_in.png' }, grip: { image: '/equipment/gc_hand_grip.png' } } },
-    { slot: 'thigh_R', image: '/equipment/gc_thigh.png', image45: '/equipment/gc_thigh.png', pivot: [17,35], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
-    { slot: 'shin_R', image: '/equipment/gc_shin.png', image45: '/equipment/gc_shin.png', pivot: [35,33], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true },
-    { slot: 'foot_R', image: '/equipment/gc_foot.png', image45: '/equipment/gc_foot_q.png', pivot: [30,34], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'body', rim: '#3ad0ff', symmetric: true, shapes: { point: { image: '/equipment/gc_foot_point.png' } } },
-  ] },
   // 占位裙子（可选的一件，验证「跟着大腿摆」）：前后两片挂在骨盆上，各跟一条大腿
   { id: 'gc_skirt', name: '苍星·占位裙', slot: 'legs', stats: NO_STATS, tags: [], parts: [
     { slot: 'pelvis', image: '/equipment/gc_skirt_back.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'back', k: 0.55 } },
     { slot: 'pelvis', image: '/equipment/gc_skirt_front.png', pivot: [80, 20], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', follow: { side: 'front', k: 0.6 } },
   ] },
-  // 画在身上、还拆不下来的五件：没有图（parts 空着），只带属性和标签（照 CUT_LIKE 抄苍星枪手同部位的那件）
-  { id: 'gc_headset', name: '苍星·裁剪耳机', slot: 'head', stats: NO_STATS, tags: [], parts: [] },
-  { id: 'gc_jacket', name: '苍星·裁剪外套', slot: 'torso', stats: NO_STATS, tags: [], parts: [] },
+  // 从设定图上拆下来的衣服（scratchpad 的 gear.py：去掉肤色、小腿拆成护膝段和靴筒段、头上只留耳机），盖在素体上；电池匣还画在外套里，没有图。属性和标签照 CUT_LIKE 抄苍星枪手同部位的那件
+  { id: 'gc_headset', name: '苍星·裁剪耳机', slot: 'head', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_e_headset.png', image45: '/equipment/gc_e_headset.png', pivot: [77,113], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 90 }] },
+  { id: 'gc_jacket', name: '苍星·裁剪外套', slot: 'torso', stats: NO_STATS, tags: [], parts: [{ slot: 'torso', image: '/equipment/gc_e_torso.png', image45: '/equipment/gc_e_torso.png', cover: '/equipment/gc_torso.png', pivot: [61,199], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 90 }, { slot: 'upper_arm_R', image: '/equipment/gc_e_upper_arm.png', image45: '/equipment/gc_e_upper_arm.png', cover: '/equipment/gc_upper_arm.png', pivot: [66,47], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true }] },
   { id: 'gc_cell', name: '苍星·裁剪电池匣', slot: 'back', stats: NO_STATS, tags: [], parts: [] },
-  { id: 'gc_gloves', name: '苍星·裁剪手套', slot: 'hands', stats: NO_STATS, tags: [], parts: [] },
-  { id: 'gc_kneepad', name: '苍星·裁剪护膝', slot: 'legs', stats: NO_STATS, tags: [], parts: [] },
-  { id: 'gc_boots', name: '苍星·裁剪战靴', slot: 'feet', stats: NO_STATS, tags: [], parts: [] },
+  { id: 'gc_gloves', name: '苍星·裁剪手套', slot: 'hands', stats: NO_STATS, tags: [], parts: [{ slot: 'forearm_R', image: '/equipment/gc_e_forearm.png', image45: '/equipment/gc_e_forearm.png', cover: '/equipment/gc_forearm.png', pivot: [17,26], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true }, { slot: 'hand_R', image: '/equipment/gc_e_hand.png', image45: '/equipment/gc_e_hand_q.png', pivot: [13,27], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true, imageIn: '/equipment/gc_e_hand_grip.png', shapes: { open: { image: '/equipment/gc_e_hand_open.png', imageIn: '/equipment/gc_e_hand_open_in.png' }, grip: { image: '/equipment/gc_e_hand_grip.png' } } }] },
+  { id: 'gc_kneepad', name: '苍星·裁剪护膝', slot: 'legs', stats: NO_STATS, tags: [], parts: [{ slot: 'pelvis', image: '/equipment/gc_e_pelvis.png', image45: '/equipment/gc_e_pelvis.png', cover: '/equipment/gc_pelvis.png', coverAll: true, pivot: [69,40], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0 }, { slot: 'thigh_R', image: '/equipment/gc_e_thigh.png', image45: '/equipment/gc_e_thigh.png', cover: '/equipment/gc_thigh.png', pivot: [17,35], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true }, { slot: 'shin_R', image: '/equipment/gc_e_shin_pad.png', image45: '/equipment/gc_e_shin_pad.png', cover: '/equipment/gc_m_shin_pad.png', pivot: [35,33], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true }] },
+  { id: 'gc_boots', name: '苍星·裁剪战靴', slot: 'feet', stats: NO_STATS, tags: [], parts: [{ slot: 'shin_R', image: '/equipment/gc_e_shin_boot.png', image45: '/equipment/gc_e_shin_boot.png', cover: '/equipment/gc_m_shin_boot.png', pivot: [35,33], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true }, { slot: 'foot_R', image: '/equipment/gc_e_foot.png', image45: '/equipment/gc_e_foot_q.png', pivot: [30,34], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 0, symmetric: true, shapes: { point: { image: '/equipment/gc_e_foot_point.png' } } }] },
   // 从躯体上拆下来的终端：只戴在靠镜头那条前臂上
   { id: 'gc_terminal', name: '苍星·裁剪终端', slot: 'arms', stats: NO_STATS, tags: [], parts: [{ slot: 'forearm_R', image: '/equipment/gc_terminal.png', image45: '/equipment/gc_terminal.png', pivot: [16,23], offset: [0, 0], rotation: 0, scale: 0.25, layer: 'over', rim: '#3ad0ff' }] },
   { id: 'gc_face', name: '苍星·裁剪头', slot: 'face', stats: NO_STATS, tags: [], parts: [{ slot: 'head', image: '/equipment/gc_head.png', image45: '/equipment/gc_head_q.png', pivot: [77,113], offset: [0, 0], scale: 0.25, layer: 'body', rim: '#3ad0ff', rotation: 90 }] },
@@ -184,6 +163,69 @@ const CUT_LIKE: Record<string, string> = {
   gc_headset: 'gs_headset', gc_jacket: 'gs_jacket', gc_cell: 'gs_cell', gc_terminal: 'gs_terminal',
   gc_gloves: 'gs_gloves', gc_kneepad: 'gs_kneepad', gc_skirt: 'gs_kneepad', gc_boots: 'gs_boots',
 };
+
+
+
+
+
+
+
+
+/**
+ * 裁剪素体（试验）：只有身体、不带装备的位图躯体，装备照常盖在上面。脸（带表情）和头发是绑定的两件，可以换。
+ * 原画照 docs/cutout-body-prompt.md 的提示词出，部件是分开画的，裁剪脚本只抠底、摆正、缩放（每个游戏像素 4 个像素）
+ */
+const CUT_BASE: EquipItem[] = [
+  { id: 'gc_base', name: '素体·女', slot: 'skin', stats: NO_STATS, tags: [], set: { face: 'gc_base_face', hair: 'gc_base_hair' }, parts: [
+    // 脖子：躯干的图领口很高、头只带一小截脖子，头一歪中间就空了——补一根肤色的圆柱，挂在躯干顶上、垫在躯干图的后面（先画）。不挂在 neck 上：那不是能放装备图的插槽
+    { slot: 'torso', image: '/equipment/gc_b_neck.png', image45: '/equipment/gc_b_neck.png', pivot: [16,18], offset: [44, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: false },
+    { slot: 'torso', image: '/equipment/gc_b_torso.png', image45: '/equipment/gc_b_torso.png', pivot: [60,195], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 },
+    { slot: 'pelvis', image: '/equipment/gc_b_pelvis.png', image45: '/equipment/gc_b_pelvis.png', pivot: [59,68], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0 },
+    { slot: 'upper_arm_R', image: '/equipment/gc_b_upper_arm.png', image45: '/equipment/gc_b_upper_arm.png', pivot: [12,23], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'forearm_R', image: '/equipment/gc_b_forearm.png', image45: '/equipment/gc_b_forearm.png', pivot: [12,22], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'hand_R', image: '/equipment/gc_b_hand.png', image45: '/equipment/gc_b_hand.png', pivot: [6,31], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true, imageIn: '/equipment/gc_b_hand_in.png', shapes: { open: { image: '/equipment/gc_b_hand_open.png', imageIn: '/equipment/gc_b_hand_open_in.png' }, grip: { image: '/equipment/gc_b_hand_grip.png' } } },
+    { slot: 'thigh_R', image: '/equipment/gc_b_thigh.png', image45: '/equipment/gc_b_thigh.png', pivot: [26,39], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'shin_R', image: '/equipment/gc_b_shin.png', image45: '/equipment/gc_b_shin.png', pivot: [23,26], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'foot_R', image: '/equipment/gc_b_foot.png', image45: '/equipment/gc_b_foot_q.png', pivot: [17,26], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true, imageIn: '/equipment/gc_b_foot_in.png', shapes: { point: { image: '/equipment/gc_b_foot_point.png' } } },
+  ] },
+  { id: 'gc_base_face', name: '蓝瞳少女', slot: 'face', stats: NO_STATS, tags: [], parts: [
+    // 整颗头（带脸）：图层 body = 代替用代码画的头。头不放在躯体里——换一张脸时，躯体自带的头会从后面露出来
+    { slot: 'head', image: '/equipment/gc_b_face.png', image45: '/equipment/gc_b_face_q.png', pivot: [61,115], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90, faces: { attack: '/equipment/gc_b_face_attack.png', hurt: '/equipment/gc_b_face_hurt.png', down: '/equipment/gc_b_face_hurt.png', win: '/equipment/gc_b_face_win.png' }, faces45: { win: '/equipment/gc_b_face_win_q.png' } },
+  ] },
+  // 马尾在整个人后面（会飘），头顶和刘海盖在头上
+  { id: 'gc_base_hair', name: '白色高马尾', slot: 'hair', stats: NO_STATS, tags: [], parts: [
+    { slot: 'head', image: '/equipment/gc_b_hair_tail.png', image45: '/equipment/gc_b_hair_tail.png', pivot: [112,102], offset: [0, 0], scale: 0.25, layer: 'behind', rotation: 90, sway: 0.5 },
+    { slot: 'head', image: '/equipment/gc_b_hair_top.png', image45: '/equipment/gc_b_hair_top.png', pivot: [64,126], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 90 },
+  ] },
+];
+
+
+
+
+
+
+
+// 素体·男：身体裁自一张侧面部件图，头、表情、头发裁自另一张（肤色调成一样的）。生成脚本不在仓库里，挂点是量出来的
+const CUT_MALE: EquipItem[] = [
+  { id: 'gm_base', name: '素体·男', slot: 'skin', stats: NO_STATS, tags: [], set: { face: 'gm_base_face', hair: 'gm_base_hair' }, parts: [
+    { slot: 'torso', image: '/equipment/gm_b_neck.png', image45: '/equipment/gm_b_neck.png', pivot: [20,22], offset: [44, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: false },
+    { slot: 'torso', image: '/equipment/gm_b_torso.png', image45: '/equipment/gm_b_torso.png', pivot: [57,214], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90 },
+    { slot: 'pelvis', image: '/equipment/gm_b_pelvis.png', image45: '/equipment/gm_b_pelvis.png', pivot: [59,44], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0 },
+    { slot: 'upper_arm_R', image: '/equipment/gm_b_upper_arm.png', image45: '/equipment/gm_b_upper_arm.png', pivot: [23,27], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'forearm_R', image: '/equipment/gm_b_forearm.png', image45: '/equipment/gm_b_forearm.png', pivot: [19,24], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'hand_R', image: '/equipment/gm_b_hand.png', image45: '/equipment/gm_b_hand.png', pivot: [8,24], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true, imageIn: '/equipment/gm_b_hand_in.png', shapes: { open: { image: '/equipment/gm_b_hand_open.png', imageIn: '/equipment/gm_b_hand_open_in.png' }, grip: { image: '/equipment/gm_b_hand_grip.png' } } },
+    { slot: 'thigh_R', image: '/equipment/gm_b_thigh.png', image45: '/equipment/gm_b_thigh.png', pivot: [36,36], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'shin_R', image: '/equipment/gm_b_shin.png', image45: '/equipment/gm_b_shin.png', pivot: [28,28], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true },
+    { slot: 'foot_R', image: '/equipment/gm_b_foot.png', image45: '/equipment/gm_b_foot.png', pivot: [28,19], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 0, symmetric: true, shapes: { point: { image: '/equipment/gm_b_foot_point.png' } } },
+  ] },
+  { id: 'gm_base_face', name: '灰瞳青年', slot: 'face', stats: NO_STATS, tags: [], parts: [
+    // 整颗头（带脸）：图层 body = 代替用代码画的头。头不放在躯体里——换一张脸时，躯体自带的头会从后面露出来
+    { slot: 'head', image: '/equipment/gm_b_face.png', image45: '/equipment/gm_b_face_q.png', pivot: [37,109], offset: [0, 0], scale: 0.25, layer: 'body', rotation: 90, faces: { attack: '/equipment/gm_b_face_attack.png', hurt: '/equipment/gm_b_face_hurt.png', down: '/equipment/gm_b_face_hurt.png', win: '/equipment/gm_b_face_win.png' }, faces45: { attack: '/equipment/gm_b_face_attack_q.png', hurt: '/equipment/gm_b_face_hurt_q.png', down: '/equipment/gm_b_face_hurt_q.png', win: '/equipment/gm_b_face_win_q.png' } },
+  ] },
+  { id: 'gm_base_hair', name: '黑色短碎发', slot: 'hair', stats: NO_STATS, tags: [], parts: [
+    { slot: 'head', image: '/equipment/gm_b_hair.png', image45: '/equipment/gm_b_hair_q.png', pivot: [42,117], pivot45: [54,122], offset: [0, 0], scale: 0.25, layer: 'over', rotation: 90 },
+  ] },
+];
 
 /**
  * BOSS 装备（标签 boss，见 equipment/types.ts 的 BOSS_TAG）：只给 BOSS 角色穿，玩家选不到、爬塔不掉。
@@ -374,6 +416,8 @@ const ITEMS: EquipItem[] = [
   ...BOSS_GEAR,
   // 位图裁剪的试验角色放在最后
   ...CUT_TEST,
+  ...CUT_BASE,
+  ...CUT_MALE,
 ];
 
 /**

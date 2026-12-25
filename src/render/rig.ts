@@ -2,7 +2,7 @@ import type { EquipPart, EquipView, Mood, PartShape } from '../equipment/types';
 import { defaultFace, drawFace, type Face } from './face';
 import type { BodyShape } from '../data/bodies';
 import { drawFemalePart } from './bodyFemale';
-import { getImage, getRimImage, getShadedImage, getWornImage } from './images';
+import { getClippedImage, getImage, getRimImage, getShadedImage, getWornImage, type ClipMask } from './images';
 import type { WearMap } from './wear';
 import { SLOTS, SLOTS_TURNED, projectSkeleton, yawView, type Attachment, type BoneView, type BoneWorld, type Paint, type SolvedSkeleton, type YawView } from './skeleton';
 
@@ -105,6 +105,38 @@ export function footPointed(sk: SolvedSkeleton, side: 'R' | 'L'): boolean {
   return d > FOOT_POINT_DEG;
 }
 
+/**
+ * 脚踝能弯到哪儿（度，0 = 平踩、和小腿垂直，90 = 绷直、和小腿成一条线）。动作是按矢量的小短脚写的，
+ * 有的会把脚往后折过小腿的延长线、或者脚尖勾得贴上小腿；画成写实的脚（位图素体）就像折断了。
+ * 所以超出这个范围的部分只转 ANKLE_GIVE 那么多：弯得越狠收得越多，范围以内的一点不动。只管画，不进模拟。
+ */
+const ANKLE_MIN = -28;
+const ANKLE_MAX = 80;
+const ANKLE_GIVE = 0.15;
+
+/** 脚相对小腿该画成多少度（输入、输出都是上面那个量） */
+export function ankleEase(d: number): number {
+  if (d > ANKLE_MAX) return ANKLE_MAX + (d - ANKLE_MAX) * ANKLE_GIVE;
+  if (d < ANKLE_MIN) return ANKLE_MIN + (d - ANKLE_MIN) * ANKLE_GIVE;
+  return d;
+}
+
+/** 穿着位图躯体的脚：把弯过头的脚踝收回来（返回新的骨架，原来的不动；没有要收的就原样返回） */
+function easeAnkles(sk: SolvedSkeleton, equip: EquipView | null): SolvedSkeleton {
+  let out = sk;
+  for (const side of ['R', 'L'] as const) {
+    const foot = sk[`foot_${side}`];
+    const shin = sk[`shin_${side}`];
+    if (!foot || !shin || !equip?.[`foot_${side}`]?.body.some((p) => p.scale < 1)) continue;
+    const d = ((((foot.angle - shin.angle + 90) % 360) + 540) % 360) - 180;
+    const e = ankleEase(d);
+    if (e === d) continue;
+    if (out === sk) out = { ...sk };
+    out[`foot_${side}`] = { ...foot, angle: foot.angle + e - d };
+  }
+  return out;
+}
+
 /** 女性体型原来的脸（高马尾 / 短发） */
 const FEMALE_FACES = { ponytail: defaultFace(true, 'ponytail'), bob: defaultFace(true, 'bob') };
 
@@ -120,6 +152,7 @@ export function drawRig(
   opts: RigOptions = {},
 ): void {
   const view = yawView(opts.yaw);
+  sk = easeAnkles(sk, equip);
   const bones = projectSkeleton(sk, view);
   // 转过身：左右肢体对调前后层，装备的 behind / front 层也对调
   const turned = view.turned;
@@ -138,7 +171,7 @@ export function drawRig(
   const late: (() => void)[] = [];
   const lateAfter = SLOTS.findIndex((s) => s.name === 'foot_R');
   const thighs = [bones.thigh_R.angle, bones.thigh_L.angle];
-  const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit, at: string, deferred = false) => {
+  const part = (b: BoneWorld | BoneView, p: EquipPart, far: boolean, fit: GearFit, at: string, deferred = false, covers?: EquipPart[]) => {
     if (p.hair && helmet) return;
     if (p.follow && at === 'pelvis' && !deferred && (p.layer === 'body' || p.layer === 'over' || p.layer === 'under')) {
       late.push(() => part(b, p, far, fit, at, true));
@@ -146,7 +179,7 @@ export function drawRig(
     }
     const swing = p.follow && at === 'pelvis' ? followAngle(p.follow, thighs, turned) : 0;
     const stage = p.gear && opts.wear ? (opts.wear[p.gear as keyof WearMap] ?? 0) : 0;
-    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage, opts.flap, p.shapes ? shapes[at] : undefined, swing);
+    drawPart(ctx, b, p, far, opts.thrust, view.quarter, fit, opts.mood, opts.wind, opts.rim, opts.tick, stage, opts.flap, p.shapes ? shapes[at] : undefined, swing, covers);
   };
   const whole = (layer: 'behind' | 'front') => {
     if (!equip) return;
@@ -162,7 +195,13 @@ export function drawRig(
     const slim = gearFit(slot.name, opts.body);
     if (eq) for (const p of eq.under) part(b, p, slot.far, slim, slot.name);
     // 外观（图层 body）：这一段身体画图，不用代码画
-    if (eq?.body.length) for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body), slot.name);
+    if (eq?.body.length) {
+      // 带轮廓图的衣服：这一段躯体裁到轮廓以内，不从衣服边上胖出来
+      // 脚：穿了鞋就整只裁到鞋的轮廓以内（鞋自己的图当轮廓）——躯体的脚按光脚画，比鞋长，不裁脚趾会从鞋头伸出来
+      const shod = slot.name.startsWith('foot_');
+      const covers = [...eq.under, ...eq.over].filter((p) => p.cover || shod);
+      for (const p of eq.body) part(b, p, slot.far, skinFit(slot.name, opts.body), slot.name, false, covers.length ? covers : undefined);
+    }
     else if (slot.attachment && !opts.hideBody && !(slot.name === 'neck' && skinTorso)) drawAttachment(ctx, b, slot.name, slot.attachment, pal, slot.far, noHair, view, opts.body, opts.mood);
     if (eq) for (const p of eq.over) part(b, p, slot.far, slim, slot.name);
     if (si === lateAfter) for (const draw of late.splice(0)) draw();
@@ -253,7 +292,7 @@ function waistScale(d: number): number {
  * shape：造型，部件有这个造型的图就把它当平时的图用（还没加载完先用平时的图）。
  * 远侧的肢体（far）有内侧图就用内侧图（EquipPart.imageIn）
  */
-export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0, flap = 0, shape?: PartShape, swing = 0): void {
+export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView, p: EquipPart, far: boolean, thrust = 0, quarter = false, fit: GearFit = NO_FIT, mood?: Mood, wind?: readonly [number, number], rim = 0, tick = 0, wear: 0 | 1 | 2 = 0, flap = 0, shape?: PartShape, swing = 0, covers?: readonly EquipPart[]): void {
   // 造型图都提前加载；换造型就是把那一组图当成平时的图
   if (p.shapes) {
     for (const s of Object.values(p.shapes)) {
@@ -278,7 +317,15 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
     const want = mood ? p.faces[mood] : undefined;
     if (want && getImage(want)) face = want;
   }
-  const use45 = !face && quarter && !!q;
+  // 表情的 45 度图：斜对镜头、这个表情有 45 度版时用它
+  let face45: string | undefined;
+  if (p.faces45) {
+    for (const url of Object.values(p.faces45)) getImage(url);
+    const want = mood ? p.faces45[mood] : undefined;
+    if (face && want && getImage(want)) face45 = want;
+  }
+  const use45 = quarter && (face ? !!face45 : !!q);
+  if (face && use45) face = face45;
   // 动图：所有帧提前加载；侧面（或者没有 45 度图）时按时间轮着播，哪一帧还没加载完就先用第一张
   let anim: string | undefined;
   if (p.frames?.length) {
@@ -296,7 +343,9 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   const img = ownOk || face || anim ? getImage(image) : use45 ? q : getImage(p.image);
   if (!img) return;
   // 没有自己的破损图：在当前这张图上啃出裂纹缺口（远侧的顺便压暗）
-  const src: (CanvasImageSource & { width: number }) | null = wear && !ownOk ? getWornImage(image, wear, far ? FAR_SHADE : 1) : far ? getShadedImage(image, FAR_SHADE) : img;
+  // 被衣服盖着的躯体：裁到衣服轮廓以内（轮廓图还没加载完先画没裁的）
+  const cut = covers && !wear ? getClippedImage(image, covers.map((c) => clipMask(p, pivot, c)), far ? FAR_SHADE : 1) : null;
+  const src: (CanvasImageSource & { width: number }) | null = cut ?? (wear && !ownOk ? getWornImage(image, wear, far ? FAR_SHADE : 1) : far ? getShadedImage(image, FAR_SHADE) : img);
   if (!src) return;
   ctx.save();
   ctx.translate(b.x, b.y);
@@ -364,13 +413,15 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
       for (let y = 0; y < sh; y += 2) {
         const rows = Math.min(2, sh - y);
         const k = waistScale((pv[1] - (y + rows / 2)) * up * p.scale) * (fit.girth ?? 1);
-        ctx.drawImage(s, 0, y * res, sw * res, rows * res, -pv[0] * k, y - pv[1], sw * k, rows + 0.5);
+        // 高清位图（scale < 1）每条往下多画约一个游戏像素（下一条会盖住它）：只多半个图片像素的话，条和条之间会透出一道道细缝。矢量图照旧
+        const pad = p.scale < 1 ? Math.max(0, Math.min(sh - y - rows, Math.ceil(1 / p.scale))) : 0;
+        ctx.drawImage(s, 0, y * res, sw * res, (rows + pad) * res, -pv[0] * k, y - pv[1], sw * k, rows + pad + (pad ? 0 : 0.5));
       }
     } else if (bend !== null) drawBent(ctx, s, sw, sh, pv, bend);
     else ctx.drawImage(s, -pv[0], -pv[1], sw, sh);
   };
   // 崩坏的装备不再发光；破损的暗一些
-  if (rim > 0 && p.rim && wear < 2) {
+  if (rim > 0 && p.rim && wear < 2 && !cut) {
     if (wear) rim *= 0.6;
     const r = getRimImage(image, p.rim, RIM_WIDTH / (p.scale || 1));
     if (r) {
@@ -382,6 +433,26 @@ export function drawPart(ctx: CanvasRenderingContext2D, b: BoneWorld | BoneView,
   }
   blit(src, w, h, pivot);
   ctx.restore();
+}
+
+/**
+ * 衣服 c 的轮廓图（没有轮廓图的用它自己的图，整段都裁）摆到躯体图 p 上的变换。两张图挂在同一根骨头上：骨头坐标 = 偏移 + 旋转 × 缩放 ×（像素 − 挂点），
+ * 所以从轮廓图的像素到躯体图的像素是固定的，和姿势无关
+ */
+export function clipMask(p: EquipPart, pivot: readonly [number, number], c: EquipPart): ClipMask {
+  const rb = -p.rotation * RAD;
+  const rm = c.rotation * RAD;
+  const kb = 1 / (p.scale || 1);
+  const m = [kb * Math.cos(rb), kb * Math.sin(rb), -kb * Math.sin(rb), kb * Math.cos(rb), pivot[0], pivot[1]];
+  const mul = (a: number, b: number, cc: number, d: number, e: number, f: number) => {
+    const [A, B, C, D, E, F] = m;
+    m[0] = A * a + C * b; m[1] = B * a + D * b; m[2] = A * cc + C * d; m[3] = B * cc + D * d; m[4] = A * e + C * f + E; m[5] = B * e + D * f + F;
+  };
+  mul(1, 0, 0, 1, c.offset[0] - p.offset[0], c.offset[1] - p.offset[1]);
+  mul(Math.cos(rm) * c.scale, Math.sin(rm) * c.scale, -Math.sin(rm) * c.scale, Math.cos(rm) * c.scale, 0, 0);
+  mul(1, 0, 0, 1, -c.pivot[0], -c.pivot[1]);
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { image: c.cover ?? c.image, m: [r(m[0]), r(m[1]), r(m[2]), r(m[3]), r(m[4]), r(m[5])], rows: Math.abs(Math.abs(p.rotation) - 90) < 45, all: !!c.coverAll || !c.cover };
 }
 
 /**

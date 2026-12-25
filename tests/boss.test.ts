@@ -125,6 +125,6 @@ describe('太极站姿（大师马）', () => {
   });
 
   it('玩家配装里有 BOSS 装备时去掉后不影响其他部位', () => {
-    expect(withoutBossGear(boss.loadout)).toEqual({ skin: 'bw_body', face: 'bw_face', hair: 'bw_hair' });
+    expect(withoutBossGear(boss.loadout)).toEqual({ skin: 'gm_base', face: 'bw_face', hair: 'bw_hair' });
   });
 });

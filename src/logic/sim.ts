@@ -1046,7 +1046,7 @@ function autoEnder(s: GameState, i: 0 | 1, cur: MoveData): string | null {
     const m = moveOf(b, id);
     // 空中技、当身、闪避、投技（硬直里抓不到）不适合收尾；能量不够的超必杀、还在场上的飞行道具出不了
     // 花能量的必杀技（cost）也不选：一键连招不偷偷用掉能量，能量留给超必杀
-    if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || m.awaken || !canUseMove(s, i, id)) continue;
+    if (m.stance === 'air' || m.parry || m.evade || m.grab || m.cost || m.awaken || m.noAuto || !canUseMove(s, i, id)) continue;
     // 这个构成的一键连招不放超必杀（横板过关：能量留给技能键）
     if (m.super && b.autoSuper === false) continue;
     // 超必杀永远优先于普通必杀技，越贵越优先；其次是接得上的（发生不超过上一招的命中硬直）；最后比伤害

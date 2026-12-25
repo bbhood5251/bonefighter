@@ -98,14 +98,13 @@ describe('躯体的绑定套装', () => {
     expect(cleanSet({ nose: 'n' })).toBeUndefined();
   });
 
-  it('只有躯体留得住绑定套装；试验躯体的原配都是真有的装备', async () => {
+  it('只有躯体留得住绑定套装；素体的原配都是真有的装备', async () => {
     const { findItem } = await import('../src/equipment/registry');
     const keep = sanitizeItem(({ id: 'custom_s', name: 's', slot: 'skin', stats: {}, tags: [], parts: [], set: { face: 'f' } }) as never);
     expect(keep.set).toEqual({ face: 'f' });
     const drop = sanitizeItem(({ id: 'custom_t', name: 't', slot: 'torso', stats: {}, tags: [], parts: [], set: { face: 'f' } }) as never);
     expect(drop.set).toBeUndefined();
-    const body = findItem('gc_body')!;
-    for (const [slot, id] of Object.entries(body.set!)) expect(findItem(id)?.slot, id).toBe(slot);
+    for (const skin of ['gc_base', 'gm_base']) for (const [slot, id] of Object.entries(findItem(skin)!.set!)) expect(findItem(id)?.slot, id).toBe(slot);
   });
 });
 
@@ -126,8 +125,46 @@ describe('裁剪角色和苍星枪手打起来一样', () => {
     const ids = (k: typeof a) => loadoutSkills(k.loadout, kitLook(k).stance, kitLook(k).body).report.filter((r) => r.ok).map((r) => r.rule.id).sort();
     expect(ids(c)).toEqual(ids(a));
     expect(ids(c).length).toBeGreaterThan(3);
-    // 裁剪躯体的原配就是这套
-    const set = findItem('gc_body')!.set!;
-    for (const [slot, id] of Object.entries(set)) expect(c.loadout[slot as 'head'], slot).toBe(id);
+    // 这套穿的是素体（脸、头发是素体的原配），衣服是从旧裁剪躯体上拆下来的那几件
+    const base = findItem(c.loadout.skin!)!.set!;
+    for (const [slot, id] of Object.entries(base)) expect(c.loadout[slot as 'head'], slot).toBe(id);
+    // 拆下来的衣服都有自己的图（电池匣还画在外套里）
+    for (const slot of ['head', 'torso', 'hands', 'legs', 'feet'] as const) expect(findItem(c.loadout[slot]!)!.parts.length, slot).toBeGreaterThan(0);
+  });
+});
+
+describe('衣服的轮廓图裁躯体', () => {
+  it('轮廓图摆到躯体图上的变换：挂点对挂点，和两张图各自的缩放、旋转无关', async () => {
+    const { clipMask } = await import('../src/render/rig');
+    const base = { slot: 'thigh_R', image: 'b', pivot: [26, 34] as [number, number], offset: [0, 0] as [number, number], rotation: 0, scale: 0.25, layer: 'body' as const, symmetric: true };
+    const gear = { ...base, image: 'g', cover: 'm', pivot: [17, 35] as [number, number], layer: 'over' as const };
+    // 同样的缩放、不旋转：只差两个挂点的位置
+    expect(clipMask(base, base.pivot, gear)).toEqual({ image: 'm', m: [1, 0, 0, 1, 9, -1], rows: false, all: false });
+    // 衣服图是 2 倍大的（scale 0.5）：轮廓图放大 2 倍，挂点还是对着挂点
+    const big = clipMask(base, base.pivot, { ...gear, scale: 0.5, coverAll: true });
+    expect(big.m).toEqual([2, 0, 0, 2, 26 - 34, 34 - 70]);
+    expect(big.all).toBe(true);
+    // 竖着画的躯干（旋转 90）：骨头在图上是竖的，按行看
+    expect(clipMask({ ...base, rotation: 90 }, base.pivot, { ...gear, rotation: 90 }).rows).toBe(true);
+  });
+  it('拆下来的衣服都带轮廓图，画布和衣服图是同一张（挂点通用）', async () => {
+    const { findItem } = await import('../src/equipment/registry');
+    for (const id of ['gc_jacket', 'gc_gloves', 'gc_kneepad', 'gc_boots']) {
+      const covered = findItem(id)!.parts.filter((p) => p.cover);
+      expect(covered.length, id).toBeGreaterThan(0);
+    }
+    expect(findItem('gc_kneepad')!.parts.find((p) => p.slot === 'pelvis')!.coverAll).toBe(true);
+  });
+});
+
+describe('脚踝弯过头时收回来', () => {
+  it('范围以内不动；超出的部分只转一小点，而且越弯越多（不会倒回去）', async () => {
+    const { ankleEase } = await import('../src/render/rig');
+    for (const d of [-28, -10, 0, 38, 80]) expect(ankleEase(d)).toBe(d);
+    expect(ankleEase(125)).toBeGreaterThan(80);
+    expect(ankleEase(125)).toBeLessThan(90);
+    expect(ankleEase(-70)).toBeGreaterThan(-40);
+    expect(ankleEase(-70)).toBeLessThan(-28);
+    for (let d = -170; d < 170; d += 5) expect(ankleEase(d + 5)).toBeGreaterThanOrEqual(ankleEase(d));
   });
 });

@@ -22,7 +22,10 @@ import { handShapes } from '../render/shapes';
 // 参数：?kit=exorcist&clip=s_hp,s_hk&zoom=1.2&3d=1&yaw=40（yaw = 整个人再多转这么多度，看纵深角用）&stance=gunner（不写用这套配装自己的站姿）
 
 const q = new URLSearchParams(location.search);
-const kit = KITS.find((k) => k.id === (q.get('kit') ?? 'exorcist'))!;
+const kit0 = KITS.find((k) => k.id === (q.get('kit') ?? 'exorcist'))!;
+// ?wear=skin:gc_base,face:gc_base_face,head:（空 = 脱掉）：在这套配装上换几件，看别的躯体 / 装备
+const wear = Object.fromEntries((q.get('wear') ?? '').split(',').filter(Boolean).map((p) => p.split(':')));
+const kit = { ...kit0, loadout: Object.fromEntries(Object.entries({ ...kit0.loadout, ...wear }).filter(([, v]) => v)) as typeof kit0.loadout };
 const K = Number(q.get('zoom') ?? 1.2);
 const THREE = q.get('3d') === '1';
 const YAW = Number(q.get('yaw') ?? 0);
@@ -103,10 +106,11 @@ if (STRIP) {
 const ids = STRIP ? Object.keys(SAMPLES) : (q.get('clip') ?? 's_hp,s_hk,sp_wave_sword').split(',').filter((c) => SAMPLES[c]);
 
 const stance = stanceById(q.get('stance') ?? kit.stance ?? 'karate');
-const build = loadoutBuild(kit.loadout, undefined, stance.id, kit.body);
+const BODY = q.get('body') ?? kit.body;
+const build = loadoutBuild(kit.loadout, undefined, stance.id, BODY);
 const views = buildEquipViews(loadoutItems(kit.loadout), stance.id);
 const pal = paletteFor(0, kit.colors);
-const body = bodyById(kit.body ?? 'standard').shape;
+const body = bodyById(BODY ?? 'standard').shape;
 const fighter = { ...createGame().fighters[0], x: 0, facing: 1 as const };
 if (THREE) installFighter3d();
 

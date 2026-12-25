@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mergeData } from '../src/account/sync';
-import { addOwned, canWear, loadInventory, mergeOwned, ownedId, ownedIds, ownedLoadout, ownedTieredItems, STARTER_LOADOUT } from '../src/equipment/inventory';
-import { findItem, loadLoadouts, saveLoadouts, wearableItems } from '../src/equipment/registry';
+import { addOwned, isStarred, loadInventory, mergeOwned, ownedId, ownedTieredItems } from '../src/equipment/inventory';
+import { findItem, loadLoadouts, saveLoadouts, slotItems } from '../src/equipment/registry';
 import { BUILTIN_ITEMS } from '../src/data/equipment';
+import { isBossItem } from '../src/equipment/types';
 import { bankRun, finishFight, generateMap, newRun, takeReward, tierBonus } from '../src/tower/run';
 import { saveTower } from '../src/tower/store';
 
-// 背包（equipment/inventory.ts）：爬塔一局结束时把拿到的装备放进来；自己的配装只能穿拥有的 + 初始装备 + 自己做的。
+// 背包（equipment/inventory.ts）：爬塔一局结束时把拿到的装备放进来；内置装备随便选，强化过的（★）拿到了才能选。
 
 class MemStorage {
   private m = new Map<string, string>();
@@ -96,26 +97,25 @@ describe('爬塔一局结束时放进背包', () => {
   });
 });
 
-describe('自己的配装只能穿拥有的', () => {
-  it('装备部位只列初始装备 + 拥有的 + 自己做的；外观部位不限', () => {
-    const heads = () => wearableItems('head', false).map((it) => it.id);
-    expect(heads()).toContain(STARTER_LOADOUT.head);
-    expect(heads()).not.toContain('helm_iron');
+describe('配装能选哪些', () => {
+  it('内置装备全都能选（BOSS 装备除外）；强化过的拿到了才有，标 ★', () => {
+    const heads = () => slotItems('head', false);
+    const builtin = BUILTIN_ITEMS.filter((b) => b.slot === 'head' && !isBossItem(b)).map((b) => b.id);
+    expect(heads().map((it) => it.id)).toEqual(builtin);
+    expect(heads().some(isStarred)).toBe(false);
     addOwned([{ base: 'helm_iron', tier: 0 }, { base: 'helm_iron', tier: 2 }], 'tower');
-    expect(heads()).toEqual(expect.arrayContaining(['helm_iron', 'own_helm_iron_t2']));
-    expect(wearableItems('head', true).length).toBeGreaterThan(heads().length);
-    expect(canWear({ id: 'custom_x', slot: 'head', custom: true }, new Set())).toBe(true);
-    expect(canWear({ id: 'whatever', slot: 'hair' }, new Set())).toBe(true);
+    expect(heads().map((it) => it.id)).toEqual([...builtin, 'own_helm_iron_t2']);
+    expect(heads().filter(isStarred).map((it) => it.id)).toEqual(['own_helm_iron_t2']);
+    expect(isStarred({ id: 'custom_x', custom: true })).toBe(true);
   });
 
-  it('穿着没拥有的：换回初始装备，没有初始装备的部位空着；训练场不改', () => {
-    saveLoadouts([{ head: 'helm_iron', torso: 'chest_iron', hands: 'gauntlet_flame' }, { head: 'helm_iron' }]);
-    expect(loadLoadouts()).toEqual([{ head: STARTER_LOADOUT.head, hands: 'gauntlet_flame' }, { head: 'helm_iron' }]);
-    expect(loadLoadouts(true)[0]).toEqual({ head: 'helm_iron', torso: 'chest_iron', hands: 'gauntlet_flame' });
-    addOwned([{ base: 'chest_iron', tier: 0 }], 'tower');
-    expect(loadLoadouts()[0]).toEqual({ head: STARTER_LOADOUT.head, torso: 'chest_iron', hands: 'gauntlet_flame' });
-    expect(ownedLoadout({ torso: 'chest_iron' }, ownedIds(), findItem)).toEqual({ torso: 'chest_iron' });
-    // 强化过的那件不在背包里了（id 找不到）：一样换回初始装备
-    expect(ownedLoadout({ head: 'own_helm_iron_t2', legs: 'own_greaves_iron_t1' }, ownedIds(), findItem)).toEqual({ head: STARTER_LOADOUT.head });
+  it('没爬塔拿到过的内置装备照穿；强化过的那件不在背包里了，换回没强化的', () => {
+    const l = { head: 'helm_iron', torso: 'chest_iron', hands: 'gauntlet_flame' };
+    saveLoadouts([l, { head: 'helm_iron' }]);
+    expect(loadLoadouts()).toEqual([l, { head: 'helm_iron' }]);
+    saveLoadouts([{ head: 'own_helm_iron_t2' }, { legs: 'own_greaves_iron_t1' }]);
+    expect(loadLoadouts()).toEqual([{ head: 'helm_iron' }, { legs: 'greaves_iron' }]);
+    addOwned([{ base: 'helm_iron', tier: 2 }], 'tower');
+    expect(loadLoadouts()[0]).toEqual({ head: 'own_helm_iron_t2' });
   });
 });

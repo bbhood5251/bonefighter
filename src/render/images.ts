@@ -80,6 +80,74 @@ export function getRimImage(src: string, color: string, width: number): RimImage
   return out;
 }
 
+/** 一张轮廓图怎么摆到躯体图上：m = 从轮廓图的像素到躯体图像素的变换；rows = 骨头在躯体图上是竖着的（按行看盖没盖到） */
+export interface ClipMask {
+  image: string;
+  m: readonly [number, number, number, number, number, number];
+  rows: boolean;
+  all: boolean;
+}
+
+const clipped = new Map<string, HTMLCanvasElement | null>();
+
+/**
+ * 被衣服轮廓裁过的躯体图：衣服盖到的那一段（沿骨头方向，轮廓图有像素的那些行 / 列）只留轮廓以内的，
+ * 没盖到的那一段原样留着。shade < 1 时顺便压暗（远侧肢体）。只生成一次；轮廓图还没加载完返回 null（先画没裁的）
+ */
+export function getClippedImage(src: string, masks: readonly ClipMask[], shade = 1): HTMLCanvasElement | null {
+  const key = `${src}|${shade}|${masks.map((k) => `${k.image}:${k.m.join(',')}:${k.rows ? 1 : 0}${k.all ? 1 : 0}`).join('|')}`;
+  if (clipped.has(key)) return clipped.get(key)!;
+  const img = getImage(src);
+  if (!img) return null;
+  const imgs = masks.map((k) => getImage(k.image));
+  if (imgs.some((i) => !i)) return null;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  let out: HTMLCanvasElement | null = null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    masks.forEach((k, i) => {
+      const mc = document.createElement('canvas');
+      mc.width = w;
+      mc.height = h;
+      const mg = mc.getContext('2d')!;
+      mg.setTransform(...k.m);
+      mg.drawImage(imgs[i]!, 0, 0);
+      mg.setTransform(1, 0, 0, 1, 0, 0);
+      if (!k.all) {
+        // 轮廓图没有像素的行 / 列 = 衣服没盖到的那一段，整条放行
+        const d = mg.getImageData(0, 0, w, h).data;
+        const n = k.rows ? h : w;
+        const len = k.rows ? w : h;
+        mg.fillStyle = '#000';
+        for (let a = 0; a < n; a++) {
+          let hit = false;
+          for (let b = 0; b < len && !hit; b++) hit = d[((k.rows ? a * w + b : b * w + a) << 2) + 3] > 96;
+          if (hit) continue;
+          if (k.rows) mg.fillRect(0, a, w, 1);
+          else mg.fillRect(a, 0, 1, h);
+        }
+      }
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(mc, 0, 0);
+    });
+    if (shade < 1) {
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = `rgba(0,0,0,${1 - shade})`;
+      g.fillRect(0, 0, w, h);
+    }
+    out = c;
+  } catch {
+    out = null;
+  }
+  clipped.set(key, out);
+  return out;
+}
+
 const worn = new Map<string, HTMLCanvasElement>();
 
 /**

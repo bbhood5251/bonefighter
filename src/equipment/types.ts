@@ -167,6 +167,8 @@ export interface EquipPart {
    * 头上的就是表情；别的部件也能用（出招时张开的爪、亮起来的核心、挨打时合上的翅膀）
    */
   faces?: Partial<Record<Mood, string>>;
+  /** 状态图的 45 度版（画布、挂点和 image45 / pivot45 一样）：斜对镜头时用；没写的表情斜对镜头时还是用 faces 里的侧面图 */
+  faces45?: Partial<Record<Mood, string>>;
   /**
    * 造型图（可选，画布、挂点和 image 一样）：手、脚这类在不同动作里样子不一样的部件用（见 PartShape）。
    * image45 = 这个造型的 45 度图，不写就侧面和 45 度都用 image。没给某个造型的图就用平时的图
@@ -176,6 +178,13 @@ export interface EquipPart {
   hair?: boolean;
   /** 属性色描边的颜色（整理绘制数据时按装备的主属性标上，不用自己写，见 equipment/rim.ts） */
   rim?: string;
+  /**
+   * 轮廓图（衣服穿在身上时的完整外形，画布、挂点和 image 一样）：穿上后，同一根骨头上的躯体图（图层 body）
+   * 在这件衣服盖到的那一段只画轮廓以内的部分，比衣服胖出来的裁掉；衣服没盖到的那一段照常画
+   */
+  cover?: string;
+  /** 轮廓图管整张躯体图（胯：衣服没盖到的地方也裁掉） */
+  coverAll?: boolean;
   /** 这个部件属于哪个部位的装备（整理绘制数据时标上，不用自己写；外观没有）：部位破坏按它找该换哪张图 */
   gear?: EquipSlot;
   /**

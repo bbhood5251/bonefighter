@@ -303,6 +303,12 @@ const panel = mountLookPanel(panelEl, look, {
     show = loadShow();
     shownIdle = '-';
   },
+  onLoadout(next) {
+    saveLoadouts([next, loadLoadouts()[1]]);
+    noteLocalChange();
+    show = loadShow();
+    shownIdle = '-';
+  },
   onBare(on) {
     bare = on;
     show = loadShow();
