@@ -1,34 +1,46 @@
 import { angleDiff, lerpAngle } from './animations';
 import { BONES, solvePose, type Pose, type SolvedSkeleton } from './skeleton';
 
-// 半物理倒地（试验，现在只有 ragdoll.html 在用）：被打飞、倒地、KO 时，身体由质点 + 骨长约束算，关节像弹簧一样往目标姿势靠。
+// 半物理倒地（对战里由 render/falls.ts 用，ragdoll.html 是对比页）：被打飞、倒地、KO 时，身体由质点 + 骨长约束算，关节像弹簧一样往目标姿势靠。
 // 只管画面：骨盆跟着逻辑层给的位置走，不改位置、判定和倒地时间。
 // 同样的输入（开始的姿势、每帧的逻辑位置、种子）算出来的结果一样，不用随机数。
 //
-// 坐标：角色自己的朝向，x 向前、y 向下，地面 y = 0，单位是没乘体格的像素。角度约定同 skeleton.ts。
+// 坐标：角色自己的朝向，x 向前（原点随便定，和 RagdollRoot 用同一个就行）、y 向下，地面 y = 0，单位是没乘体格的像素。角度约定同 skeleton.ts。
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
 const SUBSTEPS = 4;
+/** 手脚相对骨盆最快一帧甩多少像素 */
+const MAX_WHIP = 20;
 
 /** 打在哪：low = 扫腿，up = 往上挑，mid = 正面重击 */
 export type HitStyle = 'low' | 'up' | 'mid';
 
-export interface RagdollStart {
-  /** 被打中那一刻画着的样子：骨骼（骨盆为原点）和骨盆的位置 */
+/** 一个人的样子：骨骼（骨盆为原点）和骨盆的位置 */
+export interface Body {
   sk: SolvedSkeleton;
   hip: { x: number; y: number };
+}
+
+/** 挨的那一下 */
+export interface RagdollHit {
   style: HitStyle;
   ko: boolean;
   /** 逻辑层给的初速（像素 / 帧，x 向前、y 向上） */
   vx: number;
   vy: number;
-  gravity: number;
   /** 打中的高度（离地像素） */
   hitY: number;
+  /** 这一刻脚底离地多高（空中挨打时不是 0） */
+  rootY?: number;
+  seed: number;
+}
+
+/** 开始：被打中那一刻画着的样子 */
+export interface RagdollStart extends Body, RagdollHit {
+  gravity: number;
   /** 装备重量：越重落得越沉、弹得越少 */
   weight: number;
-  seed: number;
 }
 
 /** 逻辑层这一帧的位置：脚底原点，y 向上 */
@@ -110,13 +122,14 @@ export class Ragdoll {
   /** 落地后过了几帧（-1 = 还在空中） */
   private landed = -1;
   private top = 0;
-  private readonly torso0: number;
-  private readonly air: Target;
-  private readonly lie: { torso: number; t: Target };
+  private torso0 = 0;
+  private air: Target = {};
+  private lie: { torso: number; t: Target } = LIE[0];
   /** 预计在空中多少帧 */
-  private readonly airTime: number;
+  private airTime = 0;
   private readonly bounce: number;
-  private readonly hipStart: number;
+  /** 骨盆比逻辑位置（脚底）高多少，落地时降到躺着的高度 */
+  private hipStart = 0;
 
   constructor(private readonly o: RagdollStart) {
     const { sk, hip } = o;
@@ -125,8 +138,17 @@ export class Ragdoll {
       const [x, y] = n === 'hip' ? [0, 0] : end(n);
       this.pts[n] = { x: hip.x + x, y: hip.y + y, px: 0, py: 0, vx: 0, vy: 0, w: 1 / m, r };
     }
-    this.torso0 = sk.torso.angle;
-    this.hipStart = -hip.y;
+    this.bounce = clamp(0.42 - o.weight * 0.012, 0.06, 0.42);
+    this.hit(o);
+  }
+
+  /** 挨一下：开始时一下，空中又被打中（连段）再来一下 */
+  hit(o: RagdollHit): void {
+    this.torso0 = this.angleOf('torso');
+    this.hipStart = Math.max(22, -this.pts.hip.y - (o.rootY ?? 0));
+    this.age = 0;
+    this.landed = -1;
+    this.top = o.rootY ?? 0;
     const u = (k: number): number => hash(o.seed * 31 + k) * 2 - 1;
     // 每次都稍微不一样：目标姿势上每个关节偏一点
     const vary = (t: Target, amp: number): Target => Object.fromEntries(Object.entries(t).map(([k, v], i) => [k, v + u(i + 7) * amp * (/foot|hand|neck|head/.test(k) ? 0.4 : /arm/.test(k) ? 2 : 1)]));
@@ -134,20 +156,19 @@ export class Ragdoll {
     const pool = LIE.filter((l) => !l.koOnly || (o.ko && o.style !== 'low'));
     const lie = pool[Math.floor(hash(o.seed) * pool.length) % pool.length];
     this.lie = { torso: lie.torso + u(3) * 4, t: vary(lie.t, 9) };
-    this.airTime = Math.max(12, (2 * Math.max(0, o.vy)) / o.gravity);
-    this.bounce = clamp(0.42 - o.weight * 0.012, 0.06, 0.42);
-    this.push();
+    const up = Math.max(0, o.vy);
+    this.airTime = Math.max(12, (up + Math.sqrt(up * up + 2 * this.o.gravity * (o.rootY ?? 0))) / this.o.gravity);
+    this.push(o);
   }
 
   /** 被打中的瞬间：全身跟着飞，打中的那一段先甩出去 */
-  private push(): void {
-    const { o } = this;
+  private push(o: RagdollHit): void {
     const speed = Math.hypot(o.vx, o.vy);
     const kick = clamp(speed * 0.75, 7, 12);
     for (const [n, p] of Object.entries(this.pts)) {
       p.vx = o.vx * 0.8;
       p.vy = -o.vy * 0.8;
-      const near = Math.exp(-(((-p.y - o.hitY) / 34) ** 2));
+      const near = Math.exp(-(((-p.y - (o.rootY ?? 0) - o.hitY) / 34) ** 2));
       if (o.style === 'low') {
         if (/thigh|shin|foot/.test(n)) { p.vx += kick * 1.15; p.vy -= kick * 0.7; }
         if (/torso|neck|head/.test(n)) p.vx -= kick * 0.35;
@@ -284,6 +305,14 @@ export class Ragdoll {
       for (const [n, p] of Object.entries(this.pts)) {
         p.vx = ((p.x - p.px) / h) * drag;
         p.vy = ((p.y - p.py) / h) * drag;
+        // 手脚相对骨盆甩得太快会糊成一跳
+        const rx = p.vx - this.pts.hip.vx;
+        const ry = p.vy - this.pts.hip.vy;
+        const fast = Math.hypot(rx, ry) / MAX_WHIP;
+        if (n !== 'hip' && fast > 1) {
+          p.vx = this.pts.hip.vx + rx / fast;
+          p.vy = this.pts.hip.vy + ry / fast;
+        }
         const v = hit[n];
         if (v !== undefined) {
           // 弹一下；速度小了就不弹，免得一直抖
@@ -294,19 +323,36 @@ export class Ragdoll {
     }
   }
 
-  /** 现在的样子。blend = 往 to（照旧的倒地姿势）靠多少，起身前收回去用 */
-  view(to?: { sk: SolvedSkeleton; hip: { x: number; y: number } }, blend = 0): { sk: SolvedSkeleton; hip: { x: number; y: number } } {
+  /** 现在的样子 */
+  body(): Body {
     const world: Record<string, number> = { torso: this.angleOf('torso') };
     world.pelvis = world.torso + 90;
     for (const b of LIMB) world[b.name] = this.angleOf(b.name);
-    const { hip } = this.pts;
-    let at = { x: hip.x, y: hip.y };
-    if (to && blend > 0) {
-      for (const n of Object.keys(world)) world[n] = lerpAngle(world[n], to.sk[n].angle, blend);
-      at = { x: at.x + (to.hip.x - at.x) * blend, y: at.y + (to.hip.y - at.y) * blend };
-    }
-    const pose: Pose = {};
-    for (const b of BONES) if (world[b.name] !== undefined) pose[b.name] = b.parent ? angleDiff(world[b.parent], world[b.name]) : world[b.name];
-    return { sk: solvePose(pose), hip: at };
+    return { sk: fromWorld(world), hip: { x: this.pts.hip.x, y: this.pts.hip.y } };
   }
+}
+
+/** 每根骨骼的世界角度 → 骨架 */
+function fromWorld(world: Record<string, number>): SolvedSkeleton {
+  const pose: Pose = {};
+  for (const b of BONES) if (world[b.name] !== undefined) pose[b.name] = b.parent ? angleDiff(world[b.parent], world[b.name]) : world[b.name];
+  return solvePose(pose);
+}
+
+/** 从 a 过渡到 b（k = 1 就是 b） */
+export function blendBody(a: Body, b: Body, k: number): Body {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const world: Record<string, number> = {};
+  for (const n of Object.keys(POINTS)) if (n !== 'hip') world[n] = lerpAngle(a.sk[n].angle, b.sk[n].angle, k);
+  world.pelvis = lerpAngle(a.sk.pelvis.angle, b.sk.pelvis.angle, k);
+  return { sk: fromWorld(world), hip: { x: a.hip.x + (b.hip.x - a.hip.x) * k, y: a.hip.y + (b.hip.y - a.hip.y) * k } };
+}
+
+/** 整个人绕骨盆转 rot 度（被投时举着的样子） */
+export function rotateBody(b: Body, rot: number): Body {
+  if (!rot) return b;
+  const c = Math.cos(rot * RAD);
+  const s = Math.sin(rot * RAD);
+  return { hip: b.hip, sk: Object.fromEntries(Object.entries(b.sk).map(([n, w]) => [n, { ...w, x: w.x * c - w.y * s, y: w.x * s + w.y * c, angle: w.angle + rot }])) };
 }

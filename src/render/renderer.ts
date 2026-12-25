@@ -28,6 +28,7 @@ import { animate, grabCarry, holdThrust, moveAnim, wingFlap } from './animator';
 import { poseFighter } from './fighterPose';
 import { handShapes } from './shapes';
 import type { Fx } from './fx';
+import { Falls } from './falls';
 import { FINISH, type FinishShow } from './finish';
 import { GEAR_SLOTS } from '../logic/gear';
 import { SLOT_SHORT, hashText, seeded, slotHeight, wearFrom, wearRises, type WearMap } from './wear';
@@ -128,6 +129,8 @@ export class Renderer {
   /** 每个角色身上的「风」（软的部件往哪飘）：跟着移动走、带回弹。纯表现 */
   private winds: { x: number; y: number; vx: number; vy: number; px: number; py: number; frame: number }[] = [];
   /** 每个角色出招那只手 / 脚（或剑尖）最近几帧划过的位置：画成一道光弧。纯表现 */
+  /** 被打飞、倒地、KO 的人按半物理画（render/falls.ts）。null = 照旧用固定姿势 */
+  protected falls: Falls | null = new Falls();
   private streaks: { pts: StreakPoint[]; frame: number }[] = [];
   /** 每个角色各部位的装备挨了多少打（部位破坏，纯表现） */
   private wears: { map: WearMap; frame: number }[] = [];
@@ -346,7 +349,7 @@ export class Renderer {
     const carry = grabCarry(other, f, s.builds[1 - idx], this.lastLooks?.[1 - idx]?.stance.clips);
     // 被举着（包括刚投出去还在顿帧的那几帧）：一直是被抓住的姿势
     const held = carry && f.state !== 'thrown' ? { clip: 'thrown', frame: 8 } : undefined;
-    const { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance, pose ?? held);
+    let { sk, px, py, yaw } = poseFighter(f, s.builds[idx], look.stance, pose ?? held);
     // 受击方顿帧时抖动
     const stunned = f.state === 'hitstun' || f.state === 'blockstun' || f.state === 'airHit' || f.state === 'ko';
     const jitter = f.hitstop > 0 && stunned ? (s.frame % 2 ? 3 : -3) : 0;
@@ -363,6 +366,8 @@ export class Renderer {
       x = other.x / SUB + other.facing * carry.x * os;
       y = GROUND_Y - other.y / SUB - carry.y * os;
     }
+    const fall = this.falls?.view(s, idx as 0 | 1, { sk, px, py, yaw, x: carry ? x : f.x / SUB, y: GROUND_Y - y, rot: carry?.rot ?? 0, size }, !!carry);
+    if (fall) ({ sk, px, py, yaw } = fall);
     const show = this.show;
     const worn = equipFor(f, s.builds[idx], look);
     // 超级破坏：定格一结束，被打那一段的部件从身上摘下来飞出去，之后身上就不画它们了

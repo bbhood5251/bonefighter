@@ -9,7 +9,7 @@ import type { Fighter } from '../logic/types';
 import { paletteFor } from '../render/colors';
 import { poseFighter } from '../render/fighterPose';
 import { RIM_REST } from '../render/light';
-import { Ragdoll, type HitStyle } from '../render/ragdoll';
+import { Ragdoll, blendBody, type HitStyle } from '../render/ragdoll';
 import { drawRig, type RigOptions } from '../render/rig';
 import { handShapes } from '../render/shapes';
 import type { SolvedSkeleton } from '../render/skeleton';
@@ -109,7 +109,7 @@ function simulate(c: Case, take: Take, vic: Outfit, seed: number): Drawn[] {
     const k = b.state === 'knockdown' ? Math.min(1, Math.max(0, 1 - (b.stun - 1) / RETURN)) : 0;
     const e = k * k * (3 - 2 * k);
     // 骨骼的位置是以刚被打中时的脚底为原点算的，换回现在的脚底
-    const v = rag.view({ sk: f.now.sk, hip: { x: f.now.hip.x + local(), y: f.now.hip.y } }, e);
+    const v = blendBody(rag.body(), { sk: f.now.sk, hip: { x: f.now.hip.x + local(), y: f.now.hip.y } }, e);
     return { sk: v.sk, hip: { x: v.hip.x - local(), y: v.hip.y }, yaw: yaw + (f.now.yaw - yaw) * e };
   });
 }

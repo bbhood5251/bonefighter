@@ -42,6 +42,8 @@ export class BrawlRenderer extends Renderer {
 
   constructor(canvas: HTMLCanvasElement) {
     super(canvas, { camera: false });
+    // 一群人共用两个位置画，半物理倒地是按位置记的，用不了
+    this.falls = null;
   }
 
   private lookOf(a: Actor, victory?: string): FighterLook {
