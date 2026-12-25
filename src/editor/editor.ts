@@ -3,6 +3,7 @@ import { itemPayload } from '../account/share';
 import { resolveSound } from '../audio/resolve';
 import { Synth } from '../audio/synth';
 import { BUILTIN_ITEMS } from '../data/equipment';
+import { DEFAULT_MAKER, MAKERS, makerOf } from '../equipment/makers';
 import { boneName } from '../assets/names';
 import { GEAR_SLOTS, allAssets, applyAsset, boneKey, type GearAsset } from '../equipment/assets';
 import { renderSoundPicker } from '../ui/soundPicker';
@@ -229,8 +230,17 @@ function bindItemFields(): void {
   slotSel.value = item.slot;
   for (const k of ['str', 'agi', 'end', 'wgt', 'mag', 'tech'] as const) $<HTMLInputElement>(`st-${k}`).value = String(item.stats[k] ?? 0);
   $<HTMLInputElement>('tags').value = item.tags.join(', ');
+  bindMaker();
   $<HTMLButtonElement>('delete').disabled = !item.custom || !item.id;
   renderSounds();
+}
+
+/** 生产商：外观部位没有，选不了 */
+function bindMaker(): void {
+  const sel = $<HTMLSelectElement>('maker');
+  if (!sel.options.length) sel.innerHTML = MAKERS.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+  sel.value = makerOf(item) || DEFAULT_MAKER;
+  sel.disabled = !makerOf(item);
 }
 
 // ---------------------------------------------------------------- 音效
@@ -284,8 +294,10 @@ function renderSounds(): void {
 $('name').addEventListener('input', (e) => (item.name = (e.target as HTMLInputElement).value));
 slotSel.addEventListener('change', () => {
   item.slot = slotSel.value as EquipSlot;
+  bindMaker();
   renderSounds();
 });
+$('maker').addEventListener('change', (e) => (item.maker = (e.target as HTMLSelectElement).value));
 for (const k of ['str', 'agi', 'end', 'wgt', 'mag', 'tech'] as const) {
   $(`st-${k}`).addEventListener('input', (e) => {
     item.stats[k] = Math.trunc(Number((e.target as HTMLInputElement).value) || 0);
@@ -653,26 +665,29 @@ async function autoFit(p: EquipPart): Promise<void> {
 
 // ---------------------------------------------------------------- 装备库
 
-// 装备列表的筛选：按部位、标签、来源（内置/我的）。选择记在浏览器里，下次打开还在
+// 装备列表的筛选：按部位、标签、生产商、来源（内置/我的）。选择记在浏览器里，下次打开还在
 const FILTER_KEY = 'bf.editor.gearFilter';
-type GearFilter = { slot: string; tag: string; source: '' | 'builtin' | 'custom' };
+type GearFilter = { slot: string; tag: string; maker: string; source: '' | 'builtin' | 'custom' };
 function loadFilter(): GearFilter {
   try {
     const f = JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}');
-    return { slot: String(f.slot ?? ''), tag: String(f.tag ?? ''), source: f.source === 'builtin' || f.source === 'custom' ? f.source : '' };
+    return { slot: String(f.slot ?? ''), tag: String(f.tag ?? ''), maker: MAKERS.some((m) => m.id === f.maker) ? f.maker : '', source: f.source === 'builtin' || f.source === 'custom' ? f.source : '' };
   } catch {
-    return { slot: '', tag: '', source: '' };
+    return { slot: '', tag: '', maker: '', source: '' };
   }
 }
 const gearFilter = loadFilter();
 const fSlot = $<HTMLSelectElement>('f-slot');
 const fTag = $<HTMLSelectElement>('f-tag');
+const fMaker = $<HTMLSelectElement>('f-maker');
+fMaker.innerHTML = `<option value="">${tr('全部生产商', 'All makers')}</option>` + MAKERS.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
 const fSource = $<HTMLSelectElement>('f-source');
 fSlot.innerHTML = `<option value="">${tr('全部部位', 'All slots')}</option>` + EQUIP_SLOTS.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
 
 function matchesFilter(it: EquipItem): boolean {
   if (gearFilter.slot && it.slot !== gearFilter.slot) return false;
   if (gearFilter.tag && !it.tags.includes(gearFilter.tag)) return false;
+  if (gearFilter.maker && makerOf(it) !== gearFilter.maker) return false;
   if (gearFilter.source === 'builtin' && it.custom) return false;
   if (gearFilter.source === 'custom' && !it.custom) return false;
   return true;
@@ -691,13 +706,15 @@ function refreshFilterControls(): void {
   fTag.innerHTML = `<option value="">${tr('全部标签', 'All tags')}</option>` + [...tags].sort().map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   fSlot.value = gearFilter.slot;
   fTag.value = gearFilter.tag;
+  fMaker.value = gearFilter.maker;
   fSource.value = gearFilter.source;
 }
 
-for (const el of [fSlot, fTag, fSource]) {
+for (const el of [fSlot, fTag, fMaker, fSource]) {
   el.addEventListener('change', () => {
     gearFilter.slot = fSlot.value;
     gearFilter.tag = fTag.value;
+    gearFilter.maker = fMaker.value;
     gearFilter.source = fSource.value as GearFilter['source'];
     try {
       localStorage.setItem(FILTER_KEY, JSON.stringify(gearFilter));

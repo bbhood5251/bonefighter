@@ -11,6 +11,7 @@ import { bodyById, bodyStats } from '../data/bodies';
 import { cleanPrefs, evaluateSkills, hasPrefs, type SkillPrefs } from '../logic/skills';
 import { tr } from '../i18n/lang';
 import { ownedTieredItems, replaceMissing, STARTER_LOADOUT } from './inventory';
+import { DEFAULT_MAKER, MAKERS } from './makers';
 import { rimColor } from './rim';
 import { BOSS_TAG, COSMETIC_SLOTS, EQUIP_SLOTS, isBossItem, MOODS, PART_SHAPES, type ItemBio, type EquipItem, type EquipPart, type PartModel, type EquipSlot, type EquipView, type EquipViews, type Loadout, type WieldHand } from './types';
 
@@ -160,6 +161,7 @@ export function sanitizeItem(raw: EquipItem): EquipItem {
     parts: (raw.parts ?? []).map(part),
     ...(Array.isArray(raw.wield) ? { wield: raw.wield.map(part) } : {}),
     ...(int(raw.carry) > 0 ? { carry: Math.min(CARRY_MAX, int(raw.carry)) } : {}),
+    ...(raw.maker !== DEFAULT_MAKER && MAKERS.some((m) => m.id === raw.maker) ? { maker: raw.maker } : {}),
     ...(sanitizeSounds(raw.sounds) ? { sounds: sanitizeSounds(raw.sounds) } : {}),
     ...(typeof raw.art === 'string' && raw.art ? { art: raw.art } : {}),
     ...(cleanBio(raw.bio) ? { bio: cleanBio(raw.bio) } : {}),

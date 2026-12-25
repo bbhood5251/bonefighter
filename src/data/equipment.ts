@@ -446,12 +446,13 @@ export const MORPH_GUN: EquipItem = {
   forms: { rifle: gunHeld('gun_rifle', [31, 17]), cannon: gunHeld('gun_cannon', [35, 17]) },
 };
 
-// 裁剪角色的装备照抄苍星枪手同部位那件的属性、标签、声音
+// 裁剪角色的装备照抄苍星枪手同部位那件的属性、标签、声音；这一系列的生产商是小大厂（equipment/makers.ts）
 for (const [id, from] of Object.entries(CUT_LIKE)) {
   const it = ITEMS.find((x) => x.id === id)!;
   const src = ITEMS.find((x) => x.id === from)!;
   it.stats = { ...src.stats };
   it.tags = [...src.tags];
+  it.maker = 'xiaodachang';
   if (src.sounds) it.sounds = { ...src.sounds };
 }
 /** 英文模式下名字换成英文（src/i18n/en/equipment.ts），id 不变 */

@@ -2,6 +2,7 @@ import { BODIES, bodyById } from '../data/bodies';
 import { selectableKits } from '../data/kits';
 import { slotItems } from '../equipment/registry';
 import { isStarred, loadInventory, ownedEquip, type OwnedItem } from '../equipment/inventory';
+import { MAKERS, filterMaker, makerName, makerOf } from '../equipment/makers';
 import { setPref } from '../equipment/skillPrefs';
 import type { RuleResult, SkillPrefs } from '../logic/skills';
 import { formatSlot, ruleHow, tagName } from './skillText';
@@ -82,6 +83,17 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
   let tab: 'look' | 'bag' = 'look';
   /** 背包按部位筛选（空 = 全部） */
   let bagSlot: EquipSlot | '' = '';
+  /** 装备按生产商筛选（空 = 全部）：外观页的装备下拉框和背包页共用 */
+  let maker = '';
+  const makerChips = (): string =>
+    `<div class="lk-chips">${[{ id: '', name: tr('全部', 'All') }, ...MAKERS].map((m) => `<button data-maker="${m.id}" class="${maker === m.id ? 'on' : ''}">${esc(m.name)}</button>`).join('')}</div>`;
+  const bindMaker = (): void =>
+    root.querySelectorAll<HTMLElement>('[data-maker]').forEach((b) =>
+      b.addEventListener('click', () => {
+        maker = b.dataset.maker!;
+        render();
+      }),
+    );
   const setPosing = (on: boolean): void => {
     if (on === posing || !handlers.pose) return;
     posing = on;
@@ -130,7 +142,8 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     const owned = loadInventory();
     const tabs = `<div class="lk-tabs"><button data-tab="look" class="${tab === 'look' ? 'on' : ''}">${tr('外观', 'Look')}</button><button data-tab="bag" class="${tab === 'bag' ? 'on' : ''}">${tr('背包', 'Inventory')} (${owned.length})</button></div>`;
     if (tab === 'bag') {
-      root.innerHTML = `${head}${tabs}${bagHtml(owned, handlers.loadout(), bagSlot)}`;
+      root.innerHTML = `${head}${tabs}${bagHtml(owned, handlers.loadout(), bagSlot, maker, makerChips())}`;
+      bindMaker();
       root.querySelector('[data-close]')!.addEventListener('click', () => handlers.onClose());
       root.querySelector('[data-pose]')?.addEventListener('click', () => setPosing(true));
       bindTabs();
@@ -173,8 +186,8 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
     const gearRows = (): string =>
       EQUIP_SLOTS.map((slot) => {
         // 内置装备全都列，加上爬塔拿到的强化装备和自己做的（都标 ★）
-        const list = slotItems(slot.id);
         const cur = worn[slot.id] ?? '';
+        const list = filterMaker(slotItems(slot.id), maker, cur);
         const opts = list.map((it) => `<option value="${esc(it.id)}"${it.id === cur ? ' selected' : ''}>${isStarred(it) ? '★ ' : ''}${esc(it.name)}</option>`).join('');
         const none = COSMETIC_SLOTS.has(slot.id) ? tr('— 角色原来的 —', '— Default —') : tr('— 不穿 —', '— None —');
         return `<div class="lk-row"><span>${esc(slot.name)}</span><select data-gear="${slot.id}"${list.length ? '' : ' disabled'}><option value="">${list.length ? none : tr('— 还没有 —', '— None yet —')}</option>${opts}</select></div>`;
@@ -228,8 +241,9 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       <div class="lk-row"><span>${tr('角度', 'Angle')}</span><input type="range" data-turn min="-20" max="150" step="5" value="${turn}"><output>${turn}°</output><button data-turn-reset>${tr('复位', 'Reset')}</button></div>
       <h3>${tr('衣服 · 装备', 'Clothes · Gear')}<small>${tr('和对战页配装面板是同一份', 'Same as the Loadout panel')}</small></h3>
       ${kitRow}
+      <div class="lk-row"><span>${tr('生产商', 'Maker')}</span>${makerChips()}</div>
       ${gearRows()}
-      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力。内置装备随便选；带 ★ 的是爬塔拿到的强化装备和自己做的装备。脸、发型、躯体只改样子，随便选，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power. All built-in gear is free to pick; ★ marks upgraded gear you earned in the Tower and gear you made yourself. Face, Hair and Physique are looks only, always free, and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
+      <p class="lk-tip">${tr('前 7 项是装备：带属性和标签，换了会影响技能和战力，可以按生产商筛选。内置装备随便选；带 ★ 的是爬塔拿到的强化装备和自己做的装备。脸、发型、躯体只改样子，随便选，爬塔里也一直是这三项；爬塔的装备用塔里捡的，默认不显示这里的衣服。', 'The first 7 are Gear: they carry stats and tags, so changing them affects skills and Power, and you can filter them by Maker. All built-in gear is free to pick; ★ marks upgraded gear you earned in the Tower and gear you made yourself. Face, Hair and Physique are looks only, always free, and carry into the Tower; Tower fights use Tower gear, so the clothes here are not shown there by default.')}</p>
       <h3>${tr('配色', 'Colors')}${Object.keys(colors).length ? `<button data-color-reset>${tr('恢复默认', 'Reset')}</button>` : ''}</h3>
       <div class="lk-colors">${COLOR_KEYS.map((c) => `<label title="${esc(c.tip)}"><input type="color" data-color="${c.id}" value="${pal[c.id]}"><i>${esc(c.name)}</i></label>`).join('')}</div>
       <h3>${tr('体型 · 站姿 · 动作', 'Body · Stance · Poses')}</h3>
@@ -296,6 +310,7 @@ export function mountLookPanel(root: HTMLElement, initial: LookState, handlers: 
       inp.addEventListener('change', () => set(true));
     });
     root.querySelector('[data-color-reset]')?.addEventListener('click', () => commit({ colors: colorSpec({}, faceOf(state.colors)) }));
+    bindMaker();
     root.querySelector<HTMLSelectElement>('select[data-kit]')?.addEventListener('change', (e) => {
       const kit = kits.find((k) => k.id === (e.target as HTMLSelectElement).value);
       if (!kit) return render();
@@ -384,7 +399,7 @@ function gearCard(it: EquipItem, wornId: string | undefined, tier: number, note:
     <div class="lk-pic">${img ? `<img src="${esc(img)}" alt="">` : ''}</div>
     <div class="lk-card-body">
       <b class="${TIER_CLS[tier] ?? ''}">${esc(it.name)}</b>
-      <div class="lk-card-sub">${esc(slotLabel(it.slot))} · ${it.tags.map((t) => esc(tagName(t))).join(' ') || tr('无标签', 'No tags')}</div>
+      <div class="lk-card-sub">${esc(slotLabel(it.slot))} · ${esc(makerName(it))} · ${it.tags.map((t) => esc(tagName(t))).join(' ') || tr('无标签', 'No tags')}</div>
       <div class="lk-card-stats">${statText(it)}${it.carry ? tr(`　助力 ${it.carry}%`, `　Carry ${it.carry}%`) : ''}</div>
       <div class="lk-card-sub">${note}</div>
     </div>
@@ -392,20 +407,21 @@ function gearCard(it: EquipItem, wornId: string | undefined, tier: number, note:
   </div>`;
 }
 
-/** 背包页：爬塔拿到的装备，按部位筛选 */
-function bagHtml(owned: readonly OwnedItem[], worn: Loadout, slot: EquipSlot | ''): string {
+/** 背包页：爬塔拿到的装备，按部位和生产商筛选 */
+function bagHtml(owned: readonly OwnedItem[], worn: Loadout, slot: EquipSlot | '', maker: string, makerChips: string): string {
   const order = (s: string) => EQUIP_SLOTS.findIndex((x) => x.id === s);
   const rows = owned
     .map((o) => ({ o, it: ownedEquip(o) }))
     .filter((r): r is { o: OwnedItem; it: EquipItem } => !!r.it)
+    .filter((r) => !maker || makerOf(r.it) === maker)
     .sort((a, b) => order(a.it.slot) - order(b.it.slot) || b.o.tier - a.o.tier || a.it.name.localeCompare(b.it.name));
   const count = (s: string) => rows.filter((r) => r.it.slot === s).length;
-  const chips = `<div class="lk-chips lk-bag-slots"><button data-bag-slot="" class="${slot ? '' : 'on'}">${tr('全部', 'All')} ${rows.length}</button>${GEAR_SLOT_LIST.map(
+  const chips = `<div class="lk-row"><span>${tr('生产商', 'Maker')}</span>${makerChips}</div><div class="lk-chips lk-bag-slots"><button data-bag-slot="" class="${slot ? '' : 'on'}">${tr('全部', 'All')} ${rows.length}</button>${GEAR_SLOT_LIST.map(
     (s) => `<button data-bag-slot="${s.id}" class="${slot === s.id ? 'on' : ''}">${esc(s.name)} ${count(s.id)}</button>`,
   ).join('')}</div>`;
   const shown = rows.filter((r) => !slot || r.it.slot === slot);
   const date = (t: number) => (t ? new Date(t).toLocaleDateString() : '');
-  const list = !rows.length
+  const list = !owned.length
     ? `<div class="lk-empty"><b>${tr('背包还是空的', 'Your Inventory is empty')}</b><p>${tr(
         '去爬塔（主菜单 → 爬塔）：一局结束时（登顶或者心扣光），这一局挑到的装备连同强化阶数都会放进这里。强化过的（+1 / +2 / 极品）之后在自定义角色和配装面板里带 ★，随时能穿。以后还会有别的拿装备的方法。',
         'Climb the Tower (main menu → Tower): when a run ends (Summit cleared or hearts lost), every item you picked in it, upgrades included, lands here. Upgraded items (+1 / +2 / Legendary) then show with a ★ in Customize Fighter and the Loadout panel, ready to wear. More ways to earn gear are coming.',
@@ -416,6 +432,6 @@ function bagHtml(owned: readonly OwnedItem[], worn: Loadout, slot: EquipSlot | '
             gearCard(it, worn[it.slot], o.tier, `${esc(SOURCE_NAMES[o.source] ?? o.source)} · ${date(o.got)}${o.count > 1 ? tr(` · 拿到过 ${o.count} 次`, ` · earned ${o.count}×`) : ''}`),
           )
           .join('')
-      : `<p class="lk-tip">${tr('这个部位还没有拿到装备。', 'No gear for this slot yet.')}</p>`;
+      : `<p class="lk-tip">${tr('这个筛选下还没有拿到装备。', 'No gear matches this filter yet.')}</p>`;
   return `${chips}<div class="lk-bag">${list}</div><p class="lk-tip">${tr('没强化过的内置装备、自己在装备编辑器里做的装备和脸、发型、躯体不用拿，换装时直接选。', 'Built-in gear without upgrades, gear you made in the Gear Editor, and Face, Hair and Physique are always available when you change outfits.')}</p>`;
 }

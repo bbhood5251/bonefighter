@@ -107,7 +107,7 @@
   <body>
     <header>
       <h1 data-en="Gear Editor">装备编辑器</h1>
-      <label title="按部位、标签、来源筛选下面的装备列表" data-en-title="Filter the gear list below by slot, tag and source"><span data-en="Filter">筛选</span> <select id="f-slot"></select> <select id="f-tag"></select>
+      <label title="按部位、标签、生产商、来源筛选下面的装备列表" data-en-title="Filter the gear list below by slot, tag, maker and source"><span data-en="Filter">筛选</span> <select id="f-slot"></select> <select id="f-tag"></select> <select id="f-maker"></select>
         <select id="f-source"><option value="" data-en="Built-in + mine">内置+我的</option><option value="builtin" data-en="Built-in only">只看内置</option><option value="custom" data-en="Mine only">只看我的</option></select></label>
       <label><span data-en="Load">载入</span> <select id="load"></select></label>
       <button id="new" data-en="New">新建</button>
@@ -160,6 +160,7 @@
           <label title="高科技装备的属性，科技技能的解锁门槛" data-en-title="Stat of high-tech gear; the unlock threshold for tech skills"><span data-en="TECH">科</span> <input id="st-tech" type="number" step="1" /></label>
         </div>
         <div class="row"><label style="flex:1"><span data-en="Tags">标签</span> <input id="tags" class="wide" placeholder="用逗号分隔，例如 fire, fist" data-en-placeholder="Comma-separated, e.g. fire, fist" /></label></div>
+        <div class="row"><label title="只用来分类和筛选，不影响属性和技能" data-en-title="For sorting and filtering only; no effect on stats or skills"><span data-en="Maker">生产商</span> <select id="maker"></select></label></div>
         <p class="hint" data-en="Tags drive skill combos (e.g. two fire items unlock a fireball). Common: fire wind metal heavy fist claw kick blade wings cloth leather">标签会在 M3 用于技能组合（例如两件 fire 解锁波动）。常用：fire wind metal heavy fist claw kick blade wings cloth leather</p>
 
         <h2 style="margin-top:14px" data-en="Sounds">音效</h2>

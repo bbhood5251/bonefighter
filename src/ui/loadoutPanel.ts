@@ -11,6 +11,7 @@ import { isAdmin } from '../account/admin';
 import { COSMETIC_SLOTS, EQUIP_SLOTS, type EquipSlot, type Loadout } from '../equipment/types';
 import { carryRelief, findItem, loadoutItems, loadoutSkills, loadoutStats, slotItems, stanceAllows, wearSet, wearingSet } from '../equipment/registry';
 import { isStarred } from '../equipment/inventory';
+import { MAKERS, filterMaker, makerName } from '../equipment/makers';
 import { QUICK_DMG_PCT, WEIGHT_LIMIT, computeBuild, quickCandidates } from '../logic/build';
 import { MOVES } from '../data/moves';
 import { loadoutBuild } from '../equipment/registry';
@@ -52,6 +53,8 @@ export class LoadoutPanel {
   private victories: [string, string];
   private colors: [string, string];
   private bodies: [string, string];
+  /** 装备列表按生产商筛选（空 = 全部），两边各选各的 */
+  private makers: [string, string] = ['', ''];
   /** 双方的技能取舍（喜好 / 放弃，主界面「自定义角色」里设的）：这里只照着算，不在这里改 */
   prefs: [SkillPrefs, SkillPrefs] = [{}, {}];
 
@@ -197,6 +200,12 @@ export class LoadoutPanel {
         this.render();
       });
     });
+    this.root.querySelectorAll<HTMLSelectElement>('select[data-maker]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        this.makers[Number(sel.dataset.maker)] = sel.value;
+        this.render();
+      });
+    });
     this.root.querySelectorAll<HTMLSelectElement>('select[data-stance]').forEach((sel) => {
       sel.addEventListener('change', () => {
         this.stances[Number(sel.dataset.stance)] = sel.value;
@@ -286,7 +295,7 @@ export class LoadoutPanel {
     const l = this.loadouts[p];
     const rows = EQUIP_SLOTS.map((slot) => {
       // 剑客低架的背部只列剑（stanceAllows）
-      const opts = slotItems(slot.id, this.boss)
+      const opts = filterMaker(slotItems(slot.id, this.boss), this.makers[p], l[slot.id])
         .filter((it) => stanceAllows(it, this.stances[p]))
         .map((it) => {
           const sel = l[slot.id] === it.id ? ' selected' : '';
@@ -324,6 +333,7 @@ export class LoadoutPanel {
       .map((k) => `<option value="${k.id}" title="${esc(k.blurb)}">${k.boss ? '👑 ' : ''}${esc(k.name)}：${esc(k.blurb)}</option>`)
       .join('');
     const kitRow = `<label><span>${tr('套装', 'Kit')}</span><select data-kit="${p}"><option value="">${tr('一键套用…', 'Apply a Kit…')}</option>${kitOpts}</select></label>`;
+    const makerRow = `<label title="${tr('装备列表只列这家生产商的（正穿着的那件一直在）。脸、发型、躯体不筛', 'Only list gear from this Maker (what you wear always stays listed). Face, Hair and Physique are not filtered')}"><span>${tr('生产商', 'Maker')}</span><select data-maker="${p}"><option value="">${tr('全部', 'All')}</option>${MAKERS.map((m) => `<option value="${m.id}"${m.id === this.makers[p] ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
     const stanceRow = `<label title="${esc(cur?.desc ?? '')}"><span>${tr('站姿', 'Stance')}</span><select data-stance="${p}">${stanceOpts}</select></label>`;
 
     const winOpts = VICTORIES.map(
@@ -382,7 +392,7 @@ export class LoadoutPanel {
     return `
       <section class="lp-col">
         <h3>P${p + 1} <button data-share="${p}" class="lp-share" title="${tr('生成分享码，朋友可以一键导入这套配装（连同用到的自定义装备和招式）', 'Make a Share code so friends can import this Loadout in one click (custom Gear and moves included)')}">${tr('分享这套', 'Share')}</button></h3>
-        <div class="lp-slots">${rows}${bodyRow}${frameRow}${stanceRow}${winRow}${kitRow}</div>
+        <div class="lp-slots">${kitRow}${makerRow}${rows}${bodyRow}${frameRow}${stanceRow}${winRow}</div>
         ${colorRow}
         <div class="lp-power" title="${esc(powerTip(pw))}">${tr('战力', 'Power')} <b>${pw.total}</b><small>${pw.parts.map((x) => `${x.label} ${x.score}`).join(' · ')}</small></div>
         ${gearRow(full.gear)}
@@ -466,7 +476,7 @@ export function itemCard(l: Loadout, slot: EquipSlot, stance: string, body: stri
   if (!it) return '';
   const imgs = it.parts.slice(0, 4).map((p) => `<img src="${esc(p.image45 ?? p.image)}" alt="" />`).join('');
   const slotName = EQUIP_SLOTS.find((s) => s.id === slot)?.name ?? slot;
-  const head = `<div class="lp-card-art">${imgs}</div><b>${it.custom ? '★ ' : ''}${esc(it.name)}</b><small>${esc(slotName)}${it.art ? tr(' · 带立绘', ' · with portrait') : ''}</small>`;
+  const head = `<div class="lp-card-art">${imgs}</div><b>${isStarred(it) ? '★ ' : ''}${esc(it.name)}</b><small>${esc(slotName)}${makerName(it) ? ` · ${esc(makerName(it))}` : ''}${it.art ? tr(' · 带立绘', ' · with portrait') : ''}</small>`;
   if (COSMETIC_SLOTS.has(slot)) return `${head}<p>${tr('只改样子，不带属性和标签。', 'Looks only, no stats or tags.')}</p>`;
   const names = (lo: Loadout) => new Set(loadoutSkills(lo, stance, body, prefs).report.filter((r) => r.ok && !r.shadowedBy).map((r) => r.rule.name));
   const without = { ...l };

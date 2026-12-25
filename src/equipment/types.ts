@@ -234,6 +234,8 @@ export interface EquipItem {
    * 动力背包靠它：本身很重，背在一身重甲上反而更轻，背在轻装上只会更重。多件带助力时取最大的一件
    */
   carry?: number;
+  /** 生产商 id（equipment/makers.ts）：只用来分类和筛选。不写 = 默认那家 */
+  maker?: string;
   /** 玩家在编辑器里创建的装备 */
   custom?: boolean;
   /**
