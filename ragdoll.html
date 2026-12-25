@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>倒地对比：现在 / 半物理（开发用）</title>
+    <style>
+      body { margin: 0; background: #1b1e27; color: #cfd6e4; font: 13px/1.6 system-ui, sans-serif; }
+      canvas { display: block; }
+      p { margin: 6px 10px; }
+      label { margin-right: 14px; }
+      button, select { font: inherit; }
+    </style>
+  </head>
+  <body>
+    <p>开发用：同一场对局，左边是现在的倒地，中间是半物理，右边是同一招再打三次最后躺成的样子。位置、判定、倒地时间都一样，只有画法不同。不进正式构建。</p>
+    <p>
+      挨打的：<select id="kit"></select>
+      速度：
+      <label><input type="radio" name="speed" value="1" checked /> 原速</label>
+      <label><input type="radio" name="speed" value="2" /> 1/2</label>
+      <label><input type="radio" name="speed" value="4" /> 1/4</label>
+      <label><input type="checkbox" id="auto" checked /> 每一轮换一种倒法</label>
+      <button id="next">换一种</button>
+      <button id="pause">暂停</button>
+      <button id="step">走一帧</button>
+    </p>
+    <canvas id="c"></canvas>
+    <script type="module" src="/src/dev/ragdollCheck.ts"></script>
+  </body>
+</html>
